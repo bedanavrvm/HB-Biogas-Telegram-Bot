@@ -203,7 +203,8 @@ def _capability_error(actor, capability: str, group_config, *, resource=None, br
         actor.user, 'complaint_cases', capability, access=actor.access,
         group_configuration=group_config, resource=resource, branch=branch,
     )
-    if not decision.allowed:
+    allowed = actor_can(group_config, actor, capability, resource) if resource is not None else decision.allowed
+    if not allowed:
         return JsonResponse({'ok': False, 'error': 'Your assigned complaint-case role does not permit this action.'}, status=403)
     from core.services.access_control import record_capability_usage
     record_capability_usage(actor.user, 'complaint_cases', capability)
@@ -569,11 +570,13 @@ def _global_target_actions(actor, item: dict) -> dict[str, bool]:
         target_actor = staff_actor_for_user(target_config, actor.user)
     except ComplaintCaseError:
         return {'close': False, 'reopen': False, 'complete_details': False, 'sync_retry': False}
+    from core.models import ParsedMessage
+    case = ParsedMessage.objects.get(pk=item['id'], group_id=row.group_id)
     return {
-        'close': 'complaint.case.close' in complaint_visible_capabilities(target_actor) and actor_can(target_config, target_actor, 'complaint.case.close'),
-        'comment': 'complaint.case.comment' in complaint_visible_capabilities(target_actor) and actor_can(target_config, target_actor, 'complaint.case.comment'),
-        'verification_comment': actor_can(target_config, target_actor, 'complaint.case.verification.comment'),
-        'reopen': actor_can(target_config, target_actor, 'complaint.case.reopen'),
+        'close': actor_can(target_config, target_actor, 'complaint.case.close', case),
+        'comment': actor_can(target_config, target_actor, 'complaint.case.comment', case),
+        'verification_comment': actor_can(target_config, target_actor, 'complaint.case.verification.comment', case),
+        'reopen': actor_can(target_config, target_actor, 'complaint.case.reopen', case),
         'complete_details': actor_can(target_config, target_actor, 'complaint.case.details.complete'),
         'sync_retry': (
             complaint_sheet_projection_enabled(target_config)
@@ -1022,6 +1025,8 @@ def complaint_cases_comment(request, case_id: str):
             raise ComplaintCaseError('Complaint not found in this workspace.')
         files = request.FILES.getlist('evidence')
         action = 'verification-comment' if kind == 'jbl' else 'comment'
+        if not actor_can(group_config, actor, 'complaint.case.verification.comment' if kind == 'jbl' else 'complaint.case.comment', case):
+            return JsonResponse({'ok': False, 'error': 'Your team cannot add this type of comment to this complaint.'}, status=403)
         with browser_write(group_config, actor, f'cases/{case.pk}/{action}/', payload, files) as retained:
             if retained['attempt'] and retained['attempt'].committed_at:
                 result = case_detail(group_config, case_id, actor)
@@ -1056,6 +1061,8 @@ def complaint_cases_reopen(request, case_id: str):
         case = ParsedMessage.objects.filter(message_id=case_id, group_id=group_config.group_id).first()
         if case is None:
             raise ComplaintCaseError('Complaint not found in this workspace.')
+        if not actor_can(group_config, actor, 'complaint.case.reopen', case):
+            return JsonResponse({'ok': False, 'error': 'Only the reporting team can reopen this complaint.'}, status=403)
         with browser_write(group_config, actor, f'cases/{case.pk}/reopen/', payload, request.FILES.getlist('evidence')) as retained:
             if retained['attempt'] and retained['attempt'].committed_at:
                 result = case_detail(group_config, case_id, actor)

@@ -50,7 +50,7 @@
       {key:'category_time',rows:summary.resolution_by_category || [],hours:true,horizontal:true,
         select:row=>({category:row.label,date_basis:'resolved',metric:'resolution'}),help:'Compare typical resolution time across complaint types. Uses the median for complaints currently closed in the selected resolution dates.'},
       {key:'response',rows:summary.response_trend || [],hours:true,type:'line',
-        select:row=>({...period(row.label,grouping),date_basis:'response',metric:'hb_response'}),help:'Typical wait from reporting to the first recorded HB comment or resolution. Grouped by that first response date; complaints with no recorded HB response are excluded.',note:timing.response_unavailable ? `${timing.response_unavailable} Complaint(s) without an HB response` : ''},
+        select:row=>({...period(row.label,grouping),date_basis:'response',metric:'first_response'}),help:'Typical wait from reporting to the first recorded receiving-team comment or resolution. Grouped by that first response date; complaints with no recorded response are excluded.',note:timing.response_unavailable ? `${timing.response_unavailable} Complaint(s) without a recorded response` : ''},
       {key:'reopened',rows:summary.reopenings || [],type:'line',
         select:row=>({...period(row.label,grouping),date_basis:'reopened',metric:'reopened'}),help:'Complaints returned to open after being resolved. Grouped by reopening date; repeated reopenings of one complaint count once per period.'},
     ];

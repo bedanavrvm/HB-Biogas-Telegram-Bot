@@ -71,6 +71,7 @@ def publish_case_snapshot(group_config, case: ParsedMessage, service) -> bool:
             if len(comments) > 50000:
                 raise ValueError('Resolution Comments exceeds the Sheet cell limit; all comments remain saved in Django.')
             updates = {
+                'addressed_to': current.complaint_control.get_addressed_to_display(),
                 **{field: getattr(current, field) or '' for field in (
                     'customer_name', 'customer_phone', 'secondary_phone', 'customer_id',
                     'county', 'sub_county', 'village', 'branch_region',

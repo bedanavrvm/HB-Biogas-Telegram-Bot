@@ -62,7 +62,7 @@ test('customer suggestions align wrapped and short results on mobile', async ({p
   }
 });
 
-test('selected biodata has only an inline clear icon and keeps entered values when cleared', async ({page}, info) => {
+test('inline clear removes copied biodata, retains complaint details and survives edits and drafts', async ({page}, info) => {
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   await page.locator('[name=complaint_description]').fill('Keep the entered complaint');
   await page.locator('[name=client_name]').fill('Training');
@@ -82,15 +82,50 @@ test('selected biodata has only an inline clear icon and keeps entered values wh
   await clear.click();
   await expect(clear).toBeHidden();
   await expect(page.locator('[name=portal_source_key]')).toHaveValue('');
-  await expect(name).toHaveValue('Training Client');
+  for (const field of ['client_name', 'customer_id', 'customer_phone', 'secondary_phone', 'branch_region', 'county', 'sub_county', 'village']) {
+    await expect(page.locator(`#createCaseForm [name=${field}]`)).toHaveValue('');
+  }
   await expect(page.locator('[name=complaint_description]')).toHaveValue('Keep the entered complaint');
   await name.fill('Training'); await page.locator('[data-customer-choice]').first().click();
-  await page.locator('#createCaseForm [name=customer_id]').fill('7654321'); await expect(clear).toBeHidden();
+  await page.locator('#createCaseForm [name=customer_id]').fill('7654321'); await expect(clear).toBeVisible();
+  const draft = await page.evaluate(() => window.__draftHooks.collect());
+  expect(draft.master_data_biodata).toBe('1');
+  expect(draft.portal_source_key).toBe('');
+  await clear.click();
+  await expect(page.locator('#createCaseForm [name=customer_id]')).toHaveValue('');
+  await page.evaluate(async draft => window.__draftHooks.restore(draft), draft);
+  await expect(clear).toBeVisible();
+  await clear.click();
   await page.evaluate(async () => window.__draftHooks.restore({portal_source_key: 'fixture-0', portal_source_label: 'JBL-TEST-0', branch_region: 'TRAINING', county: 'TEST', sub_county: 'TEST-SUB'}));
   await expect(clear).toBeVisible();
   await expect(page.getByText('Biodata copied from Master Data. You can edit these fields.', {exact: true})).toHaveCount(0);
   await page.locator('#createCaseForm').evaluate(form => form.reset()); await expect(clear).toBeHidden();
   expect(errors).toEqual([]);
+});
+
+test('clear preserves complaint evidence and ignores stale biodata and location responses', async ({page}) => {
+  await page.locator('[name=client_name]').fill('Training');
+  await page.locator('[data-customer-choice]').first().click();
+  await page.locator('[name=complaint_description]').fill('Keep this complaint');
+  await page.locator('#createCaseForm [name=complaint_category]').selectOption({label: 'Product Issue'});
+  await page.evaluate(() => Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(success){success({coords:{latitude:-1.234567,longitude:36.123456}});}}}));
+  await page.locator('#captureLocationBtn').click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('[data-files-target=create]').click();
+  await (await chooser).setFiles({name:'evidence.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 synthetic')});
+  await page.evaluate(() => {
+    window.ComplaintCasesMiniAppApi.getJson = () => new Promise(resolve => {window.__releaseLocation = resolve;});
+  });
+  await page.locator('#createCaseForm [name=county]').dispatchEvent('change');
+  await page.getByRole('button', {name:'Clear Master Data selection',exact:true}).click();
+  await page.evaluate(() => window.__releaseLocation({data:window.__selection.location_options}));
+  await expect(page.locator('#createCaseForm [name=county]')).toHaveValue('');
+  await expect(page.locator('#createCaseForm [name=sub_county]')).toHaveValue('');
+  await expect(page.locator('#captureState')).toContainText('-1.234567');
+  await expect(page.locator('#createSelectedEvidence')).toContainText('evidence.pdf');
+  await expect(page.locator('[name=complaint_description]')).toHaveValue('Keep this complaint');
+  await expect(page.locator('#createCaseForm [name=complaint_category]')).toHaveValue('Product Issue');
+  await expect(page.locator('#createSaveBtn')).toBeEnabled();
 });
 
 test('selection review warnings remain visible and the clear icon supports the keyboard', async ({page}) => {

@@ -293,7 +293,7 @@ class ComplaintCaseServiceTests(TestCase):
         self.assertEqual(resolution_comments_text(self.case).count('\n────────────────────\n'), 1)
         self.assertEqual([row['actor_affiliation'] for row in second['updates'] if row['action'] == 'commented'], ['HB', 'HB'])
         self.assertLess(resolution_comments_text(self.case).index('Technician'), resolution_comments_text(self.case).index('Parts'))
-        self.assertNotIn('Parts ordered.', resolution_history_text(self.case))
+        self.assertIn('Parts ordered.', resolution_history_text(self.case))
         self.assertEqual(list_cases(self.config)[0]['hb_comment_count'], 2)
         self.assertEqual(publish.call_count, 2)
         with self.assertRaises(ComplaintCaseError):
@@ -319,6 +319,8 @@ class ComplaintCaseServiceTests(TestCase):
 
     @patch('core.services.complaint_cases.get_sheets_service')
     def test_comment_publishes_full_canonical_snapshot(self, gateway):
+        from unittest.mock import Mock
+        gateway.return_value = Mock(spec=['update_case_row'])
         gateway.return_value.update_case_row.return_value = True
         control = ensure_case_control(self.case, self.config)
         result = comment_case(self.config, self.actor('300'), self.case.message_id, {'comment_text': 'HB has seen this.', 'expected_revision': control.revision, 'client_request_id': 'snapshot-comment'})
@@ -371,6 +373,8 @@ class ComplaintCaseServiceTests(TestCase):
 
     @patch('core.services.complaint_cases.get_sheets_service')
     def test_new_comment_during_publication_is_in_followup_snapshot(self, gateway):
+        from unittest.mock import Mock
+        gateway.return_value = Mock(spec=['update_case_row'])
         control = ensure_case_control(self.case, self.config)
         actor = self.actor('300')
         sent = []
@@ -404,7 +408,7 @@ class ComplaintCaseServiceTests(TestCase):
         self.assertEqual([row['actor_affiliation'] for row in latest['updates']], ['HB', 'JBL', 'HB', 'HB'])
         from core.services.complaint_register import register_case
         self.assertEqual(register_case(str(self.case.pk))['updates'], latest['updates'])
-        self.assertNotIn('Return visit booked.', resolution_history_text(self.case))
+        self.assertIn('Return visit booked.', resolution_history_text(self.case))
 
     @patch('core.services.complaint_cases.update_sheet_case', return_value=True)
     def test_history_affiliation_survives_live_role_changes(self, publish):
@@ -436,7 +440,7 @@ class ComplaintCaseServiceTests(TestCase):
 
     def test_mixed_role_history_identifies_the_action_not_the_primary_role(self):
         actor = replace(self.actor('300'), role='OFFICER', roles=('OFFICER', 'HB_STAFF'))
-        update = CaseUpdate(source='mini_app_comment', new_status='Open')
+        update = CaseUpdate(parsed_message=self.case, source='mini_app_comment', new_status='Open')
         self.assertEqual(complaint_actor_affiliation(actor, update), 'HB')
         update.source = 'mini_app'
         update.new_status = 'Closed'
@@ -573,7 +577,7 @@ class ComplaintCaseServiceTests(TestCase):
         self.assertTrue(officer_voice['enabled'])
         self.assertEqual(officer_voice['max_seconds'], 30)
         self.assertIn('complaint_description', officer_voice['fields'])
-        self.assertNotIn('complaint_resolution_note', officer_voice['fields'])
+        self.assertIn('complaint_resolution_note', officer_voice['fields'])
         self.assertIn('complaint_resolution_note', hb_voice['fields'])
 
     def test_bootstrap_lists_every_current_group_role_in_policy_order(self):
@@ -864,7 +868,7 @@ class ComplaintCaseServiceTests(TestCase):
                 {'client_request_id': 'request-2', 'expected_revision': 1, 'resolution_text': 'Done'}, [],
             )
 
-    def test_manager_cannot_resolve_and_officer_cannot_reopen(self):
+    def test_jbl_cannot_resolve_hb_case_and_can_reopen(self):
         with self.assertRaisesMessage(ComplaintCaseError, 'does not permit this complaint transition'):
             resolve_case(
                 self.config, self.actor('200'), 'CASE-1',
@@ -872,21 +876,22 @@ class ComplaintCaseServiceTests(TestCase):
             )
         self.case.complaint_status = 'Closed'
         self.case.save(update_fields=['complaint_status'])
-        with self.assertRaisesMessage(ComplaintCaseError, 'does not permit this complaint transition'):
-            reopen_case(
+        with patch('core.services.complaint_cases.update_sheet_case', return_value=True):
+            result = reopen_case(
                 self.config, self.actor('100'), 'CASE-1',
-                {'client_request_id': 'officer-reopen-denied', 'expected_revision': 1, 'reason': 'Insufficient'},
+                {'client_request_id': 'officer-reopen-allowed', 'expected_revision': 1, 'reason': 'Insufficient'},
             )
+        self.assertEqual(result['stored_status'], 'Reopened')
 
-    def test_hb_resolver_cannot_create_complaints(self):
-        with self.assertRaisesMessage(ComplaintCaseError, 'does not permit creating complaints'):
-            create_complaint_case(
-                self.config, self.actor('300'), {
-                    'client_request_id': 'hb-create-denied', 'client_name': 'Denied',
-                    'customer_id': '123456', 'branch_region': 'Nakuru',
-                    'complaint_category': 'Product issue', 'complaint_description': 'Not allowed.',
-                }, [],
-            )
+    def test_hb_resolver_can_create_complaints_addressed_to_jbl(self):
+        with patch('core.services.complaint_cases.append_parsed_message_to_sheet', return_value=True):
+            result = create_complaint_case(self.config, self.actor('300'), {
+                'client_request_id': 'hb-create-allowed', 'client_name': 'Synthetic Client',
+                'customer_id': '123456', 'customer_phone': '0712345678', 'branch_region': 'Nakuru',
+                'complaint_category': 'Product issue', 'complaint_description': 'A complaint for JBL.',
+                **self.location_fields,
+            }, [])
+        self.assertEqual(result['case']['addressed_to'], 'JBL')
 
     @patch('core.services.complaint_cases.append_parsed_message_to_sheet', return_value=True)
     def test_officer_completes_review_details_idempotently(self, append_to_sheet):
@@ -1650,6 +1655,8 @@ class ComplaintCaseGlobalRegisterTests(TestCase):
             'branch_region', 'complaint_category', 'complaint_description',
             'source', 'gps_link', 'attachments', 'resolution_details', 'resolution_comments',
             'date_resolved', 'days_open', 'resolution_history_count', 'resolution_hours', 'hb_response_hours',
+            'record_id', 'historical', 'timing_note', 'target_basis', 'target_hours', 'target_outcome',
+            'jbl_verification_comments', 'addressed_to', 'addressed_to_label', 'first_response_hours',
         })
         forbidden = {
             'raw_message', 'message_id', 'loan_status', 'loan_at_risk', 'risk_level',
@@ -1661,7 +1668,7 @@ class ComplaintCaseGlobalRegisterTests(TestCase):
 
     @override_settings(TELEGRAM_BOT_TOKEN='test-bot-token', SECURE_SSL_REDIRECT=False)
     def test_report_rejects_unknown_sort_and_summary_matches_database(self):
-        rejected = self.get('complaint_reports_data', {'sort': 'customer_name'})
+        rejected = self.get('complaint_reports_data', {'sort': 'raw_message'})
         summary = self.get('complaint_reports_summary')
 
         self.assertEqual(rejected.status_code, 400)
@@ -1767,7 +1774,7 @@ class ComplaintCaseGlobalRegisterTests(TestCase):
             group_configuration=self.group_b,
         )
         allowed = self.post('complaint_cases_global_detail', args=[self.case_b.pk]).json()['case']['actions']
-        self.assertFalse(allowed['reopen'])
+        self.assertTrue(allowed['reopen'])
         self.assertFalse(allowed['close'])
         self.assertTrue(allowed['complete_details'])
 
@@ -1797,10 +1804,10 @@ class ComplaintCaseGlobalRegisterTests(TestCase):
         self.assertEqual(rows[0], (
             '#', 'Complaint ID', 'Date Reported', 'Status', 'Customer Name',
             'Customer National ID', 'Primary Phone Number', 'Secondary Phone No',
-            'County', 'Constituency', 'Village', 'Branch', 'JBL Reported By',
+            'County', 'Constituency', 'Village', 'Branch', 'Reported By',
             'Complaint Type', 'Complaint Description', 'GPS Link',
-            'Resolution Details', 'Resolution Comments', 'Date Resolved', 'Days Open', 'Resolution History',
-            'Resolution Time (hours)', 'HB Response Time (hours)',
+            'Resolution Details', 'Resolution Comments', 'Verification Comments', 'Date Resolved', 'Days Open', 'Resolution History', 'Addressed To',
+            'Resolution Time (hours)', 'First Response Time (hours)', 'Data origin', 'Timing basis', 'SLA target basis',
         ))
         customer_column = rows[0].index('Customer Name')
         phone_column = rows[0].index('Primary Phone Number')
@@ -1812,8 +1819,8 @@ class ComplaintCaseGlobalRegisterTests(TestCase):
         self.assertEqual({row[13] for row in rows[1:]}, {'PRODUCT ISSUE'})
         self.assertEqual({row[14] for row in rows[1:]}, {'Unit is not producing gas.'})
         self.assertTrue(all(isinstance(row[2], date) for row in rows[1:]))
-        self.assertEqual({sheet.cell(row=index, column=3).number_format for index in (2, 3)}, {'dd-mmm-yyyy'})
-        self.assertEqual({sheet.cell(row=index, column=19).number_format for index in (2, 3)}, {'dd-mmm-yyyy'})
+        self.assertEqual({sheet.cell(row=index, column=3).number_format for index in (2, 3)}, {'dd/mm/yyyy'})
+        self.assertEqual({sheet.cell(row=index, column=20).number_format for index in (2, 3)}, {'dd/mm/yyyy'})
         linked_row = next(index for index in (2, 3) if sheet.cell(row=index, column=2).value == 'CMP900001')
         self.assertEqual(sheet.cell(row=linked_row, column=16).hyperlink.target, 'https://maps.example/CMP900001')
         self.assertEqual(sheet['D2'].fill.fgColor.rgb, '00FEF3C7')
@@ -2133,7 +2140,6 @@ class ComplaintCaseMiniAppAssetTests(TestCase):
         self.assertIn("delivery: 'signed_url'", script)
         self.assertIn("telegram.downloadFile({ url: state.exportDownloadUrl, file_name: state.exportFilename }", script)
         self.assertIn("telegram.openLink(state.exportDownloadUrl)", script)
-        self.assertIn("match[3]}-${months[Number(match[2]) - 1]}-${match[1]}", script)
         self.assertIn('function formatReportUppercase(value)', script)
         self.assertIn("link.href = params.value; link.target = '_blank'; link.rel = 'noopener noreferrer'", script)
         for field in (
@@ -2148,7 +2154,6 @@ class ComplaintCaseMiniAppAssetTests(TestCase):
         self.assertIn('unSortIcon: true', script)
         self.assertIn('.report-status{font-size:inherit;font-weight:850;white-space:nowrap}', styles)
         self.assertIn('.report-status{display:inline-flex', styles)
-        self.assertIn("utils.haptic?.(error ? 'error' : 'success')", script)
         self.assertIn('utils.bindMiniAppTheme?.(telegram, refreshComplaintTheme)', script)
         self.assertIn(':root[data-miniapp-color-scheme="dark"]', styles)
         self.assertIn('grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)', styles)
@@ -2188,7 +2193,7 @@ class ComplaintCaseMiniAppAssetTests(TestCase):
         self.assertIn('function bindCollapsingHeader()', script)
         self.assertIn("header.classList.add('header-hidden')", script)
         self.assertIn('item.reference_number || item.case_id', script)
-        self.assertIn('Search by complaint ID', template)
+        self.assertIn('Search complaints, names, IDs or phones', template)
         self.assertIn('family=Plus+Jakarta+Sans', template)
         self.assertIn("can('complaint.reports.view')", script)
         self.assertIn("getJson('reports/data/'", script)
@@ -2231,7 +2236,6 @@ class ComplaintCaseMiniAppAssetTests(TestCase):
         self.assertIn('#mediaViewerClose{width:40px;min-width:40px;flex:0 0 40px', styles)
         self.assertIn('<span>Take Photo</span>', template)
         self.assertNotIn('>Use Photo</button>', template)
-        self.assertIn("notify('Photo added. Take another photo or tap Done.')", script)
         self.assertIn('function navigateMediaViewer(offset)', script)
         self.assertIn('function deleteSelectedMediaFromViewer()', script)
         self.assertIn('function retakeSelectedMediaFromViewer()', script)

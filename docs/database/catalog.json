@@ -57,8 +57,10 @@
         "complaint_legacy/migrations/0001_initial.py",
         "complaint_legacy/models.py",
         "complaint_legacy/publication.py",
+        "complaint_legacy/reconciliation.py",
         "complaint_legacy/services.py",
         "complaint_legacy/tests.py",
+        "complaint_legacy/tests_reconciliation.py",
         "core/services/database_catalog.py",
         "core/services/group_reset.py",
         "core/services/report_provenance.py"
@@ -100,6 +102,7 @@
         "complaint_legacy/services.py",
         "complaint_legacy/tests.py",
         "complaint_legacy/tests_projection.py",
+        "complaint_legacy/tests_reconciliation.py",
         "complaint_legacy/views.py",
         "core/services/database_catalog.py",
         "core/services/group_reset.py"
@@ -678,6 +681,7 @@
         "complaint_conversations/models.py",
         "complaint_conversations/services.py",
         "complaint_legacy/tests.py",
+        "complaint_legacy/tests_reconciliation.py",
         "complaint_publications/services.py",
         "complaint_publications/worker.py",
         "core/services/case_updates.py",
@@ -699,7 +703,7 @@
         "core.ComplaintCaseEvent"
       ],
       "classification": "authoritative_record",
-      "column_count": 21,
+      "column_count": 22,
       "cross_domain_parents": [
         "auth.User",
         "core.JawabuCustomer",
@@ -733,12 +737,13 @@
         "core.OperationalLocation",
         "core.ParsedMessage"
       ],
-      "purpose": "Operational control plane layered over immutable complaint source data.",
-      "retention": "Retained with the owning business record according to its workflow policy.",
+      "purpose": "Canonical complaint controls, immutable receiving team, revision, SLA target and publication state.",
+      "retention": "Retain with the complaint and its audit history; only disclosed owning-workflow testing deletion may remove it.",
       "source_of_truth": true,
       "table": "core_complaintcasecontrol",
       "used_by": [
         "complaint_legacy/publication.py",
+        "complaint_legacy/reconciliation.py",
         "complaint_legacy/services.py",
         "complaint_legacy/tests.py",
         "complaint_legacy/tests_browser.py",
@@ -749,6 +754,8 @@
         "core/services/complaint_corrections.py",
         "core/services/complaint_publication.py",
         "core/services/complaint_register.py",
+        "core/services/complaint_routing.py",
+        "core/services/database_catalog.py",
         "core/services/group_reset.py",
         "core/services/miniapp_deletion_registry.py",
         "core/services/portal_full_reset.py",
@@ -765,6 +772,7 @@
         "auth.User"
       ],
       "direct_orm_writers": [
+        "complaint_legacy/reconciliation.py",
         "complaint_legacy/services.py",
         "core/services/case_updates.py",
         "core/services/complaint_cases.py",
@@ -786,8 +794,10 @@
       "source_of_truth": true,
       "table": "core_complaintcaseevent",
       "used_by": [
+        "complaint_legacy/reconciliation.py",
         "complaint_legacy/services.py",
         "complaint_legacy/tests.py",
+        "complaint_legacy/tests_reconciliation.py",
         "core/services/case_updates.py",
         "core/services/complaint_cases.py",
         "core/services/complaint_corrections.py",
@@ -4528,10 +4538,12 @@
         "complaint_conversations/services.py",
         "complaint_legacy/models.py",
         "complaint_legacy/publication.py",
+        "complaint_legacy/reconciliation.py",
         "complaint_legacy/services.py",
         "complaint_legacy/tests.py",
         "complaint_legacy/tests_browser.py",
         "complaint_legacy/tests_projection.py",
+        "complaint_legacy/tests_reconciliation.py",
         "complaint_publications/admin.py",
         "complaint_publications/models.py",
         "complaint_publications/services.py",

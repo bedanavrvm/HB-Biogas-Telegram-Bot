@@ -1,33 +1,26 @@
-# Complaints: JBL verification comments
+# Complaints: verification comments
 
-Implemented 31 October 2026. This is an append-only comment policy, not an
-additional approval stage. Open, Reopened and Closed retain their meanings.
-There is no Verified status or mandatory verification gate.
+Updated on 02/12/2026. See [automatic team routing](complaints-team-routing.md)
+for creation, role scope, clearing copied biodata and migration details.
 
-## Staff actions
+The receiving team records resolution feedback and resolves an open complaint.
+The reporting team records verification findings on open or closed complaints
+and may reopen a closed complaint with a reason. JBL reports go to HomeBiogas;
+HB reports go to JBL. Complaint Officers and Managers handle JBL-addressed
+resolution work. Current account, capability and group checks apply, with the
+existing scoped IT technical override. Other Mini App grants confer no
+Complaint authority.
 
-| Complaint role | Comment | Resolve | Reopen |
-| --- | --- | --- | --- |
-| Officer | JBL findings on open or closed cases | No | Closed cases, with reason |
-| Manager | JBL findings on open or closed cases | No | Closed cases, with reason |
-| IT | JBL findings on open or closed cases | No | Closed cases, with reason |
-| HB | HB feedback on open cases | Open cases, with resolution note | No |
+Verification is an append-only comment policy, not another approval stage.
+Open, Reopened and Closed retain their meanings. There is no Verified status
+or mandatory verification gate. Staff with both team roles may choose the
+comment type permitted on the selected case.
 
-These are built-in Complaint capabilities. Current group scope, account state
-and explicit permission policy still apply. Other Mini App grants confer no
-Complaint authority. People holding both JBL and HB grants explicitly choose
-the comment type; HB resolution authority stays separate.
-IT's normal form presents JBL actions. The existing scoped IT technical
-override remains available for recovery; this change does not revoke it or
-alter historical IT feedback.
-
-Use a JBL comment to record what was checked, the finding, and any follow-up.
 A satisfactory finding can remain a comment on the closed case. An
-unsatisfactory finding can be recorded as a comment and followed by Reopen
-with a reason. A saved comment alone does not certify verification, close or
-reopen a case, restart its clock, or unlock the ordinary staff conversation.
-Management must interpret the recorded findings; there is no machine-enforced
-verification completion count.
+unsatisfactory finding can be followed by Reopen with a reason. A comment alone
+does not certify verification, close or reopen a case, restart its clock, or
+unlock ordinary staff conversation. Management interprets the findings; there
+is no machine-enforced verification completion count.
 
 ## Attachments and history
 
@@ -47,21 +40,21 @@ first. Failed publication retains the canonical comment and original bytes for
 the existing scoped IT recovery process. See
 [the publisher runbook](complaints-browser-publications.md).
 
-HB and JBL comments, their files, and closure/reopen actions appear in case
+Resolution and verification comments, their files, and closure/reopen actions appear in case
 History, newest first. Sheet Resolution History contains the same operational
 notes and status changes, oldest first. Ordinary conversation messages retain
-their separate conversation handling. JBL notes never replace Resolution
-Details or the latest HB resolution.
+their separate conversation handling. Verification notes never replace Resolution
+Details or the latest receiving-team resolution.
 
 ## Register and elapsed time
 
 The projected register and Excel export contain separate columns:
 
-- **Resolution Comments:** HB feedback.
-- **JBL Verification Comments:** JBL findings, actor, Nairobi timestamp and
+- **Resolution Comments:** receiving-team feedback.
+- **Verification Comments:** reporting-team findings, actor, Nairobi timestamp and
   attachment references.
 - **Resolution History:** chronological operational notes and transitions.
-- **Resolution Details / Date Resolved:** latest HB closure.
+- **Resolution Details / Date Resolved:** latest receiving-team closure.
 
 Days Open and “Closed after X days” remain elapsed calendar days from the
 original reported timestamp to the latest closure. While reopened, the endpoint

@@ -31,6 +31,38 @@ class BrowserComplaintOperationsTests(TestCase):
     def grant_role(self, role):
         AccessGrant.objects.create(user=self.user, workflow='complaint_cases', role=role, group_configuration=self.group)
 
+    def test_jbl_receives_hb_cases_and_hb_verifies_through_browser_adapter(self):
+        self.grant.branch = ''; self.grant.branch_ref = None
+        self.grant.save(update_fields=['branch', 'branch_ref'])
+        self.login()
+        case = self.cases[0]
+        case.branch_region = self.branch.name
+        case.save(update_fields=['branch_region'])
+        from core.services.complaint_cases import ensure_case_control
+        control = ensure_case_control(case, self.group)
+        control.addressed_to = 'JBL'; control.save(update_fields=['addressed_to'])
+        path = f'cases/{case.pk}/'
+        response = self.client.get(self.base + path)
+        self.assertEqual(response.status_code, 200, response.content)
+        detail = response.json()['case']
+        self.assertEqual(detail['addressed_to'], 'JBL')
+        self.assertIn('resolve', detail['actions'])
+        self.assertNotIn('verification-comment', detail['actions'])
+        resolved = self.post(path + 'resolve/', {'client_request_id': 'synthetic-route-resolve',
+            'expected_revision': detail['revision'], 'resolution_text': 'JBL remedy.'})
+        self.assertEqual(resolved.status_code, 200, resolved.content)
+        self.grant.delete(); self.grant_role('HB_STAFF')
+        detail = self.client.get(self.base + path).json()['case']
+        self.assertIn('verification-comment', detail['actions'])
+        self.assertNotIn('resolve', detail['actions'])
+        denied = self.post(path + 'resolve/', {'client_request_id': 'synthetic-route-denied',
+            'expected_revision': detail['revision'], 'resolution_text': 'Wrong team.'})
+        self.assertEqual(denied.status_code, 403)
+        reopened = self.post(path + 'reopen/', {'client_request_id': 'synthetic-route-reopen',
+            'expected_revision': detail['revision'], 'reason': 'HB verification failed.'})
+        self.assertEqual(reopened.status_code, 200, reopened.content)
+        self.assertEqual(reopened.json()['case']['status'], 'REOPENED')
+
     def test_session_csrf_and_feature_switch_are_independent(self):
         self.assertEqual(self.client.get(self.base + 'bootstrap/').status_code, 401)
         self.login()
@@ -575,7 +607,7 @@ class BrowserComplaintOperationsTests(TestCase):
         self.login()
         with patch('core.services.portal_voice.create_transcription') as provider:
             self.assertEqual(self.post('voice/', {'field_name': []}).status_code, 400)
-            self.assertEqual(self.post('voice/', {'field_name': 'complaint_resolution_note'}).status_code, 403)
+            self.assertEqual(self.post('voice/', {'field_name': 'complaint_resolution_note'}).status_code, 400)
             provider.assert_not_called()
         self.assertEqual(self.post('preferences/', {'preferences': {'default_screen': 'payments'}}).status_code, 400)
         self.assertEqual(self.client.get(self.base + 'recovery/').status_code, 200)

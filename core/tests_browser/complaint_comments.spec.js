@@ -115,7 +115,7 @@ test('HB comments retain resolution drafts, keep cases open, and fit narrow scre
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: testInfo.outputPath('hb-comments-desktop.png'), fullPage: true });
   await page.locator('#detailBackBtn').click();
-  await expect(page.locator('#caseList .hb-comment-count')).toHaveAttribute('aria-label', '1 HB comments');
+  await expect(page.locator('#caseList .hb-comment-count')).toHaveAttribute('aria-label', '1 resolution comments');
   await page.screenshot({ path: testInfo.outputPath('hb-comment-queue.png'), fullPage: true });
   await page.evaluate(() => {
     window.__complaintFixture.updates = [

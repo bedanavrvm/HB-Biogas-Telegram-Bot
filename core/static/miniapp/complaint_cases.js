@@ -521,9 +521,10 @@
     const status = textNode('span', displayStatus(item.status), `status-pill ${statusKey}`);
     status.prepend(iconNode(resolved ? 'circle-check' : 'clock'));
     stack.appendChild(status);
+    stack.appendChild(textNode('span','To '+(item.addressed_to==='JBL'?'JBL':'HomeBiogas'),'status-pill'));
     if (item.hb_comment_count > 0) {
       const badge = textNode('span', String(item.hb_comment_count), 'hb-comment-count');
-      badge.setAttribute('aria-label', `${item.hb_comment_count} HB comments`);
+      badge.setAttribute('aria-label', `${item.hb_comment_count} resolution comments`);
       badge.prepend(iconNode('message-circle'));
       stack.appendChild(badge);
     }
@@ -550,7 +551,7 @@
   }
 
   const customerPanel = $('portalCustomerSuggestions'), customerForm = $('createCaseForm');
-  let customerSequence=0,customerTimer;
+  let customerSequence=0,customerTimer,hasMasterDataBiodata=false;
   function customerStatus(message){customerPanel.hidden=false;customerPanel.replaceChildren(textNode('p',message));customerPanel.firstChild.setAttribute('role','status');}
   function customerFieldNotes(selection){
     customerForm.querySelectorAll('[data-portal-field-note]').forEach(node=>node.remove());
@@ -561,9 +562,15 @@
     }
   }
   function customerClearButton(){
+    hasMasterDataBiodata=true;
     const button=$('clearPortalSelection');button.hidden=false;button.onclick=()=>{
       ++customerSequence;clearTimeout(customerTimer);customerForm.elements.portal_source_key.value='';customerForm.elements.portal_source_label.value='';customerPanel.hidden=true;
-      button.hidden=true;
+      hasMasterDataBiodata=false;button.hidden=true;
+      ++state.locationOptionsSequence;state.locationOptionsLoading=false;
+      for(const name of ['client_name','customer_id','customer_phone','secondary_phone','branch_region','county','sub_county','village'])customerForm.elements[name].value='';
+      locationSelectOptions(customerForm.elements.county,[],'Select branch first');
+      locationSelectOptions(customerForm.elements.sub_county,[],'Select county first');customerForm.elements.sub_county.disabled=true;
+      $('createSaveBtn').disabled=!state.categoriesAvailable;
       customerForm.querySelectorAll('[data-portal-field-note]').forEach(node=>node.remove());
       $('createSaveState').textContent='Not saved';customerForm.dispatchEvent(new Event('input',{bubbles:true}));
       customerForm.elements.client_name.focus();
@@ -622,7 +629,7 @@
     });
     customerForm.elements[name].addEventListener('input',()=>{
       const sequence=++customerSequence;clearTimeout(customerTimer);customerPanel.hidden=true;
-      $('clearPortalSelection').hidden=true;
+      $('clearPortalSelection').hidden=!hasMasterDataBiodata;
       customerForm.elements.portal_source_key.value='';customerForm.elements.portal_source_label.value='';
       if(state.submitting)return;
       const fields=customerForm.elements;
@@ -630,7 +637,8 @@
       customerTimer=setTimeout(()=>searchPortalCustomers(sequence),300);
     });
   });
-  customerForm.addEventListener('reset',()=>{++customerSequence;clearTimeout(customerTimer);customerPanel.hidden=true;$('clearPortalSelection').hidden=true;});
+  customerForm.addEventListener('reset',()=>{hasMasterDataBiodata=false;++state.locationOptionsSequence;++customerSequence;clearTimeout(customerTimer);customerPanel.hidden=true;$('clearPortalSelection').hidden=true;
+    state.locationOptionsLoading=false;$('createSaveBtn').disabled=state.submitting||!state.categoriesAvailable;});
   customerPanel.addEventListener('keydown',event=>{
     if(event.key==='Escape'){customerPanel.hidden=true;++customerSequence;clearTimeout(customerTimer);return;}
     if(!['ArrowDown','ArrowUp'].includes(event.key))return;
@@ -700,6 +708,8 @@
       );
       formNode.elements.sub_county.disabled = !retainedCounty;
       if ([...formNode.elements.sub_county.options].some(option => option.value === constituency)) formNode.elements.sub_county.value = constituency;
+    } catch(error) {
+      if(sequence===state.locationOptionsSequence)throw error;
     } finally {
       if (sequence === state.locationOptionsSequence) {
         state.locationOptionsLoading = false; $('createSaveBtn').disabled = state.submitting || !state.categoriesAvailable;
@@ -738,14 +748,19 @@
       selectOptions($('createCaseForm').elements.branch_region, data.branches, 'Select branch');
       state.locationOptions = data.location_options || state.locationOptions;
       locationSelectOptions($('createCaseForm').elements.county, state.locationOptions.counties, 'Select county');
+      $('createAddressedTo').textContent='To '+(data.creation_addressed_to==='JBL'?'JBL':'HomeBiogas');
       setComplaintCategories(data);
       await restoreComplaintReportState();
       if (!creationDraft && can('complaint.case.create')) creationDraft = utils.bindCreationDraft?.($('createCaseForm'), {
         workflow: 'complaint_create', contextKey: state.groupId, initData: () => state.initData, status: $('createSaveState'),
-        collect: () => ({portal_source_key:customerForm.elements.portal_source_key.value,portal_source_label:customerForm.elements.portal_source_label.value}),
+        collect: () => ({master_data_biodata:hasMasterDataBiodata?'1':'',portal_source_key:customerForm.elements.portal_source_key.value,portal_source_label:customerForm.elements.portal_source_label.value}),
         restore: async payload => {
+          const sequence=++customerSequence,locationSequence=++state.locationOptionsSequence;
+          hasMasterDataBiodata=!!(payload.master_data_biodata==='1'||payload.portal_source_key);
+          if(hasMasterDataBiodata)customerClearButton();
           customerForm.elements.portal_source_key.value=payload.portal_source_key||'';customerForm.elements.portal_source_label.value=payload.portal_source_label||'';
           const response=await getJson('location-options/',{branch:payload.branch_region||'',county:payload.county||''});
+          if(sequence!==customerSequence||locationSequence!==state.locationOptionsSequence)return;
           for(const [name,items] of [['branch_region',response.data.branches],['county',response.data.counties],['sub_county',response.data.sub_counties]]){
             locationSelectOptions(customerForm.elements[name],items,'Select '+name.replace('_',' '));
             const match=(items||[]).find(item=>item.code===payload[name]||item.name.toLowerCase()===String(payload[name]||'').toLowerCase());
@@ -759,8 +774,8 @@
             customerPanel.replaceChildren();customerPanel.hidden=true;customerClearButton();
             const key=payload.portal_source_key;
             void json('customers/suggest/',{source_key:key}).then(result=>{
-              if(customerForm.elements.portal_source_key.value===key){customerFieldNotes(result.data.selection);customerSelectionWarnings(result.data.selection);}
-            }).catch(()=>{if(customerForm.elements.portal_source_key.value===key)customerStatus('Portal source unavailable. Clear the selection to use the entered details manually.');});
+              if(sequence===customerSequence&&customerForm.elements.portal_source_key.value===key){customerFieldNotes(result.data.selection);customerSelectionWarnings(result.data.selection);}
+            }).catch(()=>{if(sequence===customerSequence&&customerForm.elements.portal_source_key.value===key)customerStatus('Portal source unavailable. Clear the selection to use the entered details manually.');});
           }
           if (payload.sub_county && !control.value) return 'Draft restored. Choose the constituency again; its availability changed. Reselect any files.';
         },
@@ -989,6 +1004,7 @@
         const response=await json('cases/'+encodeURIComponent(item.case_id)+'/correct/',fields,item.group_id||state.groupId);settleWrite('correct:'+item.case_id);renderDetail(response.case);notify('Correction saved.');}catch(error){settleWrite('correct:'+item.case_id,error);if(error.status===409)showConflict(error);else presentError(error);}finally{save.disabled=false;}});
     }
     $('detailName').textContent = item.customer_name || 'Unnamed customer';
+    $('detailAddressedTo').textContent='To '+(item.addressed_to==='JBL'?'JBL':'HomeBiogas');
     $('detailGroup').textContent = item.group_label || '';
     $('detailStatus').textContent = displayStatus(item.status);
     $('detailStatus').className = `status-pill ${displayStatus(item.status).toLowerCase()}`;
@@ -1016,7 +1032,7 @@
 
     renderEvidence(item.evidence || []); renderActivity(item.updates || []);
     $('evidencePanel').hidden = !!item.global_read; $('activityPanel').hidden = false;
-    const actions = item.global_read ? (item.actions || {}) : {
+    const actions = item.actions || {
       close: can('complaint.case.close'), reopen: can('complaint.case.reopen'),
       comment: can('complaint.case.comment'), verification_comment: can('complaint.case.verification.comment'),
       complete_details: can('complaint.case.details.complete'),
@@ -1033,8 +1049,8 @@
     if (!preserveDraft) state.hbAction = !$('commentTab').hidden ? 'comment' : !$('resolveTab').hidden ? 'resolve' : 'reopen';
     $('commentTypeLabel').hidden = !(hbComment && actions.verification_comment);
     if (!preserveDraft || !hbComment) $('commentType').value = actions.verification_comment ? 'jbl' : 'hb';
-    $('commentOwner').textContent = $('commentType').value === 'jbl' ? 'JBL Verification Comments' : 'HB Resolution Comments';
-    $('commentTextLabel').textContent = $('commentType').value === 'jbl' ? 'JBL verification findings' : 'HB feedback note';
+    $('commentOwner').textContent = $('commentType').value === 'jbl' ? 'Verification Comments' : 'Resolution Comments';
+    $('commentTextLabel').textContent = $('commentType').value === 'jbl' ? 'Verification findings' : 'Resolution feedback';
     $('commentHelp').textContent = 'Record your findings and supporting evidence. Saving a comment does not change the complaint status.';
     selectHbAction(state.hbAction || 'comment');
     $('detailBackLabel').textContent = state.returnWorkspace === 'global' ? 'Overview' : 'Complaints';
@@ -1178,7 +1194,7 @@
     });
     grouped.forEach(item => {
       const row = document.createElement('div'); row.className = 'item history-item';
-      const actions = {fields_corrected:'Complaint fields corrected by IT', legacy_imported:'Historical complaint imported by', created:'Complaint recorded by', commented:'HB comment by', verification_commented:'JBL verification comment by', resolved:'Resolved by', reopened:'Reopened by', details_completed:'Details completed by', updated:'Updated by'};
+      const actions = {fields_corrected:'Complaint fields corrected by IT', legacy_imported:'Historical complaint imported by', created:'Complaint recorded by', commented:'Resolution comment by', verification_commented:'Verification comment by', resolved:'Resolved by', reopened:'Reopened by', details_completed:'Details completed by', updated:'Updated by'};
       const action = actions[item.action] || (item.status === 'Closed' ? 'Resolved by' : item.status === 'Reopened' ? 'Reopened by' : !item.old_status && item.status === 'Open' ? 'Complaint recorded by' : 'Updated by');
       const creation = action === 'Complaint recorded by';
       const content = document.createElement('div');
@@ -2001,18 +2017,19 @@
         { headerName: 'Constituency', field: 'constituency', width: 155, sortable: false, valueFormatter: p => formatReportUppercase(p.value) },
         { headerName: 'Village', field: 'village', width: 145, sortable: false, valueFormatter: p => formatReportUppercase(p.value) },
         { headerName: 'Branch', field: 'branch_region', width: 145, valueFormatter: p => formatReportUppercase(p.value) },
-        { headerName: 'JBL Reported By', field: 'reported_by', width: 165, sortable: false, valueFormatter: p => formatReportUppercase(p.value) },
+        {headerName:'Addressed To',field:'addressed_to_label',width:140,sortable:false},
+        { headerName: 'Reported By', field: 'reported_by', width: 165, sortable: false, valueFormatter: p => formatReportUppercase(p.value) },
         { headerName: 'Complaint Type', field: 'complaint_category', width: 180, sortable: false, valueFormatter: p => formatReportUppercase(p.value) },
         { headerName: 'Complaint Description', field: 'complaint_description', width: 280, sortable: false },
         { headerName: 'GPS Link', field: 'gps_link', width: 105, sortable: false, cellRenderer: reportGpsRenderer },
         { headerName: 'Resolution Details', field: 'resolution_details', width: 260, sortable: false },
         { headerName: 'Resolution Comments', field: 'resolution_comments', width: 300, sortable: false },
-        { headerName: 'JBL Verification Comments', field: 'jbl_verification_comments', width: 300, sortable: false },
+        { headerName: 'Verification Comments', field: 'jbl_verification_comments', width: 300, sortable: false },
         { headerName: 'Date Resolved', field: 'date_resolved', width: 130, valueFormatter: p => formatReportDate(p.value) },
         { headerName: 'Days Open', field: 'days_open', width: 105, type: 'numericColumn' },
         { headerName: 'Resolution time', field: 'resolution_hours', width: 130, sortable: false, valueFormatter: p => window.ComplaintReportCharts.hours(p.value) },
-        { headerName: 'HB response', field: 'hb_response_hours', width: 125, sortable: false, valueFormatter: p => window.ComplaintReportCharts.hours(p.value) },
-        { headerName: 'Data origin / timing', field: 'timing_note', width: 185, sortable: false, tooltipField: 'timing_note', valueFormatter: p => p.data?.historical ? ([p.data.resolution_hours,p.data.hb_response_hours].some(value=>value!=null) ? 'Historical · Estimate' : 'Historical · No timing') : p.data?.target_basis==='current_target_estimate' ? 'App · Estimate' : 'App workflow' },
+        { headerName: 'First response', colId: 'hb_response_hours', field: 'first_response_hours', width: 125, sortable: false, valueFormatter: p => window.ComplaintReportCharts.hours(p.value) },
+        { headerName: 'Data origin / timing', field: 'timing_note', width: 185, sortable: false, tooltipField: 'timing_note', valueFormatter: p => p.data?.historical ? ([p.data.resolution_hours,p.data.first_response_hours].some(value=>value!=null) ? 'Historical · Estimate' : 'Historical · No timing') : p.data?.target_basis==='current_target_estimate' ? 'App · Estimate' : 'App workflow' },
         { headerName: 'Resolution History', field: 'resolution_history_count', width: 145, sortable: false, valueFormatter: p => p.value ? `${p.value} ${p.value === 1 ? 'entry' : 'entries'}` : 'No history' },
       ],
       onSortChanged: event => {
@@ -2414,7 +2431,7 @@
   $('commentForm').addEventListener('submit', event => submitTransition(event, 'comments'));
   $('commentTab').addEventListener('click', () => { if (!state.submitting) selectHbAction('comment'); });
   $('reopenTab').addEventListener('click', () => { if (!state.submitting) selectHbAction('reopen'); });
-  $('commentType').addEventListener('change', () => { $('commentOwner').textContent = $('commentType').value === 'jbl' ? 'JBL Verification Comments' : 'HB Resolution Comments'; $('commentTextLabel').textContent = $('commentType').value === 'jbl' ? 'JBL verification findings' : 'HB feedback note'; });
+  $('commentType').addEventListener('change', () => { $('commentOwner').textContent = $('commentType').value === 'jbl' ? 'Verification Comments' : 'Resolution Comments'; $('commentTextLabel').textContent = $('commentType').value === 'jbl' ? 'Verification findings' : 'Resolution feedback'; });
   $('resolveTab').addEventListener('click', () => { if (!state.submitting) selectHbAction('resolve'); });
   $('hbActionTabs').addEventListener('keydown', event => {
     if (state.submitting || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;

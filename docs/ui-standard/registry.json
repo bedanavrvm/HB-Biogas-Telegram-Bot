@@ -1586,6 +1586,24 @@
       "sha256": "59fcba12a9ac477915d02dc21dbd9e94af198813faf35ed65ee9a25c55489f28",
       "review_reference": "docs/ui-standard/reviews/2026-11-25-complaints-mobile-create.md",
       "reason": "User-requested aligned mobile suggestions, inline Master Data selection-clear icon and full-width evidence actions; existing template/control patterns with synthetic Playwright interaction and visual evidence. No Phase 6 migration or access changes."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.js",
+      "sha256": "c9c8babfe5249bb0abc56d3ebacc7bd7bf7e98dd028b0044cc057bc5b3dabc68",
+      "review_reference": "docs/ui-standard/reviews/2026-12-02-complaints-routing-and-clear.md",
+      "reason": "User-authorized Master Data biodata clearing, persistent draft marker and automatic receiving-team badge/actions; retained component patterns, synthetic Playwright and real Django/PostgreSQL Telegram-shell evidence. No Phase 6 migration or browser activation."
+    },
+    {
+      "path": "core/static/miniapp/complaint_report_charts.js",
+      "sha256": "ba244c87b5985a4e898ec0360eaa3b127fc51943be219bd54f9fe3f754e02927",
+      "review_reference": "docs/ui-standard/reviews/2026-12-02-complaints-routing-and-clear.md",
+      "reason": "User-authorized Master Data biodata clearing, persistent draft marker and automatic receiving-team badge/actions; retained component patterns, synthetic Playwright and real Django/PostgreSQL Telegram-shell evidence. No Phase 6 migration or browser activation."
+    },
+    {
+      "path": "core/templates/complaint_cases/app.html",
+      "sha256": "6ab43da260ec36adce76c5b932747ff4d01c1f79c9f71d90f74efc66498c19fd",
+      "review_reference": "docs/ui-standard/reviews/2026-12-02-complaints-routing-and-clear.md",
+      "reason": "User-authorized Master Data biodata clearing, persistent draft marker and automatic receiving-team badge/actions; retained component patterns, synthetic Playwright and real Django/PostgreSQL Telegram-shell evidence. No Phase 6 migration or browser activation."
     }
   ],
   "source_roots": [

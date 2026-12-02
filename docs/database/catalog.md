@@ -22,7 +22,7 @@ Generated from the current Django model graph. PostgreSQL remains authoritative 
 | tat | `core_businesscalendarholiday` | `core.BusinessCalendarHoliday` | authoritative_record | active | Admin-managed public holiday excluded from the official JBL SLA clock. |
 | access | `core_capabilityusagedaily` | `core.CapabilityUsageDaily` | authoritative_record | active | Small daily aggregate used for least-privilege drift reports. |
 | complaints | `core_caseupdate` | `core.CaseUpdate` | authoritative_record | active | Audit trail for chat-driven case status/resolution updates. |
-| complaints | `core_complaintcasecontrol` | `core.ComplaintCaseControl` | authoritative_record | active | Operational control plane layered over immutable complaint source data. |
+| complaints | `core_complaintcasecontrol` | `core.ComplaintCaseControl` | authoritative_record | active | Canonical complaint controls, immutable receiving team, revision, SLA target and publication state. |
 | complaints | `core_complaintcaseevent` | `core.ComplaintCaseEvent` | immutable_event | active | Append-only evidence of every governed complaint-case change. |
 | complaints | `core_complaintcaseevidence` | `core.ComplaintCaseEvidence` | authoritative_record | active | Drive-backed, append-only evidence uploaded for a complaint case. |
 | complaints | `core_complaintcaseimportbatch` | `core.ComplaintCaseImportBatch` | processing_record | active | Auditable source record for one Superuser-initiated complaint import. |
@@ -260,7 +260,7 @@ Generated from the current Django model graph. PostgreSQL remains authoritative 
 - Children: None
 - Cross-domain parents: `core.ParsedMessage`
 - Direct ORM writers: `complaint_legacy/services.py`
-- Used by: `complaint_legacy/migrations/0001_initial.py`, `complaint_legacy/models.py`, `complaint_legacy/publication.py`, `complaint_legacy/services.py`, `complaint_legacy/tests.py`, `core/services/database_catalog.py`, `core/services/group_reset.py`, `core/services/report_provenance.py`
+- Used by: `complaint_legacy/migrations/0001_initial.py`, `complaint_legacy/models.py`, `complaint_legacy/publication.py`, `complaint_legacy/reconciliation.py`, `complaint_legacy/services.py`, `complaint_legacy/tests.py`, `complaint_legacy/tests_reconciliation.py`, `core/services/database_catalog.py`, `core/services/group_reset.py`, `core/services/report_provenance.py`
 
 ### `complaint_legacy_upload_session`
 
@@ -271,7 +271,7 @@ Generated from the current Django model graph. PostgreSQL remains authoritative 
 - Children: `complaint_legacy.ImportChunk`, `complaint_legacy.ImportRow`
 - Cross-domain parents: `auth.User`, `core.GroupSheetConfiguration`
 - Direct ORM writers: `complaint_legacy/services.py`, `complaint_legacy/tests.py`, `core/services/group_reset.py`
-- Used by: `complaint_legacy/migrations/0001_initial.py`, `complaint_legacy/models.py`, `complaint_legacy/publication.py`, `complaint_legacy/services.py`, `complaint_legacy/tests.py`, `complaint_legacy/tests_projection.py`, `complaint_legacy/views.py`, `core/services/database_catalog.py`, `core/services/group_reset.py`
+- Used by: `complaint_legacy/migrations/0001_initial.py`, `complaint_legacy/models.py`, `complaint_legacy/publication.py`, `complaint_legacy/services.py`, `complaint_legacy/tests.py`, `complaint_legacy/tests_projection.py`, `complaint_legacy/tests_reconciliation.py`, `complaint_legacy/views.py`, `core/services/database_catalog.py`, `core/services/group_reset.py`
 
 ### `complaints_comment_context`
 
@@ -436,18 +436,18 @@ Generated from the current Django model graph. PostgreSQL remains authoritative 
 - Children: `complaint_conversations.CommentContext`, `complaint_conversations.CommentReaction`, `core.ComplaintCaseEvidence`
 - Cross-domain parents: None
 - Direct ORM writers: `complaint_conversations/services.py`, `complaint_publications/worker.py`, `core/services/case_updates.py`, `core/services/complaint_cases.py`, `core/services/complaint_corrections.py`, `core/services/group_reset.py`, `staff_auth/tests_complaints_operations_transport.py`, `staff_auth/tests_complaints_transport.py`
-- Used by: `complaint_conversations/catalogue.py`, `complaint_conversations/models.py`, `complaint_conversations/services.py`, `complaint_legacy/tests.py`, `complaint_publications/services.py`, `complaint_publications/worker.py`, `core/services/case_updates.py`, `core/services/complaint_cases.py`, `core/services/complaint_corrections.py`, `core/services/complaint_register.py`, `core/services/complaint_timing.py`, `core/services/database_catalog.py`, `core/services/group_reset.py`, `core/services/miniapp_deletion_registry.py`, `core/services/reporting_relationships.py`, `staff_auth/tests_complaints_operations_transport.py`, `staff_auth/tests_complaints_transport.py`
+- Used by: `complaint_conversations/catalogue.py`, `complaint_conversations/models.py`, `complaint_conversations/services.py`, `complaint_legacy/tests.py`, `complaint_legacy/tests_reconciliation.py`, `complaint_publications/services.py`, `complaint_publications/worker.py`, `core/services/case_updates.py`, `core/services/complaint_cases.py`, `core/services/complaint_corrections.py`, `core/services/complaint_register.py`, `core/services/complaint_timing.py`, `core/services/database_catalog.py`, `core/services/group_reset.py`, `core/services/miniapp_deletion_registry.py`, `core/services/reporting_relationships.py`, `staff_auth/tests_complaints_operations_transport.py`, `staff_auth/tests_complaints_transport.py`
 
 ### `core_complaintcasecontrol`
 
 - Application identity: `core.ComplaintCaseControl` in **Complaints**
 - Source of truth: **Yes**
-- Retention: Retained with the owning business record according to its workflow policy.
+- Retention: Retain with the complaint and its audit history; only disclosed owning-workflow testing deletion may remove it.
 - Parents: `auth.User`, `core.ComplaintCategory`, `core.JawabuCustomer`, `core.OperationalLocation`, `core.ParsedMessage`
 - Children: `core.ComplaintCaseEvent`
 - Cross-domain parents: `auth.User`, `core.JawabuCustomer`, `core.OperationalLocation`
 - Direct ORM writers: `complaint_legacy/publication.py`, `complaint_legacy/services.py`, `complaint_legacy/tests_browser.py`, `complaint_legacy/tests_projection.py`, `complaint_publications/services.py`, `complaint_publications/worker.py`, `core/services/complaint_cases.py`, `core/services/complaint_publication.py`, `core/services/group_reset.py`, `core/services/portal_full_reset.py`, `report_delivery/tests_complaint_reports.py`, `report_delivery/tests_settings.py`
-- Used by: `complaint_legacy/publication.py`, `complaint_legacy/services.py`, `complaint_legacy/tests.py`, `complaint_legacy/tests_browser.py`, `complaint_legacy/tests_projection.py`, `complaint_publications/services.py`, `complaint_publications/worker.py`, `core/services/complaint_cases.py`, `core/services/complaint_corrections.py`, `core/services/complaint_publication.py`, `core/services/complaint_register.py`, `core/services/group_reset.py`, `core/services/miniapp_deletion_registry.py`, `core/services/portal_full_reset.py`, `report_delivery/tests_complaint_reports.py`, `report_delivery/tests_settings.py`
+- Used by: `complaint_legacy/publication.py`, `complaint_legacy/reconciliation.py`, `complaint_legacy/services.py`, `complaint_legacy/tests.py`, `complaint_legacy/tests_browser.py`, `complaint_legacy/tests_projection.py`, `complaint_publications/services.py`, `complaint_publications/worker.py`, `core/services/complaint_cases.py`, `core/services/complaint_corrections.py`, `core/services/complaint_publication.py`, `core/services/complaint_register.py`, `core/services/complaint_routing.py`, `core/services/database_catalog.py`, `core/services/group_reset.py`, `core/services/miniapp_deletion_registry.py`, `core/services/portal_full_reset.py`, `report_delivery/tests_complaint_reports.py`, `report_delivery/tests_settings.py`
 
 ### `core_complaintcaseevent`
 
@@ -457,8 +457,8 @@ Generated from the current Django model graph. PostgreSQL remains authoritative 
 - Parents: `auth.User`, `core.ComplaintCaseControl`
 - Children: None
 - Cross-domain parents: `auth.User`
-- Direct ORM writers: `complaint_legacy/services.py`, `core/services/case_updates.py`, `core/services/complaint_cases.py`, `core/services/complaint_corrections.py`, `core/services/group_reset.py`
-- Used by: `complaint_legacy/services.py`, `complaint_legacy/tests.py`, `core/services/case_updates.py`, `core/services/complaint_cases.py`, `core/services/complaint_corrections.py`, `core/services/complaint_timing.py`, `core/services/group_reset.py`, `core/services/miniapp_deletion_registry.py`
+- Direct ORM writers: `complaint_legacy/reconciliation.py`, `complaint_legacy/services.py`, `core/services/case_updates.py`, `core/services/complaint_cases.py`, `core/services/complaint_corrections.py`, `core/services/group_reset.py`
+- Used by: `complaint_legacy/reconciliation.py`, `complaint_legacy/services.py`, `complaint_legacy/tests.py`, `complaint_legacy/tests_reconciliation.py`, `core/services/case_updates.py`, `core/services/complaint_cases.py`, `core/services/complaint_corrections.py`, `core/services/complaint_timing.py`, `core/services/group_reset.py`, `core/services/miniapp_deletion_registry.py`
 
 ### `core_complaintcaseevidence`
 
@@ -1382,7 +1382,7 @@ Generated from the current Django model graph. PostgreSQL remains authoritative 
 - Children: `complaint_legacy.ImportRow`, `complaint_publications.UploadAttempt`, `core.CaseUpdate`, `core.ComplaintCaseControl`, `core.ComplaintCaseEvidence`, `core.ComplaintCaseImportItem`, `core.PortalVoiceTranscriptionAttempt`
 - Cross-domain parents: None
 - Direct ORM writers: `complaint_legacy/publication.py`, `complaint_legacy/services.py`, `complaint_legacy/tests_browser.py`, `complaint_legacy/tests_projection.py`, `core/api/browser_complaint_operations.py`, `core/api/views.py`, `core/services/complaint_cases.py`, `core/services/sheet_sync.py`, `core/services/sheets.py`, `core/services/storage.py`, `origination/tests.py`, `report_delivery/tests_complaint_reports.py`, `report_delivery/tests_settings.py`
-- Used by: `complaint_conversations/services.py`, `complaint_legacy/models.py`, `complaint_legacy/publication.py`, `complaint_legacy/services.py`, `complaint_legacy/tests.py`, `complaint_legacy/tests_browser.py`, `complaint_legacy/tests_projection.py`, `complaint_publications/admin.py`, `complaint_publications/models.py`, `complaint_publications/services.py`, `complaint_publications/views.py`, `complaint_publications/worker.py`, `core/api/browser_complaint_operations.py`, `core/api/browser_complaint_views.py`, `core/api/complaint_case_views.py`, `core/api/views.py`, `core/services/case_updates.py`, `core/services/commands.py`, `core/services/complaint_cases.py`, `core/services/complaint_corrections.py`, `core/services/complaint_imports.py`, `core/services/complaint_publication.py`, `core/services/complaint_register.py`, `core/services/database_catalog.py`, `core/services/fresh_database_baseline.py`, `core/services/group_reset.py`, `core/services/miniapp_deletion.py`, `core/services/miniapp_deletion_registry.py`, `core/services/miniapp_deletion_sheets.py`, `core/services/reporting_relationships.py`, `core/services/sheet_publication.py`, `core/services/sheet_sync.py`, `core/services/sheets.py`, `core/services/storage.py`, `core/services/workflow_catalog.py`, `core/services/workflow_links.py`, `origination/tests.py`, `report_delivery/tests_complaint_reports.py`, `report_delivery/tests_settings.py`, `staff_auth/tests_complaints_operations_transport.py`, `staff_auth/tests_complaints_transport.py`
+- Used by: `complaint_conversations/services.py`, `complaint_legacy/models.py`, `complaint_legacy/publication.py`, `complaint_legacy/reconciliation.py`, `complaint_legacy/services.py`, `complaint_legacy/tests.py`, `complaint_legacy/tests_browser.py`, `complaint_legacy/tests_projection.py`, `complaint_legacy/tests_reconciliation.py`, `complaint_publications/admin.py`, `complaint_publications/models.py`, `complaint_publications/services.py`, `complaint_publications/views.py`, `complaint_publications/worker.py`, `core/api/browser_complaint_operations.py`, `core/api/browser_complaint_views.py`, `core/api/complaint_case_views.py`, `core/api/views.py`, `core/services/case_updates.py`, `core/services/commands.py`, `core/services/complaint_cases.py`, `core/services/complaint_corrections.py`, `core/services/complaint_imports.py`, `core/services/complaint_publication.py`, `core/services/complaint_register.py`, `core/services/database_catalog.py`, `core/services/fresh_database_baseline.py`, `core/services/group_reset.py`, `core/services/miniapp_deletion.py`, `core/services/miniapp_deletion_registry.py`, `core/services/miniapp_deletion_sheets.py`, `core/services/reporting_relationships.py`, `core/services/sheet_publication.py`, `core/services/sheet_sync.py`, `core/services/sheets.py`, `core/services/storage.py`, `core/services/workflow_catalog.py`, `core/services/workflow_links.py`, `origination/tests.py`, `report_delivery/tests_complaint_reports.py`, `report_delivery/tests_settings.py`, `staff_auth/tests_complaints_operations_transport.py`, `staff_auth/tests_complaints_transport.py`
 
 ### `core_paymentdocument`
 

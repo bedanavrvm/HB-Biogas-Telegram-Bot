@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Complaints clear copied biodata and show automatic receiving-team badges/actions.
+[Source and real-shell evidence](reviews/2026-12-02-complaints-routing-and-clear.md).
+
 Complaints mobile creation reuses aligned suggestion rows, an inline clear icon
 and full-width evidence actions. [Source and browser evidence](reviews/2026-11-25-complaints-mobile-create.md).
 

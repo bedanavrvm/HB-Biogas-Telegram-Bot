@@ -24,7 +24,7 @@ from .browser_complaint_views import _context
 CASE_FIELDS = (
     'customer_name', 'customer_phone', 'secondary_phone', 'customer_id', 'county',
     'constituency', 'village', 'branch', 'category', 'description', 'status',
-    'needs_details', 'reported_at', 'recorded_at', 'age_label', 'revision',
+    'addressed_to', 'addressed_to_label', 'needs_details', 'reported_at', 'recorded_at', 'age_label', 'revision',
     'hb_comment_count', 'sync_status', 'days_open', 'priority', 'sla', 'source_attribution',
 )
 CREATE_FIELDS = frozenset((
@@ -158,8 +158,9 @@ def project_detail(data, actor, group, *, read_only=False):
     result['history_truncated'] = bool(data.get('history_next_cursor')) or len(data['updates']) > 100
     result['history_next_cursor'] = data.get('history_next_cursor', '')
     from complaint_publications.services import is_it
+    case = ParsedMessage.objects.get(pk=data['id'], group_id=group.group_id)
     result['actions'] = [] if read_only else [name for name, (capability, _) in ACTIONS.items()
-                                             if capability in cases.complaint_visible_capabilities(actor) and cases.actor_can(group, actor, capability) and (name not in {'retry-publication', 'correct'} or is_it(actor))]
+                                             if capability in cases.complaint_visible_capabilities(actor) and cases.actor_can(group, actor, capability, case) and (name not in {'retry-publication', 'correct'} or is_it(actor))]
     # Only allowlisted evidence metadata; private storage identifiers never cross.
     result['evidence'] = [{key: item.get(key, '') for key in (
         'id', 'name', 'mime_type', 'previewable', 'status', 'created_at', 'created_at_iso', 'uploaded_by', 'size',
@@ -480,6 +481,11 @@ def voice(request, group, actor):
             case = cases.complaint_case_for_voice(group, actor, source_case(group, key))
         elif body.get('case_key'):
             raise ValueError
+        if capability in {'complaint.case.comment', 'complaint.case.verification.comment'}:
+            capability = ('complaint.case.verification.comment' if cases.actor_can(
+                group, actor, 'complaint.case.verification.comment', case) else 'complaint.case.comment')
+        if not cases.actor_can(group, actor, capability, case):
+            raise PermissionDenied
         cases.create_request_id(body.get('client_request_id'))
         if body.get('action') == 'cancel':
             resolve_transcription(attempt_id=UUID(str(body.get('transcription_id', ''))), user=actor.user,

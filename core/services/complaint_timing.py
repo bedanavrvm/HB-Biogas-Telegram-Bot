@@ -102,7 +102,8 @@ def hydrate_timing(cases, *, now=None):
             metadata = evidence.get(str(item['id']), {}) or {}
             hb = metadata.get('actor_affiliation') == 'HB' or (
                 'actor_affiliation' not in metadata and metadata.get('actor_role') == 'HB_STAFF')
-            if hb and (closing or item['source'] == 'mini_app_comment'):
+            affiliation = metadata.get('actor_affiliation', 'HB' if hb else '')
+            if affiliation == case.complaint_control.addressed_to and (closing or item['source'] == 'mini_app_comment'):
                 responses.append(stamp)
         # Old imported cases may have a final date but no state history.
         if not closures and case.complaint_status == 'Closed' and facts['resolution_hours'] is not None:
@@ -112,7 +113,8 @@ def hydrate_timing(cases, *, now=None):
             'closures': closures, 'reopened': reopened,
             'first_resolution_hours': (closures[0] - start).total_seconds() / 3600 if closures else None,
             'response_at': responses[0] if responses else None,
-            'hb_response_hours': (responses[0] - start).total_seconds() / 3600 if responses else None,
+            'first_response_hours': (responses[0] - start).total_seconds() / 3600 if responses else None,
+            'hb_response_hours': (responses[0] - start).total_seconds() / 3600 if responses and case.complaint_control.addressed_to == 'HB' else None,
             'age_bucket': next((key for key, _label, low, high in AGE_BUCKETS
                 if facts['elapsed_seconds'] is not None and facts['elapsed_seconds'] >= low * 86400
                 and (high is None or facts['elapsed_seconds'] < high * 86400)), None),
@@ -156,7 +158,7 @@ def matches_timing(case, filters, date_from, date_to):
         return False
     if metric in {'on_time', 'late'} and facts['on_time'] is not (metric == 'on_time'):
         return False
-    if metric == 'hb_response' and facts['hb_response_hours'] is None:
+    if metric in {'hb_response', 'first_response'} and facts['first_response_hours'] is None:
         return False
     dates = {
         'reported': [facts['reported_at']], 'resolved': [facts['resolved_at']] if case.complaint_status == 'Closed' else [],
@@ -187,7 +189,7 @@ def timing_summary(cases, *, date_from=None, date_to=None, granularity='month', 
                     ages[facts['age_bucket']] += 1
                 else:
                     age_excluded += 1
-            if facts['hb_response_hours'] is None:
+            if facts['first_response_hours'] is None:
                 response_excluded += 1
         # Deduplicate at the requested granularity, not by summing daily counts.
         for bucket in {period_bucket(stamp, granularity) for stamp in facts['closures'] if within(stamp)}:
@@ -208,9 +210,9 @@ def timing_summary(cases, *, date_from=None, date_to=None, granularity='month', 
                     on_time += 1
                 elif facts['on_time'] is False:
                     late += 1
-        if within(facts['response_at']) and facts['hb_response_hours'] is not None:
-            response_values.append(facts['hb_response_hours'])
-            responses[period_bucket(facts['response_at'], granularity)].append(facts['hb_response_hours'])
+        if within(facts['response_at']) and facts['first_response_hours'] is not None:
+            response_values.append(facts['first_response_hours'])
+            responses[period_bucket(facts['response_at'], granularity)].append(facts['first_response_hours'])
         if case.complaint_status == 'Closed' and facts['resolved_at'] is None:
             resolution_excluded += 1
     def trend(rows):

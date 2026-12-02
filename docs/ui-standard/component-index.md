@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Complaints clear copied biodata and show automatic receiving-team badges/actions.
+[Source and real-shell evidence](reviews/2026-12-02-complaints-routing-and-clear.md).
+
 Complaints creation reuses full-width grid rows, label-line/compact-icon controls
 and paired evidence actions. [Source and browser evidence](reviews/2026-11-25-complaints-mobile-create.md).
 

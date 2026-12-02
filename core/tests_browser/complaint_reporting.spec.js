@@ -48,7 +48,7 @@ async function openReport(page, {entry='', reportAccess=true}={}) {
         window.__reportQueries.push({route,params});
         if(route === 'reports/summary/') return summary;
         const count=params.metric ? 4 : 12;
-        return {results:Array.from({length:count},(_,index)=>({complaint_id:`CMP-TRAIN-${index+1}`,date_reported:'2026-09-12T08:00:00+03:00',status:index<4?'CLOSED':'OPEN',customer_name:`Training customer ${index+1}`,customer_id:'000000',phone_number:'0700000000',branch_region:'Training branch',complaint_category:'Synthetic product issue',days_open:4,resolution_hours:index<4?30:null,hb_response_hours:5})),count,page:1,page_size:50};
+        return {results:Array.from({length:count},(_,index)=>({complaint_id:`CMP-TRAIN-${index+1}`,date_reported:'2026-09-12T08:00:00+03:00',status:index<4?'CLOSED':'OPEN',customer_name:`Training customer ${index+1}`,customer_id:'000000',phone_number:'0700000000',branch_region:'Training branch',complaint_category:'Synthetic product issue',days_open:4,resolution_hours:index<4?30:null,hb_response_hours:5,first_response_hours:5,addressed_to_label:'HomeBiogas'})),count,page:1,page_size:50};
       },
     };
   }, initData);
@@ -208,7 +208,7 @@ test('historical report context stays compact and near the end of the table', as
     ComplaintCasesMiniAppApi.getJson=async(route,params)=>{
       const result=await original(route,params);
       if(route==='reports/summary/')return {...result,historical:{timing:{median_resolution_hours:48,median_response_hours:null,on_time_percent:null,resolution_count:1,resolution_excluded:849,on_time:0,late:0},resolution_trend:[],response_trend:[],resolution_by_category:[]}};
-      if(route==='reports/data/')result.results=result.results.map((row,index)=>({...row,historical:index<2,target_basis:index<2?'current_target_estimate':'captured',timing_note:index<2?'Historical — may be inaccurate; approximate duration from recorded dates; current target estimate.':'Recorded workflow timing',resolution_hours:index===0?null:row.resolution_hours,hb_response_hours:index===0?null:row.hb_response_hours}));
+      if(route==='reports/data/')result.results=result.results.map((row,index)=>({...row,historical:index<2,target_basis:index<2?'current_target_estimate':'captured',timing_note:index<2?'Historical — may be inaccurate; approximate duration from recorded dates; current target estimate.':'Recorded workflow timing',resolution_hours:index===0?null:row.resolution_hours,hb_response_hours:index===0?null:row.hb_response_hours,first_response_hours:index===0?null:row.first_response_hours}));
       return result;
     };
   });
@@ -367,4 +367,20 @@ test('trend grouping stays synchronized and chart borders match their purpose', 
   }));
   expect(widths.filter(item=>item.type==='bar').every(item=>item.width===0)).toBe(true);
   expect(widths.filter(item=>item.type==='line').every(item=>item.width>0)).toBe(true);
+});
+
+
+test('routing and first response keep the existing report column identity', async ({page}, info) => {
+  await openReport(page);
+  const response = await page.evaluate(() => {
+    const api = agGrid.getGridApi(document.getElementById('complaintReportGrid'));
+    const response = api.getColumnDef('hb_response_hours');
+    api.ensureColumnVisible('addressed_to_label');
+    return {field:response.field,title:response.headerName};
+  });
+  expect(response).toEqual({field:'first_response_hours',title:'First response'});
+  await expect(page.locator('.ag-cell[col-id="addressed_to_label"]').first()).toHaveText('HomeBiogas');
+  await expect(page.locator('[data-complaint-chart="response"]')).toHaveAttribute('aria-label','First response time');
+  await page.locator('#complaintReportGrid').scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('complaint-report-routing.png')});
 });

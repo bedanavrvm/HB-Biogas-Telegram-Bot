@@ -433,6 +433,10 @@ class ComplaintCategoryAvailability(models.Model):
 class ComplaintCaseControl(models.Model):
     """Operational control plane layered over immutable complaint source data."""
 
+    addressed_to = models.CharField(
+        max_length=3, choices=[('HB', 'HomeBiogas'), ('JBL', 'JBL')], default='HB', db_default='HB', editable=False,
+        db_comment='Receiving team fixed at complaint creation; historical complaints default to HomeBiogas.',
+    )
     PRIORITY_CHOICES = ComplaintCategory.PRIORITY_CHOICES
     MATCH_CHOICES = [
         ('exact_id', 'Exact national ID'), ('exact_phone', 'Exact phone'),
@@ -493,6 +497,7 @@ class ComplaintCaseControl(models.Model):
             models.Index(fields=['sync_status', 'updated_at']),
         ]
         constraints = [
+            models.CheckConstraint(condition=models.Q(addressed_to__in=['HB', 'JBL']), name='complaint_case_addressed_team'),
             models.CheckConstraint(condition=models.Q(revision__gt=0), name='complaint_case_revision_positive'),
             models.CheckConstraint(
                 condition=models.Q(sla_target_hours__gt=0), name='complaint_case_sla_positive',

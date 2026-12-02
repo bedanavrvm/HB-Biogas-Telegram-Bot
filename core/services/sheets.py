@@ -412,7 +412,7 @@ class GoogleSheetsService:
             return False, "Google Sheets not available"
 
         try:
-            actual_header = self._header_values()
+            actual_header = self._upgrade_complaint_headers()
             self._operation_headers = tuple(actual_header)
             if not actual_header:
                 return False, f"Sheet header row {self.header_row} is empty"
@@ -456,6 +456,46 @@ class GoogleSheetsService:
             error = f"Failed to validate sheet structure: {exc}"
             logger.error(error, exc_info=True)
             return False, error
+
+    def _upgrade_complaint_headers(self):
+        """Upgrade only the known Complaint register contract, without moving data."""
+        headers = self._header_values()
+        if not self._is_strict_complaint_register or 'addressed_to' not in self.schema.field_headers:
+            return headers
+        aliases = {'jbl reported by': 'Reported By', 'jbl verification comments': 'Verification Comments'}
+
+        def proposed(current):
+            renamed = [aliases.get(str(value).strip().lower(), value) for value in current]
+            normalized = [self._normalize_header(value) for value in renamed if value]
+            required = {self._normalize_header(value) for value in self.sheet_columns if value != self.schema.header('addressed_to')}
+            if len(normalized) != len(set(normalized)):
+                raise ValueError('Duplicate Complaint header aliases; review the register before publication.')
+            if not required.issubset(normalized):
+                return current
+            if self._normalize_header('Addressed To') not in normalized:
+                # Append beyond every existing column; even unnamed cells below survive.
+                renamed += [''] * max(0, self._sheet.col_count - len(renamed))
+                renamed.append('Addressed To')
+            return renamed
+
+        if proposed(headers) == headers:
+            return headers
+        from core.services.miniapp_deletion_sheets import sheet_mutation
+        with sheet_mutation():
+            headers = self._header_values()
+            target = proposed(headers)
+            if target != headers:
+                if len(target) > self._sheet.col_count:
+                    self._sheet.add_cols(len(target) - self._sheet.col_count)
+                updates = [{'range': f'{self._column_letter(index)}{self.header_row}', 'values': [[value]]}
+                           for index, value in enumerate(target, 1)
+                           if value and (index > len(headers) or value != headers[index - 1])]
+                self._sheet.batch_update(updates, value_input_option='RAW')
+                actual = self._header_values()
+                if actual != target:
+                    raise ValueError('Complaint header upgrade could not be verified; retry publication.')
+                return actual
+            return headers
 
     def get_valid_complaint_categories(self) -> list:
         """

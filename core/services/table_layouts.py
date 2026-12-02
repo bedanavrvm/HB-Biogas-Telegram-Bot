@@ -5,7 +5,7 @@ from core.services.workflow_capabilities import has_capability
 COMPLAINT_COLUMNS = (
     'row_number', 'complaint_id', 'date_reported', 'status', 'customer_name',
     'customer_id', 'phone_number', 'secondary_phone_number', 'county', 'constituency', 'village',
-    'branch_region', 'reported_by', 'complaint_category', 'complaint_description', 'gps_link',
+    'branch_region', 'addressed_to_label', 'reported_by', 'complaint_category', 'complaint_description', 'gps_link',
     'resolution_details', 'resolution_comments', 'jbl_verification_comments', 'date_resolved',
     'days_open', 'resolution_hours', 'hb_response_hours', 'timing_note', 'resolution_history_count',
     'target_outcome', 'target_hours',
@@ -21,7 +21,9 @@ COMPLAINT_IMPORT_COLUMNS = ('source_row', 'approval', 'customer_name', 'status',
 def definitions(workflow):
     def table(key, label, columns, capability, numbering='row_number'):
         labels = {'row_number': '#', 'source_row': 'Row', 'selected': 'Select', 'approval': 'Approve',
-                  'clean_status': 'Imported Status', 'clean_date_reported': 'Imported Reported Date'}
+                  'clean_status': 'Imported Status', 'clean_date_reported': 'Imported Reported Date',
+                  'addressed_to_label': 'Addressed To', 'hb_response_hours': 'First Response',
+                  'jbl_verification_comments': 'Verification Comments'}
         return {'key': key, 'label': label, 'numbering': numbering, 'capability': capability,
                 'columns': [{'id': key, 'label': labels.get(key, key.replace('_', ' ').title())} for key in columns]}
     if workflow == 'jawabu_portal':

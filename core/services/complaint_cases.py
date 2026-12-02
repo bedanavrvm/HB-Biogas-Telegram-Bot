@@ -289,10 +289,17 @@ def staff_actor_for_payload(group_config, auth_payload: dict) -> ComplaintCaseAc
 
 def actor_can(group_config, actor: ComplaintCaseActor, capability: str, case: ParsedMessage | None = None) -> bool:
     from core.services.workflow_access import workflow_access_decision
-    return workflow_access_decision(
+    from core.services.complaint_routing import permits, RECEIVER_ACTIONS, REPORTER_ACTIONS
+    if case is not None and str(case.group_id) != str(group_config.group_id):
+        return False
+    decision = workflow_access_decision(
         actor.user, 'complaint_cases', capability, access=actor.access,
-        resource=case, group_configuration=group_config,
-    ).allowed
+        # Complaint transitions use the existing shared queue within a group.
+        resource=None if capability in RECEIVER_ACTIONS | REPORTER_ACTIONS else case,
+        group_configuration=group_config,
+    )
+    return decision.allowed and (case is None or permits(
+        actor, capability, case, roles=decision.roles if actor.access is not None else None))
 
 
 def actor_can_access_case(group_config, actor: ComplaintCaseActor, capability: str, case_id: str) -> bool:
@@ -304,9 +311,6 @@ def actor_can_access_case(group_config, actor: ComplaintCaseActor, capability: s
 
 
 def complaint_visible_capabilities(actor: ComplaintCaseActor):
-    # Normal IT forms use JBL actions; existing technical override authority is unchanged.
-    if 'HB_STAFF' not in (actor.roles or (actor.role,)):
-        return actor.capabilities - {'complaint.case.close', 'complaint.case.comment'}
     return actor.capabilities
 
 
@@ -317,6 +321,7 @@ def complaint_case_for_voice(group_config, actor: ComplaintCaseActor, case_id: s
 
 def bootstrap_data(group_config, actor: ComplaintCaseActor) -> dict[str, Any]:
     from complaint_legacy.services import can_manage
+    from core.services.complaint_routing import creation_team
     cases = _case_queryset(group_config.group_id, actor=actor)
     from core.services.location_catalog import location_options
     locations = location_options(user=actor.user, access=actor.access)
@@ -340,6 +345,7 @@ def bootstrap_data(group_config, actor: ComplaintCaseActor) -> dict[str, Any]:
             'roles': list(actor.roles or (actor.role,)),
             'capabilities': sorted(complaint_visible_capabilities(actor)),
         },
+        'creation_addressed_to': creation_team(actor),
         'legacy_import_allowed': can_manage(group_config, actor),
         'statuses': ['pending', 'resolved', 'all'],
         'branches': [item['name'] for item in locations['branches']],
@@ -524,6 +530,10 @@ def list_cases(group_config, actor: ComplaintCaseActor | None = None, **filters)
 def case_detail(group_config, case_id: str, actor: ComplaintCaseActor | None = None, *, paged_history=False) -> dict[str, Any]:
     case = _case_for_group(group_config.group_id, case_id, actor=actor, prefetch_updates=not paged_history)
     payload = serialize_case(case)
+    payload['actions'] = {name: bool(actor and actor_can(group_config, actor, capability, case)) for name, capability in (
+        ('close', 'complaint.case.close'), ('comment', 'complaint.case.comment'),
+        ('verification_comment', 'complaint.case.verification.comment'), ('reopen', 'complaint.case.reopen'),
+        ('complete_details', 'complaint.case.details.complete'))}
     payload['sheet_projection_enabled'] = complaint_sheet_projection_enabled(group_config)
     if not payload['sheet_projection_enabled'] and payload['sync_status'] in {'pending', 'failed'}:
         payload['sync_status'] = 'suspended'
@@ -614,7 +624,7 @@ def update_case(
     # Complaint work is a shared queue inside the configured group. The case
     # lookup above enforces that hard boundary; branch-scoped grants must not
     # make a visible group case impossible to resolve or reopen.
-    if not actor_can(group_config, actor, required_capability):
+    if not actor_can(group_config, actor, required_capability, case):
         raise ComplaintCaseError('Your role does not permit this complaint transition in the configured group.')
     control = ensure_case_control(case, group_config)
     existing_event = control.events.filter(request_id=request_id).first()
@@ -681,7 +691,7 @@ def update_case(
 
 
 def resolve_case(group_config, actor, case_id: str, fields: dict[str, Any], uploaded_files: list) -> dict[str, Any]:
-    """Resolve one pending complaint through the HB-only transition."""
+    """Resolve one pending complaint through its receiving team."""
     return update_case(
         group_config, actor, case_id,
         {**fields, 'status': 'Closed'}, uploaded_files,
@@ -693,7 +703,7 @@ def _feedback_text(case, source):
     entries = []
     for update in case.case_updates.filter(source=source).prefetch_related('evidence').order_by('created_at', 'pk'):
         files = [f'{item.original_filename}: {item.drive_url or "Publication pending"}' for item in update.evidence.all()]
-        entries.append('\n'.join([update.resolution_text, f'{timezone.localtime(update.created_at):%d-%b-%Y %H:%M} — {update.updated_by}', *files]))
+        entries.append('\n'.join([update.resolution_text, f'{timezone.localtime(update.created_at):%d/%m/%Y %H:%M} — {update.updated_by}', *files]))
     return '\n────────────────────\n'.join(entries)
 
 
@@ -749,7 +759,7 @@ def comment_case(group_config, actor: ComplaintCaseActor, case_id: str, fields: 
             raise ComplaintCaseConflict('This complaint changed. Review the latest details; your comment is retained.',
                                         current_revision=control.revision)
         if kind == 'hb' and case.complaint_status == 'Closed':
-            raise ComplaintCaseError('HB resolution comments can only be saved while the complaint is open.')
+            raise ComplaintCaseError('Resolution comments can only be saved while the complaint is open.')
         from core.models import PortalVoiceTranscriptionAttempt
         voice_field = PortalVoiceTranscriptionAttempt.FIELD_COMPLAINT_RESOLUTION_COMMENT
         voice = _validate_complaint_voice(fields=fields, actor=actor, group_config=group_config,
@@ -819,7 +829,11 @@ def create_complaint_case(
         raise ComplaintCaseError('Your role does not permit creating complaints in this group.')
     request_id = create_request_id(fields.get('client_request_id'))
     validate_uploaded_files(uploaded_files)
+    if 'addressed_to' in fields:
+        raise ComplaintCaseError('The receiving team is assigned automatically.')
     values = validate_new_case_fields(group_config, actor, request_id, fields)
+    from core.services.complaint_routing import creation_team
+    values['addressed_to'] = creation_team(actor)
     from core.services.complaint_category_inference import verify_inference_token
     inference_evidence = verify_inference_token(
         fields.get('category_inference_token'), values['complaint_description'],
@@ -947,7 +961,16 @@ def create_complaint_case(
     control = ensure_case_control(case, group_config)
     existing_event = control.events.filter(request_id=request_id).first()
     if existing_event and existing_event.payload_hash and existing_event.payload_hash != payload_hash:
-        raise ComplaintCaseError('That retry identifier was already used for different complaint details.')
+        # Pre-routing creates did not include a receiving team in their hash.
+        legacy_replay = (
+            'addressed_to' not in existing_event.after_values
+            and control.addressed_to == values['addressed_to']
+            and existing_event.payload_hash == mutation_payload_hash({
+                key: value for key, value in values.items() if key != 'addressed_to'
+            })
+        )
+        if not legacy_replay:
+            raise ComplaintCaseError('That retry identifier was already used for different complaint details.')
     if not create_update:
         create_update = CaseUpdate.objects.filter(parsed_message=case, client_request_id=request_id).first()
     if create_update and uploaded_files:
@@ -957,7 +980,7 @@ def create_complaint_case(
         # A cached create retry after cutover must not erase a real pre-cutover
         # pending/failed publication. It remains suspended until re-enabled.
         return {
-            'case': case_detail(group_config, case.message_id),
+            'case': case_detail(group_config, case.message_id, actor),
             'created': False,
             'synced_to_sheet': control.sync_status == 'success',
             'sheet_projection_enabled': False,
@@ -981,7 +1004,7 @@ def create_complaint_case(
         create_update.sync_error = sync_error
         create_update.save(update_fields=['sync_status', 'sync_error'])
     return {
-        'case': case_detail(group_config, case.message_id),
+        'case': case_detail(group_config, case.message_id, actor),
         'created': created,
         'synced_to_sheet': synced,
         'sheet_projection_enabled': projection_enabled,
@@ -1105,7 +1128,7 @@ def create_case_control(case: ParsedMessage, values: dict[str, Any], group_confi
     target = {'high': 24, 'normal': 72, 'low': 120}[priority]
     started = case.timestamp or timezone.now()
     control = ComplaintCaseControl.objects.create(
-        parsed_message=case,
+        parsed_message=case, addressed_to=values.get('addressed_to', 'HB'),
         category=values['category'], branch_ref=values['branch_ref'],
         county_ref=values['county_ref'], sub_county_ref=values['sub_county_ref'],
         customer=values['customer'], customer_match_status=values['customer_match_status'],
@@ -1444,9 +1467,9 @@ def validate_update_fields(group_config, case: ParsedMessage, actor: ComplaintCa
     status = str(fields.get('status') or case.complaint_status or 'Open').strip()
     if status not in {'Open', 'Reopened', 'Closed'}:
         raise ComplaintCaseError('Complaint cases can only be Open, Reopened, or Closed.')
-    if status == 'Closed' and case.complaint_status != 'Closed' and not actor_can(group_config, actor, 'complaint.case.close'):
-        raise ComplaintCaseError('Only authorized HomeBiogas resolution staff can resolve a complaint.')
-    if case.complaint_status == 'Closed' and status != 'Closed' and not actor_can(group_config, actor, 'complaint.case.reopen'):
+    if status == 'Closed' and case.complaint_status != 'Closed' and not actor_can(group_config, actor, 'complaint.case.close', case):
+        raise ComplaintCaseError('Only the receiving team can resolve this complaint.')
+    if case.complaint_status == 'Closed' and status != 'Closed' and not actor_can(group_config, actor, 'complaint.case.reopen', case):
         raise ComplaintCaseError('Your role cannot reopen this complaint.')
     if case.complaint_status == 'Closed' and status == 'Closed':
         raise ComplaintCaseError('This complaint is already resolved.')
@@ -1501,6 +1524,7 @@ def apply_case_update(
                 'This complaint changed while you were editing it. Review the latest version and try again.',
                 current_revision=control.revision,
             )
+        validate_update_fields(group_config, case, actor, {'status': values['status'], 'resolution_text': values['note']})
         resolved_at = timezone.now() if values['status'] == 'Closed' else None
         resolution_details = append_resolution_note(case.resolution_details, actor.name, values['note'])
         before = control_snapshot(control, case)
@@ -1588,6 +1612,7 @@ def record_complaint_update(update: CaseUpdate, case: ParsedMessage, actor: Comp
             'source': update.source,
             'actor_role': actor.role,
             'actor_affiliation': complaint_actor_affiliation(actor, update),
+            'addressed_to': case.complaint_control.addressed_to,
             'has_resolution_note': bool(update.resolution_text),
             'has_location': bool(update.gps_link),
         },
@@ -1668,7 +1693,7 @@ def sheet_updates(case: ParsedMessage, values: dict[str, Any], resolution_detail
         'days_open': days_open if days_open is not None else '',
     }
     if resolved_at:
-        updates['date_resolved'] = timezone.localtime(resolved_at).strftime('%d-%m-%y')
+        updates['date_resolved'] = timezone.localtime(resolved_at).strftime('%d/%m/%Y')
     elif values['status'] == 'Reopened':
         updates['date_resolved'] = ''
     if values['gps_link']:
@@ -1836,10 +1861,10 @@ def resolution_history_entries(case: ParsedMessage) -> list[dict[str, str]]:
     entries = []
     updates = case.case_updates.exclude(source='browser_staff_comment').prefetch_related('evidence').order_by('created_at', 'pk')
     for update in updates:
-        action = 'JBL VERIFICATION COMMENT' if update.source == 'mini_app_verification_comment' else 'HB COMMENT' if update.source == 'mini_app_comment' else 'CLOSED' if update.new_status == 'Closed' and update.old_status != 'Closed' else 'REOPENED' if update.new_status == 'Reopened' and update.old_status == 'Closed' else 'UPDATED'
+        action = 'VERIFICATION COMMENT' if update.source == 'mini_app_verification_comment' else 'RESOLUTION COMMENT' if update.source == 'mini_app_comment' else 'CLOSED' if update.new_status == 'Closed' and update.old_status != 'Closed' else 'REOPENED' if update.new_status == 'Reopened' and update.old_status == 'Closed' else 'UPDATED'
         local_time = timezone.localtime(update.created_at)
         entries.append({
-            'timestamp': local_time.strftime('%d-%b-%Y %H:%M'),
+            'timestamp': local_time.strftime('%d/%m/%Y %H:%M'),
             'actor': update.updated_by or 'Unknown staff member',
             'action': action,
             'reason': '\n'.join([update.resolution_text or '', *[f'{e.original_filename}: {e.drive_url or "Publication pending"}' for e in update.evidence.all()]]),
@@ -1854,7 +1879,7 @@ def latest_resolution_text(case: ParsedMessage) -> str:
     local_time = timezone.localtime(update.created_at)
     return '\n'.join(filter(None, (
         update.resolution_text or '',
-        f'{local_time:%d-%b-%Y %H:%M} · {update.updated_by or "Unknown staff member"}',
+        f'{local_time:%d/%m/%Y %H:%M} · {update.updated_by or "Unknown staff member"}',
     )))
 
 
@@ -2048,6 +2073,7 @@ def evidence_filename(
 def control_snapshot(control: ComplaintCaseControl, case: ParsedMessage) -> dict[str, Any]:
     return {
         'status': case.complaint_status or 'Open',
+        'addressed_to': control.addressed_to,
         'customer_name': case.customer_name, 'national_id': case.customer_id,
         'primary_phone': case.customer_phone, 'gps_link': case.gps_link,
         'resolution_details': case.resolution_details,
@@ -2129,6 +2155,8 @@ def serialize_case(case: ParsedMessage) -> dict[str, Any]:
         'id': str(case.id),
         'case_id': case.message_id,
         'reference_number': control.reference_number,
+        'addressed_to': control.addressed_to,
+        'addressed_to_label': 'JBL' if control.addressed_to == 'JBL' else 'HomeBiogas',
         'customer_name': case.customer_name,
         'customer_phone': case.customer_phone,
         'secondary_phone': case.secondary_phone,
@@ -2178,16 +2206,23 @@ def serialize_update(update: CaseUpdate) -> dict[str, Any]:
 
 def complaint_actor_affiliation(actor: ComplaintCaseActor, update: CaseUpdate) -> str:
     """Capture the role used for this action, not a later live grant."""
+    from core.services.complaint_routing import addressed_team
     roles = set(actor.roles or (actor.role,))
-    if update.source == 'mini_app_verification_comment':
-        return 'JBL'
+    receiver = addressed_team(update.parsed_message)
     if update.source == 'browser_staff_comment':
         return 'HB' if 'HB_STAFF' in roles else 'IT' if 'IT' in roles else 'JBL'
-    if (update.source == 'mini_app_comment' or update.new_status == 'Closed') and 'HB_STAFF' in roles:
-        return 'HB'
-    if update.source in {'mini_app_create', 'mini_app_review_completion'} or update.new_status == 'Reopened':
-        if roles.intersection({'OFFICER', 'MANAGER'}):
-            return 'JBL'
+    if update.source == 'mini_app_verification_comment':
+        team = 'JBL' if receiver == 'HB' else 'HB'
+    elif update.source == 'mini_app_comment':
+        team = receiver
+    elif update.new_status == 'Reopened':
+        team = 'JBL' if receiver == 'HB' else 'HB'
+    elif update.new_status == 'Closed':
+        team = receiver
+    else:
+        return 'HB' if actor.role == 'HB_STAFF' else 'JBL' if roles & {'OFFICER', 'MANAGER'} else ''
+    if (team == 'HB' and 'HB_STAFF' in roles) or (team == 'JBL' and roles & {'OFFICER', 'MANAGER'}):
+        return team
     return ''
 
 

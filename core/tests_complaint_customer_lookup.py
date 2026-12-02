@@ -77,7 +77,7 @@ class ComplaintCustomerLookupTests(DirectoryFixture,TestCase):
     def test_non_creators_and_unsigned_requests_cannot_read_the_directory(self):
         with governed_access_grant_mutation('Synthetic denied customer-directory role'):
             AccessGrant.objects.filter(user=self.user).delete()
-            AccessGrant.objects.create(user=self.user,workflow='complaint_cases',role='HB_STAFF',group_configuration=self.owner)
+            AccessGrant.objects.create(user=self.user,workflow='jawabu_portal',role='HB',group_configuration=self.portal)
         self.suggest({'client_name':'SYNTHETIC'},status=403)
         with governed_access_grant_mutation('Synthetic Portal-only directory denial'):
             AccessGrant.objects.filter(user=self.user).delete()

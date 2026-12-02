@@ -17,6 +17,7 @@ def token(value): return re.sub(r'[^a-z0-9]', '', str(value or '').casefold())
 
 ALIASES = {token(label): key for key, label in COMPLAINT_REGISTER_FIELD_HEADERS.items()}
 ALIASES.update({token(key): key for key in COMPLAINT_REGISTER_FIELD_HEADERS})
+ALIASES.update({'jblreportedby': 'reported_by', 'jblverificationcomments': 'jbl_verification_comments'})
 ALIASES.update({'sourcerow': 'source_row', 'casedate': 'date_reported', 'casereporteddate': 'date_reported',
     'casestatus': 'status', 'farmer': 'customer_name', 'mobile1': 'customer_phone', 'mobile2': 'secondary_phone',
     'casesubject': 'complaint_description', 'caseclosuredate': 'date_resolved',

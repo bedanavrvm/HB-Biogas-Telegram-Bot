@@ -23,10 +23,10 @@ from core.services.complaint_cases import (
 EXPORT_FIELDS = (
     '#', 'Complaint ID', 'Date Reported', 'Status', 'Customer Name',
     'Customer National ID', 'Primary Phone Number', 'Secondary Phone No',
-    'County', 'Constituency', 'Village', 'Branch', 'JBL Reported By',
+    'County', 'Constituency', 'Village', 'Branch', 'Reported By',
     'Complaint Type', 'Complaint Description', 'GPS Link', 'Resolution Details',
-    'Resolution Comments', 'JBL Verification Comments', 'Date Resolved', 'Days Open', 'Resolution History',
-    'Resolution Time (hours)', 'HB Response Time (hours)',
+    'Resolution Comments', 'Verification Comments', 'Date Resolved', 'Days Open', 'Resolution History', 'Addressed To',
+    'Resolution Time (hours)', 'First Response Time (hours)',
 )
 
 SORT_FIELDS = {
@@ -243,6 +243,8 @@ def serialize_report_case(case: ParsedMessage) -> dict[str, Any]:
         hydrate_timing([case])
     return {
         'record_id': str(case.pk),
+        'addressed_to': control.addressed_to,
+        'addressed_to_label': control.get_addressed_to_display(),
         'historical': bool(case.complaint_timing.get('historical')),
         'timing_note': case.complaint_timing.get('timing_note', ''),
         'target_basis': case.complaint_timing.get('target_basis', 'captured'),
@@ -276,6 +278,7 @@ def serialize_report_case(case: ParsedMessage) -> dict[str, Any]:
         'resolution_history_count': len(resolution_history_entries(case)),
         'resolution_hours': case.complaint_timing['resolution_hours'],
         'hb_response_hours': case.complaint_timing['hb_response_hours'],
+        'first_response_hours': case.complaint_timing['first_response_hours'],
         'target_hours': case.complaint_timing['target_hours'],
         'target_outcome': (
             'not_resolved' if case.complaint_status != 'Closed' else
@@ -358,14 +361,14 @@ def _apply_report_filters(queryset, filters: dict[str, Any], *, timing=True):
     metric = str(filters.get('metric') or '')
     if basis not in {'reported', 'resolved', 'response', 'closures', 'reopened'}:
         raise ComplaintCaseError('Select Reported or Resolved dates.')
-    if metric not in {'', 'received', 'reported_closed', 'reported_open', 'closures', 'open_age', 'resolution', 'on_time', 'late', 'hb_response', 'reopened'}:
+    if metric not in {'', 'received', 'reported_closed', 'reported_open', 'closures', 'open_age', 'resolution', 'on_time', 'late', 'hb_response', 'first_response', 'reopened'}:
         raise ComplaintCaseError('This chart selection is unavailable.')
     if metric == 'open_age' and filters.get('metric_value') not in {'under_3', '3_7', '8_14', 'over_14'}:
         raise ComplaintCaseError('This age selection is unavailable.')
     expected_basis = {'received': 'reported', 'closures': 'closures', 'open_age': 'reported',
                       'reported_closed': 'reported', 'reported_open': 'reported',
                       'resolution': 'resolved', 'on_time': 'resolved', 'late': 'resolved',
-                      'hb_response': 'response', 'reopened': 'reopened'}
+                      'hb_response': 'response', 'first_response': 'response', 'reopened': 'reopened'}
     if metric and expected_basis[metric] != basis:
         raise ComplaintCaseError('The chart and date selection do not match.')
     if not metric and basis in {'reported', 'resolved'}:
@@ -572,6 +575,7 @@ def serialize_register_case(case: ParsedMessage, groups: dict[str, GroupSheetCon
     return {
         'id': str(case.pk), 'case_id': case.message_id,
         'reference_number': control.reference_number,
+        'addressed_to': control.addressed_to, 'addressed_to_label': control.get_addressed_to_display(),
         'group_id': str(case.group_id), 'group_label': _group_label(case.group_id, groups),
         'customer_name': case.customer_name, 'customer_phone': case.customer_phone,
         'customer_id': case.customer_id, 'branch': case.branch_region,
@@ -723,11 +727,11 @@ def export_register_xlsx(*, actor, request_id: str, filters=None) -> tuple[bytes
             _export_upper(row['reported_by']), _export_upper(row['complaint_category']),
             row['complaint_description'], row['gps_link'], latest_resolution_text(case),
             resolution_comments_text(case), verification_comments_text(case), _export_date(case.date_resolved), row['days_open'], resolution_history_text(case),
-            row['resolution_hours'], row['hb_response_hours'],
+            row['addressed_to_label'], row['resolution_hours'], row['first_response_hours'],
             'Historical' if row['historical'] else 'App workflow', row['timing_note'], row['target_basis'],
         )))
-        sheet.cell(row=count + 1, column=3).number_format = 'dd-mmm-yyyy'
-        sheet.cell(row=count + 1, column=20).number_format = 'dd-mmm-yyyy'
+        sheet.cell(row=count + 1, column=3).number_format = 'dd/mm/yyyy'
+        sheet.cell(row=count + 1, column=20).number_format = 'dd/mm/yyyy'
         if row['gps_link']:
             gps_cell = sheet.cell(row=count + 1, column=16)
             gps_cell.hyperlink = row['gps_link']
@@ -752,7 +756,8 @@ def export_register_xlsx(*, actor, request_id: str, filters=None) -> tuple[bytes
         subject_type='complaint_register', subject_id='global', actor=actor, authority_user=actor,
         request_id=request_id, source_model='ParsedMessage', source_event_id=request_id,
         deduplication_key=f'complaint-register-export:{actor.pk}:{request_id}',
-        after_values={'scope': 'filtered' if filters is not None else 'all_groups', 'row_count': count, 'fields': list(EXPORT_FIELDS)},
+        after_values={'scope': 'filtered' if filters is not None else 'all_groups', 'row_count': count,
+                      'fields': [cell.value for cell in sheet[1]]},
         sensitive=True,
     )
     return output.getvalue(), count

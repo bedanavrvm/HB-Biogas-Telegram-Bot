@@ -22,21 +22,23 @@ COMPLAINT_REGISTER_FIELD_HEADERS = {
     'sub_county': 'Constituency',
     'village': 'Village',
     'branch_region': 'Branch',
-    'reported_by': 'JBL Reported By',
+    'reported_by': 'Reported By',
     'complaint_category': 'Complaint Type',
     'complaint_description': 'Complaint Description',
     'gps_link': 'GPS Link',
     'resolution_details': 'Resolution Details',
-    'resolution_comments': 'Resolution Comments', 'jbl_verification_comments': 'JBL Verification Comments',
+    'resolution_comments': 'Resolution Comments', 'jbl_verification_comments': 'Verification Comments',
     'date_resolved': 'Date Resolved',
     'days_open': 'Days Open',
     'resolution_history': 'Resolution History',
+    'addressed_to': 'Addressed To',
 }
 
 COMPLAINT_REGISTER_FIELD_ORDER = list(COMPLAINT_REGISTER_FIELD_HEADERS.keys())
 COMPLAINT_REGISTER_FORMULA_FIELDS = set()
 COMPLAINT_REGISTER_DATE_FIELDS = {'date_reported', 'date_resolved'}
 COMPLAINT_REGISTER_BOT_WRITABLE_FIELDS = {
+    'addressed_to',
     'resolution_comments', 'jbl_verification_comments',
     'row_number',
     'complaint_id',
@@ -57,6 +59,7 @@ COMPLAINT_REGISTER_BOT_WRITABLE_FIELDS = {
     'days_open',
 }
 COMPLAINT_REGISTER_CASE_UPDATE_FIELDS = {
+    'addressed_to',
     'date_reported', 'customer_name', 'customer_id', 'customer_phone',
     'secondary_phone', 'county', 'sub_county', 'village', 'branch_region',
     'complaint_category', 'complaint_description',
@@ -222,7 +225,7 @@ class SheetSchema:
                 return ''
             if getattr(value, 'tzinfo', None):
                 value = timezone.localtime(value)
-            return value.strftime('%d-%m-%y')
+            return value.strftime('%d/%m/%Y')
 
         try:
             complaint_id = parsed_message.complaint_control.reference_number or ''
@@ -249,9 +252,11 @@ class SheetSchema:
                 parsed_message.days_open
                 if parsed_message.days_open is not None else ''
             )
+        from core.services.complaint_routing import addressed_team, TEAM_LABELS
         from core.services.complaint_cases import latest_resolution_text, resolution_comments_text, verification_comments_text, resolution_history_text
         field_values = {
             'row_number': '',
+            'addressed_to': TEAM_LABELS[addressed_team(parsed_message)],
             'complaint_id': complaint_id,
             'message_id': parsed_message.message_id,
             'date_reported': display_date(parsed_message.timestamp),

@@ -48,6 +48,11 @@ DOMAIN_RULES = (
 # New models must be explicitly declared here. Existing models are covered by
 # scripts/database_catalog_existing_models.json and deterministic inference.
 MODEL_OVERRIDES: dict[str, dict[str, Any]] = {
+    'core.ComplaintCaseControl': {
+        'domain': 'complaints', 'purpose': 'Canonical complaint controls, immutable receiving team, revision, SLA target and publication state.',
+        'classification': 'authoritative_record', 'source_of_truth': True, 'lifecycle': 'active',
+        'retention': 'Retain with the complaint and its audit history; only disclosed owning-workflow testing deletion may remove it.',
+    },
     'complaint_legacy.ImportUpload': {'domain': 'complaint_legacy', 'purpose': 'Private reviewed historical Complaints source and bounded processing checkpoints.', 'classification': 'authoritative_record', 'source_of_truth': True, 'lifecycle': 'active', 'retention': 'Retain with imported cases; only explicitly discarded uncommitted uploads may lose source bytes. No automatic purge.'},
     'complaint_legacy.ImportChunk': {'domain': 'complaint_legacy', 'purpose': 'Checksummed original historical Complaints workbook bytes.', 'classification': 'source_evidence', 'source_of_truth': True, 'lifecycle': 'active', 'retention': 'Retain with imported cases; explicit uncommitted discard only.'},
     'complaint_legacy.ImportRow': {'domain': 'complaint_legacy', 'purpose': 'Original and proposed historical facts with explicit import approval and canonical case provenance.', 'classification': 'source_evidence', 'source_of_truth': True, 'lifecycle': 'active', 'retention': 'Retain committed facts with their case; explicit uncommitted discard only.'},
