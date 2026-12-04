@@ -28,13 +28,13 @@ CASE_FIELDS = (
     'hb_comment_count', 'sync_status', 'days_open', 'priority', 'sla', 'source_attribution',
 )
 CREATE_FIELDS = frozenset((
-    'portal_source_key', 'portal_source_label',
+    'portal_source_key', 'portal_source_label', 'location_source',
     'client_name', 'customer_phone', 'secondary_phone', 'customer_id', 'county',
     'sub_county', 'village', 'branch_region', 'complaint_category',
     'complaint_description', 'latitude', 'longitude', 'client_request_id',
     'category_inference_token', 'voice_transcription_id', 'browser_draft_revision', 'browser_draft_key',
 ))
-REPORT_FIELDS = frozenset(('branch', 'category', 'status', 'date_from', 'date_to',
+REPORT_FIELDS = frozenset(('county', 'branch', 'category', 'status', 'date_from', 'date_to',
                            'search', 'date_basis', 'metric', 'metric_value', 'historical_scope', 'timing_origin', 'reporting_team'))
 from core.services.complaint_corrections import correct as correct_case, FIELDS as CORRECTION_FIELDS
 ACTIONS = {
@@ -184,11 +184,8 @@ def bootstrap(request, group, actor):
     # This opaque binding is not a token and grants no access to any endpoint.
     continuity = salted_hmac('browser-complaint-recovery-v1',
         f'{actor.user.pk}:{actor.user.get_session_auth_hash()}:{generation}', algorithm='sha256').hexdigest()
-    from urllib.parse import quote
-    map_key = str(getattr(settings, 'CARTO_BASEMAP_API_KEY', '') or '').strip()
     return JsonResponse({**cases.bootstrap_data(group, actor),
-                         'map': {'enabled': bool(map_key), 'tile_url':
-                             'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=' + quote(map_key, safe='') if map_key else ''},
+                         'map': cases.complaint_map_config(),
                          'continuity_key': continuity,
                          'preferences': preference_payload(actor.user, 'complaint_cases')})
 
@@ -197,9 +194,9 @@ def bootstrap(request, group, actor):
 def queue(request, group, actor):
     # Search identifiers belong in the body, not access logs/referrers/URLs.
     params = payload(request)
-    if set(params) - {'q', 'status', 'branch', 'category', 'page', 'order', 'selected'}:
+    if set(params) - {'q', 'status', 'branch', 'category', 'page', 'order', 'selected', 'county', 'date_from', 'date_to'}:
         raise cases.ComplaintCaseError('Review the queue filters.')
-    if any(not isinstance(params.get(key, ''), str) for key in ('q', 'status', 'branch', 'category', 'order', 'selected')):
+    if any(not isinstance(params.get(key, ''), str) for key in ('q', 'status', 'branch', 'category', 'order', 'selected', 'county', 'date_from', 'date_to')):
         raise cases.ComplaintCaseError('Review the queue filters.')
     if params.get('order', '') not in {'', 'oldest', 'newest', 'priority', 'overdue'}:
         raise cases.ComplaintCaseError('Choose a supported queue order.')
@@ -212,7 +209,8 @@ def queue(request, group, actor):
         raise cases.ComplaintCaseError('Review the search or status filter.')
     result = cases.list_cases_page(group, actor=actor, query=params.get('q', ''),
         status=params.get('status', 'pending'), branch=params.get('branch', ''),
-        category=params.get('category', ''), page=params.get('page', 1), page_size=5,
+        category=params.get('category', ''), county=params.get('county', ''),
+        date_from=params.get('date_from', ''), date_to=params.get('date_to', ''), page=params.get('page', 1), page_size=5,
         order=params.get('order', ''), focus_key=params.get('selected', ''))
     from django.db.models import Count
     from core.models import ComplaintCaseEvidence

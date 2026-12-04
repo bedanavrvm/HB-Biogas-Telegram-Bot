@@ -64,6 +64,33 @@ class ComplaintCustomerLookupTests(DirectoryFixture,TestCase):
         self.assertEqual(selected['warnings'],[])
         self.assertNotIn('gps_link',selected['fields'])
 
+    def test_map_configuration_reuses_key_or_standard_osm(self):
+        from core.services.complaint_cases import complaint_map_config
+        with override_settings(CARTO_BASEMAP_API_KEY=''):
+            self.assertEqual(complaint_map_config()['tile_url'],
+                             'https://tile.openstreetmap.org/{z}/{x}/{y}.png')
+        with override_settings(CARTO_BASEMAP_API_KEY='synthetic/key'):
+            self.assertTrue(complaint_map_config()['tile_url'].endswith('?key=synthetic%2Fkey'))
+
+    def test_selected_customer_supplies_valid_coordinates_only(self):
+        self.farmer.latitude_value = '-0.300000'
+        self.farmer.longitude_value = '36.100000'
+        self.farmer.gps_link = 'https://maps.google.com/?q=-1,37'
+        self.farmer.save(update_fields=['latitude_value', 'longitude_value', 'gps_link'])
+        self.assertEqual(self.suggest({'source_key': str(self.farmer.pk)})['selection']['location'],
+                         {'latitude': '-0.300000', 'longitude': '36.100000'})
+        self.assertNotIn('latitude', str(self.suggest({'customer_id': '901'})['matches']))
+        self.farmer.latitude_value = None
+        self.farmer.longitude_value = None
+        self.farmer.latitude = 'invalid'
+        self.farmer.longitude = '999'
+        self.farmer.save(update_fields=['latitude_value', 'longitude_value', 'latitude', 'longitude'])
+        self.assertEqual(self.suggest({'source_key': str(self.farmer.pk)})['selection']['location'],
+                         {'latitude': '-1.000000', 'longitude': '37.000000'})
+        self.farmer.gps_link = 'https://maps.app.goo.gl/unresolved'
+        self.farmer.save(update_fields=['gps_link'])
+        self.assertIsNone(self.suggest({'source_key': str(self.farmer.pk)})['selection']['location'])
+
     def test_legacy_bad_values_are_preserved_and_secondary_numbers_do_not_identify_a_customer(self):
         selected=self.suggest({'source_key':str(self.legacy.pk)})['selection']
         self.assertEqual(selected['fields']['customer_phone'],'71234')

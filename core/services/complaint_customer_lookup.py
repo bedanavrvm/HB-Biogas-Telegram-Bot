@@ -1,4 +1,4 @@
-"""Complaints' explicitly authorized, biodata-only Portal customer directory."""
+"""Complaints' explicitly authorized Portal biodata and recorded map location."""
 import re
 from uuid import UUID
 
@@ -35,7 +35,7 @@ def reference(record):
 
 def prefill(record, actor):
     from .location_catalog import location_options, resolve_location
-    from .complaint_cases import numeric_customer_id
+    from .complaint_cases import numeric_customer_id, coordinates_from_link, decimal_coordinate, ComplaintCaseError
     fields = {'client_name': name(record), 'customer_id': national_id(record), 'customer_phone': phone(record),
               'secondary_phone': normalize_kenyan_phone(record.secondary_phone) or record.secondary_phone,
               'village': record.village, 'branch_region': '', 'county': '', 'sub_county': ''}
@@ -67,7 +67,20 @@ def prefill(record, actor):
                  else 'sub_county' if message.startswith('Portal constituency:') else 'customer_phone' if message.startswith('Primary phone')
                  else 'secondary_phone' if message.startswith('Secondary phone') else 'customer_id')
         issues[field] = message
+    location = None
+    candidates = [(record.latitude_value, record.longitude_value), (record.latitude, record.longitude),
+                  coordinates_from_link(record.gps_link)]
+    for latitude, longitude in candidates:
+        try:
+            lat = decimal_coordinate(latitude, minimum=-90, maximum=90, label='Latitude')
+            lng = decimal_coordinate(longitude, minimum=-180, maximum=180, label='Longitude')
+        except ComplaintCaseError:
+            continue
+        if lat is not None and lng is not None:
+            location = {'latitude': str(lat), 'longitude': str(lng)}
+            break
     return {'fields': {**fields, 'portal_source_key': str(record.pk), 'portal_source_label': reference(record)},
+            'location': location,
             'warnings': warnings, 'field_issues': issues, 'source_label': reference(record), 'location_options': options}
 
 

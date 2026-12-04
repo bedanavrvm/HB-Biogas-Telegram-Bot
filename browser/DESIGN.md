@@ -778,3 +778,16 @@ evidence. [Note-free correction evidence](../docs/ui-standard/reviews/2026-11-05
 records the current behavior. [Earlier source and native Playwright evidence](../docs/ui-standard/reviews/2026-11-04-historical-reporting-it-corrections-reset.md)
 records both themes/channels and the local reset boundary. Existing production
 activation and Phase 6 approvals are unchanged.
+
+
+## Complaints filters, map preview and Settings - 04/12/2026
+
+Keep the current standalone shell and form controls. County and calendar filters
+reuse the report filter pattern and dd/mm/yyyy calendar. Creation reuses the
+detail Leaflet renderer with duplicate location facts hidden; existing detail
+facts remain. To JBL and To HB use green/red labelled badges. Settings groups
+existing controls in a full page with category anchors; preference selects reuse the native queue control pattern
+and retain contrast. Exports remain under Data Overview's selected
+reporting cohort. [Source-bound implementation and Playwright evidence](../docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md)
+records synthetic tile fixtures, real native sessions, retained authorization
+and unchanged production/Design Lab release boundaries.

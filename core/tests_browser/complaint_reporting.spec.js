@@ -92,7 +92,7 @@ test('complaint Excel uses a visible fallback for blank filename metadata',async
   await expect(page.locator('#downloadFilename')).toHaveText('complaints.xlsx');
 });
 
-test('JBL and HB report sources stay separate and HB exports from the queue', async ({page}, info) => {
+test('JBL and HB report sources stay separate and HB exports from Data Overview', async ({page}, info) => {
   await openReport(page);
   await expect(page.locator('[data-reporting-team=JBL]')).toHaveAttribute('aria-pressed','true');
   await page.evaluate(() => {
@@ -123,12 +123,10 @@ test('JBL and HB report sources stay separate and HB exports from the queue', as
   await page.setViewportSize({width:1280,height:900});
   await page.evaluate(()=>document.documentElement.dataset.miniappColorScheme='dark');
   await page.screenshot({path:info.outputPath('hb-report-desktop-dark.png'),fullPage:true});
-  await page.locator('[data-reporting-team=JBL]').click();
-  await expect(page.locator('#globalResultCount')).toHaveText('12 complaints found');
-  await page.locator('#reportBackBtn').click();
-  await page.locator('#hbExportBtn').click();
+  await page.locator('#exportResultsBtn').click();
+  await page.getByRole('button',{name:'Download filtered',exact:true}).click();
   await expect.poll(()=>page.evaluate(()=>__nativeDownloads.length)).toBe(1);
-  expect(await page.evaluate(()=>__hbExportPayload.export_scope)).toBe('hb_group');
+  expect(await page.evaluate(()=>__hbExportPayload.export_scope)).toBe('report');
   expect(await page.evaluate(()=>__hbExportPayload.reporting_team)).toBe('HB');
   await expect(page.locator('#downloadResult')).toBeVisible();
 });
@@ -289,8 +287,8 @@ test('complaint report controls use compact icons, a Quarter filter and one KPI 
   expect(kpis).toHaveLength(5); expect(new Set(kpis.map(item=>item.y)).size).toBe(1);
   expect(kpis.map(item=>item.text).join(' ')).toMatch(/Resolution.*On time/);
   await page.locator('#openComplaintReportFilters').click();
-  await page.locator('[name=date_mode]').selectOption('quarter');
-  await page.locator('[name=report_year]').fill('2026'); await page.locator('[name=report_quarter]').selectOption('3');
+  await page.locator('#globalFilters [name=date_mode]').selectOption('quarter');
+  await page.locator('#globalFilters [name=report_year]').fill('2026'); await page.locator('#globalFilters [name=report_quarter]').selectOption('3');
   await page.screenshot({path:info.outputPath('quarter-filters-320.png'),fullPage:true});
   await page.locator('#globalApplyFiltersBtn').click();
   await expect.poll(()=>page.evaluate(()=>__reportQueries.filter(item=>item.route==='reports/data/').at(-1).params)).toMatchObject({date_from:'2026-07-01',date_to:'2026-09-30'});

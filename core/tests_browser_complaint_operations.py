@@ -15,7 +15,11 @@ from staff_auth.tests import TEST_KEY
                    STAFF_BROWSER_COMPLAINTS_ENABLED=True, STAFF_MFA_ENCRYPTION_KEYS=[TEST_KEY],
                    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', SECURE_SSL_REDIRECT=False)
 class BrowserComplaintOperationsTests(TestCase):
-    setUpTestData = classmethod(reads.BrowserComplaintReadTests.setUpTestData.__func__)
+    @classmethod
+    def setUpTestData(cls):
+        from core.models import ComplianceAuditChainState
+        ComplianceAuditChainState.objects.get_or_create(singleton=1)
+        reads.BrowserComplaintReadTests.setUpTestData.__func__(cls)
     setUp = reads.BrowserComplaintReadTests.setUp
     post_auth = reads.BrowserComplaintReadTests.post_auth
     login = reads.BrowserComplaintReadTests.login
@@ -587,6 +591,30 @@ class BrowserComplaintOperationsTests(TestCase):
         self.assertIsNone(result['summary']['timing']['on_time_percent'])
         self.assertIsNone(result['summary']['timing']['median_resolution_hours'])
         self.assertEqual(result['summary']['resolution_trend'], [])
+
+    def test_county_and_period_filters_reach_queue_report_and_excel(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        self.login()
+        self.grant_role('IT')
+        case = self.cases[0]
+        case.county = 'Synthetic Filter County'
+        case.timestamp = timezone.now()
+        case.save(update_fields=['county','timestamp'])
+        filters = {'county':'Synthetic Filter County','historical_scope':'include',
+                   'date_from':timezone.localdate().isoformat(),'date_to':timezone.localdate().isoformat()}
+        queue = self.post('cases/',{'county':filters['county'],'date_from':filters['date_from'],
+                                   'date_to':filters['date_to'],'status':'all'}).json()
+        self.assertEqual([row['key'] for row in queue['items']],[str(case.pk)])
+        report = self.post('reports/',filters)
+        self.assertEqual(report.status_code,200,report.content)
+        self.assertEqual(report.json()['summary']['total'],1)
+        exported = self.post('reports/export/',{'scope':'filtered','filters':filters,'client_request_id':'synthetic-county-filter-export'})
+        self.assertEqual(exported.status_code,200,exported.content[:200])
+        book = load_workbook(BytesIO(exported.content))
+        self.assertEqual(book.active.max_row,2)
+        book.close()
+        self.assertEqual(self.post('reports/',{**filters,'county':'__missing__'}).json()['summary']['total'],0)
 
     def test_report_sources_and_hb_export_are_separate_and_scoped(self):
         from io import BytesIO

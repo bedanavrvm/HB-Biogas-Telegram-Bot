@@ -138,7 +138,7 @@ def _response(filename):
     response['X-Content-Type-Options']='nosniff'
     response['Content-Security-Policy']=(
         "default-src 'none'; script-src 'self' "+hashes+"; style-src 'self' 'unsafe-inline'; "
-        "connect-src 'self'; img-src 'self' blob: data: https://a.basemaps.cartocdn.com https://b.basemaps.cartocdn.com https://c.basemaps.cartocdn.com; frame-src blob:; font-src 'self'; "
+        "connect-src 'self'; img-src 'self' blob: data: https://a.basemaps.cartocdn.com https://b.basemaps.cartocdn.com https://c.basemaps.cartocdn.com https://tile.openstreetmap.org; frame-src blob:; font-src 'self'; "
         "form-action 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'"
     )
     return response

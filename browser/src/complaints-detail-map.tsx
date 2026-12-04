@@ -27,7 +27,7 @@ function leaflet() {
   });
   return loading;
 }
-export function DetailMap({item,config}:{item:Detail;config?:MapConfig}) {
+export function DetailMap({item,config,showFacts=true}:{showFacts?:boolean;item:Pick<Detail,'key'|'location'|'county'|'constituency'|'village'>;config?:MapConfig}) {
   const node=useRef<HTMLDivElement>(null),map=useRef<MapInstance>(),redraw=useRef<()=>void>();
   const [failure,setFailure]=useState(''),[retry,setRetry]=useState(0);
   const lat=Number(item.location.latitude),lng=Number(item.location.longitude);
@@ -41,7 +41,7 @@ export function DetailMap({item,config}:{item:Detail;config?:MapConfig}) {
       if(cancelled||!node.current)return;
       // A case change or retry can remove the container before a CSS zoom transition ends.
       const instance=L.map(node.current,{scrollWheelZoom:false,zoomControl:false,zoomAnimation:false}).setView([lat,lng],18);map.current=instance;
-      const tiles=L.tileLayer(config.tile_url,{maxZoom:20,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'});
+      const tiles=L.tileLayer(config.tile_url,{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'+(config.tile_url.includes('cartocdn.com')?' &copy; <a href="https://carto.com/attributions">CARTO</a>':'')});
       let tileFailed=false;
       tiles.on('loading',()=>{tileFailed=false;});
       tiles.on('tileerror',()=>{tileFailed=true;if(!cancelled)setFailure('Map tiles could not be loaded. You can still open the saved map pin.');});
@@ -56,6 +56,6 @@ export function DetailMap({item,config}:{item:Detail;config?:MapConfig}) {
     {coordinates&&config?.enabled&&<div className="stitch-map-view"><div className="stitch-map-toolbar"><IconButton icon={AddIcon} appearance="subtle" label="Zoom in map" onClick={()=>map.current?.zoomIn()}/><IconButton icon={MinusIcon} appearance="subtle" label="Zoom out map" onClick={()=>map.current?.zoomOut()}/><IconButton icon={RefreshIcon} appearance="subtle" label="Refresh map location" onClick={()=>{if(map.current){map.current.setView([lat,lng],18);redraw.current?.();}else setRetry(value=>value+1);}}/></div><div ref={node} className="stitch-map-canvas" aria-label="Interactive recorded complaint location"/>{item.village&&<div className="stitch-map-landmark">{item.village}</div>}</div>}
     {failure&&<Box role="status"><Text>{failure}</Text><Button appearance="subtle" onClick={()=>setRetry(value=>value+1)}>Retry map</Button></Box>}
     {(!coordinates||!config?.enabled)&&<Text size="small" color="color.text.subtle">{coordinates?'Interactive map is unavailable for this workspace.':'No recorded map coordinates.'}</Text>}
-    <div className="stitch-map-facts">{[['County',item.county],['Constituency',item.constituency]].map(([label,value])=><div key={label}><span className="stitch-label">{label}</span><span>{value||'Not recorded'}</span></div>)}</div>{link&&<div className="stitch-map-footer"><a className="stitch-map-open" href={link} target="_blank" rel="noopener noreferrer"><LinkExternalIcon label="" size="small"/>Open map pin</a></div>}{(!coordinates||!config?.enabled)&&item.village&&<Text size="small">{item.village}</Text>}
+    {showFacts&&<div className="stitch-map-facts">{[['County',item.county],['Constituency',item.constituency]].map(([label,value])=><div key={label}><span className="stitch-label">{label}</span><span>{value||'Not recorded'}</span></div>)}</div>}{link&&<div className="stitch-map-footer"><a className="stitch-map-open" href={link} target="_blank" rel="noopener noreferrer"><LinkExternalIcon label="" size="small"/>Open map pin</a></div>}{(!coordinates||!config?.enabled)&&item.village&&<Text size="small">{item.village}</Text>}
   </div>;
 }

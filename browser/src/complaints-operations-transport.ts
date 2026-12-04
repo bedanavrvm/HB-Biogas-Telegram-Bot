@@ -8,7 +8,7 @@ export type Publication = {files:PublishedFile[];needs_attention:boolean;sheet:{
 export type Complaint = {
   correction_values?:Record<string,string>; key: string; reference: string; customer_name: string; customer_phone: string; secondary_phone: string;
   customer_id: string; county: string; constituency: string; village: string; branch: string;
-  category: string; description: string; status: string; needs_details: boolean; reported_at: string;
+  addressed_to?:string; addressed_to_label?:string; category: string; description: string; status: string; needs_details: boolean; reported_at: string;
   age_label: string; source_attribution?:{type:string;label:string}; priority?: 'high'|'normal'|'low'; sla?:Sla; days_open?: number|null; recorded_at?: string; revision: number; sync_status: string; hb_comment_count: number;
 };
 export type HistoryChange = { field: string; label: string; old_value?: string | number | boolean | null; new_value?: string | number | boolean | null; previous_recorded?: boolean; old_display?: string; new_display?: string };
@@ -25,7 +25,7 @@ export type StaffComment = {id:string;body:string;author:string;affiliation:stri
   reaction:{count:number;active:boolean;revision:number}};
 export type ConversationData = {items:StaffComment[];total:number;next_cursor:string;can_post:boolean;attachment_failure?:boolean;background_publication?:boolean};
 export type QueueItem = Complaint & {actions:string[];evidence_count:number;map_url:string};
-export type Queue = { items: QueueItem[]; pagination: { page: number; pages: number; total: number; page_size?:number }; filter_options: Record<'branches' | 'categories', { label: string; count: number }[]>; navigation?:{position:number;total:number;previous:QueueNeighbour|null;next:QueueNeighbour|null}|null };
+export type Queue = { items: QueueItem[]; pagination: { page: number; pages: number; total: number; page_size?:number }; filter_options: Record<'branches' | 'categories' | 'counties', { label: string; count: number }[]>; navigation?:{position:number;total:number;previous:QueueNeighbour|null;next:QueueNeighbour|null}|null };
 export class OperationError extends Error {
   constructor(public status: number, message: string, public fields: Record<string, string> = {}, public currentRevision?: number) { super(message); }
 }

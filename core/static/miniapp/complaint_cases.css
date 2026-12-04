@@ -230,3 +230,13 @@ button{transition:border-color .16s ease,background-color .16s ease,color .16s e
 .complaint-correction-date .correction-native-picker{position:absolute;width:1px;height:1px;min-height:0;padding:0;opacity:0;pointer-events:none;bottom:0;right:0}
 .complaint-correction-form .complaint-correction-date button{grid-column:auto;width:40px;min-width:40px;height:40px;padding:0;display:grid;place-items:center}
 .complaint-correction-date button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+
+/* Existing compact fields and sections, shared receiving-team colors. */
+.team-jbl{background:#dcfce7!important;color:#166534!important;border-color:#86efac!important}
+.team-hb{background:#fee2e2!important;color:#991b1b!important;border-color:#fca5a5!important}
+.complaint-settings-nav{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.complaint-settings-nav a{color:var(--text);padding:8px 12px;border:1px solid var(--line);border-radius:8px;text-decoration:none}
+.complaint-settings-sections{display:grid;gap:24px}.complaint-settings-sections>section{min-width:0;scroll-margin-top:80px;border-top:1px solid var(--line);padding-top:16px}
+.complaint-location-map{margin-top:12px;width:100%;overflow:hidden;border:1px solid var(--line);border-radius:12px}#createLocationCanvas{height:240px;z-index:0}.complaint-map-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px}.complaint-location-map p{margin:8px}.complaint-map-pin{color:#15803d;font-size:26px;text-shadow:0 0 3px white}
+
+#settingsView .miniapp-recovery{background:var(--surface);color:var(--text);border-color:var(--line)}#settingsView .miniapp-recovery button{background:var(--surface);color:var(--accent);border-color:var(--line)}
+.complaint-map-actions button{width:auto;flex:0 0 auto;min-height:40px}.complaint-map-actions a{color:var(--accent);font-size:13px;font-weight:600}.complaint-location-map p:empty{display:none}

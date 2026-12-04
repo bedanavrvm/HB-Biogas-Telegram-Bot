@@ -2,8 +2,8 @@ import {useEffect, useRef, useState} from 'react';
 import {operation} from './complaints-operations-transport';
 
 type Match = {key:string; reference:string; name:string; national_id:string; primary_phone:string; branch:string; location:string; matched_on:string; conflicts:string[]};
-type Selection = {fields:Record<string,string>; warnings:string[];field_issues:Record<string,string>};
-export function CustomerSuggestions({group,values,locked,select}:{group:string;values:Record<string,string>;locked:boolean;select:(fields:Record<string,string>,issues?:Record<string,string>)=>void}) {
+type Selection = {fields:Record<string,string>; warnings:string[];field_issues:Record<string,string>;location?:{latitude:string;longitude:string}|null};
+export function CustomerSuggestions({group,values,locked,select}:{group:string;values:Record<string,string>;locked:boolean;select:(fields:Record<string,string>,issues?:Record<string,string>,location?:Selection['location'])=>void}) {
   const [matches,setMatches]=useState<Match[]>([]),[status,setStatus]=useState(''),[warnings,setWarnings]=useState<string[]>([]),[retry,setRetry]=useState(0),[dismissed,setDismissed]=useState(false);
   const request=useRef<AbortController>(),generation=useRef(0);
   const signature=JSON.stringify([values.customer_id||'',values.customer_phone||'',values.client_name||'',values.portal_source_key||'',locked,retry]);
@@ -34,7 +34,7 @@ export function CustomerSuggestions({group,values,locked,select}:{group:string;v
     const current=++generation.current,controller=request.current;if(!controller)return;
     setStatus('Loading customer biodata…');
     try{const data=await operation<{selection:Selection}>(group,'customers/suggest/',controller.signal,{source_key:key});
-      if(current!==generation.current||controller.signal.aborted)return;setWarnings(data.selection.warnings);select(data.selection.fields,data.selection.field_issues);setMatches([]);setStatus('');
+      if(current!==generation.current||controller.signal.aborted)return;setWarnings(data.selection.warnings);select(data.selection.fields,data.selection.field_issues,data.selection.location);setMatches([]);setStatus('');
     }catch{if(!controller.signal.aborted)setStatus('Customer lookup unavailable. Continue manually or retry.');}
   }
   return <section className="cmp-customer-suggestions" aria-label="Portal customer suggestions" onKeyDown={event=>{

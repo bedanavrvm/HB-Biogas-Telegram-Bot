@@ -30,7 +30,7 @@ export function displayDate(value: string, month = false) {
   if (!value) return 'Not recorded';
   const stamp = /^\d{4}(?:-\d{2})?$/.test(value) ? value.length === 4 ? value + '-01-01' : value + '-01' : value;
   const parsed = /^\d{4}-\d{2}-\d{2}/.test(stamp) ? new Date(stamp.slice(0, 10) + 'T12:00:00Z') : new Date(stamp);
-  return Number.isNaN(parsed.valueOf()) ? value : new Intl.DateTimeFormat('en-GB', { ...(month ? {} : { day: 'numeric' }), month: 'short', year: 'numeric', timeZone: 'Africa/Nairobi' }).format(parsed).replace(/Sept\b/, 'Sep');
+  return Number.isNaN(parsed.valueOf()) ? value : new Intl.DateTimeFormat('en-GB', { ...(month ? {} : { day: '2-digit' }), month: '2-digit', year: 'numeric', timeZone: 'Africa/Nairobi' }).format(parsed).replace(/Sept\b/, 'Sep');
 }
 const styles = cssMap({
   dialog: { font: token('font.body'), width: '94vw', maxWidth: '46rem', maxHeight: '94vh', boxSizing: 'border-box', padding: 0, borderWidth: token('border.width'), borderStyle: 'solid', borderColor: token('color.border'), borderRadius: token('radius.large'), backgroundColor: token('elevation.surface.overlay'), color: token('color.text'), boxShadow: token('elevation.shadow.overlay'), overflow: 'visible' },

@@ -154,6 +154,16 @@ class MiniAppDraftApiTests(TestCase):
             context.return_value = self.user, ''
             self.assertIsNone(self.client.get(reverse('miniapp_draft', args=[workflow, 'group-2'])).json()['draft'])
 
+    @patch('core.api.views._miniapp_draft_context')
+    def test_complaint_draft_retains_pin_and_source(self, context):
+        context.return_value = self.user, ''
+        url = reverse('miniapp_draft', args=['complaint_create', 'group-pin'])
+        fields = {'client_name':'Synthetic customer','latitude':'-0.300000','longitude':'36.100000',
+                  'location_source':'master_data'}
+        saved = self.client.post(url, data={'payload':fields},content_type='application/json')
+        self.assertEqual(saved.status_code,200,saved.content)
+        self.assertEqual(self.client.get(url).json()['draft']['payload'],fields)
+
     @patch('core.api.views._tat_has_capability', return_value=False)
     @patch('core.api.views._tat_context')
     @patch('core.api.views._miniapp_draft_user')

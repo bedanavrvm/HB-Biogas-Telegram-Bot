@@ -189,13 +189,13 @@ test('Complaints header settings closes with Back and preserves the report edito
   await page.screenshot({path:`test-results/complaints-header-settings-${width}.png`});
   }
   await page.setViewportSize({width:320,height:740});
-  await page.locator('#complaintSettingsBtn').click();await expect(page.locator('#complaintSettingsOverlay')).toBeVisible();
+  await page.locator('#complaintSettingsBtn').click();await expect(page.locator('#settingsView')).toBeVisible();
   await expect(page.locator('#complaintRecovery')).toContainText('No updates need attention.');
   await page.getByRole('button',{name:'Manage reports'}).click();await page.getByRole('button',{name:'Add report'}).click();
   await page.getByLabel('Recipients',{exact:true}).fill('reports@example.invalid');
   await page.screenshot({path:'test-results/complaints-settings-sheet-320.png'});
-  await page.evaluate(()=>window.back());await expect(page.locator('#complaintSettingsOverlay')).toBeHidden();
+  await page.evaluate(()=>window.back());await expect(page.locator('#settingsView')).toBeHidden();
   await expect(page.locator('#complaintSettingsBtn')).toBeFocused();
   await page.locator('#complaintSettingsBtn').click();await expect(page.getByLabel('Recipients',{exact:true})).toHaveValue('reports@example.invalid');
-  await page.keyboard.press('Escape');await expect(page.locator('#complaintSettingsOverlay')).toBeHidden();
+  await page.keyboard.press('Escape');await expect(page.locator('#settingsView')).toBeHidden();
 });

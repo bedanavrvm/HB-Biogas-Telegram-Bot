@@ -373,11 +373,32 @@ def bootstrap_data(group_config, actor: ComplaintCaseActor) -> dict[str, Any]:
     }
 
 
+def complaint_map_config():
+    from urllib.parse import quote
+    key = str(getattr(settings, 'CARTO_BASEMAP_API_KEY', '') or '').strip()
+    return {'enabled': True, 'tile_url': (
+        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=' + quote(key, safe='')
+        if key else 'https://tile.openstreetmap.org/{z}/{x}/{y}.png')}
+
+
+def filter_county(rows, county):
+    """Canonical county first, retaining unclassified historical complaints."""
+    value = str(county or '').strip()
+    if value == '__missing__':
+        return rows.filter(complaint_control__county_ref__isnull=True).filter(
+            Q(county='') | Q(county__isnull=True))
+    if value:
+        return rows.filter(Q(complaint_control__county_ref__name__iexact=value) |
+                           Q(complaint_control__county_ref__isnull=True, county__iexact=value))
+    return rows
+
+
 def list_cases_page(
     group_config, actor: ComplaintCaseActor | None = None, query: str = '', status: str = 'pending',
     branch: str = '', priority: str = '', assignment: str = '', sla: str = '', cursor: str = '', limit: int = 40,
     page: int | str | None = None, page_size: int = 10, category: str = '',
     search_mode: str = 'default', order: str = '', focus_key: str = '',
+    county: str = '', date_from: str = '', date_to: str = '',
 ) -> dict[str, Any]:
     cases = _case_queryset(group_config.group_id, actor=actor)
     cases = _filter_status(cases, status)
@@ -392,6 +413,20 @@ def list_cases_page(
         cases = _filter_query(cases, query)
     else:
         raise ComplaintCaseError('The requested search mode is invalid.')
+    from .complaint_register import _parse_filter_date
+    start = _parse_filter_date(date_from, 'Start date')
+    end = _parse_filter_date(date_to, 'End date', end=True)
+    if start and end and start > end:
+        raise ComplaintCaseError('End date must not be before start date.')
+    cases = cases.annotate(queue_filter_date=Coalesce('timestamp', 'created_at'))
+    if start:
+        cases = cases.filter(queue_filter_date__gte=start)
+    if end:
+        cases = cases.filter(queue_filter_date__lte=end)
+
+    def county_filter(rows):
+        return filter_county(rows, county)
+
     def branch_filter(rows):
         if not branch:
             return rows
@@ -416,10 +451,11 @@ def list_cases_page(
     # Facets are drawn only from this actor's queue, before pagination. Each
     # facet keeps its alternatives while respecting the other selected facet.
     filter_options = {
-        'branches': options(category_filter(cases), 'complaint_control__branch_ref__name', 'branch_region'),
-        'categories': options(branch_filter(cases), 'complaint_control__category__label', 'complaint_category'),
+        'branches': options(county_filter(category_filter(cases)), 'complaint_control__branch_ref__name', 'branch_region'),
+        'categories': options(county_filter(branch_filter(cases)), 'complaint_control__category__label', 'complaint_category'),
+        'counties': options(category_filter(branch_filter(cases)), 'complaint_control__county_ref__name', 'county'),
     }
-    cases = category_filter(branch_filter(cases))
+    cases = county_filter(category_filter(branch_filter(cases)))
     if status in {'pending', 'active'}:
         cases = cases.exclude(complaint_status='Closed').order_by('timestamp', 'pk')
     elif status in {'resolved', 'closed', 'Closed'}:
@@ -1515,7 +1551,7 @@ def decimal_coordinate(value: Any, *, minimum: int, maximum: int, label: str) ->
         coordinate = Decimal(str(value)).quantize(Decimal('0.000001'))
     except (InvalidOperation, ValueError):
         raise ComplaintCaseError(f'{label} is invalid.')
-    if not Decimal(minimum) <= coordinate <= Decimal(maximum):
+    if not coordinate.is_finite() or not Decimal(minimum) <= coordinate <= Decimal(maximum):
         raise ComplaintCaseError(f'{label} is outside the valid range.')
     return coordinate
 

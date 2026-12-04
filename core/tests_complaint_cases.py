@@ -172,6 +172,32 @@ class ComplaintCaseServiceTests(TestCase):
     def actor(self, telegram_id):
         return staff_actor_for_payload(self.config, {'user': json.dumps({'id': telegram_id})})
 
+    def test_county_and_nairobi_date_filters_apply_before_queue_pagination(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        from core.services.complaint_register import _apply_report_filters
+        self.case.county = 'Nakuru County'
+        self.case.timestamp = datetime(2026, 11, 30, 23, 30, tzinfo=ZoneInfo('UTC'))
+        self.case.save(update_fields=['county', 'timestamp'])
+        second = self.create_case(self.group.group_id, 'QUEUE-COUNTY-MISSING')
+        second.timestamp = self.case.timestamp
+        second.save(update_fields=['timestamp'])
+        actor = self.actor('300')
+        result = list_cases_page(self.config, actor, status='all', county='nakuru county',
+                                 date_from='2026-12-01', date_to='2026-12-01', page=1)
+        self.assertEqual(result['pagination']['total'], 1)
+        self.assertEqual(result['items'][0]['case_id'], self.case.message_id)
+        self.assertEqual(list_cases_page(self.config, actor, status='all',county='Nakuru County',
+            date_from='2026-11-30',date_to='2026-11-30',page=1)['pagination']['total'],0)
+        missing = list_cases_page(self.config, actor, status='all',county='__missing__',page=1)
+        self.assertIn(second.message_id,[row['case_id'] for row in missing['items']])
+        with self.assertRaises(ComplaintCaseError):
+            list_cases_page(self.config,actor,date_from='2026-12-03',date_to='2026-12-01',page=1)
+        # The report and export filter share the exact county predicate.
+        rows = ParsedMessage.objects.filter(pk=self.case.pk)
+        self.assertEqual(_apply_report_filters(rows,{'county':'Nakuru County','historical_scope':'include'}).count(),1)
+        self.assertEqual(_apply_report_filters(rows,{'county':'__missing__','historical_scope':'include'}).count(),0)
+
     def test_queue_facets_filter_before_pagination_and_exclude_other_groups(self):
         self.case.branch_region = 'Training'; self.case.complaint_category = 'Burner'
         self.case.save(update_fields=['branch_region', 'complaint_category'])

@@ -281,3 +281,9 @@ html[data-color-mode="dark"] .stitch-file-progress[data-stage="published"] { col
 .complaint-action-tabs button { flex:1; padding:8px; border:0; border-bottom:2px solid transparent; background:transparent; color:inherit; font:inherit; }
 .complaint-action-tabs button[aria-selected=true] { border-color:#1685ca; color:#126ead; font-weight:600; }
 .complaint-action-tabs button:disabled { opacity:.5; }
+
+.cmp-team-badge{width:fit-content;display:inline-flex;align-items:center;padding:3px 8px;border:1px solid;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}.team-jbl{background:#dcfce7;color:#166534;border-color:#86efac}.team-hb{background:#fee2e2;color:#991b1b;border-color:#fca5a5}
+.cmp-settings-nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}.cmp-settings-nav a{padding:8px 12px;border:1px solid var(--ds-border,#cbd5e1);border-radius:8px;color:inherit;text-decoration:none}.cmp-settings-sections{display:grid;gap:24px}.cmp-settings-sections>section{border-top:1px solid var(--ds-border,#cbd5e1);padding-top:20px;scroll-margin-top:80px;min-width:0}
+
+.cmp-settings-page{--ds-background-input-pressed:var(--stitch-card);--ds-background-input-hovered:var(--stitch-field)}
+.cmp-settings-select{box-sizing:border-box;width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--stitch-border);border-radius:6px;background:var(--stitch-card);color:var(--stitch-text);font:inherit}.cmp-settings-select:disabled{opacity:.6}.cmp-settings-select:focus-visible{outline:2px solid var(--stitch-blue);outline-offset:2px}

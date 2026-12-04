@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Complaint date/county filters, recorded-location previews, destination badges and
+a dedicated Settings page reuse existing controls. [Source and real-shell evidence](reviews/2026-12-04-complaint-filters-maps-settings.md).
+
 Complaint reporting teams reuse selected buttons, the register export and the
 current paired fields. [Source and evidence](reviews/2026-12-04-complaint-reporting-teams.md).
 

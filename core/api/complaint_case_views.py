@@ -103,15 +103,16 @@ def miniapp_write_response(view_func):
 
 
 @require_http_methods(['GET'])
-def complaint_cases_app(request):
+def complaint_cases_app(request, initial_view="queueView"):
     """Render a shell only; every case API action still verifies Telegram identity."""
+    from core.services.complaint_cases import complaint_map_config
     start_payload = decode_complaint_start_param(
         request.GET.get('tgWebAppStartParam') or request.GET.get('startapp') or ''
     )
     return render(
         request,
         'complaint_cases/app.html',
-        {'group_id': request.GET.get('group_id') or start_payload.get('group_id', '')},
+        {'group_id': request.GET.get('group_id') or start_payload.get('group_id', ''), 'initial_view': initial_view, 'complaint_map': complaint_map_config()},
     )
 
 
@@ -131,6 +132,7 @@ def _request_payload(request) -> dict:
 def _complaint_report_filters(payload: dict) -> dict:
     return {
         'branch': payload.get('branch'),
+        'county': payload.get('county'),
         'category': payload.get('category'),
         'status': payload.get('status'),
         'date_from': payload.get('date_from'),
@@ -477,6 +479,7 @@ def complaint_cases_list(request):
             group_config, actor,
             query=str(payload.get('query') or ''), status=str(payload.get('status') or 'pending'),
             branch=str(payload.get('branch') or ''), category=str(payload.get('category') or ''),
+            county=str(payload.get('county') or ''), date_from=payload.get('date_from'), date_to=payload.get('date_to'),
             order=str(payload.get('order') or ''),
             cursor=str(payload.get('cursor') or ''), limit=10,
             page=payload.get('page') if 'page' in payload else None, page_size=10,
@@ -509,6 +512,7 @@ def complaint_cases_list_fragment(request):
             group_config, actor,
             query=str(payload.get('query') or ''), status=str(payload.get('status') or 'pending'),
             branch=str(payload.get('branch') or ''), category=str(payload.get('category') or ''),
+            county=str(payload.get('county') or ''), date_from=payload.get('date_from'), date_to=payload.get('date_to'),
             page=payload.get('page') or 1, page_size=10,
         )
     except ComplaintCaseError as exc:

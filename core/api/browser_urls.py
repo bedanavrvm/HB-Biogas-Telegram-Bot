@@ -39,6 +39,7 @@ urlpatterns = [
     path('fca/review/', fca_review, name='fca_review'),
     path('spin/', spin_form, name='spin_form'),
     path('tat-tracker/', tat_tracker_app, name='tat_tracker_app'),
+    path('complaints/settings/', complaint_cases_app, {'initial_view': 'settingsView'}, name='complaint_cases_settings'),
     path('complaints/', complaint_cases_app, name='complaint_cases_app'),
     path('portal/', portal_home, name='portal_home'),
     path('portal/cases/<str:farmer_id>/', portal_case_history_detail, name='portal_case_history_detail'),

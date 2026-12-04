@@ -348,6 +348,8 @@ def _apply_report_filters(queryset, filters: dict[str, Any], *, timing=True):
             Q(complaint_control__category__label__iexact=category)
             | Q(complaint_control__category__isnull=True, complaint_category__iexact=category)
         )
+    from .complaint_cases import filter_county
+    queryset = filter_county(queryset, filters.get('county'))
     date_from = _parse_filter_date(filters.get('date_from'), 'Start date')
     date_to = _parse_filter_date(filters.get('date_to'), 'End date', end=True)
     if date_from and date_to and date_from > date_to:
@@ -562,6 +564,9 @@ def complaint_report_summary(
         'by_time': by_time,
         'time_granularity': granularity,
         'filter_options': {
+            'counties': _source_breakdown(
+                facet_queryset, canonical='complaint_control__county_ref__name', legacy='county',
+            ),
             'branches': _source_breakdown(
                 facet_queryset,
                 canonical='complaint_control__branch_ref__name', legacy='branch_region',

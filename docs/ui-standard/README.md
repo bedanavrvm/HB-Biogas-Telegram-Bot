@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Complaint date/county filters, recorded-location previews, destination badges and
+a dedicated Settings page reuse existing controls. [Source and real-shell evidence](reviews/2026-12-04-complaint-filters-maps-settings.md).
+
 HB intake uses optional location details; JBL and HB reports remain separate,
 with a scoped HB Excel export. [Source and browser evidence](reviews/2026-12-04-complaint-reporting-teams.md).
 

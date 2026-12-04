@@ -65,7 +65,7 @@ export function Reports({group,owner,refresh,location,change,open,slot,markDirty
   const emailFormId=React.useId();
   const presentationKey=`complaints-report-presentation:${owner}:${group}`;
   const persisted=useRef<{selections?:Record<string,ReportSelection|undefined>;types?:Record<string,Record<string,string>>;visible?:string[];sort?:string}>((()=>{try{return JSON.parse(sessionStorage.getItem(presentationKey)||'{}')||{};}catch{return {};}})());
-  const {view,grouping,status,from,to,branch,category,basis,page,range}=location;
+  const {view,grouping,status,from,to,branch,category,county,basis,page,range}=location;
   const latest=useRef(location); latest.current=location;
   const update=(values:Partial<ReportLocation>)=>{const next={...latest.current,...values};latest.current=next;change(next);};
   const [selections,setSelections]=useRetainedValue<Record<string,ReportSelection|undefined>>(slot,'reportSelections',persisted.current.selections||{});
@@ -83,7 +83,7 @@ export function Reports({group,owner,refresh,location,change,open,slot,markDirty
   const table=useRef<HTMLDivElement>(null), focusTable=useRef(false), sourceRef=useRef('');
   const [typedSearch,setTypedSearch]=useState(''),[search,setSearch]=useState(''),[actionError,setActionError]=useState<unknown>();
   useEffect(()=>{const timer=setTimeout(()=>setSearch(typedSearch.trim()),350);return()=>clearTimeout(timer);},[typedSearch]);
-  const baseFilters={reporting_team:location.reportingTeam||'JBL',historical_scope:location.historical||'exclude',status,category,branch,date_from:from,date_to:to,date_basis:basis},source=JSON.stringify([group,baseFilters,grouping,view]),applied=selections[view];
+  const baseFilters={reporting_team:location.reportingTeam||'JBL',historical_scope:location.historical||'exclude',status,category,branch,date_from:from,date_to:to,county,date_basis:basis},source=JSON.stringify([group,baseFilters,grouping,view]),applied=selections[view];
   const filters={...baseFilters,...applied?.filters,reporting_team:baseFilters.reporting_team,...(search?{search}:{})},requestKey=JSON.stringify([source,applied,page,refresh,retry,sort,search]);
   useEffect(()=>{const controller=new AbortController();let active=true;const timer=setTimeout(()=>controller.abort(),20000);
     if(sourceRef.current!==source)setResult(undefined);setLoading(true);setError(undefined);

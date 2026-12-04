@@ -71,6 +71,8 @@ class BrowserProductionAssetsTests(SimpleTestCase):
             response=self.client.get(path)
             self.assertEqual(response.status_code,200,path)
             self.assertIn("frame-ancestors 'none'",response['Content-Security-Policy'])
+            self.assertIn('https://tile.openstreetmap.org',response['Content-Security-Policy'])
+            self.assertIn("connect-src 'self';",response['Content-Security-Policy'])
             self.assertEqual(response['Cache-Control'],'no-store, private')
             self.assertEqual(response['Referrer-Policy'],'no-referrer')
         self.assertRedirects(self.client.get('/staff/'),'/staff/app/complaints/',fetch_redirect_response=False)

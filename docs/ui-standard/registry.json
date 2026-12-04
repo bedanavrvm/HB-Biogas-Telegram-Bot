@@ -647,15 +647,15 @@
     },
     {
       "path": "browser/src/complaints-operations-reports.tsx",
-      "sha256": "a25309e1734719c9fe1bdd4e98811caee4ef2978a400e3112063fdc50003c7f4",
-      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-reporting-teams.md",
-      "reason": "User-requested HB optional location fields, separate JBL/HB reports and scoped register export; existing controls and grants, source-bound Playwright evidence, no Phase 6 adoption."
+      "sha256": "2695add510e84408a22532874e9bba99552da7be9457701199dc822f4cde5a6c",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     },
     {
       "path": "browser/src/complaints-operations-settings.tsx",
-      "sha256": "0487eaecefd168f76f76bd5ebca0008879e6b4ddeb4dfefdde48beecef3047db",
-      "review_reference": "docs/ui-standard/reviews/2026-11-06-personal-table-layouts-and-publication.md",
-      "reason": "User-authorized personal table layouts, retained report presentation, deposit filters and publication countdown recovery; existing source-bound controls and synthetic browser evidence. No Phase 6 migration or access expansion."
+      "sha256": "c63582b4caa93f509815f42b78ef25de4969f1d6077f2b4a359906c8647a841c",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     },
     {
       "path": "browser/src/complaints-operations.html",
@@ -665,9 +665,9 @@
     },
     {
       "path": "browser/src/workspace-navigation.ts",
-      "sha256": "65412c62cf5d67f1be14725104c7b35b757fa6c5fa2b614eac66e869307436ea",
-      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-reporting-teams.md",
-      "reason": "User-requested HB optional location fields, separate JBL/HB reports and scoped register export; existing controls and grants, source-bound Playwright evidence, no Phase 6 adoption."
+      "sha256": "2acaa98289bc98bc7ad2e0da7bba04677114e190a945bbc25d407fdbd6b2c98c",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     },
     {
       "path": "browser/src/complaints-report-table.tsx",
@@ -677,9 +677,9 @@
     },
     {
       "path": "browser/src/complaints-ui.tsx",
-      "sha256": "4fc9dc2a23dd0794a48dfc4bcb2e12abda57b3c01c18a040bd976fc92c58e349",
-      "review_reference": "docs/ui-standard/reviews/2026-10-31-complaint-verification-comments.md",
-      "reason": "User-approved JBL Comment/Reopen and HB Comment/Resolve with retained attachments and history. Reuses current Stitch/native forms; manual Playwright and PostgreSQL evidence, no test suite or baseline update. Shared dialog top geometry preserved in native style."
+      "sha256": "9e38edd96ff16011c9577b49cfe96feeca049da21f0cd45e46a9746d9e9e3bd4",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     },
     {
       "path": "browser/src/workspace-recovery.ts",
@@ -695,9 +695,9 @@
     },
     {
       "path": "browser/src/complaints-report-filters.tsx",
-      "sha256": "99689a40fedc6a459111876a26c66d3a0958386f6ee2ef40ff77da5f73bd2b3a",
-      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-reporting-teams.md",
-      "reason": "User-requested HB optional location fields, separate JBL/HB reports and scoped register export; existing controls and grants, source-bound Playwright evidence, no Phase 6 adoption."
+      "sha256": "cd3dde1c073b799314821967a9209e619049078a327fe8128071dc4facf2f4e2",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     },
     {
       "path": "browser/src/workspace-task.tsx",
@@ -707,9 +707,9 @@
     },
     {
       "path": "browser/src/complaints-date-control.tsx",
-      "sha256": "20d120e64fe3df0593cfe4e9ecb0fcd4900b91a6dafad828443229677ee381bd",
-      "review_reference": "docs/ui-standard/reviews/2026-10-23-complaints-ui-repair.md",
-      "reason": "F01-F39 manual Complaints UI audit corrections: responsive case/forms/reports/evidence, shared controls and access shell. Current ADS references and bounded compositions: browser/DESIGN.md. Synthetic local candidate only; no baseline approval, Telegram migration, workflow authority or production activation."
+      "sha256": "9b354bf5c436021a0777bab42b6763e73a69653abb1386c88f8e44e4a4915b05",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     },
     {
       "path": "browser/src/complaints-report-metrics.tsx",
@@ -827,9 +827,9 @@
     },
     {
       "path": "browser/src/complaints-detail-map.tsx",
-      "sha256": "8bea7db3833d21e604c385e69469cf36f95b66482d30f6a8974d1b1b6f11d3df",
-      "review_reference": "docs/ui-standard/reviews/2026-10-28-complaints-ui-corrections.md",
-      "reason": "User-directed UI correction reviewed through direct browser interaction/screenshots only; no automated acceptance or approved baseline replacement. Responsive exact-parent replies, contextual publication, visible actions, field cards and top notifications."
+      "sha256": "b556e32c81b53b81019a13c185e772d3a547ff824abbf3c936d6f8df091363d1",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     },
     {
       "path": "browser/src/complaints-conversation.tsx",
@@ -839,9 +839,9 @@
     },
     {
       "path": "browser/src/complaints-operation-files.tsx",
-      "sha256": "d34f3efddd0db8f53912e734de4c2371f2228fd7232fcda7cb13424a23135911",
-      "review_reference": "docs/ui-standard/reviews/2026-10-28-complaints-ui-corrections.md",
-      "reason": "User-directed UI correction reviewed through direct browser interaction/screenshots only; no automated acceptance or approved baseline replacement. Responsive exact-parent replies, contextual publication, visible actions, field cards and top notifications."
+      "sha256": "1f18ca0eac13c740372a3bdb8c5944bc246aff586de464a6cf8bf7fb1bab899a",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     },
     {
       "path": "browser/src/complaints-stitch.css",
@@ -875,9 +875,9 @@
     },
     {
       "path": "browser/src/complaints-queue-page.tsx",
-      "sha256": "9f9064f7863f731d103f725477971aa8eab64e74b8bb244c267e0a804fb28351",
-      "review_reference": "docs/ui-standard/reviews/2026-10-31-complaint-verification-comments.md",
-      "reason": "User-approved JBL Comment/Reopen and HB Comment/Resolve with retained attachments and history. Reuses current Stitch/native forms; manual Playwright and PostgreSQL evidence, no test suite or baseline update. Shared dialog top geometry preserved in native style."
+      "sha256": "e3b55253fb90f7575572e282e2c557ec2efa0b91dadb7ec6b125a4a9161ed2b8",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     },
     {
       "path": "browser/src/complaints-queue.css",
@@ -995,9 +995,9 @@
     },
     {
       "path": "browser/src/complaints-detail-page.tsx",
-      "sha256": "6273300f41a56cd7cd6dee947f620308eebd19b7d1d011a117046b4e7674274c",
-      "review_reference": "docs/ui-standard/reviews/2026-11-03-complaints-legacy-import.md",
-      "reason": "User-approved Complaints historical workbook import; compact existing surfaces, FarmUp table/cards, durable review and native/signed-Telegram transport isolation. Source-bound real Playwright evidence; no approved baseline or Phase 6 change."
+      "sha256": "853eea98199201d8b6e5116c4f79e159cb91a0015ea8199a0eb3290aee425cff",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     },
     {
       "path": "browser/src/complaints-operations-history.tsx",
@@ -1007,9 +1007,9 @@
     },
     {
       "path": "browser/src/complaints-operations-transport.ts",
-      "sha256": "aeda99e12001df672ece0cf1fc9aff033468719a996f9ed571557eba90f893d0",
-      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-reporting-teams.md",
-      "reason": "User-requested HB optional location fields, separate JBL/HB reports and scoped register export; existing controls and grants, source-bound Playwright evidence, no Phase 6 adoption."
+      "sha256": "e0fb6c1f7f302bc9d726aea4da9d18dfdefd9ec8fafd0a58a8c173b36dcc10ae",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     },
     {
       "path": "browser/src/complaints-operations-workspace.tsx",
@@ -1061,9 +1061,9 @@
     },
     {
       "path": "browser/src/complaints-customer-suggestions.tsx",
-      "sha256": "411707de389d42d544af86f369ffdb2e72b634384481521dfb869bb0d2276eb2",
-      "review_reference": "docs/ui-standard/reviews/2026-11-05-complaints-portal-customer-autofill.md",
-      "reason": "User-approved Portal biodata suggestions and editable autofill in both Complaints creation forms. Compact TAT matching pattern within existing Stitch styling; real Django/PostgreSQL/Playwright evidence. No approved baseline or Phase 6 change."
+      "sha256": "f2285427376d0e1a2c5d22fab359e88c0e357aa316fe52db9e668ab31154d13c",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     },
     {
       "path": "core/static/miniapp/report_email_export.js",
@@ -1259,15 +1259,15 @@
     },
     {
       "path": "browser/src/complaints-operations-workspace.tsx",
-      "sha256": "a0a6984a8590e54afe8c3792477c7d47c182c0e89223018e07a1c856a2abfd98",
-      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-reporting-teams.md",
-      "reason": "User-requested HB optional location fields, separate JBL/HB reports and scoped register export; existing controls and grants, source-bound Playwright evidence, no Phase 6 adoption."
+      "sha256": "46d1ffd7fc5cd061fc6d5c8227c800c58cd877f8996fe03eec9d203ab9add67e",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     },
     {
       "path": "browser/src/complaints-stitch.css",
-      "sha256": "2e40fa9a897816725c62d8459899d42246070a86e15569bc0d7b50d7280cbb3d",
-      "review_reference": "docs/ui-standard/reviews/2026-11-12-complaint-corrections-media-spacing-and-order.md",
-      "reason": "User-directed Portal heading/gap and Complaints icon-only full-width paired correction fields, EAT pickers, queue ordering and progressive existing-thumbnail display. Source-bound live local Django/PostgreSQL Playwright evidence; no access expansion or design migration."
+      "sha256": "1f7708018727176cbec00d32ec880e99169842bdd4d11492a5758876d46a8d18",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     },
     {
       "path": "core/static/miniapp/complaint_cases.css",
@@ -1571,9 +1571,9 @@
     },
     {
       "path": "core/static/miniapp/complaint_cases.css",
-      "sha256": "fc71507c4afe4fea4f1654e25f1098e60fb6630dbc1d0c1282665d197177dd65",
-      "review_reference": "docs/ui-standard/reviews/2026-11-25-complaints-mobile-create.md",
-      "reason": "User-requested aligned mobile suggestions, inline Master Data selection-clear icon and full-width evidence actions; existing template/control patterns with synthetic Playwright interaction and visual evidence. No Phase 6 migration or access changes."
+      "sha256": "aab3253f5e4db2887a6e3d8c0a2fffbfb9099b9f69dc4c451f1ce4e212e58044",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     },
     {
       "path": "core/static/miniapp/complaint_cases.js",
@@ -1589,9 +1589,9 @@
     },
     {
       "path": "core/static/miniapp/complaint_cases.js",
-      "sha256": "2e854bd19ff3b8d79024ddec2e87578eb9868351846eaa354ce35099bbce4cc0",
-      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-reporting-teams.md",
-      "reason": "User-requested HB optional location fields, separate JBL/HB reports and scoped register export; existing controls and grants, source-bound Playwright evidence, no Phase 6 adoption."
+      "sha256": "261b04654f94ff23f3eabb1948b7356b629f1f06a18278f8a2da7d9911e63dc0",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     },
     {
       "path": "core/static/miniapp/complaint_report_charts.js",
@@ -1601,9 +1601,9 @@
     },
     {
       "path": "core/templates/complaint_cases/app.html",
-      "sha256": "8468b6ba3e545f03b172c635334200da3b5cf6b0aa2af5716cac9d66e7606405",
-      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-reporting-teams.md",
-      "reason": "User-requested HB optional location fields, separate JBL/HB reports and scoped register export; existing controls and grants, source-bound Playwright evidence, no Phase 6 adoption."
+      "sha256": "4db1f32c9cbc451bedf9efea9fc80ced8244defc52bd2fb7bfd94b30fa15edb5",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
+      "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
     }
   ],
   "source_roots": [

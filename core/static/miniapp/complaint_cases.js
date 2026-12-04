@@ -37,10 +37,10 @@
     groupId: document.body.dataset.groupId || '',
     initData: telegram?.initData || '',
     status: 'pending', query: '', page: 1, pages: 1,
-    queueFilters: {branch:'', category:'', order:'oldest'}, queueSequence: 0, queueFilterReturnFocus: null,
+    queueFilters: {branch:'', category:'', county:'', order:'oldest', date_mode:'all', date_from:'', date_to:'', report_month:'', report_year:'', report_quarter:'1'}, queueSequence: 0, queueFilterReturnFocus: null,
     capabilities: new Set(), currentCase: null, submitting: false,
     debounce: null, suggestionTimer: null, suggestionSequence: 0, suggestionUnavailableUntil: 0,
-    suggestedCategory: null, categoryInferenceToken: '', categorySuggestionCache: new Map(), latitude: '', longitude: '',
+    locationSource: '', suggestedCategory: null, categoryInferenceToken: '', categorySuggestionCache: new Map(), latitude: '', longitude: '',
     workspace: 'queue', returnWorkspace: 'queue', globalLoaded: false,
     globalOverview: null, globalPage: 1, globalPages: 1, globalPageSize: 50,
     globalSort: '-date_reported', reportGridApi: null, reportGridZoom: null, reportGridLoading: false,
@@ -522,7 +522,7 @@
     const status = textNode('span', displayStatus(item.status), `status-pill ${statusKey}`);
     status.prepend(iconNode(resolved ? 'circle-check' : 'clock'));
     stack.appendChild(status);
-    stack.appendChild(textNode('span','To '+(item.addressed_to==='JBL'?'JBL':'HomeBiogas'),'status-pill'));
+    stack.appendChild(textNode('span','To '+(item.addressed_to==='JBL'?'JBL':'HB'),'status-pill team-'+(item.addressed_to==='JBL'?'jbl':'hb')));
     if (item.hb_comment_count > 0) {
       const badge = textNode('span', String(item.hb_comment_count), 'hb-comment-count');
       badge.setAttribute('aria-label', `${item.hb_comment_count} resolution comments`);
@@ -540,7 +540,7 @@
     if (name !== 'globalView' && state.reportFilterSheetOpen) closeComplaintReportFilters({ restoreFocus: false });
     if (!$('cameraOverlay').hidden) closeCamera();
     if (!$('mediaViewerOverlay').hidden) closeMediaViewer();
-    ['queueView', 'globalView', 'createView', 'detailView'].forEach(id => { $(id).hidden = id !== name; });
+    ['queueView', 'globalView', 'createView', 'detailView', 'settingsView'].forEach(id => { $(id).hidden = id !== name; });
     $('loadingState').hidden = true;
     const queueWorkspace = name === 'queueView';
     $('workspaceTabs').hidden = !queueWorkspace;
@@ -565,6 +565,7 @@
   function customerClearButton(){
     hasMasterDataBiodata=true;
     const button=$('clearPortalSelection');button.hidden=false;button.onclick=()=>{
+      if(state.locationSource==='master_data')setCreationLocation(null,'');
       ++customerSequence;clearTimeout(customerTimer);customerForm.elements.portal_source_key.value='';customerForm.elements.portal_source_label.value='';customerPanel.hidden=true;
       hasMasterDataBiodata=false;button.hidden=true;
       ++state.locationOptionsSequence;state.locationOptionsLoading=false;
@@ -615,6 +616,7 @@
       locationSelectOptions(customerForm.elements.county,options.counties,'Select county');
       locationSelectOptions(customerForm.elements.sub_county,options.sub_counties,'Select constituency');
       for(const [name,value] of Object.entries(selection.fields))customerForm.elements[name].value=value;
+      if(state.locationSource!=='device') setCreationLocation(selection.location, selection.location?'master_data':'');
       customerFieldNotes(selection);
       customerForm.elements.sub_county.disabled=!selection.fields.county;
       customerSelectionWarnings(selection);
@@ -754,14 +756,16 @@
       selectOptions($('createCaseForm').elements.branch_region, data.branches, 'Select branch');
       state.locationOptions = data.location_options || state.locationOptions;
       locationSelectOptions($('createCaseForm').elements.county, state.locationOptions.counties, 'Select county');
-      $('createAddressedTo').textContent='To '+(data.creation_addressed_to==='JBL'?'JBL':'HomeBiogas');
+      $('createAddressedTo').textContent='To '+(data.creation_addressed_to==='JBL'?'JBL':'HB');
+      $('createAddressedTo').className='status-pill team-'+(data.creation_addressed_to==='JBL'?'jbl':'hb');
       setComplaintCategories(data);
       await restoreComplaintReportState();
       if (!creationDraft && can('complaint.case.create')) creationDraft = utils.bindCreationDraft?.($('createCaseForm'), {
         workflow: 'complaint_create', contextKey: state.groupId, initData: () => state.initData, status: $('createSaveState'),
-        collect: () => ({master_data_biodata:hasMasterDataBiodata?'1':'',portal_source_key:customerForm.elements.portal_source_key.value,portal_source_label:customerForm.elements.portal_source_label.value}),
+        collect: () => ({latitude:state.latitude,longitude:state.longitude,location_source:state.locationSource,master_data_biodata:hasMasterDataBiodata?'1':'',portal_source_key:customerForm.elements.portal_source_key.value,portal_source_label:customerForm.elements.portal_source_label.value}),
         restore: async payload => {
           const sequence=++customerSequence,locationSequence=++state.locationOptionsSequence;
+          setCreationLocation(payload.latitude&&payload.longitude?payload:null, payload.location_source||'device');
           hasMasterDataBiodata=!!(payload.master_data_biodata==='1'||payload.portal_source_key);
           if(hasMasterDataBiodata)customerClearButton();
           customerForm.elements.portal_source_key.value=payload.portal_source_key||'';customerForm.elements.portal_source_label.value=payload.portal_source_label||'';
@@ -790,6 +794,7 @@
       updateEvidenceHints();
       setView('queueView');
       await loadCases();
+      if(document.body.dataset.initialView==='settingsView')openComplaintSettings(false);
       const reportEntry = new URLSearchParams(window.location.search);
       if (reportEntry.get('view') === 'reports' && can('complaint.reports.view')) {
         const formNode = $('globalFilters');
@@ -842,15 +847,16 @@
 
   function syncQueueFilterOptions(options) {
     const form = $('complaintQueueFilters');
-    for (const [name, key, placeholder] of [['branch','branches','All branches'],['category','categories','All types']]) {
+    for (const [name, key, placeholder] of [['branch','branches','All branches'],['category','categories','All types'],['county','counties','All Counties']]) {
       const select = form.elements[name];
       select.replaceChildren(new Option(placeholder, ''));
-      for (const item of options[key] || []) select.add(new Option(item.label, item.label));
+      if(name==='county')select.add(new Option('Not Recorded','__missing__'));
+      for (const item of options[key] || [])if(item.label!=='Not provided')select.add(new Option(item.label, item.label));
       const selected = state.queueFilters[name];
       if (selected && ![...select.options].some(option=>option.value===selected)) select.add(new Option(`${selected} (no matches)`, selected));
       select.value = selected;
     }
-    const count = Object.entries(state.queueFilters).filter(([name,value])=>name!=='order'&&value).length;
+    const count = (state.queueFilters.date_mode&&state.queueFilters.date_mode!=='all'?1:0)+Object.entries(state.queueFilters).filter(([name,value])=>['branch','county','category'].includes(name)&&value).length;
     $('complaintQueueFilterCount').textContent = String(count);
     $('complaintQueueFilterCount').hidden = !count;
   }
@@ -862,7 +868,8 @@
   function openQueueFilters() {
     state.queueFilterReturnFocus = document.activeElement;
     const form = $('complaintQueueFilters');
-    for (const name of ['branch','category','order']) form.elements[name].value = state.queueFilters[name];
+    for (const input of form.elements)if(input.name)input.value=state.queueFilters[input.name]||'';
+    updatePeriodControls(form);form.querySelectorAll('input[type="date"]').forEach(input=>input._syncDisplay?.());
     $('complaintQueueFilterOverlay').hidden = false;
     document.body.classList.add('complaint-filter-open');
     $('complaintQueueFilterSheet').focus();
@@ -1010,7 +1017,8 @@
         const response=await json('cases/'+encodeURIComponent(item.case_id)+'/correct/',fields,item.group_id||state.groupId);settleWrite('correct:'+item.case_id);renderDetail(response.case);notify('Correction saved.');}catch(error){settleWrite('correct:'+item.case_id,error);if(error.status===409)showConflict(error);else presentError(error);}finally{save.disabled=false;}});
     }
     $('detailName').textContent = item.customer_name || 'Unnamed customer';
-    $('detailAddressedTo').textContent='To '+(item.addressed_to==='JBL'?'JBL':'HomeBiogas');
+    $('detailAddressedTo').textContent='To '+(item.addressed_to==='JBL'?'JBL':'HB');
+    $('detailAddressedTo').className='status-pill team-'+(item.addressed_to==='JBL'?'jbl':'hb');
     $('detailGroup').textContent = item.group_label || '';
     $('detailStatus').textContent = displayStatus(item.status);
     $('detailStatus').className = `status-pill ${displayStatus(item.status).toLowerCase()}`;
@@ -1481,8 +1489,33 @@
     status.textContent = detail;
   }
   function resetLocationCapture() {
+    setCreationLocation(null,'');
     setLocationCaptureState('idle', 'Use My Current Location', 'Location not added');
   }
+  let creationMap=null, creationMarker=null, creationMapGeneration=0;
+  function setCreationLocation(location,source) {
+    const lat=Number(location?.latitude),lng=Number(location?.longitude);
+    const valid=location&&location.latitude!==''&&location.longitude!==''&&Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180;
+    state.latitude=valid?String(location.latitude):'';state.longitude=valid?String(location.longitude):'';state.locationSource=valid?source:'';
+    const generation=++creationMapGeneration,container=$('createLocationMap');if(!container)return;
+    container.hidden=!valid;
+    if(!valid){creationMap?.remove();creationMap=null;creationMarker=null;return;}
+    const link=$('createLocationLink');link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lat+','+lng);
+    $('captureState').textContent=source==='master_data'?'Location from Master Data':'Location captured on this device';
+    $('createLocationMapStatus').textContent='';$('createLocationRetry').hidden=true;
+    void window.MiniAppAssetLoader.loadLeaflet().then(L=>{
+      if(generation!==creationMapGeneration)return;
+      if(!creationMap){
+        creationMap=L.map($('createLocationCanvas'),{scrollWheelZoom:false}).setView([lat,lng],17);
+        const config=JSON.parse($('complaintMapConfig').textContent||'{}');
+        L.tileLayer(config?.tile_url||'https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'+(config?.tile_url?.includes('cartocdn.com')?' &copy; CARTO':'')}).on('tileerror',()=>{$('createLocationMapStatus').textContent='Map tiles unavailable. You can still open the map pin.';$('createLocationRetry').hidden=false;}).addTo(creationMap);
+        creationMarker=L.marker([lat,lng],{icon:L.divIcon({className:'complaint-map-pin',html:'<svg width="28" height="36" viewBox="0 0 32 40" aria-hidden="true"><path d="M16 39S1 23 1 16a15 15 0 0 1 30 0c0 7-15 23-15 23Z" fill="#15803d" stroke="white" stroke-width="2"/><circle cx="16" cy="16" r="5" fill="white"/></svg>',iconSize:[28,36],iconAnchor:[14,36]})}).addTo(creationMap);
+      }else{creationMap.setView([lat,lng],17);creationMarker.setLatLng([lat,lng]);}
+      requestAnimationFrame(()=>creationMap?.invalidateSize());
+    }).catch(()=>{if(generation===creationMapGeneration){$('createLocationMapStatus').textContent='Map unavailable. You can still open the map pin.';$('createLocationRetry').hidden=false;}});
+  }
+  $('createLocationRecenter')?.addEventListener('click',()=>creationMap?.setView([Number(state.latitude),Number(state.longitude)],17));
+  $('createLocationRetry')?.addEventListener('click',()=>{creationMap?.remove();creationMap=null;setCreationLocation({latitude:state.latitude,longitude:state.longitude},state.locationSource);});
   function captureLocation() {
     if (!navigator.geolocation) {
       setLocationCaptureState('error', 'Location Unavailable', 'This device cannot provide a GPS location.');
@@ -1490,7 +1523,8 @@
     }
     setLocationCaptureState('capturing', 'Capturing Location…', 'Waiting for an accurate GPS position…');
     navigator.geolocation.getCurrentPosition(position => {
-      state.latitude = position.coords.latitude.toFixed(6); state.longitude = position.coords.longitude.toFixed(6);
+      setCreationLocation({latitude:position.coords.latitude.toFixed(6),longitude:position.coords.longitude.toFixed(6)},'device');
+      customerForm.dispatchEvent(new Event('input',{bubbles:true}));
       setLocationCaptureState('success', 'Location Captured', `GPS: ${state.latitude}, ${state.longitude}`);
       utils.haptic?.('success');
     }, () => {
@@ -1501,7 +1535,7 @@
 
   function updateEvidenceHints() {
     const limits = state.evidenceLimits;
-    const text = `Up to ${limits.max_files} files · ${limits.max_file_size_mb} MB each · ${limits.max_total_upload_mb} MB total`;
+    const text = `Optional: Up to ${limits.max_files} files · ${limits.max_file_size_mb} MB each · ${limits.max_total_upload_mb} MB total`;
     ['create', 'resolve', 'comment', 'reopen'].forEach(target => { $(`${target}EvidenceHint`).textContent = text; });
   }
   function acceptedEvidence(file) {
@@ -1830,11 +1864,13 @@
   }
   function preserveSelectOptions(select, items, placeholder) {
     const selected = select.value;
-    selectOptions(select, items.map(item => item.label), placeholder);
+    select.replaceChildren(new Option(placeholder,''));
+    items.forEach(item=>select.add(new Option(item.label,item.value||item.label)));
     if (Array.from(select.options).some(option => option.value === selected)) select.value = selected;
   }
   function populateGlobalFilters(summary) {
     const formNode = $('globalFilters');
+    preserveSelectOptions(formNode.elements.county, [{label:'Not Recorded',value:'__missing__'},...(summary.filter_options?.counties||[]).filter(row=>row.label!=='Not provided')], 'All Counties');
     preserveSelectOptions(formNode.elements.branch, summary.filter_options?.branches || [], 'Any Branch');
     preserveSelectOptions(formNode.elements.category, summary.filter_options?.categories || [], 'Any Category');
   }
@@ -1853,20 +1889,7 @@
       return null;
     }
   }
-  function updateReportDateControls() {
-    const formNode = $('globalFilters'); const mode = formNode.elements.date_mode.value;
-    $('reportMonthField').hidden = mode !== 'month'; $('reportCustomDates').hidden = mode !== 'custom';
-    $('reportQuarterField').hidden = $('reportYearField').hidden = mode !== 'quarter';
-    const local = new Intl.DateTimeFormat('en-CA', {timeZone:'Africa/Nairobi',year:'numeric',month:'numeric'}).formatToParts(new Date());
-    const parts = Object.fromEntries(local.map(part => [part.type, part.value]));
-    if (!formNode.elements.report_year.value) {
-      formNode.elements.report_year.value = parts.year;
-      formNode.elements.report_quarter.value = String(Math.ceil(Number(parts.month) / 3));
-    }
-    formNode.elements.report_quarter.disabled = formNode.elements.report_year.disabled = mode !== 'quarter';
-    formNode.elements.report_month.disabled = mode !== 'month';
-    formNode.elements.date_from.disabled = mode !== 'custom'; formNode.elements.date_to.disabled = mode !== 'custom';
-  }
+  function updateReportDateControls(){updatePeriodControls($('globalFilters'));$('globalFilters').querySelectorAll('input[type="date"]').forEach(input=>input._syncDisplay?.());}
   function snapshotComplaintReportFilters() {
     return Array.from($('globalFilters').elements).filter(input => input.name).map(input => [input.name, input.type==='checkbox'?input.checked:input.value]);
   }
@@ -1902,14 +1925,48 @@
   }
   function syncComplaintFilterSummary(filters) {
     const formNode = $('globalFilters');
-    const active = ['status', 'branch', 'category'].filter(name => formNode.elements[name].value);
+    const active = ['status', 'branch', 'county', 'category'].filter(name => formNode.elements[name].value);
     if (formNode.elements.date_mode.value !== 'all') active.push('date');
     const badge = $('complaintActiveFilterCount');
     badge.textContent = String(active.length); badge.hidden = !active.length;
-    const labels = [formNode.elements.status, formNode.elements.branch, formNode.elements.category]
+    const labels = [formNode.elements.status, formNode.elements.branch, formNode.elements.county, formNode.elements.category]
       .filter(input => input.value).map(input => input.selectedOptions[0]?.textContent || input.value);
     $('complaintFilterSummary').textContent = labels.length ? labels.join(' · ') : 'All complaints';
     $('reportPeriodLabel').textContent = reportPeriodText(filters);
+  }
+  function updatePeriodControls(form) {
+    const mode=form.elements.date_mode.value;
+    form.querySelectorAll('[data-period]').forEach(node=>{node.hidden=!node.dataset.period.split(' ').includes(mode);});
+    const now=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit'}).formatToParts(new Date()).map(part=>[part.type,part.value]));
+    if(!form.elements.report_year.value)form.elements.report_year.value=now.year;
+    if(!form.elements.report_month.value)form.elements.report_month.value=now.year+'-'+now.month;
+    if(!form.elements.report_quarter.value)form.elements.report_quarter.value=String(Math.ceil(Number(now.month)/3));
+  }
+  function periodPayload(form) {
+    const mode=form.elements.date_mode.value, year=form.elements.report_year.value;
+    if(mode==='all')return {date_from:'',date_to:''};
+    if(mode==='month'){const [date_from,date_to]=monthBoundaries(form.elements.report_month.value);return {date_from,date_to};}
+    if(['quarter','year'].includes(mode)){
+      if(!/^\d{4}$/.test(year)||Number(year)<1900||Number(year)>9998)throw new Error('Enter a year from 1900 to 9998.');
+      const month=mode==='year'?1:(Number(form.elements.report_quarter.value)-1)*3+1, span=mode==='year'?12:3;
+      return {date_from:`${year}-${String(month).padStart(2,'0')}-01`,date_to:new Date(Date.UTC(Number(year),month-1+span,0)).toISOString().slice(0,10)};
+    }
+    const date_from=form.elements.date_from.value,date_to=mode==='day'?date_from:form.elements.date_to.value;
+    if(!date_from&&!date_to)throw new Error('Choose a date or date range.');
+    if(date_from&&date_to&&date_from>date_to)throw new Error('End date must not be before start date.');
+    return {date_from,date_to};
+  }
+  function bindFilterDates(form) {
+    form.querySelectorAll('input[type="date"]').forEach(native=>{
+      const wrap=document.createElement('div');wrap.className='complaint-correction-date';
+      const display=document.createElement('input');display.type='text';display.placeholder='dd/mm/yyyy';display.inputMode='numeric';display.setAttribute('aria-label',native.closest('label').textContent.trim());
+      const calendar=textNode('button','');calendar.type='button';calendar.className='icon-button';calendar.setAttribute('aria-label','Choose '+display.getAttribute('aria-label').toLowerCase());calendar.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>';
+      native.before(wrap);wrap.append(display,calendar,native);native.className='correction-native-picker';native.tabIndex=-1;native.setAttribute('aria-hidden','true');
+      const sync=()=>{display.value=formatReportDate(native.value);display.setCustomValidity('');};native.addEventListener('change',sync);native._syncDisplay=sync;
+      display.oninput=()=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(display.value),value=m?`${m[3]}-${m[2]}-${m[1]}`:'';const probe=new Date(value+'T12:00:00Z');const valid=!display.value||m&&Number.isFinite(probe.valueOf())&&probe.toISOString().slice(0,10)===value;display.setCustomValidity(valid?'':'Use dd/mm/yyyy.');native.value=valid?value:'';};
+      calendar.onclick=()=>{try{native.showPicker();}catch{display.focus();}};
+    });
+    form.addEventListener('change',event=>{if(event.target.name==='date_mode')updatePeriodControls(form);});
   }
   function monthBoundaries(value) {
     const match = /^(\d{4})-(\d{2})$/.exec(value || '');
@@ -1920,7 +1977,7 @@
   }
   function globalFilterPayload() {
     const formNode = $('globalFilters'); const values = {};
-    for (const name of ['search', 'status', 'branch', 'category', 'date_basis']) if (formNode.elements[name].value) values[name] = formNode.elements[name].value;
+    for (const name of ['search', 'status', 'branch', 'county', 'category', 'date_basis']) if (formNode.elements[name].value) values[name] = formNode.elements[name].value;
     const mode = formNode.elements.date_mode.value;
     values.date_mode = mode;
     values.historical_scope = formNode.elements.include_historical.checked ? 'include' : 'exclude';
@@ -1929,31 +1986,21 @@
       const selected = button.dataset.reportingTeam === values.reporting_team;
       button.classList.toggle('active', selected); button.setAttribute('aria-pressed', String(selected));
     });
-    if (mode === 'month') [values.date_from, values.date_to] = monthBoundaries(formNode.elements.report_month.value);
-    if (mode === 'quarter') {
-      if (!formNode.elements.report_year.value) throw new Error('Select a year.');
-      const range = window.MiniAppReportControls.periodDates('quarter', {
-        year: formNode.elements.report_year.value, quarter: formNode.elements.report_quarter.value,
-      });
-      values.date_from = range.from; values.date_to = range.to;
-    }
-    if (mode === 'custom') {
-      values.date_from = formNode.elements.date_from.value; values.date_to = formNode.elements.date_to.value;
-      if (!values.date_from && !values.date_to) throw new Error('Select a start date, an end date, or both.');
-      if (values.date_from && values.date_to && values.date_from > values.date_to) throw new Error('Start Date must be on or before End Date.');
-    }
+    Object.assign(values,periodPayload(formNode));
     return values;
   }
   function reportPeriodText(filters) {
     const formNode = $('globalFilters'); const mode = formNode.elements.date_mode.value;
     const basis = filters.date_basis === 'resolved' ? 'Resolved' : 'Reported';
+    if(mode==='year')return `${basis} ? ${formNode.elements.report_year.value}`;
+    if(mode==='day')return `${basis} ? ${formatReportDate(filters.date_from)}`;
     if (mode === 'quarter') return `${basis} · Q${formNode.elements.report_quarter.value} ${formNode.elements.report_year.value}`;
     if (mode === 'month' && formNode.elements.report_month.value) {
       const [year, month] = formNode.elements.report_month.value.split('-').map(Number);
       return `${basis} · ${new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1)))}`;
     }
     if (mode === 'custom') {
-      const format = value => value ? new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`)) : '';
+      const format = value => value ? formatReportDate(value) : '';
       const basis = filters.date_basis === 'resolved' ? 'Resolved' : 'Reported';
       if (filters.date_from && filters.date_to) return `${basis} ${format(filters.date_from)} – ${format(filters.date_to)}`;
       return filters.date_from ? `${basis} from ${format(filters.date_from)}` : `${basis} through ${format(filters.date_to)}`;
@@ -2180,13 +2227,12 @@
     }
   }
   async function confirmExport(exportScope = 'report') {
-    const hbExport = exportScope === 'hb_group';
-    const button = $(hbExport ? 'hbExportBtn' : 'exportResultsBtn'); setActionLoading(button, true, 'Downloading');
+    const button = $('exportResultsBtn'); setActionLoading(button, true, 'Downloading');
     try {
       const exportPayload = Object.assign({}, state.exportFilters || {}, {
         confirm_all: !state.exportFilters, confirm_results: !!state.exportFilters, historical_scope:currentReportFilters().historical_scope,
-        reporting_team: hbExport ? 'HB' : currentReportFilters().reporting_team,
-        export_scope: hbExport ? 'hb_group' : 'report',
+        reporting_team: currentReportFilters().reporting_team,
+        export_scope: 'report',
         client_request_id: requestId('complaint-export'),
       });
       if (isMobileExportClient()) {
@@ -2223,7 +2269,7 @@
   function returnPrevious() {
     if (window.MiniAppRecovery?.closeTop()) return;
     if (window.MiniAppReportEmailExport?.closeActive()) return;
-    if ($('complaintSettingsOverlay') && !$('complaintSettingsOverlay').hidden) { closeComplaintSettings(); return; }
+    if (!$('settingsView').hidden) { closeComplaintSettings(); return; }
     if (state.reportFilterSheetOpen) { closeComplaintReportFilters(); return; }
     if (!$('mediaViewerOverlay').hidden) { closeMediaViewer(); return; }
     if (!$('cameraOverlay').hidden) { closeCamera(); return; }
@@ -2247,16 +2293,16 @@
   $('closeComplaintQueueFilters').addEventListener('click', closeQueueFilters);
   $('complaintQueueFilterOverlay').addEventListener('click', event=>{if(event.target===event.currentTarget)closeQueueFilters();});
   $('complaintQueueFilters').addEventListener('submit', event=>{
-    event.preventDefault(); state.queueFilters=Object.fromEntries(new FormData(event.currentTarget));
+    event.preventDefault(); try {state.queueFilters={...Object.fromEntries(new FormData(event.currentTarget)),...periodPayload(event.currentTarget)};}catch(error){notify(error.message,true);return;}
     state.page=1; closeQueueFilters(); loadCases();
   });
   $('resetComplaintQueueFilters').addEventListener('click', ()=>{
-    state.queueFilters={branch:'',category:'',order:'oldest'}; state.page=1; closeQueueFilters(); loadCases();
+    state.queueFilters={branch:'',category:'',county:'',order:'oldest',date_mode:'all'}; state.page=1; closeQueueFilters(); loadCases();
   });
   $('complaintQueueFilterSheet').addEventListener('keydown', event=>{
     if(event.key==='Escape'){event.preventDefault();closeQueueFilters();return;}
     if(event.key!=='Tab')return;
-    const nodes=[...event.currentTarget.querySelectorAll('button:not(:disabled), select:not(:disabled)')];
+    const nodes=[...event.currentTarget.querySelectorAll('button:not(:disabled), select:not(:disabled), input:not(:disabled)')];
     const first=nodes[0],last=nodes.at(-1);
     if(event.shiftKey&&(document.activeElement===first||document.activeElement===event.currentTarget)){event.preventDefault();last.focus();}
     else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
@@ -2293,7 +2339,8 @@
   });
   $('clearGlobalFiltersBtn').addEventListener('click', () => {
     const search = $('globalSearch').value;
-    $('globalFilters').reset();
+    const team=$('globalFilters').elements.reporting_team.value;
+    $('globalFilters').reset();$('globalFilters').elements.reporting_team.value=team;
     $('globalSearch').value = search;
     updateReportDateControls();
     $('globalFilters').elements.status.focus();
@@ -2350,7 +2397,6 @@
     document.querySelectorAll('.chart-granularity select').forEach(select => { select.value = state.reportGranularity; });
     refreshReport({ table: false }); utils.haptic?.('light');
   }));
-  $('hbExportBtn').addEventListener('click', () => { state.exportFilters = null; void confirmExport('hb_group'); });
   $('exportAllBtn').addEventListener('click', () => prepareExport('all'));
   document.querySelectorAll('[data-reporting-team]').forEach(button => button.addEventListener('click', () => {
     $('globalFilters').elements.reporting_team.value = button.dataset.reportingTeam;
@@ -2366,27 +2412,31 @@
   $('downloadAgainBtn').addEventListener('click', downloadAgain);
   $('newCaseBtn').addEventListener('click', () => { resetVoiceField('complaint_description'); state.returnWorkspace = 'queue'; setView('createView'); void creationDraft?.load(); });
   document.querySelectorAll('[data-back]').forEach(button => button.addEventListener('click', returnPrevious));
+  let settingsReturnView='queueView';
   function closeComplaintSettings() {
-    $('complaintSettingsOverlay').hidden = true;
+    setView(settingsReturnView); if(location.pathname!=='blank')try{history.replaceState(null,'','/complaints/'+location.search);}catch{}
     $('complaintSettingsBtn').focus();
-    if (!$('detailView').hidden || !$('globalView').hidden || !$('createView').hidden) telegram?.BackButton?.show();
-    else telegram?.BackButton?.hide();
   }
-  $('complaintSettingsBtn')?.addEventListener('click', () => {
+  function openComplaintSettings(push=true) {
+    if(push)settingsReturnView=['queueView','globalView','createView','detailView'].find(id=>!$(id).hidden)||'queueView';
     window.MiniAppTableLayouts?.mount($('complaintTableLayouts'), {
       load: async () => (await json('bootstrap/')).data,
       save: async payload => (await json('settings/personal/', payload)).data,
     });
     window.MiniAppRecovery?.mount($('complaintRecovery'), {
-      prefix: '/api/complaints/', load: page => json('settings/recovery/', {page}),
-      request: (endpoint, payload) => json(endpoint.slice('/api/complaints/'.length), payload),
-      notify: (message, kind) => notify(message, kind === 'error', 'light'),
+      prefix:'/api/complaints/',load:page=>json('settings/recovery/',{page}),
+      request:(endpoint,payload)=>json(endpoint.slice('/api/complaints/'.length),payload),
+      notify:(message,kind)=>notify(message,kind==='error','light'),
     });
-    if (!$('complaintReportEmailSettings').hidden) window.MiniAppReportEmailSettings?.mount($('complaintReportEmailSettings'), payload => json('settings/reports/', payload));
-    $('complaintSettingsOverlay').hidden = false;
-    $('complaintSettingsClose').focus();
-    telegram?.BackButton?.show();
-  });
+    if(!$('complaintReportEmailSettings').hidden)window.MiniAppReportEmailSettings?.mount($('complaintReportEmailSettings'),payload=>json('settings/reports/',payload));
+    $('complaintReportSettingsLink').hidden=$('complaintReportEmailSettings').hidden;
+    $('complaintLegacySettings').hidden=$('complaintLegacySettingsLink').hidden=$('complaintLegacyImportBtn').hidden;
+    setView('settingsView');
+    if(push)try{history.pushState(null,'','/complaints/settings/'+location.search);}catch{}
+    $('complaintSettingsTitle').focus();
+  }
+  $('complaintSettingsBtn')?.addEventListener('click',()=>openComplaintSettings());
+  window.addEventListener('popstate',()=>{if(location.pathname==='/complaints/settings/')openComplaintSettings(false);else if(!$('settingsView').hidden)setView(settingsReturnView);});
   $('complaintLegacyImportBtn')?.addEventListener('click', () => {
     closeComplaintSettings();
     if (document.getElementById('complaint-legacy-frame')) return;
@@ -2396,21 +2446,9 @@
     document.body.append(frame); frame.focus();
   });
   $('complaintSettingsClose')?.addEventListener('click', closeComplaintSettings);
-  $('complaintSettingsOverlay')?.addEventListener('click', event => { if (event.target === event.currentTarget) closeComplaintSettings(); });
-  document.addEventListener('keydown', event => {
-    const overlay=$('complaintSettingsOverlay');
-    if(!overlay || overlay.hidden)return;
-    if (document.querySelector('.recovery-dialog[open]')) return;
-    if(event.key==='Escape') { event.preventDefault(); closeComplaintSettings(); }
-    if(event.key==='Tab') {
-      const controls=[...overlay.querySelectorAll('button,input,select,textarea')].filter(n=>!n.disabled && n.offsetParent!==null);
-      if(!controls.length)return;
-      const first=controls[0],last=controls[controls.length-1];
-      if(event.shiftKey && document.activeElement===first){event.preventDefault();last.focus();}
-      else if(!event.shiftKey && document.activeElement===last){event.preventDefault();first.focus();}
-    }
-  });
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('settingsView').hidden&&!document.querySelector('.recovery-dialog[open]')){event.preventDefault();closeComplaintSettings();}});
   $('refreshBtn').addEventListener('click', () => {
+    if(!$('settingsView').hidden){openComplaintSettings(false);return;}
     if (!$('queueView').hidden) { state.page = 1; loadCases(); refreshCounts(); }
     else if (!$('globalView').hidden) refreshGlobal();
     else if (state.currentCase?.global_read) openGlobalCase(state.currentCase.id);
@@ -2488,6 +2526,7 @@
   window.addEventListener('beforeunload', () => { releaseVoiceStream(); stopCamera(); window.SecureMediaViewer?.revoke(state.mediaViewerObjectUrl); releaseExportDownload(); });
   telegram?.onEvent?.('deactivated', () => { discardPendingVoice(); closeCamera({ restoreFocus: false }); });
   telegram?.BackButton?.onClick(returnPrevious);
+  bindFilterDates($('globalFilters'));bindFilterDates($('complaintQueueFilters'));
   updateReportDateControls();
   bindCollapsingHeader();
   utils.bindMainAction?.({telegram, resolve:() => {
