@@ -92,6 +92,47 @@ test('complaint Excel uses a visible fallback for blank filename metadata',async
   await expect(page.locator('#downloadFilename')).toHaveText('complaints.xlsx');
 });
 
+test('JBL and HB report sources stay separate and HB exports from the queue', async ({page}, info) => {
+  await openReport(page);
+  await expect(page.locator('[data-reporting-team=JBL]')).toHaveAttribute('aria-pressed','true');
+  await page.evaluate(() => {
+    const api=ComplaintCasesMiniAppApi, originalGet=api.getJson, originalPost=api.postJson;
+    api.getJson=async(route,params)=>{
+      const result=await originalGet(route,params);
+      if(params.reporting_team!=='HB')return result;
+      if(route==='reports/summary/')return {...result,total:2,pending:2,resolved:0,
+        by_category:result.by_category.map(row=>({...row,count:2})),activity:[{label:'2026-09',received:2,resolved:0}],
+        reported_outcomes:[{label:'2026-09',closed:0,open:2}],open_age:[{key:'under_3',label:'Under 3 days',count:2}],
+        timing:{median_resolution_hours:null,on_time_percent:null,resolution_count:0,on_time:0,late:0,response_count:0,response_unavailable:2},
+        resolution_trend:[],response_trend:[],resolution_by_category:[],reopenings:[]};
+      return {...result,count:2,results:result.results.slice(0,2).map(row=>({...row,status:'OPEN',resolution_hours:null,first_response_hours:null,hb_response_hours:null,customer_name:'HB reported customer',addressed_to_label:'JBL'}))};
+    };
+    api.postJson=async(route,payload)=>{
+      if(route==='global/export/'){window.__hbExportPayload=payload;return {download_url:'https://miniapp.test/hb.xlsx',filename:'HB-to-JBL-Complaints.xlsx'};}
+      return originalPost(route,payload);
+    };
+    const app=MiniAppUtils.initTelegram();app.platform='android';
+    window.__nativeDownloads=[];app.downloadFile=(params,callback)=>{__nativeDownloads.push(params);callback(true);};
+  });
+  await page.locator('[data-reporting-team=HB]').click();
+  await expect(page.locator('#globalResultCount')).toHaveText('2 complaints found');
+  await expect(page.locator('[data-reporting-team=HB]')).toHaveAttribute('aria-pressed','true');
+  expect((await page.evaluate(()=>__reportQueries.filter(item=>item.params?.reporting_team==='HB'))).length).toBeGreaterThanOrEqual(2);
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:info.outputPath('hb-report-mobile-light.png'),fullPage:true});
+  await page.setViewportSize({width:1280,height:900});
+  await page.evaluate(()=>document.documentElement.dataset.miniappColorScheme='dark');
+  await page.screenshot({path:info.outputPath('hb-report-desktop-dark.png'),fullPage:true});
+  await page.locator('[data-reporting-team=JBL]').click();
+  await expect(page.locator('#globalResultCount')).toHaveText('12 complaints found');
+  await page.locator('#reportBackBtn').click();
+  await page.locator('#hbExportBtn').click();
+  await expect.poll(()=>page.evaluate(()=>__nativeDownloads.length)).toBe(1);
+  expect(await page.evaluate(()=>__hbExportPayload.export_scope)).toBe('hb_group');
+  expect(await page.evaluate(()=>__hbExportPayload.reporting_team)).toBe('HB');
+  await expect(page.locator('#downloadResult')).toBeVisible();
+});
+
 test('Email attention link opens scoped late resolutions after authentication',async({page})=>{
   await openReport(page,{entry:'?view=reports&branch=Training%20branch&date_from=2026-10-05&date_to=2026-10-11&date_basis=resolved&metric=late'});
   const query=await page.evaluate(()=>window.__reportQueries.filter(item=>item.route==='reports/data/').at(-1).params);

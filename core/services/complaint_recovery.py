@@ -9,7 +9,7 @@ def status_payload(group, actor, *, page=1):
     rows = []
     for case in cases:
         control = case.complaint_control
-        enabled = complaint_sheet_projection_enabled(group)
+        enabled = complaint_sheet_projection_enabled(group, case)
         state = case_state(group, actor, case)
         sheet = state['sheet']
         action = request_action('Retry publication', f'/api/complaints/cases/{case.message_id}/sync-retry/', {},

@@ -122,9 +122,11 @@ def is_complaint_workflow(group_config) -> bool:
     return str((getattr(group_config, 'workflow', None) or {}).get('type') or 'case') == 'case'
 
 
-def complaint_sheet_projection_enabled(group_config) -> bool:
+def complaint_sheet_projection_enabled(group_config, case=None) -> bool:
     """Return the backwards-compatible Complaint Cases publication gate."""
-    return bool(getattr(group_config, 'complaint_sheet_projection_enabled', True))
+    from core.services.complaint_routing import addressed_team
+    return bool(getattr(group_config, 'complaint_sheet_projection_enabled', True)) and (
+        case is None or addressed_team(case) == 'HB')
 
 
 def available_categories(group_config):
@@ -227,7 +229,7 @@ def ensure_case_control(case: ParsedMessage, group_config=None) -> ComplaintCase
             'sla_due_at': started + timedelta(hours=target),
             'sync_status': (
                 'success' if case.synced_to_sheets and not case.last_sync_error
-                else ('pending' if complaint_sheet_projection_enabled(group_config) else 'not_required')
+                else ('pending' if complaint_sheet_projection_enabled(group_config, case) else 'not_required')
             ),
         },
     )
@@ -534,7 +536,9 @@ def case_detail(group_config, case_id: str, actor: ComplaintCaseActor | None = N
         ('close', 'complaint.case.close'), ('comment', 'complaint.case.comment'),
         ('verification_comment', 'complaint.case.verification.comment'), ('reopen', 'complaint.case.reopen'),
         ('complete_details', 'complaint.case.details.complete'))}
-    payload['sheet_projection_enabled'] = complaint_sheet_projection_enabled(group_config)
+    payload['sheet_projection_enabled'] = complaint_sheet_projection_enabled(group_config, case)
+    if case.complaint_control.addressed_to == 'JBL':
+        payload['sync_status'] = 'not_required'
     if not payload['sheet_projection_enabled'] and payload['sync_status'] in {'pending', 'failed'}:
         payload['sync_status'] = 'suspended'
     from core.services.complaint_corrections import permitted, values as correction_values
@@ -764,7 +768,7 @@ def comment_case(group_config, actor: ComplaintCaseActor, case_id: str, fields: 
         voice_field = PortalVoiceTranscriptionAttempt.FIELD_COMPLAINT_RESOLUTION_COMMENT
         voice = _validate_complaint_voice(fields=fields, actor=actor, group_config=group_config,
                                           field_name=voice_field, case=case)
-        projection_enabled = complaint_sheet_projection_enabled(group_config)
+        projection_enabled = complaint_sheet_projection_enabled(group_config, case)
         before = control_snapshot(control, case)
         update = CaseUpdate.objects.create(
             parsed_message=case, group_id=case.group_id, updated_by=actor.name,
@@ -900,7 +904,7 @@ def create_complaint_case(
                         sheet_id=str(getattr(group_config, 'sheet_id', '') or ''),
                         sheet_name=str(getattr(group_config, 'sheet_name', '') or ''),
                     )
-                    projection_enabled = complaint_sheet_projection_enabled(group_config)
+                    projection_enabled = complaint_sheet_projection_enabled(group_config, case) and values['addressed_to'] == 'HB'
                     control = create_case_control(case, values, group_config)
                     create_update = CaseUpdate.objects.create(
                         parsed_message=case,
@@ -975,7 +979,7 @@ def create_complaint_case(
         create_update = CaseUpdate.objects.filter(parsed_message=case, client_request_id=request_id).first()
     if create_update and uploaded_files:
         store_evidence(group_config, case, create_update, actor, uploaded_files)
-    projection_enabled = complaint_sheet_projection_enabled(group_config)
+    projection_enabled = complaint_sheet_projection_enabled(group_config, case)
     if not projection_enabled and not created:
         # A cached create retry after cutover must not erase a real pre-cutover
         # pending/failed publication. It remains suspended until re-enabled.
@@ -1022,16 +1026,18 @@ def create_request_id(value: Any) -> str:
 def validate_new_case_fields(
     group_config, actor: ComplaintCaseActor, request_id: str, fields: dict[str, Any],
 ) -> dict[str, Any]:
+    hb_intake = getattr(actor, 'role', '') == 'HB_STAFF'
+    location_text = limited_case_text if hb_intake else required_case_text
     errors = {}
     checks = {
         'client_name': normalize_customer_name,
-        'branch_region': lambda value: required_case_text(value, 'Branch'),
+        'branch_region': lambda value: location_text(value, 'Branch'),
         'complaint_category': lambda value: required_case_text(value, 'Complaint category'),
         'complaint_description': required_description,
         'customer_id': numeric_customer_id,
         'county': lambda value: required_case_text(value, 'County'),
-        'sub_county': lambda value: required_case_text(value, 'Constituency'),
-        'village': lambda value: required_case_text(value, 'Village/Nearest Landmark'),
+        'sub_county': lambda value: location_text(value, 'Constituency'),
+        'village': lambda value: location_text(value, 'Village/Nearest Landmark'),
     }
     for key, check in checks.items():
         try:
@@ -1055,7 +1061,7 @@ def validate_new_case_fields(
         ) if key in errors)
         raise ComplaintCaseError(first, field_errors=errors)
     client_name = normalize_customer_name(fields.get('client_name'))
-    branch_region = required_case_text(fields.get('branch_region'), 'Branch')
+    branch_region = location_text(fields.get('branch_region'), 'Branch')
     category_text = required_case_text(fields.get('complaint_category'), 'Complaint category')
     complaint_description = required_description(fields.get('complaint_description'))
     customer_id = numeric_customer_id(fields.get('customer_id'))
@@ -1076,8 +1082,8 @@ def validate_new_case_fields(
     category = resolve_category(group_config, category_text)
     latitude, longitude, gps_link = normalize_location(fields)
     county_value = required_case_text(fields.get('county'), 'County')
-    sub_county_value = required_case_text(fields.get('sub_county'), 'Constituency')
-    village = required_case_text(fields.get('village'), 'Village/Nearest Landmark')
+    sub_county_value = location_text(fields.get('sub_county'), 'Constituency')
+    village = location_text(fields.get('village'), 'Village/Nearest Landmark')
     from core.services.location_catalog import LocationCatalogError, validate_location_selection
     try:
         branch_ref, county_ref, sub_county_ref = validate_location_selection(
@@ -1088,12 +1094,14 @@ def validate_new_case_fields(
         )
     except LocationCatalogError as exc:
         raise ComplaintCaseError(str(exc)) from exc
-    if not branch_ref or not county_ref or not sub_county_ref:
-        raise ComplaintCaseError('Choose an active branch, county, and constituency.')
+    if not county_ref or (not hb_intake and (not branch_ref or not sub_county_ref)):
+        raise ComplaintCaseError('Choose an active county.' if hb_intake else 'Choose an active branch, county, and constituency.')
+    if (branch_region and not branch_ref) or (sub_county_value and not sub_county_ref):
+        raise ComplaintCaseError('Choose an active location or leave the optional field blank.')
     from core.services.workflow_access import workflow_access_decision
     if not workflow_access_decision(
         actor.user, 'complaint_cases', 'complaint.case.create', access=actor.access,
-        group_configuration=group_config, branch=branch_ref.name,
+        group_configuration=group_config, branch=branch_ref.name if branch_ref else '',
     ).allowed:
         raise ComplaintCaseError('Choose a branch within your authorized complaint scope.')
     customer, match_status = match_customer(customer_id, customer_phone)
@@ -1106,9 +1114,9 @@ def validate_new_case_fields(
         'secondary_phone': secondary_phone,
         'customer_id': customer_id,
         'county': county_ref.name,
-        'sub_county': sub_county_ref.name,
+        'sub_county': sub_county_ref.name if sub_county_ref else '',
         'village': village,
-        'branch_region': branch_ref.name,
+        'branch_region': branch_ref.name if branch_ref else '',
         'complaint_category': category.label,
         'category': category,
         'branch_ref': branch_ref,
@@ -1134,7 +1142,7 @@ def create_case_control(case: ParsedMessage, values: dict[str, Any], group_confi
         customer=values['customer'], customer_match_status=values['customer_match_status'],
         priority=priority, sla_target_hours=target, sla_started_at=started,
         sla_due_at=started + timedelta(hours=target),
-        sync_status='pending' if complaint_sheet_projection_enabled(group_config) else 'not_required',
+        sync_status='pending' if complaint_sheet_projection_enabled(group_config, case) and values.get('addressed_to', 'HB') == 'HB' else 'not_required',
     )
     return ensure_control_reference(control)
 
@@ -1279,7 +1287,7 @@ def complete_review_details(
             'This complaint changed while you were completing its details. Review the latest case and try again.',
             current_revision=control.revision,
         )
-    projection_enabled = complaint_sheet_projection_enabled(group_config)
+    projection_enabled = complaint_sheet_projection_enabled(group_config, case)
     try:
         case, control, update, replayed = _persist_review_completion(
             case=case,
@@ -1450,7 +1458,7 @@ def new_case_raw_content(values: dict[str, Any], actor: ComplaintCaseActor) -> s
 
 
 def sync_new_case_to_sheet(group_config, case: ParsedMessage) -> bool:
-    if not complaint_sheet_projection_enabled(group_config):
+    if not complaint_sheet_projection_enabled(group_config, case):
         raise ComplaintCaseError('Sheet projection is disabled for this complaint group.')
     if case.synced_to_sheets and not case.last_sync_error:
         return True
@@ -1528,7 +1536,7 @@ def apply_case_update(
         resolved_at = timezone.now() if values['status'] == 'Closed' else None
         resolution_details = append_resolution_note(case.resolution_details, actor.name, values['note'])
         before = control_snapshot(control, case)
-        projection_enabled = complaint_sheet_projection_enabled(group_config)
+        projection_enabled = complaint_sheet_projection_enabled(group_config, case)
         update = CaseUpdate.objects.create(
             parsed_message=case,
             group_id=case.group_id,
@@ -1702,7 +1710,7 @@ def sheet_updates(case: ParsedMessage, values: dict[str, Any], resolution_detail
 
 
 def update_sheet_case(group_config, case: ParsedMessage, updates: dict[str, str]) -> bool:
-    if not complaint_sheet_projection_enabled(group_config):
+    if not complaint_sheet_projection_enabled(group_config, case):
         raise ComplaintCaseError('Sheet projection is disabled for this complaint group.')
     service = get_sheets_service(
         sheet_id=group_config.sheet_id,
@@ -1726,6 +1734,8 @@ def retry_case_sync(group_config, actor: ComplaintCaseActor, case_id: str, *, re
         case = _case_for_group(group_config.group_id, case_id, actor=actor)
         if not actor_can(group_config, actor, 'complaint.case.sync.retry', case):
             raise ComplaintCaseError('Your role cannot retry publication for this case.')
+        if case.complaint_control.addressed_to == 'JBL':
+            return case_detail(group_config, case_id, actor)
         operation, _ = reserve_operation(integration=IntegrationOperation.INTEGRATION_GOOGLE_SHEETS,
             operation_type='complaint_case.sync_retry_request', source_model='ComplaintCaseControl',
             source_id=str(ensure_case_control(case, group_config).pk), requested_by=actor.user,
@@ -1743,6 +1753,8 @@ def retry_case_sync(group_config, actor: ComplaintCaseActor, case_id: str, *, re
     if not actor_can(group_config, actor, 'complaint.case.sync.retry', case):
         raise ComplaintCaseError('Your role cannot retry publication for this case.')
     control = ensure_case_control(case, group_config)
+    if control.addressed_to == 'JBL':
+        return case_detail(group_config, case_id, actor)
     days_open = elapsed_days(case)
     updates = {
         'status': 'CLOSED' if case.complaint_status == 'Closed' else (
@@ -1807,7 +1819,7 @@ def finish_created_case(
     from complaint_publications.services import defer_sheet
     if defer_sheet(group_config, case):
         return case_detail(group_config, case_id, actor)
-    if complaint_sheet_projection_enabled(group_config):
+    if complaint_sheet_projection_enabled(group_config, case):
         try:
             synced = True if case.synced_to_sheets else sync_new_case_to_sheet(group_config, case)
         except Exception:

@@ -588,6 +588,31 @@ class BrowserComplaintOperationsTests(TestCase):
         self.assertIsNone(result['summary']['timing']['median_resolution_hours'])
         self.assertEqual(result['summary']['resolution_trend'], [])
 
+    def test_report_sources_and_hb_export_are_separate_and_scoped(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        from core.services.complaint_cases import ensure_case_control
+        from core.services.complaint_register import _base_queryset
+        self.login()
+        self.grant_role('IT')
+        for case in (self.cases[0], self.other_case):
+            control = ensure_case_control(case, self.group)
+            control.addressed_to = 'JBL'; control.save(update_fields=['addressed_to'])
+        expected = _base_queryset().filter(complaint_control__addressed_to='HB').count()
+        self.assertEqual(self.post('reports/', {}).json()['summary']['total'], expected)
+        selected = self.post('reports/', {'reporting_team': 'HB'})
+        self.assertEqual(selected.status_code, 200, selected.content)
+        self.assertEqual(selected.json()['summary']['total'], 2)
+        self.assertTrue(all(row['addressed_to'] == 'JBL' for row in selected.json()['table']['results']))
+        self.assertEqual(self.post('reports/', {'reporting_team': 'both'}).status_code, 400)
+        self.assertEqual(self.post('reports/', {'selection': {'reporting_team': 'HB'}}).status_code, 400)
+        response = self.post('hb-export/', {'client_request_id': 'native-hb-scoped-export', 'reporting_team': 'JBL'})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response['X-Export-Count'], '1')
+        sheet = load_workbook(BytesIO(response.content)).active
+        self.assertEqual(sheet.title, 'HB to JBL Complaints')
+        self.assertEqual(sheet.max_row, 2)
+
     def test_filtered_export_retains_the_exact_chart_selection(self):
         from io import BytesIO
         from openpyxl import load_workbook

@@ -26,7 +26,7 @@ def synthetic_case(index, reported='2026-09-10T09:00', resolved=None, *, hours=2
         complaint_control=SimpleNamespace(category_id=None, branch_ref_id=None),
         complaint_timing={'reported_at': stamp(reported), 'resolved_at': end, 'closures': [end] if end else [],
             'reopened': list(reopened), 'response_at': stamp(response) if response else None,
-            'resolution_hours': hours if end else None, 'hb_response_hours': 6 if response else None,
+            'resolution_hours': hours if end else None, 'hb_response_hours': 6 if response else None, 'first_response_hours': 6 if response else None,
             'on_time': target if end else None, 'age_bucket': age, 'elapsed_seconds': 17 * 86400})
 
 
@@ -94,6 +94,14 @@ class ProjectionTests(SimpleTestCase):
              patch('report_delivery.complaint_reports.timed_cases', return_value=iter(cases)):
             return complaint_email_projection(object(), filters or self.filters, preset=preset, now=self.now)
 
+    def test_hb_report_measures_jbl_first_response(self):
+        case = synthetic_case(1, response='2026-09-11T09:00')
+        case.complaint_timing['hb_response_hours'] = None
+        case.complaint_timing['first_response_hours'] = 6
+        result = self.project([case], filters={**self.filters, 'reporting_team': 'HB'})
+        self.assertEqual(result['summary']['Median HB response (hours)'], 6)
+        self.assertIn('HB complaints to JBL.', result['notices'])
+
     def test_summary_separates_period_activity_from_older_backlog(self):
         cases = [synthetic_case(1, resolved='2026-09-11T09:00'),
                  synthetic_case(2, reported='2026-08-20T09:00'), synthetic_case(3)]
@@ -133,7 +141,7 @@ class ProjectionTests(SimpleTestCase):
         result = self.project([synthetic_case(1, response='2026-09-11T09:00')])
         self.assertEqual(result['summary']['Resolved in period'], 0)
         self.assertEqual(result['summary']['Median HB response (hours)'], 6)
-        self.assertEqual(result['metric_notes']['Median HB response (hours)'], '1 first HB response')
+        self.assertEqual(result['metric_notes']['Median HB response (hours)'], '1 first response')
 
     def test_top_five_plus_other_reconciles_without_repeated_graph(self):
         result = self.project([synthetic_case(i, category=f'Type {i}', branch=f'Branch {i}') for i in range(10)])

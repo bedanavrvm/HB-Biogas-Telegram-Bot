@@ -239,7 +239,7 @@ def apply_case_update(
             return {'status': 'command', 'reply_text': f'Update for {parsed_message.message_id} was already recorded.'}
     group_config = GroupRegistry.get_instance().get_group(parsed_message.group_id)
     from core.services.complaint_cases import complaint_sheet_projection_enabled
-    projection_enabled = complaint_sheet_projection_enabled(group_config)
+    projection_enabled = complaint_sheet_projection_enabled(group_config, parsed_message)
     now = timezone.now()
     date_resolved = now if parsed_update.new_status == 'Closed' else None
 
@@ -373,7 +373,7 @@ def _update_sheet(
     if not group_config and not parsed_message.sheet_id:
         return False
     from core.services.complaint_cases import complaint_sheet_projection_enabled, is_complaint_workflow
-    if group_config and is_complaint_workflow(group_config) and not complaint_sheet_projection_enabled(group_config):
+    if group_config and is_complaint_workflow(group_config) and not complaint_sheet_projection_enabled(group_config, parsed_message):
         return True
 
     updates = {

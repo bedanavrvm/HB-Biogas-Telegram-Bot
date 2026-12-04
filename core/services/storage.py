@@ -388,7 +388,7 @@ def get_unsynced_messages(limit: int = 100, max_attempts: int = 5) -> list:
         ParsedMessage.objects.filter(
             synced_to_sheets=False,
             sync_attempts__lt=max_attempts,
-        ).order_by('timestamp')[:limit]
+        ).exclude(complaint_control__addressed_to='JBL').order_by('timestamp')[:limit]
     )
 
 
@@ -434,7 +434,7 @@ def repair_case_sheet_sync(parsed_message, group_config=None) -> dict:
         group_config = GroupRegistry.get_instance().get_group(parsed_message.group_id)
 
     from core.services.complaint_cases import complaint_sheet_projection_enabled, is_complaint_workflow
-    if group_config and is_complaint_workflow(group_config) and not complaint_sheet_projection_enabled(group_config):
+    if group_config and is_complaint_workflow(group_config) and not complaint_sheet_projection_enabled(group_config, parsed_message):
         return {
             'status': 'publication_suspended', 'synced': False,
             'message_id': parsed_message.message_id,
@@ -536,7 +536,7 @@ def bulk_resync_to_sheets(limit: int = 100, max_attempts: int = 5) -> dict:
         if msg.group_id:
             group_config = GroupRegistry.get_instance().get_group(msg.group_id)
             from core.services.complaint_cases import complaint_sheet_projection_enabled, is_complaint_workflow
-            if group_config and is_complaint_workflow(group_config) and not complaint_sheet_projection_enabled(group_config):
+            if group_config and is_complaint_workflow(group_config) and not complaint_sheet_projection_enabled(group_config, msg):
                 suspended_count += 1
                 continue
             sheet_id = group_config.sheet_id if group_config else msg.sheet_id

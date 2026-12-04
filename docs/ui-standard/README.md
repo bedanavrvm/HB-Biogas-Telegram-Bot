@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+HB intake uses optional location details; JBL and HB reports remain separate,
+with a scoped HB Excel export. [Source and browser evidence](reviews/2026-12-04-complaint-reporting-teams.md).
+
 Complaints clear copied biodata and show automatic receiving-team badges/actions.
 [Source and real-shell evidence](reviews/2026-12-02-complaints-routing-and-clear.md).
 

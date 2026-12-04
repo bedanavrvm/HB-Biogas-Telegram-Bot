@@ -35,7 +35,7 @@ CREATE_FIELDS = frozenset((
     'category_inference_token', 'voice_transcription_id', 'browser_draft_revision', 'browser_draft_key',
 ))
 REPORT_FIELDS = frozenset(('branch', 'category', 'status', 'date_from', 'date_to',
-                           'search', 'date_basis', 'metric', 'metric_value', 'historical_scope', 'timing_origin'))
+                           'search', 'date_basis', 'metric', 'metric_value', 'historical_scope', 'timing_origin', 'reporting_team'))
 from core.services.complaint_corrections import correct as correct_case, FIELDS as CORRECTION_FIELDS
 ACTIONS = {
     'correct': ('complaint.case.manage', correct_case),
@@ -580,7 +580,7 @@ def reports(request, group, actor):
     selection = params.get('selection', {})
     if (set(params) - REPORT_FIELDS - {'granularity', 'page', 'selection', 'sort', 'table_search'}
             or any(not isinstance(value, str) for key, value in params.items() if key not in {'page', 'selection'})
-            or not isinstance(selection, dict) or set(selection) - REPORT_FIELDS
+            or not isinstance(selection, dict) or set(selection) - (REPORT_FIELDS - {'reporting_team'})
             or any(not isinstance(value, str) for value in selection.values())):
         raise cases.ComplaintCaseError('Review the report filters.')
     filters = {key: params[key] for key in REPORT_FIELDS if key in params}
@@ -640,6 +640,19 @@ def report_history(request, group, actor, case_key):
     )} for row in data['updates']], 'next_cursor': data['history_next_cursor']})
 
 
+@endpoint(['POST'], 'complaint.case.export')
+def hb_export(request, group, actor):
+    from core.services.complaint_register import export_filename, export_register_xlsx, hb_export_queryset
+    body = payload(request)
+    request_id = cases.create_request_id(body.get('client_request_id'))
+    content, count = export_register_xlsx(actor=actor.user, request_id=request_id,
+        filters={'reporting_team': 'HB', 'historical_scope': 'include'}, base_queryset=hb_export_queryset(group, actor))
+    response = HttpResponse(content, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = content_disposition_header(True, export_filename(reporting_team='HB'))
+    response['X-Export-Count'] = str(count)
+    return response
+
+
 @endpoint(['POST'], 'complaint.reports.view')
 def export(request, group, actor):
     from core.services.complaint_register import export_filename, export_register_xlsx, validate_report_filters
@@ -653,9 +666,9 @@ def export(request, group, actor):
         raise cases.ComplaintCaseError('Review the report filters.')
     validate_report_filters(filters)
     content, count = export_register_xlsx(actor=actor.user, request_id=request_id,
-        filters=filters if body['scope'] == 'filtered' else {'historical_scope':filters.get('historical_scope','exclude')})
+        filters=filters if body['scope'] == 'filtered' else {'historical_scope':filters.get('historical_scope','exclude'), 'reporting_team':filters.get('reporting_team','JBL')})
     response = HttpResponse(content, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    response['Content-Disposition'] = content_disposition_header(True, export_filename(filtered=body['scope'] == 'filtered'))
+    response['Content-Disposition'] = content_disposition_header(True, export_filename(filtered=body['scope'] == 'filtered', reporting_team=filters.get('reporting_team','JBL')))
     response['X-Export-Count'] = str(count)
     return response
 

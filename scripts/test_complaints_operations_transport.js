@@ -110,7 +110,31 @@ async function main() {
     await page.getByRole('button', { name: 'Use a recovery code', exact: true }).click();
     await page.getByLabel(/^Recovery code/).fill(input.code);
     await page.getByRole('button', { name: 'Verify', exact: true }).click();
-    await heading('7 complaints');
+    if (input.hb_intake_only) await page.getByRole('button',{name:'New complaint',exact:true}).waitFor();
+    else await heading('7 complaints');
+    if (input.hb_intake_only) {
+      await page.getByRole('button',{name:'New complaint',exact:true}).click();
+      await page.getByRole('dialog',{name:'Create complaint',exact:true}).waitFor();
+      assert.equal(await page.getByLabel(/^Branch/).count(),0);
+      await page.getByLabel(/^Customer name/).fill('Synthetic HB Optional Location');
+      await page.getByLabel(/^National ID/).fill('90000097');
+      await page.getByLabel(/^Primary phone number/).fill('0700000097');
+      await select('County','Synthetic County');
+      await select('Complaint type','Synthetic service issue');
+      await page.getByLabel(/^Complaint description/).fill('Synthetic HB complaint without optional location details.');
+      assert.equal(await page.getByLabel(/^Village\/Nearest Landmark/).evaluate(node=>node.required),false);
+      await capture('hb-optional-location-desktop-light');
+      await page.setViewportSize({width:390,height:844});
+      await page.getByLabel(/^County/).scrollIntoViewIfNeeded(); await capture('hb-optional-location-mobile-light');
+      await page.emulateMedia({colorScheme:'dark'}); await capture('hb-optional-location-mobile-dark');
+      await page.setViewportSize({width:1366,height:900}); await capture('hb-optional-location-desktop-dark');
+      const responsePromise=page.waitForResponse(response=>response.url().endsWith('/cases/create/')&&response.request().method()==='POST');
+      await page.getByRole('button',{name:'Submit complaint',exact:true}).click();
+      const response=await responsePromise;
+      assert.equal(response.status(),201,await response.text());
+      assert.deepEqual(errors,[]);
+      process.stdout.write(JSON.stringify({passed:true,captures})); return;
+    }
     if (input.preferences_only) { await preferenceChecks(); process.stdout.write(JSON.stringify({ passed: true, captures })); return; }
     // Unfinished work survives actual native logout/session expiry + fresh MFA.
     await page.getByRole('button',{name:'Create complaint',exact:true}).click();

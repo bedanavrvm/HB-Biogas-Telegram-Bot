@@ -42,8 +42,6 @@ def publish(operation, *, seconds=40):
         IntegrationOperation.objects.filter(pk=operation.pk).filter(Q(status__in=[IntegrationOperation.STATUS_PENDING, IntegrationOperation.STATUS_RETRYABLE]) |
             Q(status='running', last_attempt_at__lte=stale)).update(status=IntegrationOperation.STATUS_RETRYABLE, next_retry_at=timezone.now() + timedelta(minutes=15))
         return {'paused': True}
-    if not row.enabled:
-        return pause()
     group = GroupConfig(**row.as_group_config_kwargs())
     file = UploadFile.objects.filter(pk=operation.source_id).select_related('evidence__parsed_message', 'attempt') .first() if operation.operation_type == DRIVE_OPERATION else None
     control = ComplaintCaseControl.objects.filter(pk=operation.source_id).select_related('parsed_message').first() if operation.operation_type == SHEET_OPERATION else None
@@ -51,7 +49,12 @@ def publish(operation, *, seconds=40):
             operation.operation_type == SHEET_OPERATION and not control):
         IntegrationOperation.objects.filter(pk=operation.pk).update(status='dead_letter', last_error_code='source_missing', next_retry_at=None)
         return {'missing': True}
-    if operation.operation_type == SHEET_OPERATION and not cases.complaint_sheet_projection_enabled(group):
+    if control and control.addressed_to == 'JBL':
+        def not_required():
+            ComplaintCaseControl.objects.filter(pk=control.pk).update(sync_status='not_required', sync_error='')
+            return {'action': 'not_required'}
+        return execute_operation(operation, not_required, attempt_budget=1, claim_guard=_claim)
+    if not row.enabled or (operation.operation_type == SHEET_OPERATION and not cases.complaint_sheet_projection_enabled(group)):
         return pause()
 
     def progress(received, uri):

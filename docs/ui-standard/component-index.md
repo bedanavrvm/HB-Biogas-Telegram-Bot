@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Complaint reporting teams reuse selected buttons, the register export and the
+current paired fields. [Source and evidence](reviews/2026-12-04-complaint-reporting-teams.md).
+
 Complaints clear copied biodata and show automatic receiving-team badges/actions.
 [Source and real-shell evidence](reviews/2026-12-02-complaints-routing-and-clear.md).
 

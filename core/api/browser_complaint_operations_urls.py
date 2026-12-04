@@ -12,6 +12,7 @@ urlpatterns = [
     path('bootstrap/', views.bootstrap),
     path('cases/', views.queue),
     path('cases/create/', views.create),
+    path('hb-export/', views.hb_export),
     path('cases/<uuid:case_key>/', views.detail),
     path('cases/<uuid:case_key>/publication/', publications.case_progress),
     path('cases/<uuid:case_key>/history/', views.history),

@@ -89,8 +89,8 @@ def _stats(cases, start, end, *, historical_timing=False):
                 late += 1
             else:
                 no_target += 1
-        if eligible and _in(facts['response_at'], start, end) and facts['hb_response_hours'] is not None:
-            response.append(facts['hb_response_hours'])
+        if eligible and _in(facts['response_at'], start, end) and facts['first_response_hours'] is not None:
+            response.append(facts['first_response_hours'])
     return {'Reported': len(reported), 'Resolved in period': len(closed),
             'Reopened in period': len(reopened), 'Median resolution (hours)': median_hours(resolution),
             'Median HB response (hours)': median_hours(response),
@@ -288,7 +288,7 @@ def complaint_email_projection(base, filters, *, preset='complaints', now=None):
     deltas = {key: _delta(key, current[key], previous[key]) for key in summary if key in current} if safe_compare and bounded else {}
     for key, delta in deltas.items():
         delta['paired_values'] = {'current': current[key], 'previous': previous[key]}
-    notices = _age_notices(ages)
+    notices = [('HB complaints to JBL.' if filters.get('reporting_team') == 'HB' else 'JBL complaints to HomeBiogas.'), *_age_notices(ages)]
     if filters.get('historical_scope') == 'include':
         notices.append('Historical — may be inaccurate. App timing excludes historical cases; historical estimates use current targets and may lack hold history.')
         historical = _stats([case for case in selected if case.complaint_timing.get('historical')], headline_start, headline_end, historical_timing=True)
@@ -309,7 +309,7 @@ def complaint_email_projection(base, filters, *, preset='complaints', now=None):
     result = {'summary': summary, 'email_sections': sections, 'charts': sections,
             'comparison': {'label': comparison_label if safe_compare else 'Comparison unavailable', 'metrics': deltas},
             'metric_notes': {'Median resolution (hours)': f"{stats['resolution_count']} timed resolution{'s' if stats['resolution_count'] != 1 else ''}",
-                             'Median HB response (hours)': f"{stats['response_count']} first HB response{'s' if stats['response_count'] != 1 else ''}"},
+                             'Median HB response (hours)': f"{stats['response_count']} first response{'s' if stats['response_count'] != 1 else ''}"},
             'notices': notices,
             'management': {'resolved': stats['Resolved in period'], 'on_time': stats['on_time'],
                 'reported_resolved': stats['reported_resolved'], 'older_resolved': stats['older_resolved'],

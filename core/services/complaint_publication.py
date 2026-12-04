@@ -52,6 +52,9 @@ def _claim_current(operation: IntegrationOperation) -> bool:
 
 @guarded_publication
 def publish_case_snapshot(group_config, case: ParsedMessage, service) -> bool:
+    from core.services.complaint_cases import complaint_sheet_projection_enabled
+    if not complaint_sheet_projection_enabled(group_config, case):
+        return False
     from core.services.complaint_cases import latest_resolution_text, resolution_comments_text, resolution_history_text, verification_comments_text
     for _ in range(2):
         with transaction.atomic():

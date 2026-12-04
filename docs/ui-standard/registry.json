@@ -647,9 +647,9 @@
     },
     {
       "path": "browser/src/complaints-operations-reports.tsx",
-      "sha256": "4557f378e6a35a4116f84bcf48f46ac307661adff95ffc5e396a9b3986afee80",
-      "review_reference": "docs/ui-standard/reviews/2026-11-06-personal-table-layouts-and-publication.md",
-      "reason": "User-authorized personal table layouts, retained report presentation, deposit filters and publication countdown recovery; existing source-bound controls and synthetic browser evidence. No Phase 6 migration or access expansion."
+      "sha256": "a25309e1734719c9fe1bdd4e98811caee4ef2978a400e3112063fdc50003c7f4",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-reporting-teams.md",
+      "reason": "User-requested HB optional location fields, separate JBL/HB reports and scoped register export; existing controls and grants, source-bound Playwright evidence, no Phase 6 adoption."
     },
     {
       "path": "browser/src/complaints-operations-settings.tsx",
@@ -665,9 +665,9 @@
     },
     {
       "path": "browser/src/workspace-navigation.ts",
-      "sha256": "1f04645a03648cd5babd01c5970d0eec5cdb6b0a047e0121e661bfec9b657221",
-      "review_reference": "docs/ui-standard/reviews/2026-11-04-historical-reporting-it-corrections-reset.md",
-      "reason": "User-approved historical reporting, explicit Complaint ID navigation and compact audited IT correction controls. Reuses existing shell, chart, form and filter patterns; native Playwright evidence. No approved baseline or Phase 6 change."
+      "sha256": "65412c62cf5d67f1be14725104c7b35b757fa6c5fa2b614eac66e869307436ea",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-reporting-teams.md",
+      "reason": "User-requested HB optional location fields, separate JBL/HB reports and scoped register export; existing controls and grants, source-bound Playwright evidence, no Phase 6 adoption."
     },
     {
       "path": "browser/src/complaints-report-table.tsx",
@@ -695,9 +695,9 @@
     },
     {
       "path": "browser/src/complaints-report-filters.tsx",
-      "sha256": "5b0434a68842003f5a3e758ad3607f114786687f520e6a5b8e68b7629d9df229",
-      "review_reference": "docs/ui-standard/reviews/2026-11-04-historical-reporting-it-corrections-reset.md",
-      "reason": "User-approved historical reporting, explicit Complaint ID navigation and compact audited IT correction controls. Reuses existing shell, chart, form and filter patterns; native Playwright evidence. No approved baseline or Phase 6 change."
+      "sha256": "99689a40fedc6a459111876a26c66d3a0958386f6ee2ef40ff77da5f73bd2b3a",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-reporting-teams.md",
+      "reason": "User-requested HB optional location fields, separate JBL/HB reports and scoped register export; existing controls and grants, source-bound Playwright evidence, no Phase 6 adoption."
     },
     {
       "path": "browser/src/workspace-task.tsx",
@@ -1007,9 +1007,9 @@
     },
     {
       "path": "browser/src/complaints-operations-transport.ts",
-      "sha256": "6f2016f47136e6c0da65e61c53638d470248a25645b5242b4b8b5205338c48a6",
-      "review_reference": "docs/ui-standard/reviews/2026-11-04-historical-reporting-it-corrections-reset.md",
-      "reason": "User-approved historical reporting, explicit Complaint ID navigation and compact audited IT correction controls. Reuses existing shell, chart, form and filter patterns; native Playwright evidence. No approved baseline or Phase 6 change."
+      "sha256": "aeda99e12001df672ece0cf1fc9aff033468719a996f9ed571557eba90f893d0",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-reporting-teams.md",
+      "reason": "User-requested HB optional location fields, separate JBL/HB reports and scoped register export; existing controls and grants, source-bound Playwright evidence, no Phase 6 adoption."
     },
     {
       "path": "browser/src/complaints-operations-workspace.tsx",
@@ -1259,9 +1259,9 @@
     },
     {
       "path": "browser/src/complaints-operations-workspace.tsx",
-      "sha256": "2281df7a0e985d6d625c0f1b51ab8c3aed0edb3c971dafcd02dc803d5c4ae276",
-      "review_reference": "docs/ui-standard/reviews/2026-11-12-complaint-corrections-media-spacing-and-order.md",
-      "reason": "User-directed Portal heading/gap and Complaints icon-only full-width paired correction fields, EAT pickers, queue ordering and progressive existing-thumbnail display. Source-bound live local Django/PostgreSQL Playwright evidence; no access expansion or design migration."
+      "sha256": "a0a6984a8590e54afe8c3792477c7d47c182c0e89223018e07a1c856a2abfd98",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-reporting-teams.md",
+      "reason": "User-requested HB optional location fields, separate JBL/HB reports and scoped register export; existing controls and grants, source-bound Playwright evidence, no Phase 6 adoption."
     },
     {
       "path": "browser/src/complaints-stitch.css",
@@ -1589,9 +1589,9 @@
     },
     {
       "path": "core/static/miniapp/complaint_cases.js",
-      "sha256": "c9c8babfe5249bb0abc56d3ebacc7bd7bf7e98dd028b0044cc057bc5b3dabc68",
-      "review_reference": "docs/ui-standard/reviews/2026-12-02-complaints-routing-and-clear.md",
-      "reason": "User-authorized Master Data biodata clearing, persistent draft marker and automatic receiving-team badge/actions; retained component patterns, synthetic Playwright and real Django/PostgreSQL Telegram-shell evidence. No Phase 6 migration or browser activation."
+      "sha256": "2e854bd19ff3b8d79024ddec2e87578eb9868351846eaa354ce35099bbce4cc0",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-reporting-teams.md",
+      "reason": "User-requested HB optional location fields, separate JBL/HB reports and scoped register export; existing controls and grants, source-bound Playwright evidence, no Phase 6 adoption."
     },
     {
       "path": "core/static/miniapp/complaint_report_charts.js",
@@ -1601,9 +1601,9 @@
     },
     {
       "path": "core/templates/complaint_cases/app.html",
-      "sha256": "6ab43da260ec36adce76c5b932747ff4d01c1f79c9f71d90f74efc66498c19fd",
-      "review_reference": "docs/ui-standard/reviews/2026-12-02-complaints-routing-and-clear.md",
-      "reason": "User-authorized Master Data biodata clearing, persistent draft marker and automatic receiving-team badge/actions; retained component patterns, synthetic Playwright and real Django/PostgreSQL Telegram-shell evidence. No Phase 6 migration or browser activation."
+      "sha256": "8468b6ba3e545f03b172c635334200da3b5cf6b0aa2af5716cac9d66e7606405",
+      "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-reporting-teams.md",
+      "reason": "User-requested HB optional location fields, separate JBL/HB reports and scoped register export; existing controls and grants, source-bound Playwright evidence, no Phase 6 adoption."
     }
   ],
   "source_roots": [

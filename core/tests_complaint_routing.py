@@ -8,7 +8,7 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase
 
 from core import tests_complaint_cases as fixtures
-from core.models import AccessGrant, CaseUpdate, ComplaintCaseControl, ComplaintCaseEvent, ComplianceAuditEvent
+from core.models import AccessGrant, CaseUpdate, ComplaintCaseControl, ComplaintCaseEvent, ComplianceAuditEvent, ParsedMessage
 from core.services import complaint_cases as cases
 from core.services.complaint_timing import hydrate_timing
 from core.services.sheet_schema import COMPLAINT_REGISTER_FIELD_HEADERS, SheetSchema
@@ -43,6 +43,42 @@ class ComplaintRoutingTests(TestCase):
             self.assertEqual(cases.bootstrap_data(self.config, actor)['creation_addressed_to'], target)
         with self.assertRaisesMessage(cases.ComplaintCaseError, 'automatically'):
             cases.create_complaint_case(self.config, self.actor('300'), {**self.fields('spoof-team'), 'addressed_to': 'HB'}, [])
+
+    def test_hb_can_omit_branch_constituency_and_landmark(self):
+        self.group.complaint_sheet_projection_enabled = False
+        self.group.save(update_fields=['complaint_sheet_projection_enabled'])
+        fields = self.fields('hb-optional-locations')
+        for name in ('branch_region', 'sub_county', 'village'):
+            fields.pop(name)
+        first = cases.create_complaint_case(self.config, self.actor('300'), fields, [])
+        replay = cases.create_complaint_case(self.config, self.actor('300'), fields, [])
+        self.assertEqual(first['case']['id'], replay['case']['id'])
+        record = ParsedMessage.objects.get(pk=first['case']['id'])
+        self.assertEqual(record.complaint_control.addressed_to, 'JBL')
+        self.assertEqual((record.branch_region, record.sub_county, record.village), ('', '', ''))
+        self.assertTrue(record.county)
+        self.assertIsNone(record.complaint_control.branch_ref)
+        self.assertIsNone(record.complaint_control.sub_county_ref)
+
+    def test_hb_still_requires_county_and_valid_optional_locations(self):
+        fields = {**self.fields('hb-location-validation'), 'branch_region': '', 'sub_county': '', 'village': ''}
+        with self.assertRaises(cases.ComplaintCaseError) as error:
+            cases.validate_new_case_fields(self.config, self.actor('300'), fields['client_request_id'], {**fields, 'county': ''})
+        self.assertIn('county', error.exception.field_errors)
+        with self.assertRaises(cases.ComplaintCaseError):
+            cases.validate_new_case_fields(self.config, self.actor('300'), fields['client_request_id'], {**fields, 'sub_county': 'not-a-real-constituency'})
+        with self.assertRaises(cases.ComplaintCaseError):
+            cases.validate_new_case_fields(self.config, self.actor('300'), fields['client_request_id'], {**fields, 'village': 'x' * 256})
+        values = cases.validate_new_case_fields(self.config, self.actor('300'), fields['client_request_id'], self.fields('retained-prefill'))
+        self.assertEqual(values['branch_region'], 'Nakuru')
+        self.assertEqual(values['sub_county'], 'Nakuru East')
+
+    def test_jbl_reporters_still_require_all_location_fields(self):
+        fields = {**self.fields('jbl-location-validation'), 'branch_region': '', 'sub_county': '', 'village': ''}
+        for actor_id in ('100', '200'):
+            with self.subTest(actor=actor_id), self.assertRaises(cases.ComplaintCaseError) as error:
+                cases.validate_new_case_fields(self.config, self.actor(actor_id), fields['client_request_id'], fields)
+            self.assertTrue({'branch_region', 'sub_county', 'village'}.issubset(error.exception.field_errors))
 
     def test_receiving_team_resolves_and_reporting_team_verifies_and_reopens(self):
         control = cases.ensure_case_control(self.case, self.config)
@@ -131,7 +167,7 @@ class ComplaintRoutingTests(TestCase):
         self.assertEqual(self.case.complaint_timing['first_response_hours'], 3)
         self.assertIsNone(self.case.complaint_timing['hb_response_hours'])
 
-    def test_snapshot_and_sheet_projection_include_readonly_team(self):
+    def test_snapshot_and_sheet_projection_keep_jbl_register_separate(self):
         control = cases.ensure_case_control(self.case, self.config)
         control.addressed_to = 'JBL'; control.save(update_fields=['addressed_to'])
         self.case.refresh_from_db()
@@ -139,10 +175,83 @@ class ComplaintRoutingTests(TestCase):
         projection = schema.values_for_message(self.case)
         self.assertEqual(projection[schema.normalize('Addressed To')], 'JBL')
         service = Mock(spec=['update_case_row']); service.update_case_row.return_value = True
+        with patch('core.services.complaint_cases.get_sheets_service') as factory:
+            with self.assertRaises(cases.ComplaintCaseError):
+                cases.update_sheet_case(self.config, self.case, {})
+            factory.assert_not_called()
+        control.addressed_to = 'HB'; control.save(update_fields=['addressed_to'])
+        self.case.refresh_from_db()
         # Exercise the real snapshot writer; provider itself is mocked.
         with patch('core.services.complaint_cases.get_sheets_service', return_value=service):
             self.assertTrue(cases.update_sheet_case(self.config, self.case, {}))
-        self.assertEqual(service.update_case_row.call_args.args[1]['addressed_to'], 'JBL')
+        self.assertEqual(service.update_case_row.call_args.args[1]['addressed_to'], 'HomeBiogas')
+
+    def test_hb_workflow_and_queued_sheet_jobs_never_contact_google_sheets(self):
+        from complaint_publications import services, worker
+        from core.models import IntegrationOperation
+        from core.services.external_resilience import reserve_operation
+        created = cases.create_complaint_case(self.config, self.actor('300'), self.fields('hb-backend-only'), [])
+        case = ParsedMessage.objects.get(pk=created['case']['id'])
+        self.assertFalse(created['sheet_projection_enabled'])
+        self.assertEqual(created['case']['sync_status'], 'not_required')
+        control = case.complaint_control
+        with patch('core.services.complaint_cases.get_sheets_service') as factory, patch('core.services.complaint_cases.append_parsed_message_to_sheet') as append:
+            cases.finish_created_case(self.config, self.actor('300'), case.message_id,
+                creation_request_id='hb-backend-only', uploaded_files=[])
+            result = cases.comment_case(self.config, self.actor('100'), case.message_id,
+                {'client_request_id': 'hb-comment-local', 'expected_revision': control.revision, 'comment_text': 'JBL response.'})
+            cases.resolve_case(self.config, self.actor('100'), case.message_id,
+                {'client_request_id': 'hb-resolve-local', 'expected_revision': result['revision'], 'resolution_text': 'Resolved by JBL.'}, [])
+            self.assertIsNone(services.queue_sheet(self.config, case))
+            factory.assert_not_called(); append.assert_not_called()
+        control.refresh_from_db()
+        self.assertEqual(control.sync_status, 'not_required')
+        self.group.enabled = False
+        self.group.complaint_sheet_projection_enabled = False
+        self.group.save(update_fields=['enabled', 'complaint_sheet_projection_enabled'])
+        job, _ = reserve_operation(integration='google_sheets', operation_type=services.SHEET_OPERATION,
+            source_model='ComplaintCaseControl', source_id=str(control.pk), deduplication_key='old-hb-sheet-job',
+            metadata={'group_id': self.group.group_id, 'revision': control.revision})
+        with patch('core.services.complaint_cases.get_sheets_service') as factory:
+            self.assertEqual(worker.publish(job), {'action': 'not_required'})
+            factory.assert_not_called()
+        job.refresh_from_db()
+        self.assertEqual(job.status, IntegrationOperation.STATUS_SUCCEEDED)
+        state = services.case_state(self.config, self.actor('100'), case)
+        self.assertEqual(state['sheet']['status'], 'not_required')
+        self.assertFalse(state['needs_attention'])
+
+    def test_report_and_excel_cohorts_never_combine_hb_and_jbl(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        from core.services.complaint_register import complaint_report_summary, export_register_xlsx, hb_export_queryset
+        cases.ensure_case_control(self.case, self.config)
+        foreign = cases.ensure_case_control(self.other_case, self.config)
+        foreign.addressed_to = 'JBL'; foreign.save(update_fields=['addressed_to'])
+        created = cases.create_complaint_case(self.config, self.actor('300'), self.fields('hb-report-only'), [])
+        self.assertEqual(complaint_report_summary()['total'], 1)
+        self.assertEqual(complaint_report_summary(filters={'reporting_team': 'HB'})['total'], 2)
+        for invalid in ('all', 'both', ['JBL', 'HB']):
+            with self.assertRaises(cases.ComplaintCaseError):
+                complaint_report_summary(filters={'reporting_team': invalid})
+        data, count = export_register_xlsx(actor=self.officer, request_id='hb-scoped-export',
+            filters={'reporting_team': 'HB'}, base_queryset=hb_export_queryset(self.config, self.actor('100')))
+        self.assertEqual(count, 1)
+        sheet = load_workbook(BytesIO(data)).active
+        self.assertEqual(sheet.title, 'HB to JBL Complaints')
+        self.assertIn(created['case']['reference_number'], [row[1].value for row in list(sheet.rows)[1:]])
+        self.assertEqual(sheet.freeze_panes, 'A2')
+        self.assertEqual(sheet['C2'].number_format, 'dd/mm/yyyy')
+
+    def test_hb_projection_migration_preserves_records_and_audit(self):
+        control = cases.ensure_case_control(self.case, self.config)
+        control.addressed_to = 'JBL'; control.sync_status = 'failed'; control.sync_error = 'Old publication failure'
+        control.save()
+        import_module('core.migrations.0217_hb_complaints_without_sheet_projection').apply_policy(apps, None)
+        control.refresh_from_db()
+        self.assertEqual(control.sync_status, 'not_required')
+        self.assertEqual(control.sync_error, '')
+        self.assertTrue(ParsedMessage.objects.filter(pk=self.case.pk).exists())
 
     def test_builtin_policy_migration_is_repeatable_without_grant_creation(self):
         migration = import_module('core.migrations.0216_complaint_receiving_team')

@@ -140,6 +140,7 @@ def _complaint_report_filters(payload: dict) -> dict:
         'metric': payload.get('metric'),
         'metric_value': payload.get('metric_value'),
         'historical_scope': payload.get('historical_scope'),
+        'reporting_team': payload.get('reporting_team'),
         'timing_origin': payload.get('timing_origin'),
     }
 
@@ -579,7 +580,7 @@ def _global_target_actions(actor, item: dict) -> dict[str, bool]:
         'reopen': actor_can(target_config, target_actor, 'complaint.case.reopen', case),
         'complete_details': actor_can(target_config, target_actor, 'complaint.case.details.complete'),
         'sync_retry': (
-            complaint_sheet_projection_enabled(target_config)
+            complaint_sheet_projection_enabled(target_config, case)
             and actor_can(target_config, target_actor, 'complaint.case.sync.retry')
         ),
     }
@@ -616,24 +617,30 @@ def complaint_cases_global_export(request):
     group_config, actor, error = _context(request, payload)
     if error:
         return error
-    capability_error = _capability_error(actor, 'complaint.reports.view', group_config)
-    if capability_error:
-        return capability_error
+    export_scope = payload.get('export_scope', 'report')
+    if export_scope not in {'report', 'hb_group'}:
+        return JsonResponse({'ok': False, 'error': 'Choose a valid export.'}, status=400)
+    if export_scope == 'report':
+        capability_error = _capability_error(actor, 'complaint.reports.view', group_config)
+        if capability_error:
+            return capability_error
     capability_error = _capability_error(actor, 'complaint.case.export', group_config)
     if capability_error:
         return capability_error
-    if payload.get('confirm_all') is not True and payload.get('confirm_results') is not True:
+    if export_scope == 'report' and payload.get('confirm_all') is not True and payload.get('confirm_results') is not True:
         return JsonResponse({
             'ok': False,
             'code': 'export_confirmation_required',
             'message': 'Confirm that you intend to export every complaint case across all groups.',
         }, status=400)
-    from core.services.complaint_register import export_filename, export_register_xlsx
+    from core.services.complaint_register import export_filename, export_register_xlsx, hb_export_queryset as _hb_export_queryset
     export_request_id = str(
         payload.get('client_request_id') or request.headers.get('X-Request-ID') or ''
     )
-    export_filters = _complaint_report_filters(payload) if payload.get('confirm_results') is True else {'historical_scope':payload.get('historical_scope') or 'exclude'}
-    filename = export_filename(filtered=export_filters is not None)
+    export_filters = ({'reporting_team': 'HB', 'historical_scope': 'include'} if export_scope == 'hb_group' else
+        _complaint_report_filters(payload) if payload.get('confirm_results') is True else
+        {'historical_scope':payload.get('historical_scope') or 'exclude', 'reporting_team':payload.get('reporting_team') or 'JBL'})
+    filename = export_filename(filtered=export_filters is not None, reporting_team=export_filters.get('reporting_team', 'JBL'))
     from core.services.complaint_register import validate_report_filters, encode_export_filters
     if export_filters is not None:
         try:
@@ -645,6 +652,7 @@ def complaint_cases_global_export(request):
             'user_id': str(actor.user.pk),
             'group_id': str(group_config.group_id),
             'request_id': export_request_id,
+            'export_scope': export_scope,
             'filter_token': encode_export_filters(export_filters) if export_filters is not None else None,
         }, salt='complaint-register-download', compress=True)
         return JsonResponse({
@@ -659,6 +667,7 @@ def complaint_cases_global_export(request):
             actor=actor.user,
             request_id=export_request_id,
             filters=export_filters,
+            base_queryset=_hb_export_queryset(group_config, actor) if export_scope == 'hb_group' else None,
         )
     except Exception as exc:
         return unexpected_miniapp_error(request, exc, workflow='complaints')
@@ -682,6 +691,9 @@ def complaint_cases_global_export_download(request, token: str):
         user_id = str(payload['user_id'])
         group_id = str(payload['group_id'])
         export_request_id = str(payload['request_id'])
+        export_scope = payload.get('export_scope', 'report')
+        if export_scope not in {'report', 'hb_group'}:
+            raise ValueError('Invalid export scope')
         from core.services.complaint_register import decode_export_filters
         export_filters = decode_export_filters(payload['filter_token']) if payload.get('filter_token') else None
     except (signing.BadSignature, signing.SignatureExpired, KeyError, TypeError, ValueError):
@@ -696,13 +708,15 @@ def complaint_cases_global_export_download(request, token: str):
     except ComplaintCaseError:
         return JsonResponse({'ok': False, 'error': 'This download is no longer authorized.'}, status=403)
     if not (
-        actor_can(group_config, actor, 'complaint.reports.view')
+        (export_scope == 'hb_group' or actor_can(group_config, actor, 'complaint.reports.view'))
         and actor_can(group_config, actor, 'complaint.case.export')
     ):
         return JsonResponse({'ok': False, 'error': 'This download is no longer authorized.'}, status=403)
 
-    from core.services.complaint_register import export_filename, export_register_xlsx
-    filename = export_filename(filtered=export_filters is not None)
+    from core.services.complaint_register import export_filename, export_register_xlsx, hb_export_queryset as _hb_export_queryset
+    if export_scope == 'hb_group':
+        export_filters = {'reporting_team': 'HB', 'historical_scope': 'include'}
+    filename = export_filename(filtered=export_filters is not None, reporting_team=(export_filters or {}).get('reporting_team', 'JBL'))
     workbook = b''
     row_count = ''
     if request.method == 'GET':
@@ -710,6 +724,7 @@ def complaint_cases_global_export_download(request, token: str):
             workbook, row_count = export_register_xlsx(
                 actor=actor_user, request_id=export_request_id,
                 filters=export_filters,
+                base_queryset=_hb_export_queryset(group_config, actor) if export_scope == 'hb_group' else None,
             )
         except Exception as exc:
             return unexpected_miniapp_error(request, exc, workflow='complaints')

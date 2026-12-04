@@ -4,6 +4,31 @@ Implemented locally on 02/12/2026. Django retains the receiving team when the
 complaint is created; users see a compact **To JBL** or **To HomeBiogas** badge.
 There is no recipient selector.
 
+## Reporting-team separation — 04/12/2026
+
+The Google Sheet is the JBL-reported register. HB-to-JBL complaints retain their
+records, actions, history and evidence in Django, and do not queue Sheet writes.
+Migration 0217 marks their existing Sheet status as not required without deleting
+cases or audit evidence. Old queued Sheet jobs finish without contacting Google;
+Drive evidence publication remains available. This migration does not remove any
+existing Google Sheet rows.
+
+Reports default to JBL complaints, with a separate HB complaints toggle. No
+combined reporting cohort is offered or accepted by the server. Historical-data
+selection remains independent. Excel downloads, chart selections, comparisons
+and emailed reports preserve the reporting team. First-response timing uses the
+receiving team's response, including JBL responses to HB complaints.
+
+**Export HB complaints** downloads the current group's authorized HB-to-JBL
+records using the register workbook layout. Existing Complaint export permissions
+apply; this does not add HB export authority or transfer Portal permissions.
+Telegram download links expire and recheck the user's current Complaint access.
+
+The HB creation form has no Branch selector. A branch supplied by Master Data
+autofill is preserved, while Constituency and Village/Nearest Landmark can be
+blank. County remains required. Supplied locations must still be valid. JBL
+creation requirements remain unchanged.
+
 | Reporter in Complaints | Addressed to | Resolution comments and Resolve | Verification comments and Reopen |
 | --- | --- | --- | --- |
 | Officer or Manager | HomeBiogas | Complaint HB staff | Complaint Officers or Managers |

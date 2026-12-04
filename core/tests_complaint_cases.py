@@ -1786,6 +1786,29 @@ class ComplaintCaseGlobalRegisterTests(TestCase):
         self.assertTrue(manager_actions['reopen'])
 
     @override_settings(TELEGRAM_BOT_TOKEN='test-bot-token', SECURE_SSL_REDIRECT=False)
+    def test_hb_export_is_separate_group_scoped_and_reauthorized(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        for case in (self.case_a, self.case_b):
+            control = case.complaint_control
+            control.addressed_to = 'JBL'; control.save(update_fields=['addressed_to'])
+        self.create_case(self.group_a, 'JBL-REPORT-ONLY', 'JBL Only Customer')
+        AccessGrant.objects.filter(user=self.officer, role='IT').delete()
+        response = self.post('complaint_cases_global_export', {'export_scope': 'hb_group',
+            'reporting_team': 'JBL', 'client_request_id': 'hb-scoped-telegram-export'})
+        self.assertEqual(response.status_code, 200, response.content)
+        rows = list(load_workbook(BytesIO(response.content)).active.values)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1][4], 'ALICE CLIENT')
+        signed = self.post('complaint_cases_global_export', {'export_scope': 'hb_group', 'delivery': 'signed_url',
+            'client_request_id': 'hb-signed-telegram-export'})
+        self.assertEqual(signed.status_code, 200, signed.content)
+        url = signed.json()['download_url']
+        self.assertEqual(self.client.get(url).status_code, 200)
+        AccessGrant.objects.filter(user=self.officer, workflow='complaint_cases').delete()
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+    @override_settings(TELEGRAM_BOT_TOKEN='test-bot-token', SECURE_SSL_REDIRECT=False)
     def test_export_requires_all_case_confirmation_and_audits_safe_workbook(self):
         self.case_a.gps_link = 'https://maps.example/CMP900001'
         self.case_a.save(update_fields=['gps_link'])

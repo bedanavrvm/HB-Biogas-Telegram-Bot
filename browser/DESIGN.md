@@ -1,5 +1,10 @@
 # Browser design references and application decisions
 
+HB complaint intake hides Branch and makes Constituency/Landmark optional.
+Reports use separate JBL/HB buttons; Workspace tools exports scoped HB records
+with the register workbook. [Source-bound behavior and evidence](../docs/ui-standard/reviews/2026-12-04-complaint-reporting-teams.md)
+retain current components, workflow grants and deployment boundaries.
+
 12 November: Complaint correction uses an icon-only pencil, paired short fields
 and native EAT date/time pickers. Queue filters share the existing order state;
 attachment dialogs reuse the loaded thumbnail while full-size content arrives.

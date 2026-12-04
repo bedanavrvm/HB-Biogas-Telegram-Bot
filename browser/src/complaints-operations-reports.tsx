@@ -83,8 +83,8 @@ export function Reports({group,owner,refresh,location,change,open,slot,markDirty
   const table=useRef<HTMLDivElement>(null), focusTable=useRef(false), sourceRef=useRef('');
   const [typedSearch,setTypedSearch]=useState(''),[search,setSearch]=useState(''),[actionError,setActionError]=useState<unknown>();
   useEffect(()=>{const timer=setTimeout(()=>setSearch(typedSearch.trim()),350);return()=>clearTimeout(timer);},[typedSearch]);
-  const baseFilters={historical_scope:location.historical||'exclude',status,category,branch,date_from:from,date_to:to,date_basis:basis},source=JSON.stringify([group,baseFilters,grouping,view]),applied=selections[view];
-  const filters={...baseFilters,...applied?.filters,...(search?{search}:{})},requestKey=JSON.stringify([source,applied,page,refresh,retry,sort,search]);
+  const baseFilters={reporting_team:location.reportingTeam||'JBL',historical_scope:location.historical||'exclude',status,category,branch,date_from:from,date_to:to,date_basis:basis},source=JSON.stringify([group,baseFilters,grouping,view]),applied=selections[view];
+  const filters={...baseFilters,...applied?.filters,reporting_team:baseFilters.reporting_team,...(search?{search}:{})},requestKey=JSON.stringify([source,applied,page,refresh,retry,sort,search]);
   useEffect(()=>{const controller=new AbortController();let active=true;const timer=setTimeout(()=>controller.abort(),20000);
     if(sourceRef.current!==source)setResult(undefined);setLoading(true);setError(undefined);
     void operation<Result>(group,'reports/',controller.signal,{...baseFilters,selection:applied?.filters||{},granularity:grouping,page,sort,table_search:search}).then(data=>{if(active){sourceRef.current=source;setResult(data);setLoading(false);if(focusTable.current){requestAnimationFrame(()=>{table.current?.focus({preventScroll:true});table.current?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});});focusTable.current=false;}}}).catch(issue=>{if(active){setLoading(false);setError(issue);notify(errorText(issue),'error');}}).finally(()=>clearTimeout(timer));

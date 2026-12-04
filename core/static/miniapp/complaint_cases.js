@@ -90,6 +90,7 @@
   utils.bindAccessibleForm?.($('createCaseForm'), {validators: contactValidators, validate: formNode => {
     const constituency = formNode.elements.sub_county;
     return state.locationOptionsLoading ? {sub_county: 'Wait for the location choices to finish loading.'}
+      : state.hbIntake && !constituency.value ? {}
       : constituency.disabled || ![...constituency.options].some(option => option.value && option.value === constituency.value)
         ? {sub_county: 'Choose a constituency within the selected county.'} : {};
   }});
@@ -728,6 +729,11 @@
       const data = response.data;
       window.MiniAppTableLayouts?.configure(data.table_catalogue, data.personal?.table_layouts);
       state.capabilities = new Set(data.actor.capabilities || []);
+      state.hbIntake = data.actor.role === 'HB_STAFF';
+      $('createBranchField').hidden = state.hbIntake;
+      for (const name of ['branch_region', 'sub_county', 'village']) $('createCaseForm').elements[name].required = !state.hbIntake;
+      $('createConstituencyLabel').textContent = 'Constituency' + (state.hbIntake ? ' (optional)' : '');
+      $('createLandmarkLabel').textContent = 'Village/Nearest Landmark' + (state.hbIntake ? ' (optional)' : '');
       document.querySelectorAll('[data-required-capability]').forEach(node => {
         node.hidden = !can(node.dataset.requiredCapability);
       });
@@ -1443,13 +1449,13 @@
       notify('Wait for the location choices to finish loading.', true);
       return false;
     }
-    const whitespaceFields = ['client_name', 'village', 'complaint_description'];
+    const whitespaceFields = ['client_name', 'complaint_description', ...(state.hbIntake ? [] : ['village'])];
     whitespaceFields.forEach(name => {
       const input = formNode.elements[name];
       setFieldError(input, String(input?.value || '').trim() ? '' : `${name.replace(/_/g, ' ')} is required.`);
     });
     const constituency = formNode.elements.sub_county;
-    const validConstituency = !constituency.disabled && [...constituency.options].some(
+    const validConstituency = (state.hbIntake && !constituency.value) || !constituency.disabled && [...constituency.options].some(
       option => option.value && option.value === constituency.value,
     );
     setFieldError(constituency, validConstituency ? '' : 'Choose a constituency available for the selected county and branch.');
@@ -1765,7 +1771,7 @@
   }
   function currentTableFilters() {
     const base = currentReportFilters();
-    const selected = Object.assign({}, base, state.reportDrill?.filters || {});
+    const selected = Object.assign({}, base, state.reportDrill?.filters || {}, {reporting_team: base.reporting_team});
     // A monthly chart bucket must not expand a narrower custom date range.
     if (base.date_from && (!selected.date_from || selected.date_from < base.date_from)) selected.date_from = base.date_from;
     if (base.date_to && (!selected.date_to || selected.date_to > base.date_to)) selected.date_to = base.date_to;
@@ -1918,6 +1924,11 @@
     const mode = formNode.elements.date_mode.value;
     values.date_mode = mode;
     values.historical_scope = formNode.elements.include_historical.checked ? 'include' : 'exclude';
+    values.reporting_team = formNode.elements.reporting_team.value;
+    document.querySelectorAll('[data-reporting-team]').forEach(button => {
+      const selected = button.dataset.reportingTeam === values.reporting_team;
+      button.classList.toggle('active', selected); button.setAttribute('aria-pressed', String(selected));
+    });
     if (mode === 'month') [values.date_from, values.date_to] = monthBoundaries(formNode.elements.report_month.value);
     if (mode === 'quarter') {
       if (!formNode.elements.report_year.value) throw new Error('Select a year.');
@@ -2168,11 +2179,14 @@
       return false;
     }
   }
-  async function confirmExport() {
-    const button = $('exportResultsBtn'); setActionLoading(button, true, 'Downloading');
+  async function confirmExport(exportScope = 'report') {
+    const hbExport = exportScope === 'hb_group';
+    const button = $(hbExport ? 'hbExportBtn' : 'exportResultsBtn'); setActionLoading(button, true, 'Downloading');
     try {
       const exportPayload = Object.assign({}, state.exportFilters || {}, {
         confirm_all: !state.exportFilters, confirm_results: !!state.exportFilters, historical_scope:currentReportFilters().historical_scope,
+        reporting_team: hbExport ? 'HB' : currentReportFilters().reporting_team,
+        export_scope: hbExport ? 'hb_group' : 'report',
         client_request_id: requestId('complaint-export'),
       });
       if (isMobileExportClient()) {
@@ -2198,7 +2212,7 @@
       }) : null;
       showExportDownload(state.exportFilename, false);
       startExportDownload(); notify(`Download started. Check Downloads for ${state.exportFilename}.`);
-    } catch (error) { presentError(error, confirmExport); }
+    } catch (error) { presentError(error, () => confirmExport(exportScope)); }
     finally { setActionLoading(button, false); }
   }
   function downloadAgain() {
@@ -2336,7 +2350,12 @@
     document.querySelectorAll('.chart-granularity select').forEach(select => { select.value = state.reportGranularity; });
     refreshReport({ table: false }); utils.haptic?.('light');
   }));
+  $('hbExportBtn').addEventListener('click', () => { state.exportFilters = null; void confirmExport('hb_group'); });
   $('exportAllBtn').addEventListener('click', () => prepareExport('all'));
+  document.querySelectorAll('[data-reporting-team]').forEach(button => button.addEventListener('click', () => {
+    $('globalFilters').elements.reporting_team.value = button.dataset.reportingTeam;
+    state.globalPage = 1; saveComplaintReportState(); void refreshReport();
+  }));
   $('exportResultsBtn').addEventListener('click', () => prepareExport('results'));
   window.MiniAppReportEmailExport?.attach($('emailResultsBtn'), () => ({
     workflow:'complaint_cases', preset:'complaints', title:'Complaints overview', filters:currentTableFilters(), telegram,

@@ -226,7 +226,7 @@ def defer_sheet(group, case):
 
 
 def queue_sheet(group, case, *, evidence=None, refresh_key=''):
-    if not cases.complaint_sheet_projection_enabled(group):
+    if not cases.complaint_sheet_projection_enabled(group, case):
         return None
     control = cases.ensure_case_control(case, group)
     job, _ = reserve_operation(integration='google_sheets', operation_type=SHEET_OPERATION,
@@ -301,6 +301,8 @@ def retry_case(group, actor, case):
     jobs = IntegrationOperation.objects.filter(status='dead_letter').filter(
         Q(operation_type=SHEET_OPERATION, source_id=str(control.pk)) |
         Q(operation_type=DRIVE_OPERATION, complaint_upload_files__evidence__parsed_message=case)).distinct()
+    if control.addressed_to == 'JBL':
+        jobs = jobs.exclude(operation_type=SHEET_OPERATION)
     from core.services.compliance_audit import record_event
     count = 0
     for old in jobs:
@@ -341,6 +343,8 @@ def case_state(group, actor, case):
             files.append({**file_state(row), 'origin': origin, 'comment_key': comment_key})
     sheet = IntegrationOperation.objects.filter(operation_type=SHEET_OPERATION,
         source_id=str(control.pk)).order_by('-created_at', '-pk').first()
+    if control.addressed_to == 'JBL':
+        sheet = None
     from core.models import DurableJobRunnerHeartbeat
     heartbeat = DurableJobRunnerHeartbeat.objects.filter(runner_key=RUNNER).first()
     fresh = bool(heartbeat and heartbeat.heartbeat_at and heartbeat.heartbeat_at >= timezone.now() - timedelta(minutes=15))
@@ -348,14 +352,14 @@ def case_state(group, actor, case):
         evidence__parsed_message=case, operation__status='dead_letter').exists()
     return {'files': files, 'needs_attention': needs_attention, 'sheet': {
         'key': str(sheet.pk) if sheet else '', 'tracked': bool(sheet),
-        'status': 'paused' if sheet and not cases.complaint_sheet_projection_enabled(group) else sheet.status if sheet else 'not_required',
+        'status': 'paused' if sheet and not cases.complaint_sheet_projection_enabled(group, case) else sheet.status if sheet else 'not_required',
         'attempts': sheet.attempts if sheet else 0,
         'next_retry_at': sheet.next_retry_at.isoformat() if sheet and sheet.next_retry_at else None,
         'last_attempt_at': sheet.last_attempt_at.isoformat() if sheet and sheet.last_attempt_at else None,
         'error_code': sheet.last_error_code if sheet else '',
         'diagnostic': sheet.metadata.get('diagnostic', {}) if sheet else {},
         'can_retry': bool(cases.actor_can(group, actor, 'complaint.case.sync.retry', case)
-                          and cases.complaint_sheet_projection_enabled(group) and (not sheet or sheet.status == 'dead_letter' or needs_attention)),
+                          and cases.complaint_sheet_projection_enabled(group, case) and (not sheet or sheet.status == 'dead_letter' or needs_attention)),
     }, 'runner_healthy': fresh, 'runner_last_seen': heartbeat.heartbeat_at.isoformat() if heartbeat and heartbeat.heartbeat_at else None,
         'can_retry': cases.actor_can(group, actor, 'complaint.case.sync.retry', case)}
 
@@ -363,7 +367,7 @@ def case_state(group, actor, case):
 def recovery_cases(group, actor):
     from core.services.workflow_access import scope_workflow_queryset
     rows = ParsedMessage.objects.filter(group_id=group.group_id).filter(
-        Q(complaint_control__sync_status__in=['failed', 'pending', 'suspended']) |
+        Q(complaint_control__addressed_to='HB', complaint_control__sync_status__in=['failed', 'pending', 'suspended']) |
         Q(complaint_evidence__browser_publications__operation__status__in=[
             'pending', IntegrationOperation.STATUS_RETRYABLE, 'running', 'dead_letter'])).distinct()
     return scope_workflow_queryset(rows, actor.user, 'complaint_cases', 'complaint.queue.view',
@@ -378,6 +382,11 @@ def request_retry(group, actor, case, *, refresh_snapshot=False, request_id=''):
         raise cases.ComplaintCaseError('Enable this group’s Sheet projection before retrying.')
     control = cases.ensure_case_control(case, group)
     ComplaintCaseControl.objects.select_for_update().get(pk=control.pk)
+    if control.addressed_to == 'JBL':
+        if refresh_snapshot:
+            raise cases.ComplaintCaseError('HB complaints are stored in Complaints and exported to Excel; they do not use the JBL Sheet.')
+        retry_case(group, actor, case)
+        return case_state(group, actor, case)
     if refresh_snapshot:
         key = cases.create_request_id(request_id)
         active = IntegrationOperation.objects.filter(operation_type=SHEET_OPERATION, source_id=str(control.pk),

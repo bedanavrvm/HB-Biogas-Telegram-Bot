@@ -39,7 +39,8 @@ def assets(*, complaints=False, operations=False):
         raise ValueError('Wrong isolated operations build kind.')
     routes = {}
     for row in manifest['sources']:
-        if not row['path'].startswith('browser/src/') or '..' in Path(row['path']).parts:
+        shared = row['path'] in {'core/static/miniapp/table_layouts.js', 'core/static/miniapp/table_layouts.css'}
+        if (not row['path'].startswith('browser/src/') and not shared) or '..' in Path(row['path']).parts:
             raise ValueError('Unexpected source path.')
         raw = (settings.BASE_DIR / row['path']).read_bytes().replace(b'\r\n', b'\n')
         if hashlib.sha256(raw).hexdigest() != row['sha256']:

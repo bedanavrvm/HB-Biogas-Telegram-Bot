@@ -1413,6 +1413,9 @@ def append_parsed_message_to_sheet(
     *sheet_id* and *sheet_name* should belong to the message's group.
     Falls back to settings.GOOGLE_SHEET_ID when None.
     """
+    from core.services.complaint_routing import addressed_team
+    if addressed_team(parsed_message) == 'JBL':
+        return False
     service = get_sheets_service(
         sheet_id=sheet_id,
         sheet_name=sheet_name,

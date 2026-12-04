@@ -17,7 +17,7 @@ export type Evidence = { id: string; name: string; mime_type: string; status: st
 export type Detail = Complaint & { actions: string[]; evidence: Evidence[]; publication?:Publication; location: {latitude: string; longitude: string; url: string}; group_label?: string;
   history: HistoryItem[]; history_truncated: boolean; history_next_cursor: string };
 export type Locations = Record<'branches' | 'counties' | 'sub_counties', { code: string; name: string; parent_code: string }[]>;
-export type Bootstrap = { continuity_key: string; legacy_import_allowed?:boolean; map?: MapConfig; actor: { name: string; roles?:string[]; capabilities: string[] }; location_options: Locations; categories: string[]; counts: Record<string, number>; voice_input: { enabled: boolean; max_seconds: number; fields: string[] }; preferences?: { default_filters: Record<string, string> } };
+export type Bootstrap = { continuity_key: string; legacy_import_allowed?:boolean; map?: MapConfig; actor: { name: string; role?:string; roles?:string[]; capabilities: string[] }; location_options: Locations; categories: string[]; counts: Record<string, number>; voice_input: { enabled: boolean; max_seconds: number; fields: string[] }; preferences?: { default_filters: Record<string, string> } };
 export type QueueNeighbour = {key:string;page:number};
 export type MapConfig = {enabled:boolean;tile_url:string};
 export type StaffComment = {id:string;body:string;author:string;affiliation:string;created_at:string;format:string;kind:string;

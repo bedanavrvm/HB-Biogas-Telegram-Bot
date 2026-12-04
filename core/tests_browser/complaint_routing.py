@@ -47,4 +47,5 @@ class ComplaintRoutingBrowser(DirectoryFixture, StaticLiveServerTestCase):
         self.assertEqual(records.count(), 1)
         self.assertEqual(records.get().complaint_control.addressed_to, 'JBL')
         self.assertEqual(records.get().complaint_status, 'Reopened')
+        self.assertEqual((records.get().branch_region, records.get().sub_county, records.get().village), ('', '', ''))
         print(result.stdout)

@@ -27,6 +27,9 @@ async function main() {
   try {
     const hb = await open(input.hb), form = hb.locator('#createCaseForm');
     assert.equal(await hb.locator('#createAddressedTo').innerText(), 'To JBL');
+    assert.equal(await hb.locator('#createBranchField').isVisible(), false);
+    for (const name of ['branch_region', 'sub_county', 'village']) assert.equal(await form.locator(`[name=${name}]`).evaluate(node => node.required), false);
+    assert.equal(await form.locator('[name=county]').evaluate(node => node.required), true);
     await form.locator('[name=complaint_description]').fill('Synthetic receiving-team review.');
     await form.locator('[name=customer_id]').fill('90123456');
     await hb.locator(`[data-customer-choice="${input.sourceKey}"]`).click();
@@ -50,6 +53,13 @@ async function main() {
     await hb.locator(`[data-customer-choice="${input.sourceKey}"]`).click();
     await hb.getByRole('button',{name:'Clear Master Data selection',exact:true}).waitFor();
     await form.locator('[name=complaint_category]').selectOption({label:'Synthetic routing issue'});
+    await form.evaluate(node => {for (const name of ['branch_region','sub_county','village']) node.elements[name].value='';});
+    await snap(hb,'08-hb-optional-locations-mobile');
+    await hb.setViewportSize({width:1280,height:900});
+    await hb.evaluate(() => document.documentElement.dataset.miniappColorScheme='dark');
+    await snap(hb,'09-hb-optional-locations-desktop-dark');
+    await hb.setViewportSize({width:390,height:844});
+    await hb.evaluate(() => document.documentElement.dataset.miniappColorScheme='light');
     await hb.evaluate(() => window.__tgMainClick());
     await hb.locator('#detailView:not([hidden])').waitFor();
     assert.equal(await hb.locator('#detailAddressedTo').innerText(),'To JBL');
@@ -58,6 +68,8 @@ async function main() {
     await snap(hb,'03-hb-reported-mobile');
     const officer = await open(input.officer);
     assert.equal(await officer.locator('#createAddressedTo').innerText(),'To HomeBiogas');
+    assert.equal(await officer.locator('#createBranchField').isVisible(), true);
+    for (const name of ['branch_region','sub_county','village']) assert.equal(await officer.locator(`#createCaseForm [name=${name}]`).evaluate(node => node.required), true);
     await officer.locator('#createView [data-back]').click();
     await officer.locator('#caseList .case-row').first().click();
     await officer.locator('#resolveTab').click();

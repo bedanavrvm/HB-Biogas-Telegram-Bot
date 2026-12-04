@@ -95,6 +95,22 @@ class ComplaintsOperationsTransportTests(transport.ComplaintsTransportTests):
         checks = 'preferences checks' if os.environ.get('COMPLAINTS_BROWSER_PREFERENCES_ONLY') == '1' else 'comment/draft/export/history/preferences checks'
         print(f"Closed operations: {report['captures']} captures, native {checks} passed")
 
+    def test_hb_creates_without_branch_constituency_or_landmark(self):
+        from .transport_test_urls import assets
+        assets(operations=True)
+        self.grant.role = 'HB_STAFF'
+        self.grant.save(update_fields=['role'])
+        root = Path(settings.BASE_DIR)
+        result = subprocess.run(['node', str(root / 'scripts/test_complaints_operations_transport.js')],
+            input=json.dumps({'origin': self.live_server_url, 'username': self.user.username,
+                'password': PASSWORD, 'code': self.codes[0], 'build': settings.STAFF_BROWSER_TRANSPORT_BUILD,
+                'hb_intake_only': True}), cwd=root, capture_output=True, text=True, encoding='utf-8', timeout=120)
+        self.assertEqual(result.returncode, 0, result.stderr[-4000:])
+        self.assertTrue(json.loads(result.stdout)['passed'])
+        case = ParsedMessage.objects.get(customer_name='Synthetic Hb Optional Location')
+        self.assertEqual((case.branch_region, case.sub_county, case.village), ('', '', ''))
+        self.assertEqual(case.complaint_control.addressed_to, 'JBL')
+
 
 @override_settings(STAFF_BROWSER_TRANSPORT_BUILD='dist-complaints-operations-development')
 class ComplaintsOperationsDevelopmentTransportTests(ComplaintsOperationsTransportTests):

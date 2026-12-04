@@ -192,6 +192,8 @@ def _apply_filters(queryset, filters: dict[str, Any], groups: dict[str, GroupShe
 
 
 def _sync_state(case: ParsedMessage, groups: dict[str, GroupSheetConfiguration]) -> str:
+    if case.complaint_control.addressed_to == 'JBL':
+        return 'not_required'
     value = case.complaint_control.sync_status
     if not _projection_enabled(case.group_id, groups) and value in {'pending', 'failed'}:
         return 'suspended'
@@ -302,6 +304,10 @@ def _report_queryset():
 
 
 def _apply_report_filters(queryset, filters: dict[str, Any], *, timing=True):
+    team = filters.get('reporting_team') or 'JBL'
+    if not isinstance(team, str) or team not in {'JBL', 'HB'}:
+        raise ComplaintCaseError('Choose JBL complaints or HB complaints.')
+    queryset = queryset.filter(complaint_control__addressed_to='HB' if team == 'JBL' else 'JBL')
     from core.services.report_provenance import report_scope
     try:
         queryset = report_scope(queryset, 'complaints', filters.get('historical_scope'))
@@ -536,6 +542,7 @@ def complaint_report_summary(
     from core.services.complaint_timing import timed_cases, timing_summary
     now = timezone.now()
     card_timing = timing_summary(timed_cases(queryset.filter(report_historical=False), now=now), now=now)['timing']
+    facet_queryset = base_queryset.filter(complaint_control__addressed_to='JBL' if (filters or {}).get('reporting_team') == 'HB' else 'HB')
     return {
         **metrics,
         'card_timing': card_timing,
@@ -556,11 +563,11 @@ def complaint_report_summary(
         'time_granularity': granularity,
         'filter_options': {
             'branches': _source_breakdown(
-                base_queryset,
+                facet_queryset,
                 canonical='complaint_control__branch_ref__name', legacy='branch_region',
             ),
             'categories': _source_breakdown(
-                base_queryset,
+                facet_queryset,
                 canonical='complaint_control__category__label', legacy='complaint_category',
             ),
         },
@@ -571,7 +578,7 @@ def serialize_register_case(case: ParsedMessage, groups: dict[str, GroupSheetCon
     control = case.complaint_control
     assigned = control.assigned_to
     assigned_label = assigned.get_full_name().strip() or assigned.get_username() if assigned else ''
-    projection_enabled = _projection_enabled(case.group_id, groups)
+    projection_enabled = _projection_enabled(case.group_id, groups) and control.addressed_to == 'HB'
     return {
         'id': str(case.pk), 'case_id': case.message_id,
         'reference_number': control.reference_number,
@@ -701,15 +708,20 @@ def _excel_text(value: Any) -> Any:
     return "'" + value if value.lstrip().startswith(('=', '+', '-', '@')) else value
 
 
-def export_register_xlsx(*, actor, request_id: str, filters=None) -> tuple[bytes, int]:
+def hb_export_queryset(group, actor):
+    from core.services.complaint_cases import _case_queryset
+    return _base_queryset().filter(pk__in=_case_queryset(group.group_id, actor=actor))
+
+
+def export_register_xlsx(*, actor, request_id: str, filters=None, base_queryset=None) -> tuple[bytes, int]:
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
 
     groups = _group_rows()
-    queryset = _apply_report_filters(_base_queryset(), filters or {}).order_by('-timestamp', '-pk')
+    queryset = _apply_report_filters(_base_queryset() if base_queryset is None else base_queryset, filters or {}).order_by('-timestamp', '-pk')
     workbook = Workbook()
     sheet = workbook.active
-    sheet.title = 'Complaint Cases'
+    sheet.title = 'HB to JBL Complaints' if (filters or {}).get('reporting_team') == 'HB' else 'Complaint Cases'
     sheet.append((*EXPORT_FIELDS, 'Data origin', 'Timing basis', 'SLA target basis'))
     for cell in sheet[1]:
         cell.font = Font(bold=True)
@@ -757,13 +769,16 @@ def export_register_xlsx(*, actor, request_id: str, filters=None) -> tuple[bytes
         request_id=request_id, source_model='ParsedMessage', source_event_id=request_id,
         deduplication_key=f'complaint-register-export:{actor.pk}:{request_id}',
         after_values={'scope': 'filtered' if filters is not None else 'all_groups', 'row_count': count,
+                      'reporting_team': (filters or {}).get('reporting_team') or 'JBL',
                       'fields': [cell.value for cell in sheet[1]]},
         sensitive=True,
     )
     return output.getvalue(), count
 
 
-def export_filename(*, filtered=False) -> str:
+def export_filename(*, filtered=False, reporting_team='JBL') -> str:
+    if reporting_team == 'HB':
+        return 'HB-to-JBL-Complaints-' + timezone.localtime(timezone.now()).strftime('%d-%m-%Y') + '.xlsx'
     stamp = timezone.localtime(timezone.now()).strftime('%Y-%m-%d')
     scope = 'Results' if filtered else 'All-Groups'
     return re.sub(r'[^A-Za-z0-9_.-]+', '-', f'Complaint-Cases-{scope}-{stamp}.xlsx')
