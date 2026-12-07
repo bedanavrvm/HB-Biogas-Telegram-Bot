@@ -27,7 +27,7 @@ test('HB comments retain resolution drafts, keep cases open, and fit narrow scre
     const item = { case_id: 'synthetic-comment', id: 'synthetic-comment', reference_number: 'CMP-TEST',
       customer_name: 'Training customer', customer_phone: '0700000000', customer_id: '123456',
       description: 'Synthetic burner issue', status: 'OPEN', revision: 1, hb_comment_count: 0,
-      category: 'Product issue', branch: 'Training branch', source_attribution: {type:'officer', label:'Recorded by an officer'}, resolution_comments: [], updates: [{note:'Complaint recorded.', updated_by:'Training officer', created_at:'02-Oct-2026 13:30', status:'Open', actor_affiliation:'JBL'}], evidence: [] };
+      category: 'Product issue', branch: 'Training branch', sync_status: 'not_required', source_attribution: {type:'officer', label:'Recorded by an officer'}, resolution_comments: [], updates: [{note:'Complaint recorded.', updated_by:'Training officer', created_at:'02-Oct-2026 13:30', status:'Open', actor_affiliation:'JBL'}], evidence: [] };
     window.__commentWrites = [];
     window.__complaintFixture = item;
     const webApp = { initData, BackButton: { onClick() {}, show() {}, hide() {} }, onEvent() {} };
@@ -57,6 +57,7 @@ test('HB comments retain resolution drafts, keep cases open, and fit narrow scre
   await expect(page.locator('#caseList a[href="tel:+254700000000"]')).toBeVisible();
   await page.locator('#caseList .case-row').click();
   await expect(page.locator('#detailIdentifiers a[href="tel:+254700000000"]')).toBeVisible();
+  await expect(page.locator('#detailSync')).toContainText('Not Applicable');
   // The dialler link has a minimum height. Its neighbouring ID badge must
   // centre its text rather than stretching the blue box around top-aligned text.
   for (const width of [320, 390, 768]) {
@@ -76,6 +77,8 @@ test('HB comments retain resolution drafts, keep cases open, and fit narrow scre
   await page.setViewportSize({ width: 320, height: 800 });
   await expect(page.locator('#commentForm')).toBeVisible();
   await expect(page.locator('#commentForm h2')).toHaveText('Add Comment');
+  await expect(page.locator('#commentHelp')).toHaveText('Comments do not close the complaint.');
+  await expect(page.locator('#resolveForm')).not.toContainText('One audited action');
   await expect(page.locator('#detailSource')).toBeHidden();
   await expect(page.locator('#commentsPanel, #previousResolution')).toHaveCount(0);
   await expect(page.locator('#resolveForm')).toBeHidden();

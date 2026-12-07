@@ -14,7 +14,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.exceptions import ValidationError
-from django.test import RequestFactory, TestCase, TransactionTestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.db import connection, close_old_connections
 from django.urls import reverse
 from django.utils import timezone
@@ -2107,7 +2107,7 @@ class ComplaintCaseOptionalSheetTests(TestCase):
         append_to_sheet.assert_not_called()
 
 
-class ComplaintCaseMiniAppAssetTests(TestCase):
+class ComplaintCaseMiniAppAssetTests(SimpleTestCase):
     def test_compact_two_state_workspace_has_only_supported_actions(self):
         root = Path(__file__).resolve().parent
         template = (root / 'templates' / 'complaint_cases' / 'app.html').read_text(encoding='utf-8')
@@ -2208,9 +2208,9 @@ class ComplaintCaseMiniAppAssetTests(TestCase):
         self.assertIn('grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)', styles)
         for wording in (
             '<h1>Complaints</h1>', '<span>Complaints</span>', '<span>Data Overview</span>',
-            'Record a New Complaint',
-            'Complaint Type', 'Choose the option that best matches the main issue.', 'Use My Current Location',
-            'Supporting Documents or Photos', 'Take Photos', 'Upload Files',
+            'New Complaint',
+            'Complaint Type', 'Use Current Location',
+            'Attachments (Optional)', 'Take Photos', 'Upload Files',
             'Not saved', 'Submit Complaint',
         ):
             self.assertIn(wording, template)
@@ -2223,11 +2223,11 @@ class ComplaintCaseMiniAppAssetTests(TestCase):
         self.assertIn("case-age ${resolved ? 'resolved'", script)
         self.assertIn('.case-age.resolved{color:var(--success)}', styles)
         for wording in (
-            'Management Report', 'Read-only organization-wide complaint data', 'Download Excel',
-            'Any Status', 'Any Category', 'Dates', 'Start Date', 'End Date',
-            'Show Results', 'Reset', 'Needs More Information',
-            'Why are you reopening this complaint?', 'Attachments', 'Complaint History',
-            'Include what was fixed or completed, when it was done',
+            'Complaints Overview', 'Download Excel',
+            'Any Status', 'Any Category', 'Dates', 'From', 'To',
+            'Show Results', 'Reset', 'Needs Details',
+            'Reason for Reopening', 'Attachments', 'Complaint History',
+            'What was done, when, and did the customer confirm?',
         ):
             self.assertIn(wording, template)
         self.assertIn("'Resolved by'", script)
@@ -2248,7 +2248,7 @@ class ComplaintCaseMiniAppAssetTests(TestCase):
         self.assertIn("getJson('reports/data/'", script)
         self.assertIn("getJson('reports/summary/'", script)
         self.assertIn("[data.actor.name, ...actorRoles].join(' · ')", script)
-        self.assertIn('Choose the option that best matches the main issue.', template)
+        self.assertNotIn('Choose the option that best matches the main issue.', template)
         self.assertIn('function monthBoundaries(value)', script)
         self.assertIn('filter_options?.branches', script)
         self.assertIn('overflow-x:hidden', styles)

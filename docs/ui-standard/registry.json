@@ -1604,6 +1604,42 @@
       "sha256": "4db1f32c9cbc451bedf9efea9fc80ced8244defc52bd2fb7bfd94b30fa15edb5",
       "review_reference": "docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md",
       "reason": "User-requested Complaint filters, map preview, destination badges and dedicated Settings; existing components and independent authorization retained."
+    },
+    {
+      "path": "core/templates/complaint_cases/app.html",
+      "sha256": "48bdd25c37d96c7430ec07b559cd93c3172c2174b3c80a43ec9ec95332bb991a",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-complaints-copy.md",
+      "reason": "User-approved Telegram Complaints copy cleanup using existing components; source-bound synthetic Playwright checks retain accessibility, validation, historical timing caveats and recovery state. No design migration or role changes."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.js",
+      "sha256": "8b89cb9312162a2cae4178e1110de9b2f391176db7126d45151b9ba9e064e2c2",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-complaints-copy.md",
+      "reason": "User-approved Telegram Complaints copy cleanup using existing components; source-bound synthetic Playwright checks retain accessibility, validation, historical timing caveats and recovery state. No design migration or role changes."
+    },
+    {
+      "path": "core/static/miniapp/complaint_report_charts.js",
+      "sha256": "5ff601f8c7bc93039f2f08f90833a3769ca2482d9f38e176bc6bfef4ff8b3ee0",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-complaints-copy.md",
+      "reason": "User-approved Telegram Complaints copy cleanup using existing components; source-bound synthetic Playwright checks retain accessibility, validation, historical timing caveats and recovery state. No design migration or role changes."
+    },
+    {
+      "path": "core/static/miniapp/report_email_settings.js",
+      "sha256": "5ff82fadbe6d5be5c050d2eb6b1a8ce8ec1f4ce3a7a7edb17ab4d8d306f7989a",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-complaints-copy.md",
+      "reason": "User-approved Telegram Complaints copy cleanup using existing components; source-bound synthetic Playwright checks retain accessibility, validation, historical timing caveats and recovery state. No design migration or role changes."
+    },
+    {
+      "path": "complaint_legacy/templates/complaint_legacy/app.html",
+      "sha256": "eb85f75f97edaf9519b835fffa32e64f66943fd20ca9e1808a85fa6dff049f68",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-complaints-copy.md",
+      "reason": "User-approved Telegram Complaints copy cleanup using existing components; source-bound synthetic Playwright checks retain accessibility, validation, historical timing caveats and recovery state. No design migration or role changes."
+    },
+    {
+      "path": "core/static/miniapp/complaint_legacy.js",
+      "sha256": "1c4d14dff82e052cfe780a28326eb58b3065f203394612a8d48ec18ccbb4da17",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-complaints-copy.md",
+      "reason": "User-approved Telegram Complaints copy cleanup using existing components; source-bound synthetic Playwright checks retain accessibility, validation, historical timing caveats and recovery state. No design migration or role changes."
     }
   ],
   "source_roots": [

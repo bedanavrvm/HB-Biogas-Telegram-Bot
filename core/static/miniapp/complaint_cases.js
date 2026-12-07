@@ -529,7 +529,7 @@
       badge.prepend(iconNode('message-circle'));
       stack.appendChild(badge);
     }
-    if (item.needs_details) stack.appendChild(textNode('span', 'Needs More Information', 'needs-details-pill'));
+    if (item.needs_details) stack.appendChild(textNode('span', 'Needs Details', 'needs-details-pill'));
     return stack;
   }
   function displayStatus(status) {
@@ -586,12 +586,12 @@
   async function searchPortalCustomers(sequence){
     if(sequence!==customerSequence||state.submitting)return;
     const fields=customerForm.elements;
-    customerStatus('Searching Portal customers…');
+    customerStatus('Searching Master Data…');
     try{
       const result=await json('customers/suggest/',{client_name:fields.client_name.value,customer_id:fields.customer_id.value,customer_phone:fields.customer_phone.value});
       if(sequence!==customerSequence||state.submitting)return;
-      const matches=result.data.matches||[];customerStatus(matches.length?'Select a Portal customer to replace biodata.':'No matching Portal customer. Continue entering details manually.');
-      const group=document.createElement('div');group.setAttribute('role','group');group.setAttribute('aria-label','Matching Portal customers');customerPanel.appendChild(group);
+      const matches=result.data.matches||[];customerStatus(matches.length?'Select a Master Data match.':'No match found. Enter details manually.');
+      const group=document.createElement('div');group.setAttribute('role','group');group.setAttribute('aria-label','Matching Master Data customers');customerPanel.appendChild(group);
       matches.forEach(item=>{
         const button=document.createElement('button');button.type='button';button.dataset.customerChoice=item.key;
         button.append(textNode('strong',`${item.name||'Name not recorded'} · ${item.reference}`),textNode('span',`ID ${item.national_id||'not recorded'} · ${item.primary_phone||'Phone not recorded'} · ${item.branch}`),textNode('span',item.location),textNode('small',`Matched by ${item.matched_on}${item.conflicts.length?' · '+item.conflicts.join(' · '):''}`));
@@ -605,7 +605,7 @@
   }
   async function applyPortalCustomer(key){
     if(state.submitting)return;
-    const sequence=++customerSequence;clearTimeout(customerTimer);customerStatus('Loading customer biodata…');
+    const sequence=++customerSequence;clearTimeout(customerTimer);customerStatus('Loading customer…');
     try{
       const response=await json('customers/suggest/',{source_key:key});
       if(sequence!==customerSequence||state.submitting)return;
@@ -785,7 +785,7 @@
             const key=payload.portal_source_key;
             void json('customers/suggest/',{source_key:key}).then(result=>{
               if(sequence===customerSequence&&customerForm.elements.portal_source_key.value===key){customerFieldNotes(result.data.selection);customerSelectionWarnings(result.data.selection);}
-            }).catch(()=>{if(sequence===customerSequence&&customerForm.elements.portal_source_key.value===key)customerStatus('Portal source unavailable. Clear the selection to use the entered details manually.');});
+            }).catch(()=>{if(sequence===customerSequence&&customerForm.elements.portal_source_key.value===key)customerStatus('Master Data match unavailable. Clear the selection to continue manually.');});
           }
           if (payload.sub_county && !control.value) return 'Draft restored. Choose the constituency again; its availability changed. Reselect any files.';
         },
@@ -922,7 +922,7 @@
     } catch (error) { presentError(error, () => openGlobalCase(caseUuid)); }
   }
   function syncLabel(value) {
-    return ({ success: 'Synced', pending: 'Pending', failed: 'Failed', not_required: 'Not enabled', suspended: 'Not enabled' })[value] || value || 'Not recorded';
+    return ({ success: 'Synced', pending: 'Pending', failed: 'Failed', not_required: 'Not Applicable', suspended: 'Paused' })[value] || value || 'Not recorded';
   }
 
   function selectHbAction(action) {
@@ -952,7 +952,7 @@
       const editor=document.createElement('details');editor.id='complaint-correction';
       const toggle=document.createElement('summary');toggle.className='complaint-correction-toggle';toggle.setAttribute('aria-label','Edit complaint fields');toggle.title='Edit complaint fields';toggle.appendChild(iconNode('pencil'));editor.appendChild(toggle);
       const formNode=document.createElement('form');formNode.className='complaint-correction-form';
-      const labels={customer_name:'Customer Name',customer_id:'National ID',customer_phone:'Primary Phone',secondary_phone:'Alternate Phone',branch_region:'Branch',county:'County',sub_county:'Constituency',village:'Village / Landmark',complaint_category:'Complaint Type',complaint_description:'Description',timestamp:'Reported Date / Time (EAT)',date_resolved:'Resolved Date / Time (EAT)'};
+      const labels={customer_name:'Customer Name',customer_id:'National ID',customer_phone:'Primary Phone',secondary_phone:'Alternate Phone',branch_region:'Branch',county:'County',sub_county:'Constituency',village:'Village / Landmark',complaint_category:'Complaint Type',complaint_description:'Description',timestamp:'Reported At (Nairobi)',date_resolved:'Resolved At (Nairobi)'};
       Object.entries(labels).forEach(([key,title])=>{
         if(!(key in item.correction_values))return;
         const label=document.createElement('label');label.appendChild(textNode('span',title));
@@ -1039,8 +1039,8 @@
     $('detailSource').hidden = !$('detailSource').textContent;
     $('detailSync').textContent = `Sheet Sync: ${syncLabel(item.sync_status)}`;
     if(!item.global_read&&can('complaint.case.sync.retry')){
-      const resync=textNode('button','Re-sync to Sheet');resync.type='button';resync.className='secondary';
-      resync.onclick=async()=>{resync.disabled=true;try{const result=await json('cases/'+encodeURIComponent(item.case_id)+'/sync-retry/',{refresh_snapshot:true,client_request_id:pendingWriteId('resync:'+item.case_id,'complaint-resync')},item.group_id||state.groupId);settleWrite('resync:'+item.case_id);renderDetail(result.case);notify('Sheet refresh queued.');}catch(error){settleWrite('resync:'+item.case_id,error);presentError(error);}finally{resync.disabled=false;}};
+      const resync=textNode('button','Retry Sheet Sync');resync.type='button';resync.className='secondary';
+      resync.onclick=async()=>{resync.disabled=true;try{const result=await json('cases/'+encodeURIComponent(item.case_id)+'/sync-retry/',{refresh_snapshot:true,client_request_id:pendingWriteId('resync:'+item.case_id,'complaint-resync')},item.group_id||state.groupId);settleWrite('resync:'+item.case_id);renderDetail(result.case);notify('Sheet sync queued.');}catch(error){settleWrite('resync:'+item.case_id,error);presentError(error);}finally{resync.disabled=false;}};
       $('detailSync').appendChild(resync);
     }
 
@@ -1065,7 +1065,7 @@
     if (!preserveDraft || !hbComment) $('commentType').value = actions.verification_comment ? 'jbl' : 'hb';
     $('commentOwner').textContent = $('commentType').value === 'jbl' ? 'Verification Comments' : 'Resolution Comments';
     $('commentTextLabel').textContent = $('commentType').value === 'jbl' ? 'Verification findings' : 'Resolution feedback';
-    $('commentHelp').textContent = 'Record your findings and supporting evidence. Saving a comment does not change the complaint status.';
+    $('commentHelp').textContent = 'Comments do not close the complaint.';
     selectHbAction(state.hbAction || 'comment');
     $('detailBackLabel').textContent = state.returnWorkspace === 'global' ? 'Overview' : 'Complaints';
     if (!preserveDraft) {
@@ -1490,7 +1490,7 @@
   }
   function resetLocationCapture() {
     setCreationLocation(null,'');
-    setLocationCaptureState('idle', 'Use My Current Location', 'Location not added');
+    setLocationCaptureState('idle', 'Use Current Location', '');
   }
   let creationMap=null, creationMarker=null, creationMapGeneration=0;
   function setCreationLocation(location,source) {
@@ -1535,7 +1535,7 @@
 
   function updateEvidenceHints() {
     const limits = state.evidenceLimits;
-    const text = `Optional: Up to ${limits.max_files} files · ${limits.max_file_size_mb} MB each · ${limits.max_total_upload_mb} MB total`;
+    const text = `Up to ${limits.max_files} files · ${limits.max_file_size_mb} MB each · ${limits.max_total_upload_mb} MB total`;
     ['create', 'resolve', 'comment', 'reopen'].forEach(target => { $(`${target}EvidenceHint`).textContent = text; });
   }
   function acceptedEvidence(file) {
@@ -1616,14 +1616,14 @@
       : (count ? `${count} photo${count === 1 ? '' : 's'} added this session` : 'No photos added yet');
   }
   async function openCamera(target, options) {
-    if (!navigator.mediaDevices?.getUserMedia) return notify('This Telegram WebView cannot open the camera directly. Use Upload Files instead.', true);
+    if (!navigator.mediaDevices?.getUserMedia) return notify('Camera unavailable. Use Upload Files.', true);
     if (!options?.replaceId && state.evidence[target].length >= state.evidenceLimits.max_files) return notify(`You can attach up to ${state.evidenceLimits.max_files} files. Delete one before taking another photo.`, true);
     state.cameraTarget = target; state.cameraReplaceId = options?.replaceId || '';
     state.cameraSessionStartCount = state.evidence[target].length;
     $('cameraTitle').textContent = state.cameraReplaceId ? 'Retake Photo' : 'Take Photos';
     $('cameraHelp').textContent = state.cameraReplaceId
-      ? 'The existing photo will be replaced only after a new photo is captured.'
-      : 'Take as many photos as needed, then tap Done. Nothing uploads until you submit.';
+      ? 'Your current photo stays until you take a replacement.'
+      : 'Take photos, then tap Done. Files upload when you submit.';
     $('cameraCaptureBtn').textContent = state.cameraReplaceId ? 'Retake Photo' : 'Take Photo';
     updateCameraCaptureState(); $('cameraOverlay').hidden = false; document.body.classList.add('camera-open');
     try {
@@ -1724,10 +1724,8 @@
       chip.textContent = result.suggestion.label;
       return;
     }
-    chip.hidden = false;
-    chip.textContent = result?.state === 'unavailable'
-      ? 'Suggestion unavailable — choose complaint type'
-      : 'No clear suggestion — choose complaint type';
+    chip.hidden = result?.state !== 'unavailable';
+    chip.textContent = 'Suggestion unavailable. Choose a type.';
   }
   async function requestCategorySuggestion(description) {
     const sequence = ++state.suggestionSequence;
@@ -1762,7 +1760,9 @@
   }
   function updateCategoryGuidance() {
     const label = $('createCaseForm').elements.complaint_category.value.trim();
-    $('categoryGuidance').textContent = state.categoryDescriptions.get(label) || 'Choose the option that best matches the main issue.';
+    const hint = $('categoryGuidance');
+    hint.textContent = state.categoryDescriptions.get(label) || '';
+    hint.hidden = !hint.textContent;
   }
 
   function renderMetrics(metrics) {

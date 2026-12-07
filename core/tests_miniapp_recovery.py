@@ -4,7 +4,7 @@ from unittest import skipUnless
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.db import connection
 from core.models import GroupSheetConfiguration, IntegrationOperation, JawabuFarmerMaster, TatTrackerCase, TatUpdateSideEffectDispatch
 from core.services.miniapp_recovery import page_payload
@@ -14,6 +14,37 @@ from core.services.tat_recovery import status_payload, retry_sheet_dispatch, can
 def grant(role='IT', branch='', product='', group=None):
     return SimpleNamespace(pk='synthetic', role=role, branch=branch, product=product,
                            group_configuration_id=group.pk if group else None, group_configuration=group)
+
+
+class ComplaintRecoveryCopyTests(SimpleTestCase):
+    @override_settings(TIME_ZONE='Africa/Nairobi')
+    def test_sync_details_use_nairobi_dates_and_keep_failure_and_retry_context(self):
+        from complaint_publications.services import recovery_detail
+        text = recovery_detail({
+            'sheet': {'status': 'paused', 'diagnostic': {'code': 'sheet_columns_missing',
+                      'missing_headers': ['County']}, 'key': 'internal-job-reference',
+                      'last_attempt_at': '2026-11-23T22:05:00+00:00',
+                      'next_retry_at': '2026-12-01T07:00:00+00:00'},
+            'runner_healthy': False, 'runner_last_seen': '2026-11-23T09:00:00+00:00',
+            'files': [],
+        })
+        self.assertIn('Required Sheet columns are missing.', text)
+        self.assertIn('Missing: County', text)
+        self.assertIn('23/11/2026 12:00', text)
+        self.assertIn('Last attempt: 24/11/2026 01:05', text)
+        self.assertIn('Next retry: 01/12/2026 10:00', text)
+        self.assertIn('Ask IT to check it.', text)
+        self.assertNotIn('internal-job-reference', text)
+
+    def test_file_only_issue_does_not_claim_sheet_sync_is_pending(self):
+        from complaint_publications.services import recovery_detail
+        text = recovery_detail({
+            'sheet': {'status': 'succeeded'}, 'runner_healthy': True,
+            'files': [{'name': 'evidence.pdf', 'stage': 'uploading'}],
+        })
+        self.assertIn('Changes saved.', text)
+        self.assertIn('File: evidence.pdf', text)
+        self.assertNotIn('Sheet sync pending', text)
 
 
 @override_settings(REPORT_EMAIL_DELIVERY_ENABLED=True, RESEND_API_KEY='synthetic', REPORT_EMAIL_FROM='test@example.invalid')

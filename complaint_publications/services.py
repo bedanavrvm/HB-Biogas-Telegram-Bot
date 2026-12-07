@@ -426,20 +426,19 @@ def recovery_detail(state):
               'timeout': 'The provider request timed out. The saved publication will retry.',
               'network': 'The provider connection failed. The saved publication will retry.',
               'external_error': 'Publication did not complete; the provider cause is not available.'}
-    parts = ['Last reported issue: ' + causes[code] if code in causes else 'Changes are saved in Complaints; publication runs separately.']
+    parts = ['Last reported issue: ' + causes[code] if code in causes else 'Changes saved.']
     if sheet['status'] == 'paused':
-        parts.insert(0, 'Sheet projection is disabled for this group. Enable it before retrying publication.')
+        parts.insert(0, 'Sheet sync is disabled. Ask IT to enable it before retrying.')
     if diagnostic.get('missing_headers'):
         parts.append('Missing: ' + ', '.join(diagnostic['missing_headers']))
     if not state['runner_healthy']:
-        parts.append('Publisher heartbeat is missing or older than 15 minutes. Check the scheduled worker.')
-    display_time = lambda value: timezone.localtime(datetime.fromisoformat(value)).strftime('%d-%b-%Y %H:%M EAT')
-    parts.append('Publisher last seen: ' + (display_time(state['runner_last_seen']) if state.get('runner_last_seen') else 'Never'))
+        parts.append('Sync service has not checked in recently. Ask IT to check it.')
+    display_time = lambda value: timezone.localtime(datetime.fromisoformat(value)).strftime('%d/%m/%Y %H:%M')
+    parts.append('Sync service last seen (Nairobi): ' + (display_time(state['runner_last_seen']) if state.get('runner_last_seen') else 'Never'))
     if sheet.get('last_attempt_at'):
         parts.append('Last attempt: ' + display_time(sheet['last_attempt_at']))
     if sheet.get('next_retry_at'):
         parts.append('Next retry: ' + display_time(sheet['next_retry_at']))
-    parts.append('Job: ' + (sheet['key'] or 'No publication job recorded'))
     for file in state['files']:
         if file['stage'] != 'published':
             parts.append('File: ' + file['name'] + ' — ' + file['stage'])

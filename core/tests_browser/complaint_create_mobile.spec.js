@@ -121,7 +121,10 @@ test('clear preserves complaint evidence and ignores stale biodata and location 
   await page.evaluate(() => window.__releaseLocation({data:window.__selection.location_options}));
   await expect(page.locator('#createCaseForm [name=county]')).toHaveValue('');
   await expect(page.locator('#createCaseForm [name=sub_county]')).toHaveValue('');
-  await expect(page.locator('#captureState')).toContainText('-1.234567');
+  await expect(page.locator('#captureState')).toHaveText('Location captured on this device');
+  expect(await page.evaluate(() => window.__draftHooks.collect())).toMatchObject({
+    latitude: '-1.234567', longitude: '36.123456', location_source: 'device',
+  });
   await expect(page.locator('#createSelectedEvidence')).toContainText('evidence.pdf');
   await expect(page.locator('[name=complaint_description]')).toHaveValue('Keep this complaint');
   await expect(page.locator('#createCaseForm [name=complaint_category]')).toHaveValue('Product Issue');

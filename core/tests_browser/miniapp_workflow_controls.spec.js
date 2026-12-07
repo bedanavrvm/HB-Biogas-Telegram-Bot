@@ -39,12 +39,14 @@ for (const width of [320,360,390,430,768,1280]) test(`full complaint form contro
   await page.setViewportSize({width,height:850}); await complaint(page);
   const form=page.locator('#createCaseForm');
   const category=form.locator('[name=complaint_category]');
+  await expect(page.locator('#categoryGuidance')).toBeHidden();
   // A real tap/focus/keyboard selection, not selectOption alone: catch overlays
   // stealing taps and malformed/disabled native controls.
   await category.tap(); await expect(category).toBeFocused();
   await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
   await expect(category).toHaveValue('Leakage');
   await expect(page.locator('#categoryGuidance')).toHaveText('Synthetic leakage guidance');
+  await expect(page.locator('#categoryGuidance')).toBeVisible();
   await form.locator('[name=branch_region]').selectOption('Training branch');
   await form.locator('[name=county]').selectOption('TRAIN');
   await expect(form.locator('[name=sub_county]')).toBeEnabled();

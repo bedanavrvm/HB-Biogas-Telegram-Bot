@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Complaint labels remove repeated instructions and keep actionable recovery,
+historical timing and accessibility context. [Source and Playwright evidence](reviews/2026-12-07-complaints-copy.md).
+
 Complaint date/county filters, recorded-location previews, destination badges and
 a dedicated Settings page reuse existing controls. [Source and real-shell evidence](reviews/2026-12-04-complaint-filters-maps-settings.md).
 

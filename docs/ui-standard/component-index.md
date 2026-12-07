@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Complaint copy reuses current headings, upload hints, chart help and recovery
+dialogs. [Source and Playwright evidence](reviews/2026-12-07-complaints-copy.md).
+
 Complaint date/county filters, recorded-location previews, destination badges and
 a dedicated Settings page reuse existing controls. [Source and real-shell evidence](reviews/2026-12-04-complaint-filters-maps-settings.md).
 

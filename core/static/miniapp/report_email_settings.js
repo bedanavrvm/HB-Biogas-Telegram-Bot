@@ -72,7 +72,7 @@
       if(result){status.textContent=result.message; window.MiniAppRuntime?.showToast(result.message,{tone:'success'});if(result.delivery_ids?.length){sending.add(s.id);host.querySelectorAll('[data-report-send]').forEach(b=>b.disabled=!data.enabled||sending.has(b.dataset.reportSend));watchDeliveries(result.delivery_ids,s.id,++watchVersion);}else keys.delete(s.id);}
     }
     function render() {
-      content.replaceChildren(); status.textContent=data.enabled ? 'Approved recipients only. Sending runs in the background.' : 'Email delivery is not configured. You can save schedules now.';
+      content.replaceChildren(); status.textContent=data.enabled ? (data.presets?.includes('complaints') ? 'Approved recipients only.' : 'Approved recipients only. Sending runs in the background.') : 'Email delivery is not configured. You can save schedules now.';
       for(const s of data.schedules || []) { const row=node('div','', 'report-email-row'); const copy=node('div','', 'report-email-copy'); copy.append(node('strong',s.title),node('small',`${s.active?'Active':'Paused'} · ${s.frequency} · ${s.recipients.length} recipient(s)`)); row.append(copy,button(`Edit ${s.title}`,()=>edit(s),'M16 3l5 5-12 12H4v-5L16 3z')); const sendButton=button(`Send ${s.title}`,()=>send(s),'M22 2L9 15M22 2l-7 20-6-7-7-6L22 2z'); sendButton.dataset.reportSend=s.id;sendButton.disabled=!data.enabled||sending.has(s.id); row.append(sendButton); content.append(row); }
       content.append(button('Add report',()=>edit(null)));
       if(editing)renderForm();

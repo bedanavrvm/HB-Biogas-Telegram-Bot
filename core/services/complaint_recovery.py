@@ -12,16 +12,15 @@ def status_payload(group, actor, *, page=1):
         enabled = complaint_sheet_projection_enabled(group, case)
         state = case_state(group, actor, case)
         sheet = state['sheet']
-        action = request_action('Retry publication', f'/api/complaints/cases/{case.message_id}/sync-retry/', {},
-                                'Queue the saved publication again? Comments, files and case status will not be submitted again.') if sheet['can_retry'] else None
+        action = request_action('Retry Sheet Sync', f'/api/complaints/cases/{case.message_id}/sync-retry/', {},
+                                'Retry Sheet sync for the saved changes?') if sheet['can_retry'] else None
         rows.append(issue(control.pk, f'{control.reference_number} · Sheet update',
             detail=recovery_detail(state),
             reference=sheet['key'] or control.pk,
             status='Configuration required' if not enabled else 'Needs review' if state['needs_attention'] else 'Waiting',
-            action=action, steps=['Check the Sheet connection, required columns and Google access.',
-                'Configure the scheduled publisher every minute: python manage.py drain_complaint_publications --apply --limit 10 --max-seconds 50',
-                'After repairing the cause, retry publication. Existing active jobs retain their backoff and lease.',
-                'Your saved comment, resolution and file bytes are retained. Do not enter them again.']))
+            action=action, steps=['Ask IT to check the Sheet connection, required columns and Google access.',
+                'Fix the connection, then retry Sheet sync.',
+                'Changes are saved. Retry Sheet sync only.']))
     from report_delivery.recovery import recovery_rows
     rows.extend(recovery_rows(actor.user, 'complaint_cases', group=group))
     return page_payload(rows, page)

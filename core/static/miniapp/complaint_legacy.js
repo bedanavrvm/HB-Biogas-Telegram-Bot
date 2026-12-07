@@ -125,7 +125,7 @@
           await command('cutover-confirm',{token:p.token,manual_edits_paused:true});await process();
         }
       }
-      else if(action==='commit'){await saveSelection();if(await confirm('Import approved historical cases',`Save ${active.selected} approved rows in ${settings.workspace} and automatically sync saved cases to ${settings.sheet_name}? Status and Date Reported come from your cleaned columns. Sync runs in FIFO batches; progress is retained if you close this page.`)){await command('commit');await process();}}
+      else if(action==='commit'){await saveSelection();if(await confirm('Import approved historical cases',`Save ${active.selected} approved rows in ${settings.workspace} and automatically sync saved cases to ${settings.sheet_name}? Uses the reviewed status and reporting date. You can close this page and resume later.`)){await command('commit');await process();}}
       else if(action==='publish'){await command('publish');await process();}
       else if(action==='discard'&&await confirm('Discard this upload','Remove only this uncommitted source version? Imported case provenance is retained.')){await command('discard');active=null;rows=[];await index();}
     });

@@ -16,7 +16,9 @@ def recovery_rows(actor, workflow, *, group=None):
     if not (settings.REPORT_EMAIL_DELIVERY_ENABLED and settings.RESEND_API_KEY and settings.REPORT_EMAIL_FROM):
         rows.append(issue('report-configuration', 'Email delivery', status='Configuration required',
             detail='Report schedules can be saved, but email sending is not configured.',
-            steps=['Ask IT to enable REPORT_EMAIL_DELIVERY_ENABLED and configure RESEND_API_KEY and REPORT_EMAIL_FROM in the deployment settings.',
+            steps=['Ask IT to enable email delivery.' if workflow == 'complaint_cases' else
+                   'Ask IT to enable REPORT_EMAIL_DELIVERY_ENABLED and configure RESEND_API_KEY and REPORT_EMAIL_FROM in the deployment settings.',
+                   'Ask IT to check the sending address.' if workflow == 'complaint_cases' else
                    'The sender domain must be verified in Resend. Keep credentials out of the Mini App.',
                    'Once repaired, check the existing delivery. Do not send another copy while its outcome is uncertain.']))
     latest = ReportDelivery.objects.filter(schedule_id=OuterRef('schedule_id'), recipient_id=OuterRef('recipient_id')).order_by('-created_at', '-pk').values('pk')[:1]

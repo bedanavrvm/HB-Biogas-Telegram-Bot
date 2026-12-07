@@ -12,7 +12,7 @@ def source(key):
     try:
         record = JawabuFarmerMaster.objects.select_related('customer').get(pk=UUID(str(key)))
     except (ValueError, TypeError, JawabuFarmerMaster.DoesNotExist):
-        raise ComplaintCaseError('This Portal customer is no longer available. Choose another suggestion or continue manually.') from None
+        raise ComplaintCaseError('This Master Data customer is unavailable. Choose another match or enter details manually.') from None
     return record
 
 
@@ -46,25 +46,25 @@ def prefill(record, actor):
     if branch and any(item['code']==branch.code for item in options['branches']):
         fields['branch_region'] = branch.code
     elif record.branch:
-        warnings.append(f'Portal branch: {record.branch}. Choose an active branch within your Complaints permissions.')
+        warnings.append(f'Master Data branch: {record.branch}. Choose an active branch within your Complaints permissions.')
     county = resolve_location(record.county, location_type='county')
     options = location_options(user=actor.user, access=actor.access, branch_value=fields['branch_region'])
     if county and any(item['code']==county.code for item in options['counties']): fields['county'] = county.code
-    elif record.county: warnings.append(f'Portal county: {record.county}. Choose a supported county.')
+    elif record.county: warnings.append(f'Master Data county: {record.county}. Choose a supported county.')
     sub = resolve_location(record.sub_county, location_type='sub_county', parent=county) if county else None
     options = location_options(user=actor.user, access=actor.access, branch_value=fields['branch_region'], county_value=fields['county'])
     if sub and any(item['code']==sub.code for item in options['sub_counties']): fields['sub_county'] = sub.code
-    elif record.sub_county: warnings.append(f'Portal constituency: {record.sub_county}. Choose a supported constituency.')
+    elif record.sub_county: warnings.append(f'Master Data constituency: {record.sub_county}. Choose a supported constituency.')
     for field, label in [('customer_phone','Primary phone'),('secondary_phone','Secondary phone')]:
-        if fields[field] and not normalize_kenyan_phone(fields[field]): warnings.append(f'{label} is invalid in this Portal record. Review it before submitting.')
+        if fields[field] and not normalize_kenyan_phone(fields[field]): warnings.append(f'{label} is invalid in this Master Data record. Review it before submitting.')
     if not re.fullmatch(r'[0-9]{1,9}', fields['customer_id'] or ''):
-        warnings.append('National ID is missing or invalid in this Portal record. Complete it before submitting.')
+        warnings.append('National ID is missing or invalid in this Master Data record. Complete it before submitting.')
     # Reuse the intake format without inventing missing historical identifiers.
     if fields['customer_id'] and re.fullmatch(r'[0-9]{1,9}', fields['customer_id']):
         fields['customer_id'] = numeric_customer_id(fields['customer_id'])
     for message in warnings:
-        field = ('branch_region' if message.startswith('Portal branch:') else 'county' if message.startswith('Portal county:')
-                 else 'sub_county' if message.startswith('Portal constituency:') else 'customer_phone' if message.startswith('Primary phone')
+        field = ('branch_region' if message.startswith('Master Data branch:') else 'county' if message.startswith('Master Data county:')
+                 else 'sub_county' if message.startswith('Master Data constituency:') else 'customer_phone' if message.startswith('Primary phone')
                  else 'secondary_phone' if message.startswith('Secondary phone') else 'customer_id')
         issues[field] = message
     location = None

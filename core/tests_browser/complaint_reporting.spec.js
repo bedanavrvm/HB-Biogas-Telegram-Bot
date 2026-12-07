@@ -272,6 +272,8 @@ test('historical report context stays compact and near the end of the table', as
 
 test('complaint report controls use compact icons, a Quarter filter and one KPI row', async ({page}, info) => {
   await page.setViewportSize({width:320,height:850}); await openReport(page);
+  await expect(page.locator('#globalView h2')).toHaveText('Complaints Overview');
+  await expect(page.locator('#globalView')).not.toContainText('Read-only organization-wide complaint data');
   const activity=page.locator('[data-complaint-chart="activity"]');
   await activity.getByLabel('Chart options',{exact:true}).click();
   const line=activity.getByRole('button',{name:'Line chart',exact:true});

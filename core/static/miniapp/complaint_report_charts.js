@@ -61,7 +61,7 @@
         const oldSelect=spec.select;spec.select=row=>({...oldSelect(row),timing_origin:row.historical?'historical':'native'});
         const historicalRows=key?h[key]:[{label:'On time',count:h.timing.on_time},{label:'Late',count:h.timing.late}];
         spec.rows=[...spec.rows.map(row=>({...row,displayLabel:row.label+' · App workflow'})),...historicalRows.map(row=>({...row,historical:true,displayLabel:row.label+' · Historical estimate'}))];
-        spec.note=(spec.note||'')+' Historical — may be inaccurate; current target estimate; date precision.';
+        spec.note=(spec.note||'')+' Historical estimate; timing may be incomplete. On-time estimates use the current target.';
       }
       const slide = document.querySelector(`[data-complaint-chart="${spec.key}"]`);
       if (!slide) continue;
@@ -98,7 +98,7 @@
       menu.appendChild(typeGroup);
       window.MiniAppReportControls.prepareChartMenu(menu);
       window.MiniAppReportControls.setChartHelp(slide.querySelector('.chart-context'),
-        `${spec.help || (spec.key === 'age' ? 'Current age of open Complaint(s), grouped by reporting date.' : 'Closed Complaint(s) compared with their recorded resolution target.')} Select a point or an option below to filter the table.`, spec.note || '');
+        `${spec.help || (spec.key === 'age' ? 'Current age of open Complaint(s), grouped by reporting date.' : 'Closed Complaint(s) compared with their recorded resolution target.')} Select to filter cases.`, spec.note || '');
       canvas.setAttribute('role','img'); canvas.setAttribute('aria-label',slide.querySelector('h3').textContent);
       slide.querySelector('.chart-drill-controls')?.remove();
       const hasData = spec.rows.some(row => spec.hours ? row.hours != null : (row.count || row.received || row.resolved));
