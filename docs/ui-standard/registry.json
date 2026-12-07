@@ -1744,6 +1744,36 @@
       "sha256": "88a7a1e3e3ecd7d5f1dc22b0a48499d79f2cf24f57b64765a30813ce9556437b",
       "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#user-requested-organisation-correction",
       "reason": "Explicit user-requested separate Appraisal and Collections tabs using existing segmented-tab styling; preserve entries, counts and keyboard access. Replace outcome checkbox with explained Planned visits / After-visit report choices using the existing report flag. Native signed browser and viewport evidence; no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.css",
+      "sha256": "db3044c8145d29b697f5bf0dc893b880c2b978347c2ae14ab6416036d890506c",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#filter-and-collection-correction",
+      "reason": "Explicit user correction: reuse Portal filter/search/section/pencil patterns, bounded searchable visiting team, conditional collection outcomes and Orders tables at all widths. Native signed Playwright evidence and visual review; no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.js",
+      "sha256": "c623db99aa36f5410d06f61bbe1d0fadb172b7cfb186e8ad16daae77a19570b8",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#filter-and-collection-correction",
+      "reason": "Explicit user correction: reuse Portal filter/search/section/pencil patterns, bounded searchable visiting team, conditional collection outcomes and Orders tables at all widths. Native signed Playwright evidence and visual review; no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "8599b7d6658af784855a64f156078dff0cbd728277d52b698929896bc6597943",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#filter-and-collection-correction",
+      "reason": "Explicit user correction: reuse Portal filter/search/section/pencil patterns, bounded searchable visiting team, conditional collection outcomes and Orders tables at all widths. Native signed Playwright evidence and visual review; no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "sha256": "02e5ec3e014aeb089f2dd97207f98dd0d8e602328c0601b87606f1e489dde095",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#filter-and-collection-correction",
+      "reason": "Explicit user correction: reuse Portal filter/search/section/pencil patterns, bounded searchable visiting team, conditional collection outcomes and Orders tables at all widths. Native signed Playwright evidence and visual review; no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "portal_fca/templates/portal_fca/editor.html",
+      "sha256": "aed3f5eeb1f9a920224b87d2ec9cc6e01014c1a03a02757a74697a96456dc43b",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#filter-and-collection-correction",
+      "reason": "Explicit user correction: reuse Portal filter/search/section/pencil patterns, bounded searchable visiting team, conditional collection outcomes and Orders tables at all widths. Native signed Playwright evidence and visual review; no legacy baseline or Phase 6 change."
     }
   ],
   "source_roots": [

@@ -149,6 +149,54 @@ class FcaServiceTests(Fixtures, TestCase):
         body['rows'][0]['kind'] = 'collection'
         self.assertEqual(self.save(body).rows[0]['case_id'], str(self.farmer.pk))
 
+    def test_manual_collection_infers_one_shared_scope_without_a_selector(self):
+        body = self.body()
+        manual = dict(kind='collection', name='Synthetic Collection', target='500')
+        body['rows'] = [manual]
+        fca = self.save(body)
+        self.assertEqual({key: fca.rows[0][key] for key in ('group_id', 'branch', 'product')}, svc.scope_for(self.farmer))
+
+    def test_ambiguous_manual_scope_uses_case_context_and_never_an_arbitrary_group(self):
+        other = GroupSheetConfiguration.objects.create(group_id='second-synthetic-fca')
+        for user in [self.officer, self.colleague]:
+            AccessGrant.objects.create(user=user, workflow='jawabu_portal', role='JBL_OFFICER', group_configuration=other, branch='Other Branch')
+        body = self.body()
+        manual = dict(kind='collection', name='Synthetic Collection')
+        body['rows'] = [manual]
+        with self.assertRaisesMessage(svc.FcaError, 'Add an existing case'):
+            self.save(body)
+        body['rows'].insert(0, dict(kind='collection', case_id=str(self.farmer.pk)))
+        fca = self.save(body)
+        self.assertEqual(fca.rows[1]['group_id'], str(self.group.pk))
+        # An existing plan keeps its captured scope even when linked rows are removed.
+        body.update(revision=1, rows=[manual])
+        updated = self.save(body, key='manual-scope-update', fca=fca)
+        self.assertEqual(updated.rows[0]['group_id'], str(self.group.pk))
+        AccessGrant.objects.filter(user=self.colleague, group_configuration=self.group).update(active=False)
+        body.update(revision=2)
+        with self.assertRaises(svc.FcaError):
+            self.save(body, key='manual-scope-revoked', fca=updated)
+
+    def test_planned_collection_hides_outcomes_in_all_exports_and_preserves_editable_values(self):
+        body = self.body(include_outcomes=False)
+        body['rows'] = [dict(kind='collection', name='Synthetic Collection', target='500', collected='100.25', comments='Synthetic after-visit note')]
+        fca = self.save(body)
+        self.assertEqual(fca.rows[0]['collected'], '100.25')
+        self.assertEqual(fca.report['rows'][0]['collected'], '')
+        self.assertEqual(fca.report['rows'][0]['comments'], '')
+        html = documents.html(fca.report)
+        self.assertNotIn('Reported collected', html)
+        self.assertNotIn('Synthetic after-visit note', html)
+        workbook = load_workbook(BytesIO(documents.excel(fca.report, fca.reference)))
+        self.assertEqual(workbook['Collections'].max_column, 7)
+        pdf_text = ''.join(page.extract_text() for page in PdfReader(BytesIO(documents.pdf(fca.report, fca.reference))).pages)
+        self.assertNotIn('Reported collected', pdf_text)
+        self.assertNotIn('Synthetic after-visit note', pdf_text)
+        body.update(include_outcomes=True, revision=1)
+        updated = self.save(body, key='collection-outcomes', fca=fca)
+        self.assertEqual(updated.report['rows'][0]['collected'], '100.25')
+        self.assertIn('Synthetic after-visit note', documents.html(updated.report))
+
     def test_retry_hash_revision_and_latest_copy(self):
         body = self.body()
         fca = self.save(body)
@@ -247,7 +295,9 @@ class FcaApiTests(Fixtures, TestCase):
 
     def test_auth_preview_save_download_and_revocation(self):
         self.assertEqual(self.client.get('/api/portal/fca/').status_code, 403)
-        self.assertEqual(self.post('/api/portal/fca/preview/', self.body()).status_code, 200)
+        preview = self.post('/api/portal/fca/preview/', self.body())
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(preview.json()['rows'][0]['group_id'], str(self.group.pk))
         self.assertEqual(Fca.objects.count(), 0)
         response = self.post('/api/portal/fca/save/', self.body())
         self.assertEqual(response.status_code, 200, response.content)
@@ -295,6 +345,24 @@ class FcaApiTests(Fixtures, TestCase):
         self.assertEqual(item['visit_date'], self.day.isoformat())
         self.assertCountEqual(item['officers'], ['Synthetic Officer', 'Synthetic Colleague'])
         self.assertEqual((item['appraisal_count'], item['collection_count']), (1, 0))
+
+    def test_officer_lookup_is_bounded_searchable_and_bootstraps_only_selected_people(self):
+        users = get_user_model().objects.bulk_create([get_user_model()(username=f'synthetic-roster-{i:03}', first_name=f'Synthetic Roster {i:03}') for i in range(110)])
+        AccessGrant.objects.bulk_create([AccessGrant(user=user, workflow='jawabu_portal', role='JBL_OFFICER', group_configuration=self.group, branch='Synthetic Branch') for user in users])
+        path = '/api/portal/fca/options/'
+        headers = {'HTTP_X_TELEGRAM_INIT_DATA': self.signed()}
+        initial = self.client.get(path, **headers).json()
+        self.assertEqual(initial['officers'], [dict(id=self.officer.pk, name='Synthetic Officer')])
+        selected = self.client.get(path, {'participant_ids': f'{self.officer.pk},{self.colleague.pk}'}, **headers).json()
+        self.assertCountEqual([person['id'] for person in selected['officers']], [self.officer.pk, self.colleague.pk])
+        matches = self.client.get(path, {'officer_search': 'Synthetic Roster'}, **headers).json()
+        self.assertEqual(len(matches['officers']), 20)
+        self.assertTrue(matches['officers_more'])
+        exact = self.client.get(path, {'officer_search': 'Roster 109'}, **headers).json()
+        self.assertEqual([person['id'] for person in exact['officers']], [users[109].pk])
+        AccessGrant.objects.filter(user=users[109]).update(active=False)
+        self.assertEqual(self.client.get(path, {'officer_search': 'Roster 109'}, **headers).json()['officers'], [])
+        self.assertEqual(self.client.get(path, {'officer_search': 'S'}, **headers).json()['officers'], [])
 
     def test_download_rejects_tampered_and_expired_proofs(self):
         data = self.post('/api/portal/fca/save/', self.body()).json()

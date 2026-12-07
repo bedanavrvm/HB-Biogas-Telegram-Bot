@@ -16,6 +16,8 @@ def report_context(report, reference='Preview'):
     from datetime import date
     sections = []
     for kind, label, columns in [('appraisal', 'Appraisal visits', APPRAISAL), ('collection', 'Collections', COLLECTION)]:
+        if kind == 'collection' and report.get('include_outcomes') is False:
+            columns = [(key, label) for key, label in columns if key not in {'collected', 'comments'}]
         rows = []
         for row in report['rows']:
             if row['kind'] != kind:

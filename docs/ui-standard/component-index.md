@@ -1,7 +1,9 @@
 # Component index and migration hold
 
-Portal FCA reuses compact rows, segmented Appraisal/Collections tabs, date/team
-cards, preview sheets and calendars. [Source and browser evidence](reviews/2026-12-07-portal-fca.md).
+Portal FCA reuses filter sheets, clearable searches, selected officer chips,
+Appraisal/Collections tabs, pencil editing and Orders tables.
+[Source and browser evidence](reviews/2026-12-07-portal-fca.md),
+[interaction research](reviews/2026-12-07-portal-fca-ux-research.md).
 
 Complaint copy reuses current headings, upload hints, chart help and recovery
 dialogs. [Source and Playwright evidence](reviews/2026-12-07-complaints-copy.md).

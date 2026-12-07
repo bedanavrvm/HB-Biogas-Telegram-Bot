@@ -3,7 +3,8 @@
 ## 07/12/2026 - Portal FCA page organisation
 
 - Default the FCA date filter and new-plan date to today in Africa/Nairobi.
-  Keep Today and All dates explicit; saved plans retain their own date.
+  Reuse the Portal filter sheet with Apply/Clear and a removable date chip;
+  saved plans retain their own date.
 - Show case matches only after typing at least two characters. Separate
   appraisal selection from collections and remove the unrequested case list.
 - Give Appraisal and Collections their own tabs, preserving entries and counts
@@ -11,7 +12,13 @@
   After-visit report and explain which logged facts the report includes.
 - Lead saved FCA cards with date, team and visit counts. Open the latest copy
   directly, with Edit plan and downloads together; keep preparation and preview
-  separate. Mobile previews use readable case facts from the same report HTML.
+  separate. Preview uses the Orders spreadsheet/table pattern at every width.
+- Separate form sections, search results and added rows. Add clear X controls
+  and searchable officer selection with bounded results instead of a full roster.
+- Collapse collection details behind a pencil with Save/Cancel. Resolve manual
+  customer scope on the server without branch/group fields; reject ambiguity.
+  Hide collected amounts/comments in planned entry and exports, preserving
+  saved values for the after-visit report.
 - Native browser checks cover mobile/desktop/dark mode, date boundaries, search,
   selection, downloads, recovery and read-only Operations. No new migration,
   dependency or workflow authority; local verification limits remain documented.
