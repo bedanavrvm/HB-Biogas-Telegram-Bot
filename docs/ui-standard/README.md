@@ -1,7 +1,7 @@
 # Mini App Design Lab
 
-Portal FCA reuses queue selection, the document-preview sheet and fixed-format
-calendars. [Source and native browser evidence](reviews/2026-12-07-portal-fca.md).
+Portal FCA uses typed search, separate Appraisal/Collections tabs, today's date
+and a focused preview. [Source and native browser evidence](reviews/2026-12-07-portal-fca.md).
 
 Complaint labels remove repeated instructions and keep actionable recovery,
 historical timing and accessibility context. [Source and Playwright evidence](reviews/2026-12-07-complaints-copy.md).

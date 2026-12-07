@@ -2,6 +2,11 @@
 
 ## Prepare and share
 
+The FCA page starts on today's Nairobi date. Use Today to return to that date,
+or All dates to browse history. Saved cards show date, team and appraisal/
+collection counts; opening one goes directly to its latest preview and downloads.
+Choose Edit plan to change it or include newly recorded visit outcomes.
+
 In JBL Visit Queue, select eligible cards, including across pages, then choose
 Generate FCA. Deposit-pending cases remain unselectable. Alternatively open FCA
 and choose New FCA. Choose one planned date and one or several officers visiting
@@ -12,7 +17,23 @@ added after its visit has been logged for the selected date. A duplicate case
 on another FCA for that date produces a warning; it does not block generation.
 Another team's private reference and roster are not disclosed.
 
-Preview FCA, review the table, then Generate latest FCA. Download Excel or PDF
+Appraisal and Collections are separate tabs, each with its own search and
+selected-case list. Switching tabs preserves entered values and selections;
+both sections are included in the combined FCA.
+Type at least two characters of a name, ID Number or phone to see matches;
+clearing the search hides them. Opening an FCA never lists every available case.
+Add customer in Collections is the manual fallback for someone absent from
+Portal. Review the selected rows, then choose Preview FCA. The preview replaces
+the editing form; Edit plan returns to it without losing the entries. Downloads
+appear after generation. Mobile previews show the report as labelled case facts;
+Excel/PDF downloads keep the original table format and captured report data.
+
+Choose the FCA copy: Planned visits leaves appraisal visit status and comments
+blank; After-visit report includes what officers logged for the selected date.
+Collection amounts/comments remain manually entered in either copy. This choice
+never records a visit or advances a workflow.
+
+Preview FCA, review the report, then Generate FCA. Download Excel or PDF
 and share through the existing external staff process. Both downloads use the
 same captured data. The footer is for external approval/signature only; there
 is no Portal FCA approval step and generation never records a visit.
@@ -20,7 +41,7 @@ is no Portal FCA approval step and generation never records a visit.
 ## After visits
 
 Continue to log visits through the existing JBL visit form. Open the saved FCA,
-select Include recorded visit outcomes, preview and generate again. Comments
+choose Edit plan, select After-visit report, then preview and generate again. Comments
 are free text: even “approved” never becomes credit or final approval.
 
 Physical visit results use the actual visit date in their audit event, not the
@@ -72,11 +93,12 @@ The source and interaction record is
 `docs/ui-standard/reviews/2026-12-07-portal-fca.md`. The shared UI registry adds
 the FCA template directory and source hashes without changing legacy baselines.
 
-The final local run on 07/12/2026 selected 78 tests across FCA, Portal navigation,
-workflow capabilities and channel context: 76 passed, the PostgreSQL-only test
+The final local run on 07/12/2026 selected 80 tests across FCA, Portal navigation,
+workflow capabilities and channel context: 78 passed, the PostgreSQL-only test
 was skipped, and the unchanged shared capability test failed on a legacy
-Origination key. The native Playwright FCA journey passed, including mobile,
-desktop, dark-theme preview and en-US date-format checks. UI source, migration
+Origination key. Both native Playwright FCA journeys passed, including typed
+search, separate preparation/preview, mobile/desktop, dark-theme preview, read-only
+Operations, Retry, keyboard focus and Nairobi/en-US date-format checks. UI source, migration
 graph/drift, database catalogue freshness and JavaScript syntax checks passed.
 The full repository suite and Ruff were not run; Ruff is unavailable locally.
 Repository-wide environment/dependency parity checks still fail on existing

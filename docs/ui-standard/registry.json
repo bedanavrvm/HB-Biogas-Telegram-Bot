@@ -1690,6 +1690,60 @@
       "sha256": "70364ec0e2542dece21ca545f9794b7b844c8c6b250a77de6c967d4a030dea89",
       "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md",
       "reason": "User-approved daily FCA workflow reuses Portal queue selection, preview sheets, fixed-format calendars and paper tables; signed synthetic native API/browser evidence records mobile, desktop and dark-theme behaviour. No legacy baseline update or Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.css",
+      "sha256": "a93d19f1d598a1a7b933fbee3e4bdb25201dc413e7b3ae0e88b9cafd15dd4299",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#user-requested-organisation-correction",
+      "reason": "User-requested FCA organisation correction: typed search only, separate selected appraisal/collection rows, Nairobi today defaults, date/team-led history, distinct edit/preview actions and compact mobile report facts. Native signed browser evidence at 320, 390 and 1280px; no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.js",
+      "sha256": "192711fd5dfd4ce6a7e72f78dc102b37a74932e6db89db030cda44fdfd7c6f9a",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#user-requested-organisation-correction",
+      "reason": "User-requested FCA organisation correction: typed search only, separate selected appraisal/collection rows, Nairobi today defaults, date/team-led history, distinct edit/preview actions and compact mobile report facts. Native signed browser evidence at 320, 390 and 1280px; no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "bdd0e580e54cabc8684582a3687846da795419c5ed7257ec2546f878efdb7303",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#user-requested-organisation-correction",
+      "reason": "User-requested FCA organisation correction: typed search only, separate selected appraisal/collection rows, Nairobi today defaults, date/team-led history, distinct edit/preview actions and compact mobile report facts. Native signed browser evidence at 320, 390 and 1280px; no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "sha256": "491cebbc992035359af7ee39d7096c8e5ea46bee9553e7ac749b5f0c92f0ff26",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#user-requested-organisation-correction",
+      "reason": "User-requested FCA organisation correction: typed search only, separate selected appraisal/collection rows, Nairobi today defaults, date/team-led history, distinct edit/preview actions and compact mobile report facts. Native signed browser evidence at 320, 390 and 1280px; no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "portal_fca/templates/portal_fca/editor.html",
+      "sha256": "77134c8e221534c4f728e615382fc74fd0535b3644dc53ab2b8b82a88f40d641",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#user-requested-organisation-correction",
+      "reason": "User-requested FCA organisation correction: typed search only, separate selected appraisal/collection rows, Nairobi today defaults, date/team-led history, distinct edit/preview actions and compact mobile report facts. Native signed browser evidence at 320, 390 and 1280px; no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.css",
+      "sha256": "410574136ae2cc28da5b39c5a098eed22492f76194bccb27a973c4dd26e28611",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#user-requested-organisation-correction",
+      "reason": "Explicit user-requested separate Appraisal and Collections tabs using existing segmented-tab styling; preserve entries, counts and keyboard access. Replace outcome checkbox with explained Planned visits / After-visit report choices using the existing report flag. Native signed browser and viewport evidence; no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.js",
+      "sha256": "3057b4f286d0bea1a44cd3c57665305791fa08fc9788a939577b2ffe52c10a53",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#user-requested-organisation-correction",
+      "reason": "Explicit user-requested separate Appraisal and Collections tabs using existing segmented-tab styling; preserve entries, counts and keyboard access. Replace outcome checkbox with explained Planned visits / After-visit report choices using the existing report flag. Native signed browser and viewport evidence; no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "1c37b7f8e9ee3c0c39de75a746523d4569f855b4784aa47b7a618504310d68e1",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#user-requested-organisation-correction",
+      "reason": "Explicit user-requested separate Appraisal and Collections tabs using existing segmented-tab styling; preserve entries, counts and keyboard access. Replace outcome checkbox with explained Planned visits / After-visit report choices using the existing report flag. Native signed browser and viewport evidence; no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "portal_fca/templates/portal_fca/editor.html",
+      "sha256": "88a7a1e3e3ecd7d5f1dc22b0a48499d79f2cf24f57b64765a30813ce9556437b",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#user-requested-organisation-correction",
+      "reason": "Explicit user-requested separate Appraisal and Collections tabs using existing segmented-tab styling; preserve entries, counts and keyboard access. Replace outcome checkbox with explained Planned visits / After-visit report choices using the existing report flag. Native signed browser and viewport evidence; no legacy baseline or Phase 6 change."
     }
   ],
   "source_roots": [

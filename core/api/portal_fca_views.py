@@ -57,15 +57,17 @@ def portal_fca_options(request):
         day = date.fromisoformat(request.GET.get('date') or timezone.localdate().isoformat())
     except ValueError:
         return JsonResponse({'ok': False, 'error': 'Choose a valid visit date.'}, status=400)
+    search = request.GET.get('search', '').strip()
     qs = svc.scoped_cases(user, access)
-    if request.GET.get('kind') != 'collection':
+    if len(search) < 2:
+        qs = qs.none()
+    elif request.GET.get('kind') != 'collection':
         from core.services.jawabu_pipeline import jbl_visit_queue
         start = timezone.make_aware(datetime.combine(day, time.min))
         events = JawabuPipelineEvent.objects.filter(
             Q(action='jbl_visit_completed', new_values__visit_date=day.isoformat()) |
             Q(action='jbl_outcome_recorded', occurred_at__gte=start, occurred_at__lt=start + timedelta(days=1)))
         qs = qs.filter(Q(pk__in=jbl_visit_queue().values('pk')) | Q(pk__in=events.values('farmer_id')))
-    search = request.GET.get('search', '').strip()
     if search:
         qs = qs.filter(case_search(search) | Q(national_id__icontains=search) | Q(primary_phone__icontains=search))
     from hb_operations.deposits import deposit_state
@@ -109,7 +111,9 @@ def portal_fca_list(request):
     except ValueError:
         page = 1
     return JsonResponse(dict(ok=True, items=[dict(id=str(f.pk), reference=f.reference, visit_date=f.visit_date.isoformat(),
-        generated_at=f.report.get('generated_at', ''), row_count=len(f.rows)) for f in visible[(page-1)*20:page*20]],
+        generated_at=f.report.get('generated_at', ''), row_count=len(f.rows), officers=f.report.get('officers', []),
+        appraisal_count=sum(r['kind'] == 'appraisal' for r in f.rows),
+        collection_count=sum(r['kind'] == 'collection' for r in f.rows)) for f in visible[(page-1)*20:page*20]],
         page=page, more=len(visible) > page*20))
 
 
