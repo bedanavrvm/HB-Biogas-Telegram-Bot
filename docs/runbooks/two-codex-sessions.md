@@ -60,7 +60,8 @@ dependencies are separate and only needed when a task actually targets that
 frontend. The normal Telegram tests use the root dependencies.
 
 The launcher forces an area-local SQLite URL and clears inherited PostgreSQL
-test selection. Use `.venv/Scripts/python.exe` for Django. For a development
+test selection. It activates that area's Python environment for the child
+session. Use `.venv/Scripts/python.exe` for Django. For a development
 server, run `manage.py migrate` on the local database, then
 `manage.py runserver 127.0.0.1:8001` for Complaints or `127.0.0.1:8002` for Portal.
 No development server is started automatically. Local data is synthetic;

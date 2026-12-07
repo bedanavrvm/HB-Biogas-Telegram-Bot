@@ -25,6 +25,8 @@ foreach ($required in @($python, (Join-Path $worktree '.env'), (Join-Path $workt
 }
 $codex = (Get-Command codex.cmd -ErrorAction Stop).Source
 $localEnvironment = @{
+    PATH = (Join-Path $worktree '.venv/Scripts') + ';' + $env:PATH
+    VIRTUAL_ENV = Join-Path $worktree '.venv'
     DATABASE_URL = 'sqlite:///' + ((Join-Path $worktree 'db.sqlite3') -replace '\\', '/')
     DJANGO_SETTINGS_MODULE = 'config.settings'
     DJANGO_SECRET_KEY = $null
