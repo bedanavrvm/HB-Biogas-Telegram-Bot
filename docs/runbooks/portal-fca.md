@@ -2,8 +2,9 @@
 
 ## Prepare and share
 
-The FCA page starts on today's Nairobi date. Use Today to return to that date,
-or All dates to browse history. Saved cards show date, team and appraisal/
+The FCA page starts on today's Nairobi date. Open Filters to change the visit
+date, then Apply. Clear, or remove the date chip, to browse all dates. The date
+field and its calendar stay inside the filter sheet. Saved cards show date, team and appraisal/
 collection counts; opening one goes directly to its latest preview and downloads.
 Choose Edit plan to change it or include newly recorded visit outcomes.
 
@@ -11,6 +12,9 @@ In JBL Visit Queue, select eligible cards, including across pages, then choose
 Generate FCA. Deposit-pending cases remain unselectable. Alternatively open FCA
 and choose New FCA. Choose one planned date and one or several officers visiting
 together. All officers must already have Portal FCA authority for every row.
+Search officers by name and Add them to the selected team; X removes a selection.
+The roster is never expanded in full: searches return at most 20 matches, and
+one FCA supports up to ten officers. Narrow the name when more matches exist.
 
 Search and add appraisal cases or collection cases. An appraisal can also be
 added after its visit has been logged for the selected date. A duplicate case
@@ -21,16 +25,21 @@ Appraisal and Collections are separate tabs, each with its own search and
 selected-case list. Switching tabs preserves entered values and selections;
 both sections are included in the combined FCA.
 Type at least two characters of a name, ID Number or phone to see matches;
-clearing the search hides them. Opening an FCA never lists every available case.
+the search's X clears the query and hides results without removing added cases.
+Search results and Added cases/customers have separate headings and actions.
+Opening an FCA never lists every available case.
 Add customer in Collections is the manual fallback for someone absent from
 Portal. Review the selected rows, then choose Preview FCA. The preview replaces
 the editing form; Edit plan returns to it without losing the entries. Downloads
-appear after generation. Mobile previews show the report as labelled case facts;
-Excel/PDF downloads keep the original table format and captured report data.
+appear after generation. Preview uses the Orders paper/table pattern on mobile
+and desktop; scroll within each table to inspect every column. Excel/PDF use
+the same captured report data.
 
 Choose the FCA copy: Planned visits leaves appraisal visit status and comments
-blank; After-visit report includes what officers logged for the selected date.
-Collection amounts/comments remain manually entered in either copy. This choice
+blank and omits collection results/comments from the form and exports.
+After-visit report includes what officers logged for the selected date and
+reveals the manually entered collection results/comments. Switching copies
+retains saved collection values; planned copies never include them. This choice
 never records a visit or advances a workflow.
 
 Preview FCA, review the report, then Generate FCA. Download Excel or PDF
@@ -65,15 +74,22 @@ preview/generation. Previously shared offline copies cannot be recalled.
 ## Collections
 
 Select an existing Portal case first. For a customer absent from Portal, Add
-collection customer records name, ID Number, contact, location and explicit
-Portal scope. The entry belongs only to this FCA and creates no customer or
+customer records name, ID Number, contact and location. Portal resolves its scope
+from the current plan/cases or one unambiguous scope shared by the actor and
+visiting team; no branch/group question is shown. If several scopes remain,
+add an accessible existing case first to establish context. Captured scope and
+current case/team access are still checked. The entry belongs only to this FCA and creates no customer or
 intake case. Missing source identifiers remain blank; no identity is invented.
 
 Balance, amount targeted and reported amount collected are optional, non-negative
 KES values with at most two decimal places. Comments combine outcome, remarks
 and next follow-up commitments. Officers edit these collection facts directly.
 They never update a loan balance, payment, disbursement or other financial ledger.
-Collection rows remain in both planned and after-visit copies.
+Save the entry to collapse it into a compact customer/amount row. Its pencil
+reopens the populated form; Save changes applies edits and Cancel keeps the
+previous row. Save or cancel an open entry before previewing. X removes a row.
+Collection customers, balances and targets remain in both copies; collected
+amounts and comments belong only to the after-visit report.
 
 ## Local verification and release
 
@@ -93,12 +109,13 @@ The source and interaction record is
 `docs/ui-standard/reviews/2026-12-07-portal-fca.md`. The shared UI registry adds
 the FCA template directory and source hashes without changing legacy baselines.
 
-The final local run on 07/12/2026 selected 80 tests across FCA, Portal navigation,
-workflow capabilities and channel context: 78 passed, the PostgreSQL-only test
+The final local run on 07/12/2026 selected 84 tests across FCA, Portal navigation,
+workflow capabilities and channel context: 82 passed, the PostgreSQL-only test
 was skipped, and the unchanged shared capability test failed on a legacy
 Origination key. Both native Playwright FCA journeys passed, including typed
-search, separate preparation/preview, mobile/desktop, dark-theme preview, read-only
-Operations, Retry, keyboard focus and Nairobi/en-US date-format checks. UI source, migration
+search/clear, a 120-officer fixture, filter Apply/Clear, collection save/cancel/pencil,
+conditional outcomes, spreadsheet scrolling, mobile/desktop, dark-theme preview,
+read-only Operations, Retry, keyboard focus and Nairobi/en-US dates. UI source, migration
 graph/drift, database catalogue freshness and JavaScript syntax checks passed.
 The full repository suite and Ruff were not run; Ruff is unavailable locally.
 Repository-wide environment/dependency parity checks still fail on existing

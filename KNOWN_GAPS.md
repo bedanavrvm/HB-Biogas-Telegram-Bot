@@ -2,6 +2,12 @@
 
 ## Portal FCA verification boundaries - 07/12/2026
 
+The latest correction passes both native Playwright journeys, including a
+120-officer search fixture, filter Apply/Clear, query clearing, compact collection
+save/cancel/pencil editing, conditional outcomes and spreadsheet previews.
+The scoped backend/regression run has 82 passes, one existing failure below and
+one PostgreSQL-only skip. This is local synthetic evidence, not handset acceptance.
+
 The local PostgreSQL service requires credentials unavailable in this session.
 The independent-worker FCA concurrency test therefore remains unverified;
 SQLite success does not establish PostgreSQL row-lock behavior. Configure the

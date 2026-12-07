@@ -4,11 +4,18 @@
     <div class="sheet-body">
       <p id="fca-message" role="status" aria-live="polite"></p>
       <fieldset id="fca-fields">
-        <div class="fca-plan-details">
+        <div class="fca-setup-grid">
+        <section class="form-section fca-setup-section" aria-labelledby="fca-plan-heading"><h3 id="fca-plan-heading">Visit details</h3><div class="fca-plan-details">
           <label>Visit date<span class="fca-date-control"><input type="text" id="fca-date" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off"><button type="button" id="fca-calendar" class="btn btn-secondary" aria-label="Choose planned visit date"><i data-lucide="calendar" aria-hidden="true"></i></button><input type="date" id="fca-native-date" tabindex="-1" aria-label="Calendar date"></span></label>
-          <fieldset id="fca-officers"><legend>Visiting officers</legend></fieldset>
+        </div></section>
+        <section id="fca-officers" class="form-section fca-setup-section" aria-labelledby="fca-officers-heading">
+          <h3 id="fca-officers-heading">Visiting officers <span id="fca-officer-count" class="fca-count">0</span></h3>
+          <div id="fca-selected-officers" class="miniapp-filter-chips" aria-label="Selected visiting officers"></div>
+          <label class="portal-queue-search fca-search-control"><i data-lucide="search" aria-hidden="true"></i><input type="search" id="fca-officer-search" placeholder="Search officers by name" aria-label="Find visiting officer" autocomplete="off"><button type="button" id="fca-officer-clear" class="fca-search-clear" aria-label="Clear officer search" hidden><i data-lucide="x" aria-hidden="true"></i></button></label>
+          <div id="fca-officer-matches" class="fca-matches" aria-live="polite" hidden></div>
+        </section>
         </div>
-        <fieldset class="fca-report-type" aria-describedby="fca-report-help">
+        <fieldset class="form-section fca-report-type fca-setup-section" aria-describedby="fca-report-help">
           <legend>FCA copy</legend>
           <div><label><input type="radio" name="fca-report-type" id="fca-report-planned" value="planned" checked>Planned visits</label><label><input type="radio" name="fca-report-type" id="fca-report-after" value="after">After-visit report</label></div>
           <p id="fca-report-help" class="meta" aria-live="polite">Appraisal visit status and comments stay blank.</p>
@@ -19,15 +26,30 @@
         </div>
         <section id="fca-appraisal-panel" class="fca-plan-section" role="tabpanel" aria-labelledby="fca-appraisal-tab">
           <div class="fca-section-heading"><h3 id="fca-appraisal-heading">Appraisal visits</h3></div>
-          <label class="fca-search-control"><i data-lucide="search" aria-hidden="true"></i><input type="search" id="fca-appraisal-search" placeholder="Search name, ID or phone to add a case" aria-label="Find appraisal case" autocomplete="off"></label>
+          <label class="portal-queue-search fca-search-control"><i data-lucide="search" aria-hidden="true"></i><input type="search" id="fca-appraisal-search" placeholder="Search name, ID or phone" aria-label="Find appraisal case" autocomplete="off"><button type="button" id="fca-appraisal-clear" class="fca-search-clear" aria-label="Clear appraisal search" hidden><i data-lucide="x" aria-hidden="true"></i></button></label>
           <div id="fca-appraisal-matches" class="fca-matches" aria-live="polite" hidden></div>
+          <h4 class="fca-added-heading">Added cases</h4>
           <div id="fca-appraisal-rows" class="fca-selected-rows"></div>
         </section>
         <section id="fca-collection-panel" class="fca-plan-section" role="tabpanel" aria-labelledby="fca-collection-tab" hidden>
           <div class="fca-section-heading"><h3 id="fca-collection-heading">Collection visits</h3><button type="button" class="btn btn-secondary" id="fca-add-manual"><i data-lucide="plus" aria-hidden="true"></i> Add customer</button></div>
-          <label class="fca-search-control"><i data-lucide="search" aria-hidden="true"></i><input type="search" id="fca-collection-search" placeholder="Find an existing customer" aria-label="Find collection case" autocomplete="off"></label>
+          <label class="portal-queue-search fca-search-control"><i data-lucide="search" aria-hidden="true"></i><input type="search" id="fca-collection-search" placeholder="Find an existing customer" aria-label="Find collection case" autocomplete="off"><button type="button" id="fca-collection-clear" class="fca-search-clear" aria-label="Clear collection search" hidden><i data-lucide="x" aria-hidden="true"></i></button></label>
           <div id="fca-collection-matches" class="fca-matches" aria-live="polite" hidden></div>
+          <h4 class="fca-added-heading">Added customers</h4>
           <div id="fca-collection-rows" class="fca-selected-rows"></div>
+          <fieldset id="fca-collection-editor" class="form-section fca-setup-section" hidden>
+            <legend id="fca-collection-editor-title">Add collection customer</legend>
+            <p id="fca-collection-editor-message" role="status" aria-live="polite"></p>
+            <div id="fca-collection-identity" class="fca-collection-fields">
+              <label>Customer name<input data-fca-collection-field="name" required maxlength="255" autocomplete="off"></label>
+              <label>ID Number<input data-fca-collection-field="national_id" inputmode="numeric" pattern="[0-9]*" maxlength="255" autocomplete="off"></label>
+              <label>Contact<input data-fca-collection-field="phone" type="tel" maxlength="255" autocomplete="off"></label>
+              <label>Location<input data-fca-collection-field="location" maxlength="255" autocomplete="off"></label>
+            </div>
+            <div class="fca-collection-fields"><label>Balance (KES)<input data-fca-collection-field="balance" inputmode="decimal"></label><label>Amount targeted (KES)<input data-fca-collection-field="target" inputmode="decimal"></label></div>
+            <div id="fca-collection-outcomes" class="fca-collection-fields" hidden><label>Reported collected (KES)<input data-fca-collection-field="collected" inputmode="decimal"></label><label class="fca-wide">Comments<textarea data-fca-collection-field="comments" maxlength="4000" rows="3"></textarea></label></div>
+            <div class="fca-entry-actions"><button type="button" id="fca-collection-cancel" class="btn btn-secondary">Cancel</button><button type="button" id="fca-collection-save" class="btn btn-primary">Add customer</button></div>
+          </fieldset>
         </section>
       </fieldset>
       <section id="fca-review" aria-label="FCA preview" hidden><p id="fca-review-status" class="meta" tabindex="-1"></p><div id="fca-warnings" role="status"></div><div id="fca-preview"></div></section>

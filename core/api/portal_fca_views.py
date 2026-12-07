@@ -12,7 +12,7 @@ from django.views.decorators.http import require_http_methods
 from django.utils import timezone
 from django.urls import reverse
 
-from core.models import AccessGrant, GroupSheetConfiguration, JawabuFarmerMaster, JawabuPipelineEvent
+from core.models import AccessGrant, JawabuPipelineEvent
 from core.services.portal_search import case_search
 from core.services.telegram_identity import user_access
 from .portal_views import portal_auth_required, _portal_request_data
@@ -73,23 +73,31 @@ def portal_fca_options(request):
     from hb_operations.deposits import deposit_state
     cases = [dict(id=str(f.pk), **svc.identity(f), **svc.scope_for(f), deposit_hold=deposit_state(f)['deposit_hold'],
                   logged=bool(svc.visit_result(f, day)['event_id'])) for f in qs.order_by('customer_name', 'pk')[:30]]
+    officer_search = request.GET.get('officer_search', '').strip()[:255]
+    people = get_user_model().objects.filter(is_active=True).filter(
+        Q(pk__in=AccessGrant.objects.filter(workflow='jawabu_portal', active=True).values('user_id')) | Q(pk=user.pk))
+    if officer_search:
+        if len(officer_search) < 2:
+            people = people.none()
+        else:
+            for word in officer_search.split():
+                people = people.filter(Q(first_name__icontains=word) | Q(last_name__icontains=word) | Q(username__icontains=word))
+    else:
+        try:
+            ids = [int(value) for value in request.GET.get('participant_ids', str(user.pk)).split(',')]
+            if len(ids) > 10:
+                raise ValueError
+        except ValueError:
+            return JsonResponse({'ok': False, 'error': 'Choose one to ten participating officers.'}, status=400)
+        people = people.filter(pk__in=ids)
     officers = []
-    for person in get_user_model().objects.filter(is_active=True, pk__in=AccessGrant.objects.filter(workflow='jawabu_portal', active=True).values('user_id')).order_by('first_name', 'username'):
+    for person in people.order_by('first_name', 'last_name', 'username').iterator():
         if svc.allowed(person, user_access(person, 'jawabu_portal'), 'portal.fca.write'):
             officers.append(dict(id=person.pk, name=person.get_full_name() or person.username))
-    if user.is_superuser and not any(p['id'] == user.pk for p in officers):
-        officers.append(dict(id=user.pk, name=user.get_full_name() or user.username))
-    scopes = []
-    # Explicit manual-row scope choices never compose unrelated grant tuples.
-    groups = GroupSheetConfiguration.objects.filter(enabled=True)
-    for group in groups:
-        assignments = (access or {}).get('grants', [])
-        candidates = [(g.branch or '', g.product or '') for g in assignments] or [('', '')]
-        for branch, product in candidates:
-            value = dict(group_id=str(group.pk), branch=branch, product=product)
-            if value not in scopes and svc.allowed(user, access, 'portal.fca.write', svc.scope_resource(value)):
-                scopes.append({**value, 'label': group.display_name or 'Portal group'})
-    return JsonResponse(dict(ok=True, cases=cases, officers=officers, scopes=scopes, actor_id=user.pk))
+            if len(officers) == 21:
+                break
+    return JsonResponse(dict(ok=True, cases=cases, officers=officers[:20], officers_more=len(officers) > 20,
+                             scopes=svc.collection_scopes(user, access), actor_id=user.pk))
 
 
 @require_http_methods(['GET'])
@@ -136,7 +144,7 @@ def portal_fca_preview(request):
         day, officers, rows = svc.clean_plan(user, access, body, previous)
         report = svc.project(day, officers, rows, include_outcomes=bool(body.get('include_outcomes')))
         warnings = svc.duplicate_warnings(day, rows, user, access, previous.pk if previous else None)
-        return JsonResponse(dict(ok=True, html=documents.html(report, previous.reference if previous else 'Preview'), warnings=warnings))
+        return JsonResponse(dict(ok=True, rows=rows, html=documents.html(report, previous.reference if previous else 'Preview'), warnings=warnings))
     except svc.FcaError as exc:
         return JsonResponse(dict(ok=False, error=str(exc)), status=400)
 

@@ -21,7 +21,13 @@ Appraisal results project native dated visit/outcome events. Physical visits use
 their actual date, including late entry; outcome-only actions use their Nairobi
 action date. Unlogged past plans show No visit logged. No comment interpretation,
 case transition, deposit override, collection accounting or provider write occurs.
-Collections use scoped case selection or explicit manual identity and scope.
+Collections use scoped case selection or explicit manual identity. The server
+captures manual scope from the authorized plan/cases or a single complete scope
+shared by the actor and visiting team. Ambiguity requires an existing case for
+context; the UI never asks for branch/group or guesses the first available scope.
+Legacy explicit scope payloads remain subject to the same complete grant checks.
+Planned copies omit collected amounts and collection comments; after-visit copies
+include those manually entered facts. Editable values survive mode changes.
 
 Generation captures a single report payload used by preview, Excel and PDF.
 Only that latest payload is downloadable. Audit receipts retain edits and request

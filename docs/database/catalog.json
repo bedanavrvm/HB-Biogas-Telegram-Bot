@@ -1522,7 +1522,6 @@
         "core/api/browser_complaint_operations.py",
         "core/api/browser_complaint_views.py",
         "core/api/complaint_case_views.py",
-        "core/api/portal_fca_views.py",
         "core/api/portal_views.py",
         "core/management/commands/audit_named_sheet_columns.py",
         "core/management/commands/probe_integrations.py",
@@ -2376,7 +2375,6 @@
       "source_of_truth": true,
       "table": "core_jawabufarmermaster",
       "used_by": [
-        "core/api/portal_fca_views.py",
         "core/api/portal_views.py",
         "core/management/commands/backfill_jbl_schedule_status.py",
         "core/management/commands/drain_portal_publications.py",

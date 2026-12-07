@@ -35,6 +35,18 @@ def scope_for(farmer):
                 product=farmer.product.code if farmer.product_id else '')
 
 
+def collection_scopes(user, access):
+    scopes = []
+    assignments = (access or {}).get('grants', []) + (access or {}).get('emergency_grants', [])
+    candidates = {(g.branch or '', g.product or '') for g in assignments} or {('', '')}
+    for group in GroupSheetConfiguration.objects.filter(enabled=True):
+        for branch, product in sorted(candidates):
+            value = dict(group_id=str(group.pk), branch=branch, product=product)
+            if allowed(user, access, 'portal.fca.write', scope_resource(value)):
+                scopes.append({**value, 'label': group.display_name or 'Portal group'})
+    return scopes
+
+
 def require_rows(user, access, rows, capability):
     if not allowed(user, access, capability):
         raise PermissionDenied
@@ -153,11 +165,12 @@ def clean_plan(user, access, body, previous=None):
                 if not logged and (not jbl_visit_queue().filter(pk=farmer.pk).exists() or deposit_state(farmer)['deposit_hold']):
                     raise FcaError('Select an eligible visit-queue case or a case with an outcome on this FCA date.')
         elif kind == 'collection':
-            try:
-                group = GroupSheetConfiguration.objects.get(pk=item.get('group_id'))
-            except (ValueError, TypeError, GroupSheetConfiguration.DoesNotExist):
-                raise FcaError('Choose the collection customer’s Portal group.')
-            row.update(group_id=str(group.pk), branch=text(item.get('branch', '')), product=text(item.get('product', '')))
+            if item.get('group_id'):
+                try:
+                    group = GroupSheetConfiguration.objects.get(pk=item['group_id'])
+                except (ValueError, TypeError, GroupSheetConfiguration.DoesNotExist):
+                    raise FcaError('The collection customer’s Portal scope is unavailable.')
+                row.update(group_id=str(group.pk), branch=text(item.get('branch', '')), product=text(item.get('product', '')))
             row.update({key: text(item.get(key, '')) for key in ('name', 'national_id', 'phone', 'location')})
             if not row['name']:
                 raise FcaError('Enter the collection customer name.')
@@ -174,12 +187,28 @@ def clean_plan(user, access, body, previous=None):
             row.update({key: money(item.get(key)) for key in ('balance', 'target', 'collected')})
             row['comments'] = text(item.get('comments', ''), 4000)
         rows.append(row)
-    require_rows(user, access, rows, 'portal.fca.write')
     officers = list(get_user_model().objects.filter(pk__in=people, is_active=True))
     if len(officers) != len(people):
         raise FcaError('A participating officer is unavailable.')
-    for officer in officers:
-        require_rows(officer, user_access(officer, 'jawabu_portal'), rows, 'portal.fca.write')
+    team = [(user, access)] + [(officer, user_access(officer, 'jawabu_portal')) for officer in officers]
+    scoped = [row for row in rows if 'group_id' in row]
+    for person, grants in team:
+        require_rows(person, grants, scoped, 'portal.fca.write')
+    if len(scoped) != len(rows):
+        context = scoped or (previous.rows if previous else []) or collection_scopes(user, access)
+        candidates = {(row['group_id'], row['branch'], row['product']) for row in context}
+        shared = []
+        for group_id, branch, product in sorted(candidates):
+            scope = dict(group_id=group_id, branch=branch, product=product)
+            if all(allowed(person, grants, 'portal.fca.write', scope_resource(scope)) for person, grants in team):
+                shared.append(scope)
+        if len(shared) != 1:
+            raise FcaError('Add an existing case for this visiting team before adding a new collection customer so its Portal scope is clear.')
+        for row in rows:
+            if 'group_id' not in row:
+                row.update(shared[0])
+    for person, grants in team:
+        require_rows(person, grants, rows, 'portal.fca.write')
     return day, officers, rows
 
 
@@ -192,6 +221,8 @@ def project(day, officers, rows, *, include_outcomes=True):
             row.update(visit_result(farmer, day) if include_outcomes else dict(status='', comments='', actual_date='', actual_officer='', event_id=''))
             if include_outcomes and not row['event_id'] and day <= timezone.localdate():
                 row['status'] = 'No visit logged'
+        elif not include_outcomes:
+            row.update(collected='', comments='')
         result.append(row)
     return dict(visit_date=day.isoformat(), officers=[o.get_full_name() or o.username for o in officers],
                 generated_at=timezone.localtime().strftime('%d/%m/%Y %H:%M'), include_outcomes=include_outcomes, rows=result)
