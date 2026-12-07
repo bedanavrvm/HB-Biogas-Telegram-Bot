@@ -219,10 +219,18 @@
 
   <!-- JBL Queue -->
   {% if active_screen == 'fca' %}
-  <section id="page-fca" class="page active">
-    <header class="portal-queue-header"><div><h1>FCA</h1><p class="meta">Daily visit plans and latest reports</p></div><button type="button" class="btn btn-primary" id="fca-new" data-required-capability="portal.fca.write">New FCA</button></header>
-    <form id="fca-filter" class="batch-form"><label>Date <span class="fca-date-control"><input type="text" id="fca-filter-date" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off"><button type="button" id="fca-filter-calendar" class="btn btn-secondary" aria-label="Choose FCA filter date"><i data-lucide="calendar" aria-hidden="true"></i></button><input type="date" id="fca-filter-native-date" tabindex="-1" aria-label="Filter calendar date"></span></label><button class="btn btn-secondary" type="submit">Filter</button><button class="btn btn-secondary" type="reset">All dates</button></form>
-    <div id="fca-list" aria-live="polite"></div><div id="fca-pages" class="pagination"></div>
+  <section id="page-fca" class="page active fca-page">
+    <header class="portal-queue-header"><div><h1>FCA</h1><p class="meta">Visit plans and daily reports</p></div><button type="button" class="btn btn-primary" id="fca-new" data-required-capability="portal.fca.write"><i data-lucide="plus" aria-hidden="true"></i> New FCA</button></header>
+    <form id="fca-filter" class="fca-list-toolbar">
+      <label for="fca-filter-date">Visit date</label>
+      <div class="fca-filter-controls">
+        <span class="fca-date-control"><input type="text" id="fca-filter-date" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off"><button type="button" id="fca-filter-calendar" class="btn btn-secondary" aria-label="Choose FCA filter date"><i data-lucide="calendar" aria-hidden="true"></i></button><input type="date" id="fca-filter-native-date" tabindex="-1" aria-label="Filter calendar date"></span>
+        <button class="btn btn-secondary" type="submit">Show</button>
+        <span class="fca-filter-shortcuts"><button class="btn btn-secondary" type="button" id="fca-today">Today</button><button class="btn btn-secondary" type="reset" id="fca-all-dates">All dates</button></span>
+      </div>
+    </form>
+    <p id="fca-list-context" class="meta" role="status"></p>
+    <div id="fca-list" aria-live="polite"></div><div id="fca-pages" class="pagination" hidden></div>
   </section>
   {% endif %}
   {% if active_screen == 'jbl' %}

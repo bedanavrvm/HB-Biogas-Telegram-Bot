@@ -271,6 +271,31 @@ class FcaApiTests(Fixtures, TestCase):
     def test_preview_rejects_invalid_plan_reference(self):
         self.assertEqual(self.post('/api/portal/fca/preview/', self.body(id='not-a-uuid')).status_code, 404)
 
+    def test_case_lookup_requires_typed_search_and_keeps_case_scope(self):
+        path = '/api/portal/fca/options/'
+        headers = {'HTTP_X_TELEGRAM_INIT_DATA': self.signed()}
+        for query in ['', 'S']:
+            response = self.client.get(path, {'search': query}, **headers)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()['cases'], [])
+            self.assertTrue(response.json()['officers'])
+        response = self.client.get(path, {'search': 'Synthetic Client'}, **headers)
+        self.assertEqual([row['id'] for row in response.json()['cases']], [str(self.farmer.pk)])
+        self.farmer.branch = 'Another Branch'
+        self.farmer.save(update_fields=['branch'])
+        response = self.client.get(path, {'search': 'Synthetic Client'}, **headers)
+        self.assertEqual(response.json()['cases'], [])
+
+    def test_list_projects_date_team_and_section_counts(self):
+        fca = self.save()
+        response = self.client.get('/api/portal/fca/', {'date': self.day.isoformat()}, HTTP_X_TELEGRAM_INIT_DATA=self.signed())
+        self.assertEqual(response.status_code, 200)
+        item = response.json()['items'][0]
+        self.assertEqual(item['id'], str(fca.pk))
+        self.assertEqual(item['visit_date'], self.day.isoformat())
+        self.assertCountEqual(item['officers'], ['Synthetic Officer', 'Synthetic Colleague'])
+        self.assertEqual((item['appraisal_count'], item['collection_count']), (1, 0))
+
     def test_download_rejects_tampered_and_expired_proofs(self):
         data = self.post('/api/portal/fca/save/', self.body()).json()
         path = urlsplit(data['downloads']['xlsx']).path

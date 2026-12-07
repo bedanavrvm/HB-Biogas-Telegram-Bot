@@ -5,6 +5,69 @@ daily FCA for one or several officers, and tracking its latest Excel/PDF copy.
 Collection rows may use existing scoped cases or an FCA-only manual entry.
 Recorded visit status and comments are reporting facts, never workflow decisions.
 
+## User-requested organisation correction
+
+The initial FCA editor listed available cases before a search, mixed editing and
+preview actions, and gave full UUIDs priority over dates in history. The user
+rejected that arrangement. The corrected editor groups date/team, selected
+appraisal visits and collection entries. At the user's explicit follow-up
+request, Appraisal and Collections now have separate tab panels with their own
+search and rows. This reuses the existing Portal segmented-tab styling. Counts,
+searches and entered collection facts survive switching; arrow keys and Home/End
+move focus between tabs using tab/tabpanel roles and roving tabindex.
+
+The unclear outcome checkbox is replaced by an FCA copy choice: Planned visits
+or After-visit report, with explanatory text above the tabs. It maps to the same
+captured include_outcomes boolean and does not change backend logic, visits,
+authority, or collection accounting. Planned visits remains the default for new
+FCAs; saved copies retain their captured choice. The native journey verifies
+both request values, both saved sections and the after-visit missing-visit label.
+The synthetic Telegram bridge emits stable viewport events during responsive
+checks so the existing sheet-height contract is exercised; physical handset
+expansion/keyboard behaviour remains outside this evidence.
+
+Each tab has its own typed search. Blank searches return no cases; a single character
+prompts for a second, and clearing hides matches. Delayed responses cannot
+replace newer search results. The backend enforces the same minimum query.
+
+Both the list filter and new-plan date start on Nairobi today. History keeps
+Today/All dates controls and date/team/count-led cards. Saved copies open to the
+preview/download view, with explicit Edit plan. Preparation has one Preview FCA
+action; review has Edit plan/Generate; generated copies have Edit plan/Excel/PDF.
+Compact mobile report facts are built from the authorised table's rendered
+cells; desktop keeps the table. No document payload or export format changes.
+
+The existing Portal compact form, search, selected-row, calendar and sheet
+patterns are retained. The leading search icon has a narrow padding override
+to prevent the shared field styling from placing text beneath it. Duplicate
+warnings are one concise message rather than repeated UUID paragraphs.
+
+Two native Playwright journeys cover typed/cleared/unmatched searches, selected
+case addition/removal, existing and manual collections, dates across a month
+boundary, a Nairobi day boundary under en-US locale, preview/back, regeneration,
+old-link rejection, read-only Operations UI, dark theme and list-error Retry.
+The backend run selected 80 tests: 78 passed, the existing shared legacy-policy
+failure remains, and the PostgreSQL-only concurrency test was skipped.
+
+Local screenshot evidence, inspected at 320px, 390px and 1280px:
+
+- [Preparation, mobile](../../../test-results/fca-ux/after-editor-390.png).
+- [Preparation, desktop](../../../test-results/fca-ux/after-editor-1280.png).
+- [Collections tab, mobile](../../../test-results/fca-ux/collections-390.png).
+- [Collections tab, dark](../../../test-results/fca-ux/collections-dark-320.png).
+- [Today, narrow mobile](../../../test-results/fca-ux/after-list-320.png).
+- [Date/team history cards](../../../test-results/fca-ux/after-list-history-390.png).
+- [Mobile case-fact preview](../../../test-results/fca-browser/mobile-preview.png).
+- [Dark preview](../../../test-results/fca-browser/mobile-dark-320.png).
+
+The shared changes in this correction are limited to the Portal page, shell
+asset versions and UI source registry. The FCA transport adds safe team/count
+projections and requires a typed case query. Roles, stored reports, schema,
+other workflow UIs and deployment configuration are unchanged.
+
+The following describes the original implementation. Its mobile table layout
+is superseded by the correction above; the core workflow checks still apply.
+
 ## Source and existing patterns
 
 The Portal queue retains its native farmer-card renderer and deposit lock.

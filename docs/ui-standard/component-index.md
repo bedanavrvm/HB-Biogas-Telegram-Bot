@@ -1,7 +1,7 @@
 # Component index and migration hold
 
-Portal FCA reuses selectable cards, the preview sheet, scoped list navigation and
-calendar controls. [Source and browser evidence](reviews/2026-12-07-portal-fca.md).
+Portal FCA reuses compact rows, segmented Appraisal/Collections tabs, date/team
+cards, preview sheets and calendars. [Source and browser evidence](reviews/2026-12-07-portal-fca.md).
 
 Complaint copy reuses current headings, upload hints, chart help and recovery
 dialogs. [Source and Playwright evidence](reviews/2026-12-07-complaints-copy.md).
