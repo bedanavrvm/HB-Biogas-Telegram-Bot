@@ -55,6 +55,15 @@ _add(
     domain_replay='Case-row mutex, actor/payload fingerprint receipts, unique version-role signatures and durable archive operations',
 )
 
+_add(
+    'portal_fca_preview portal_fca_create portal_fca_save',
+    authentication='portal_auth_required; signed Telegram identity and independent Portal authority',
+    capability='portal.fca.write; every captured/current row scope and team membership is rechecked',
+    scope='Complete group/branch/product grant for every row; participants confer no case authority',
+    request_key_binding='Canonical Portal request key; save binds actor, body hash and exact FCA identity',
+    domain_replay='Actor and FCA row mutex, immutable audit receipt, revision guard; preview is read-only',
+)
+
 
 _add(
     'complaint_legacy_uploads complaint_legacy_template complaint_legacy_upload complaint_legacy_action',

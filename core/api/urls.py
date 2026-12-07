@@ -3,6 +3,8 @@ URL routing for the core API.
 """
 from core.api.complaint_case_views import complaint_cases_correct
 from django.urls import include, path
+from .portal_fca_views import (portal_fca_list, portal_fca_options, portal_fca_detail,
+                               portal_fca_preview, portal_fca_save, portal_fca_download)
 from complaint_legacy.views import telegram as complaint_legacy_command
 from hb_operations.deposit_views import hb_deposit_list, hb_deposit_detail, hb_deposit_update
 from .legacy_routes import legacy_get_redirect
@@ -266,6 +268,13 @@ from portal_legacy.views import workspace as portal_legacy_workspace
 from portal_legacy.import_views import legacy_upload
 
 urlpatterns = [
+    path('portal/fca/options/', portal_fca_options, name='portal_fca_options'),
+    path('portal/fca/preview/', portal_fca_preview, name='portal_fca_preview'),
+    path('portal/fca/save/', portal_fca_save, name='portal_fca_create'),
+    path('portal/fca/', portal_fca_list, name='portal_fca_list'),
+    path('portal/fca/<uuid:fca_id>/', portal_fca_detail, name='portal_fca_detail'),
+    path('portal/fca/<uuid:fca_id>/save/', portal_fca_save, name='portal_fca_save'),
+    path('portal/fca-download/<str:token>/<str:format>/', portal_fca_download, name='portal_fca_download'),
     path('complaints/legacy-import/', complaint_legacy_command, name='complaint_legacy_uploads'),
     path('complaints/legacy-import/template/', complaint_legacy_command, {'action':'template'}, name='complaint_legacy_template'),
     path('complaints/legacy-import/<uuid:upload_id>/', complaint_legacy_command, name='complaint_legacy_upload'),

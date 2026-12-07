@@ -1,5 +1,28 @@
 # Changelog
 
+## 07/12/2026 - Portal daily FCA planning and reports
+
+- Select eligible visit-queue cases across pages; preview and generate a tracked
+  daily FCA for one or several officers, downloadable as Excel and PDF.
+- Keep collection customers and reported amounts within the FCA, including a
+  scoped manual-entry fallback. Show ID Number and separate appraisal status
+  from comments. Use dated visit events, including late entry and rescheduling;
+  generation never advances a case or interprets comments as approval.
+- Only the latest generated copy is downloadable. Team edits and Operations
+  reads recheck current Portal scope; expiring downloads also recheck revision.
+- Resume checks added fixed-format filter calendars, readable dark-theme paper
+  previews, correctly hidden actions, and invalid/expired download-proof tests.
+  Local validation: 76 passing tests, one existing shared policy failure and
+  one PostgreSQL-only skip; the native FCA Playwright journey passed.
+- Shared changes: Portal shell/navigation, card selection, routes/write inventory,
+  FCA capability definitions and policy-versioned deployment seed, app registration,
+  database catalogue, UI source registry and FCA download-proof log filtering.
+- Local migrations: `portal_fca.0001_initial` through
+  `0003_alter_fcaparticipant_id`. Destructive reversal after authorized backup:
+  `.venv/Scripts/python.exe manage.py migrate portal_fca zero`.
+- Operator instructions and verification boundaries: `docs/runbooks/portal-fca.md`.
+  No production services, grants or external files were changed.
+
 ## 17/11/2026 - Cleared complaint fields and Sheet refresh
 
 - Publish edited complaint biodata/locations and explicit blanks; verify changed

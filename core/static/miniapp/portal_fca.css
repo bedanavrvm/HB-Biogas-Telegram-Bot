@@ -1,0 +1,28 @@
+#fca-selection,.fca-add-controls,.fca-date-control,.fca-option {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#fca-editor .sheet-panel {width:min(1200px,100%)}
+#fca-editor [hidden] {display:none!important}
+#fca-editor .sheet-body {overflow:auto;padding:16px;min-height:0}
+#fca-fields {border:0;padding:0;display:grid;gap:16px;min-width:0}
+#fca-fields label {display:grid;gap:6px}
+#fca-fields label.fca-option {display:flex}
+#fca-officers {display:flex;gap:12px;flex-wrap:wrap;border:1px solid var(--border-color);border-radius:8px}
+#fca-officers label {display:flex;align-items:center;gap:6px}
+.fca-date-control {position:relative;flex-wrap:nowrap}
+.fca-date-control input[type="date"] {position:absolute;width:1px;height:1px;opacity:0;right:0;bottom:0;padding:0;pointer-events:none}
+.fca-row {margin:12px 0;padding:12px;border:1px solid var(--border-color);border-radius:8px}
+.fca-row header {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fca-collection-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.fca-collection-fields .fca-wide {grid-column:1/-1}
+#fca-editor textarea {width:100%}
+#fca-candidates {display:grid;gap:8px}
+.fca-case-checkbox {position:relative;z-index:1;width:22px;height:22px;flex-shrink:0;accent-color:var(--accent)}
+.fca-report td {white-space:pre-wrap;overflow-wrap:anywhere}
+.fca-report table {min-width:1600px}
+.fca-report :is(th,td):is(:nth-child(3),:nth-child(4)) {width:120px;white-space:nowrap}
+body.portal-app .fca-report :is(th,td) {background:#fff;color:#111827}
+body.portal-app .fca-report th {background:#f1f5f9}
+body.portal-app .fca-report > header p {color:#475569}
+#fca-message:empty,#fca-warnings:empty {display:none}
+#fca-title,#fca-list h3 {overflow-wrap:anywhere}
+#fca-editor .sheet-footer {display:flex;gap:12px}
+@media(max-width:480px) {.fca-add-controls>label {width:100%}.fca-collection-fields {grid-template-columns:minmax(0,1fr)}}

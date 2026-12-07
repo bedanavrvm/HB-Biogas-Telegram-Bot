@@ -52,7 +52,9 @@
     "core/templates/tat_tracker/app.html",
     "core/templates/tat_tracker/partials/case_list.html",
     "origination/templates/loan_origination/app.html",
-    "origination/templates/loan_origination/sign.html"
+    "origination/templates/loan_origination/sign.html",
+    "portal_fca/templates/portal_fca/editor.html",
+    "portal_fca/templates/portal_fca/report.html"
   ],
   "legacy_sources": [
     {
@@ -1640,6 +1642,54 @@
       "sha256": "1c4d14dff82e052cfe780a28326eb58b3065f203394612a8d48ec18ccbb4da17",
       "review_reference": "docs/ui-standard/reviews/2026-12-07-complaints-copy.md",
       "reason": "User-approved Telegram Complaints copy cleanup using existing components; source-bound synthetic Playwright checks retain accessibility, validation, historical timing caveats and recovery state. No design migration or role changes."
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.css",
+      "sha256": "ab267bd3c6ba5ad0dbb9a9db12d09a38195f5fc017e12e670752d8342f813c04",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md",
+      "reason": "User-approved daily FCA workflow reuses Portal queue selection, preview sheets, fixed-format calendars and paper tables; signed synthetic native API/browser evidence records mobile, desktop and dark-theme behaviour. No legacy baseline update or Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.js",
+      "sha256": "57c2808f57fc1517114e6ca25c049222153c854ddaa245e9458b6e56dc63b14a",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md",
+      "reason": "User-approved daily FCA workflow reuses Portal queue selection, preview sheets, fixed-format calendars and paper tables; signed synthetic native API/browser evidence records mobile, desktop and dark-theme behaviour. No legacy baseline update or Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/portal.js",
+      "sha256": "1524cd5e05c72e7c308d54bb4b28e3bfddb0a4cdfe2d9d503021f5b9138dcc1d",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md",
+      "reason": "User-approved daily FCA workflow reuses Portal queue selection, preview sheets, fixed-format calendars and paper tables; signed synthetic native API/browser evidence records mobile, desktop and dark-theme behaviour. No legacy baseline update or Phase 6 migration."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "61a51609807f4fc442be9427a8a121f15286a99a6072a4e31d9ae49ef651c366",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md",
+      "reason": "User-approved daily FCA workflow reuses Portal queue selection, preview sheets, fixed-format calendars and paper tables; signed synthetic native API/browser evidence records mobile, desktop and dark-theme behaviour. No legacy baseline update or Phase 6 migration."
+    },
+    {
+      "path": "core/templates/portal/partials/farmer_card.html",
+      "sha256": "887bdb69ab315b601e56874d6a330d3cb4da510cd2e01a1789353a4caceb9cd6",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md",
+      "reason": "User-approved daily FCA workflow reuses Portal queue selection, preview sheets, fixed-format calendars and paper tables; signed synthetic native API/browser evidence records mobile, desktop and dark-theme behaviour. No legacy baseline update or Phase 6 migration."
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "sha256": "9ab52839632c0b67306cb9d14d217c52fe62e4697a8dc816ba09f6860600dfa6",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md",
+      "reason": "User-approved daily FCA workflow reuses Portal queue selection, preview sheets, fixed-format calendars and paper tables; signed synthetic native API/browser evidence records mobile, desktop and dark-theme behaviour. No legacy baseline update or Phase 6 migration."
+    },
+    {
+      "path": "portal_fca/templates/portal_fca/editor.html",
+      "sha256": "f1fa911358b58471228cfa3e8984e8cb6e675a0637f71f452b589df3adb3ca2c",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md",
+      "reason": "User-approved daily FCA workflow reuses Portal queue selection, preview sheets, fixed-format calendars and paper tables; signed synthetic native API/browser evidence records mobile, desktop and dark-theme behaviour. No legacy baseline update or Phase 6 migration."
+    },
+    {
+      "path": "portal_fca/templates/portal_fca/report.html",
+      "sha256": "70364ec0e2542dece21ca545f9794b7b844c8c6b250a77de6c967d4a030dea89",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md",
+      "reason": "User-approved daily FCA workflow reuses Portal queue selection, preview sheets, fixed-format calendars and paper tables; signed synthetic native API/browser evidence records mobile, desktop and dark-theme behaviour. No legacy baseline update or Phase 6 migration."
     }
   ],
   "source_roots": [
@@ -1655,7 +1705,8 @@
     "docs/ui-standard/reviews/portal-ux-options-2026-10-29",
     "complaint_legacy/templates",
     "portal_lafs/static",
-    "document_signing/static"
+    "document_signing/static",
+    "portal_fca/templates"
   ],
   "source_hash_format": "lf-text-v1"
 }

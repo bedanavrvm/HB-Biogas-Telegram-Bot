@@ -21,6 +21,7 @@
     >
   {% endif %}
   {% if queue_key == "jbl" or queue_key == "my_visits" %}
+  {% if queue_key == 'jbl' and can_fca_write %}<input type="checkbox" class="fca-case-checkbox" data-id="{{ farmer.id }}" aria-label="Select {{ farmer.customer_name }} for FCA" {% if farmer.deposit.deposit_hold %}disabled{% endif %}>{% endif %}
   <div class="jbl-queue-card-content">
     <div class="jbl-queue-card-heading">
       <div class="jbl-queue-card-identity">

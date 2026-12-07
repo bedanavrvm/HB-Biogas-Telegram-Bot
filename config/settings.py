@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     'qa_tracker',
     'tat_recognition',
     'portal_recognition',
+    'portal_fca',
     'report_delivery',
     'ui_review',
     'staff_auth',
@@ -296,6 +297,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
+    'filters': {'fca_download_proof': {'()': 'portal_fca.logging.DownloadProofFilter'}},
     'formatters': {
         'verbose': {
             'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
@@ -308,10 +310,12 @@ LOGGING = {
     },
     'handlers': {
         'console': {
+            'filters': ['fca_download_proof'],
             'class': 'logging.StreamHandler',
             'formatter': 'verbose',
         },
         'file': {
+            'filters': ['fca_download_proof'],
             'class': 'logging.FileHandler',
             'filename': BASE_DIR / 'logs' / 'biogas_bot.log',
             'formatter': 'verbose',

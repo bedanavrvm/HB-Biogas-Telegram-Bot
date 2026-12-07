@@ -26,6 +26,11 @@ Changes can affect operational data, customer records, approvals, financial valu
 
 ## Quick reference (read this first)
 
+For Portal FCA planning, collections or daily exports, read ADR 0085 and
+`docs/runbooks/portal-fca.md`. FCA generation never records visits or infers
+decisions from comments. Only the latest generated copy is downloadable;
+participant membership never grants case access.
+
 For Portal Biogas form filling or shared signing changes, read ADR 0084 and
 `docs/runbooks/portal-biogas-laf.md`. Upload stays primary; form filling defaults
 off via `PORTAL_LAF_FORM_ENABLED`. In-person client/guarantor signing uses consent

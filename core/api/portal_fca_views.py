@@ -1,0 +1,173 @@
+"""Authenticated FCA transport using Portal's existing security boundary."""
+from datetime import date, datetime, time, timedelta
+import json
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core import signing
+from django.db.models import Q
+from django.http import Http404, HttpResponse, JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_http_methods
+from django.utils import timezone
+from django.urls import reverse
+
+from core.models import AccessGrant, GroupSheetConfiguration, JawabuFarmerMaster, JawabuPipelineEvent
+from core.services.portal_search import case_search
+from core.services.telegram_identity import user_access
+from .portal_views import portal_auth_required, _portal_request_data
+from portal_fca.models import Fca
+from portal_fca import services as svc, documents
+
+
+def actor(request):
+    user = getattr(request, 'portal_user', None)
+    access = getattr(request, 'portal_access', None)
+    if not svc.allowed(user, access, 'portal.fca.view'):
+        raise PermissionDenied
+    return user, access
+
+
+def get_fca(request, fca_id, write=False):
+    user, access = actor(request)
+    try:
+        fca = Fca.objects.get(pk=fca_id)
+    except (Fca.DoesNotExist, ValidationError):
+        raise Http404
+    if not svc.can_open(fca, user, access, write=write):
+        raise PermissionDenied
+    return fca, user, access
+
+
+def payload(request, fca, user, access):
+    links = {}
+    if fca.report:
+        token = signing.dumps({'fca': str(fca.pk), 'actor': user.pk, 'revision': fca.revision}, salt='portal-fca-download')
+        links = {kind: request.build_absolute_uri(reverse('portal_fca_download', kwargs={'token': token, 'format': kind})) for kind in ('xlsx', 'pdf')}
+    return dict(ok=True, fca=svc.serialize(fca, user, access), html=documents.html(fca.report, fca.reference) if fca.report else '', downloads=links)
+
+
+@require_http_methods(['GET'])
+@portal_auth_required
+def portal_fca_options(request):
+    user, access = actor(request)
+    if not svc.allowed(user, access, 'portal.fca.write'):
+        raise PermissionDenied
+    try:
+        day = date.fromisoformat(request.GET.get('date') or timezone.localdate().isoformat())
+    except ValueError:
+        return JsonResponse({'ok': False, 'error': 'Choose a valid visit date.'}, status=400)
+    qs = svc.scoped_cases(user, access)
+    if request.GET.get('kind') != 'collection':
+        from core.services.jawabu_pipeline import jbl_visit_queue
+        start = timezone.make_aware(datetime.combine(day, time.min))
+        events = JawabuPipelineEvent.objects.filter(
+            Q(action='jbl_visit_completed', new_values__visit_date=day.isoformat()) |
+            Q(action='jbl_outcome_recorded', occurred_at__gte=start, occurred_at__lt=start + timedelta(days=1)))
+        qs = qs.filter(Q(pk__in=jbl_visit_queue().values('pk')) | Q(pk__in=events.values('farmer_id')))
+    search = request.GET.get('search', '').strip()
+    if search:
+        qs = qs.filter(case_search(search) | Q(national_id__icontains=search) | Q(primary_phone__icontains=search))
+    from hb_operations.deposits import deposit_state
+    cases = [dict(id=str(f.pk), **svc.identity(f), **svc.scope_for(f), deposit_hold=deposit_state(f)['deposit_hold'],
+                  logged=bool(svc.visit_result(f, day)['event_id'])) for f in qs.order_by('customer_name', 'pk')[:30]]
+    officers = []
+    for person in get_user_model().objects.filter(is_active=True, pk__in=AccessGrant.objects.filter(workflow='jawabu_portal', active=True).values('user_id')).order_by('first_name', 'username'):
+        if svc.allowed(person, user_access(person, 'jawabu_portal'), 'portal.fca.write'):
+            officers.append(dict(id=person.pk, name=person.get_full_name() or person.username))
+    if user.is_superuser and not any(p['id'] == user.pk for p in officers):
+        officers.append(dict(id=user.pk, name=user.get_full_name() or user.username))
+    scopes = []
+    # Explicit manual-row scope choices never compose unrelated grant tuples.
+    groups = GroupSheetConfiguration.objects.filter(enabled=True)
+    for group in groups:
+        assignments = (access or {}).get('grants', [])
+        candidates = [(g.branch or '', g.product or '') for g in assignments] or [('', '')]
+        for branch, product in candidates:
+            value = dict(group_id=str(group.pk), branch=branch, product=product)
+            if value not in scopes and svc.allowed(user, access, 'portal.fca.write', svc.scope_resource(value)):
+                scopes.append({**value, 'label': group.display_name or 'Portal group'})
+    return JsonResponse(dict(ok=True, cases=cases, officers=officers, scopes=scopes, actor_id=user.pk))
+
+
+@require_http_methods(['GET'])
+@portal_auth_required
+def portal_fca_list(request):
+    user, access = actor(request)
+    qs = Fca.objects.all()
+    if request.GET.get('date'):
+        try:
+            qs = qs.filter(visit_date=date.fromisoformat(request.GET['date']))
+        except ValueError:
+            return JsonResponse({'ok': False, 'error': 'Choose a valid date.'}, status=400)
+    decision = svc.portal_access_decision(user, 'portal.fca.view', access=access)
+    if not decision.technical_override and 'OPERATIONS_ADMIN' not in decision.roles:
+        qs = qs.filter(Q(creator=user) | Q(officer_memberships__officer=user)).distinct()
+    visible = [f for f in qs if svc.can_open(f, user, access)]
+    try:
+        page = max(1, int(request.GET.get('page', 1)))
+    except ValueError:
+        page = 1
+    return JsonResponse(dict(ok=True, items=[dict(id=str(f.pk), reference=f.reference, visit_date=f.visit_date.isoformat(),
+        generated_at=f.report.get('generated_at', ''), row_count=len(f.rows)) for f in visible[(page-1)*20:page*20]],
+        page=page, more=len(visible) > page*20))
+
+
+@require_http_methods(['GET'])
+@portal_auth_required
+def portal_fca_detail(request, fca_id):
+    fca, user, access = get_fca(request, fca_id)
+    return JsonResponse(payload(request, fca, user, access))
+
+
+# Signed Telegram identity, never cookie-only authentication, protects these POSTs.
+@csrf_exempt
+@require_http_methods(['POST'])
+@portal_auth_required
+def portal_fca_preview(request):
+    user, access = actor(request)
+    body = _portal_request_data(request)
+    try:
+        previous = get_fca(request, body['id'], write=True)[0] if body.get('id') else None
+        day, officers, rows = svc.clean_plan(user, access, body, previous)
+        report = svc.project(day, officers, rows, include_outcomes=bool(body.get('include_outcomes')))
+        warnings = svc.duplicate_warnings(day, rows, user, access, previous.pk if previous else None)
+        return JsonResponse(dict(ok=True, html=documents.html(report, previous.reference if previous else 'Preview'), warnings=warnings))
+    except svc.FcaError as exc:
+        return JsonResponse(dict(ok=False, error=str(exc)), status=400)
+
+
+@csrf_exempt
+@require_http_methods(['POST'])
+@portal_auth_required
+def portal_fca_save(request, fca_id=None):
+    user, access = actor(request)
+    try:
+        fca = svc.save_plan(user, access, _portal_request_data(request), request.miniapp_request_id, fca_id)
+    except Fca.DoesNotExist:
+        raise Http404
+    except svc.FcaError as exc:
+        return JsonResponse(dict(ok=False, error=str(exc)), status=409)
+    return JsonResponse(payload(request, fca, user, access))
+
+
+@require_http_methods(['GET'])
+def portal_fca_download(request, token, format):
+    # Native Telegram downloads cannot attach initData; bind an expiring exact
+    # copy token and recheck live membership and complete grants at disclosure.
+    try:
+        proof = signing.loads(token, salt='portal-fca-download', max_age=600)
+        fca = Fca.objects.get(pk=proof['fca'], revision=proof['revision'])
+        user = get_user_model().objects.get(pk=proof['actor'], is_active=True)
+    except (signing.BadSignature, KeyError, ValueError, Fca.DoesNotExist, get_user_model().DoesNotExist):
+        raise Http404
+    access = user_access(user, 'jawabu_portal')
+    if not svc.can_open(fca, user, access):
+        raise PermissionDenied
+    if format not in {'xlsx', 'pdf'} or not fca.report:
+        raise Http404
+    content = documents.excel(fca.report, fca.reference) if format == 'xlsx' else documents.pdf(fca.report, fca.reference)
+    response = HttpResponse(content, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' if format == 'xlsx' else 'application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{fca.reference}-{fca.visit_date.isoformat()}.{format}"'
+    response['Cache-Control'] = 'private, no-store'
+    return response

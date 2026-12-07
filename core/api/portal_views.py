@@ -3710,6 +3710,7 @@ def portal_queue_fragment(request, queue_key: str):
         'empty_title': config['empty_title'],
         'empty_sub': config['empty_sub'],
         'can_requisition_write': _portal_capability_error(request, 'portal.requisition.write') is None,
+        'can_fca_write': _portal_capability_error(request, 'portal.fca.write') is None,
         'calculated_at': timezone.now().isoformat(),
         'filter_options': _portal_queue_filter_options(request, queue_key),
     })

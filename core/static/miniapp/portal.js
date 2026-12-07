@@ -243,6 +243,7 @@
     performance: 'portal.performance.view',
     jbl: 'portal.jbl_queue.view',
     my_visits: 'portal.jbl_followup.view',
+    fca: 'portal.fca.view',
     credit: 'portal.credit_queue.view',
     final: 'portal.final_review.view',
     requisition: 'portal.requisition.view',
@@ -1962,6 +1963,7 @@
 
   // Page router
   function loadPage(page) {
+    if (page === 'fca') return window.PortalFca.load();
     if (page === 'legacy') return window.PortalLegacyImporter.init();
     if (page === 'dashboard') return loadDashboard();
     if (page === 'performance') return loadPortalPerformance();
@@ -3162,6 +3164,7 @@
     if (link) { event.preventDefault(); navigateToUrl(link.href); }
   });
 
+  window.PortalFca?.init({apiFetch, hasCapability, showToast, tg, downloadPortalFile});
   updateConnectionBanner();
   window.PortalCaseNavigation?.init?.({
     headers: initDataHeader, hasCapability, showToast,
