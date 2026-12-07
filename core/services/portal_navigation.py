@@ -10,6 +10,7 @@ PORTAL_NAV_ITEMS = (
     ('performance', 'Performance', 'trophy', 'portal.performance.view'),
     ('jbl', 'Visit Queue', 'map-pinned', 'portal.jbl_queue.view'),
     ('my_visits', 'My Visits', 'clipboard-check', 'portal.jbl_followup.view'),
+    ('fca', 'FCA', 'clipboard-list', 'portal.fca.view'),
     ('credit', 'Credit Analysis', 'shield-check', 'portal.credit_queue.view'),
     ('final', 'Order Approval', 'badge-check', 'portal.final_review.view'),
     ('payment_approvals', 'Payment Review', 'circle-dollar-sign', 'portal.payment.review'),
@@ -31,7 +32,7 @@ PORTAL_PERSONAL_NAV_ITEM = ('settings', 'Settings', 'settings')
 
 PIPELINE_STAGES = (
     ('intake', 'Intake', 'inbox', ('farmup', 'imports')),
-    ('visit', 'Field Visit', 'map-pinned', ('jbl', 'my_visits')),
+    ('visit', 'Field Visit', 'map-pinned', ('jbl', 'my_visits', 'fca')),
     ('credit', 'Credit', 'shield-check', ('credit',)),
     ('approval', 'Approval', 'badge-check', ('final', 'payment_approvals')),
     ('fulfilment', 'Fulfilment', 'package-check', ('requisition', 'batches')),
@@ -47,6 +48,7 @@ PORTAL_SCREEN_PRESENTATION = {
     'imports': {'hub': 'pipeline', 'stage': 'intake', 'group': 'Pipeline · Intake', 'order': 1},
     'jbl': {'hub': 'pipeline', 'stage': 'visit', 'group': 'Pipeline · Field Visit', 'order': 0},
     'my_visits': {'hub': 'pipeline', 'stage': 'visit', 'group': 'Pipeline · Field Visit', 'order': 1},
+    'fca': {'hub': 'pipeline', 'stage': 'visit', 'group': 'Pipeline · Field Visit', 'order': 2},
     'credit': {'hub': 'pipeline', 'stage': 'credit', 'group': 'Pipeline · Credit', 'order': 0},
     'final': {'hub': 'pipeline', 'stage': 'approval', 'group': 'Pipeline · Approval', 'order': 0},
     'payment_approvals': {'hub': 'pipeline', 'stage': 'approval', 'group': 'Pipeline · Approval', 'order': 1},

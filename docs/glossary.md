@@ -1,5 +1,10 @@
 # JBL Workflow Platform Glossary
 
+**Portal FCA**: Field Control Visit Approval Form for one date and one or several
+officers. Appraisal results project explicitly logged date-specific visit events;
+collection-only facts remain report data. Generation never advances a case or
+records financial transactions. Only the latest generated copy is downloadable.
+
 Last reviewed: 20-October-2026
 
 This is the shared vocabulary for the Portal, Complaint Cases, TAT, and SPIN

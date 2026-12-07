@@ -18,7 +18,9 @@ from django.db import connection
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOGUE_APP_LABELS = ('complaint_legacy', 'portal_legacy', 'origination', 'core', 'requisitions', 'payments', 'credit_assessments', 'hb_operations', 'tat_recognition', 'portal_recognition', 'report_delivery', 'ui_review', 'staff_auth', 'complaint_conversations', 'complaint_publications', 'portal_lafs')
+CATALOGUE_APP_LABELS += ('portal_fca',)
 USAGE_ROOTS = (
+    ROOT / 'portal_fca',
     ROOT / 'complaint_legacy',
     ROOT / 'portal_legacy',
     ROOT / 'complaint_conversations', ROOT / 'complaint_publications',
@@ -48,6 +50,16 @@ DOMAIN_RULES = (
 # New models must be explicitly declared here. Existing models are covered by
 # scripts/database_catalog_existing_models.json and deterministic inference.
 MODEL_OVERRIDES: dict[str, dict[str, Any]] = {
+    'portal_fca.Fca': {
+        'domain': 'portal_fca', 'purpose': 'Daily Portal officer plan and the latest generated FCA payload.',
+        'classification': 'authoritative_record', 'source_of_truth': True, 'lifecycle': 'active',
+        'retention': 'Plan lifetime; no automatic purge. Deletion requires separately reviewed administrative backup and scope.',
+    },
+    'portal_fca.FcaParticipant': {
+        'domain': 'portal_fca', 'purpose': 'Named officer membership of one daily FCA; never an access grant.',
+        'classification': 'authoritative_record', 'source_of_truth': True, 'lifecycle': 'active',
+        'retention': 'Plan lifetime; removed with the owning plan. Staff identities remain protected.',
+    },
     'core.ComplaintCaseControl': {
         'domain': 'complaints', 'purpose': 'Canonical complaint controls, immutable receiving team, revision, SLA target and publication state.',
         'classification': 'authoritative_record', 'source_of_truth': True, 'lifecycle': 'active',

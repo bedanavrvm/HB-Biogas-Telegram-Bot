@@ -1,5 +1,48 @@
 # Known Gaps and Verified Workarounds
 
+## Portal FCA verification boundaries - 07/12/2026
+
+The local PostgreSQL service requires credentials unavailable in this session.
+The independent-worker FCA concurrency test therefore remains unverified;
+SQLite success does not establish PostgreSQL row-lock behavior. Configure the
+area-specific loopback `jbl_portal_test` connection and run the focused PostgreSQL
+suite before release acceptance. No local database authentication was changed.
+
+The broader capability suite fails
+`PortalAccessHardeningTests.test_multi_role_policy_change_is_one_atomic_request`
+because its allow-set includes the legacy `portal.origination.signing.staff`
+policy key. That key is present in the existing migration history but absent
+from the current capability catalogue; the shared policy implementation and
+test are unchanged by FCA. This is recorded separately rather than changing
+Origination/access-control behaviour to finish the FCA task.
+
+Concurrent browser diagnostics can collide with local SQLite FCA writes. Use
+`manage.py runserver 127.0.0.1:8002 --noreload --nothreading` for the synthetic
+browser journey. This local workaround is not PostgreSQL locking evidence.
+Ruff is absent from this worktree's virtual environment, so the Ruff check could
+not run; Python compilation and the first-party JavaScript syntax check passed.
+
+The broader database-catalogue check also reports an existing duplicate index
+on `core.RequisitionBatch.order_number` (`core_requis_order_n_097497_idx`).
+The untouched model already declares both `db_index=True` and that explicit
+index. This FCA change leaves the order schema alone; review its removal as a
+separate migration. Generated catalogue freshness and the new FCA metadata pass.
+
+The repository-wide settings/environment parity helper also reports missing
+entries in `.env.example`, and dependency parity reports an unmapped `scripts`
+runtime import. FCA introduces no environment variables or new dependencies;
+these broader checks remain failing and are not reported as release passes.
+The tracked-artifact audit also reports pre-existing screenshot allowlist/hash
+issues, including untouched logo and historical UI evidence files. No allowlist
+or baseline was rewritten. A separate scan of all 42 FCA changed/new files found
+no controlled artifacts or high-confidence secret patterns; screenshots and
+downloads stay in the ignored local evidence directory.
+
+FCA checks use synthetic data and local downloads. Real Telegram Android/iOS
+download behavior and external staff sharing remain device/operator checks.
+Previously downloaded FCA copies cannot be recalled; regenerate and share the
+latest copy explicitly. There is no production deployment or provider-write proof.
+
 ## Native FarmUp export format - 11 November 2026
 
 A later named-column validation change rejected HomeBiogas exports with two

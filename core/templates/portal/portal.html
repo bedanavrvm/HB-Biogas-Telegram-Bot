@@ -218,6 +218,13 @@
   {% endif %}
 
   <!-- JBL Queue -->
+  {% if active_screen == 'fca' %}
+  <section id="page-fca" class="page active">
+    <header class="portal-queue-header"><div><h1>FCA</h1><p class="meta">Daily visit plans and latest reports</p></div><button type="button" class="btn btn-primary" id="fca-new" data-required-capability="portal.fca.write">New FCA</button></header>
+    <form id="fca-filter" class="batch-form"><label>Date <span class="fca-date-control"><input type="text" id="fca-filter-date" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off"><button type="button" id="fca-filter-calendar" class="btn btn-secondary" aria-label="Choose FCA filter date"><i data-lucide="calendar" aria-hidden="true"></i></button><input type="date" id="fca-filter-native-date" tabindex="-1" aria-label="Filter calendar date"></span></label><button class="btn btn-secondary" type="submit">Filter</button><button class="btn btn-secondary" type="reset">All dates</button></form>
+    <div id="fca-list" aria-live="polite"></div><div id="fca-pages" class="pagination"></div>
+  </section>
+  {% endif %}
   {% if active_screen == 'jbl' %}
   <section id="page-jbl" class="page{% if active_screen == 'jbl' %} active{% endif %}">
     <header class="portal-queue-header">
@@ -228,6 +235,7 @@
       </div>
     </header>
     {% include "portal/partials/queue_tools.html" with queue_key="jbl" queue_label="visit queue" %}
+    <div id="fca-selection" class="batch-panel" data-required-capability="portal.fca.write"><span id="fca-selected-count" aria-live="polite">0 selected</span><button type="button" class="btn btn-secondary" id="fca-clear-selection">Clear</button><button type="button" class="btn btn-primary" id="fca-from-queue" disabled>Generate FCA</button></div>
     <div id="jbl-list" class="farmer-list">
       <div class="empty-state"><div class="spinner-inline"></div></div>
     </div>
@@ -759,6 +767,7 @@
 <!-- Invoice upload overlay -->
 
 <!-- Requisition preview overlay -->
+{% if active_screen == 'jbl' or active_screen == 'fca' %}{% include 'portal_fca/editor.html' %}{% endif %}
 <div class="sheet-overlay" id="requisition-preview-overlay" role="dialog" aria-modal="true">
   <div class="sheet-panel workbook-preview-panel">
     <div class="sheet-handle"></div>

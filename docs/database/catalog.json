@@ -411,7 +411,8 @@
       "cross_domain_parents": [],
       "direct_orm_writers": [
         "core/services/access_control.py",
-        "core/services/user_hard_delete.py"
+        "core/services/user_hard_delete.py",
+        "portal_fca/tests.py"
       ],
       "django_model": "core.AccessControlPolicyState",
       "domain": "access",
@@ -431,6 +432,8 @@
         "origination/migrations/0003_independent_capabilities.py",
         "origination/migrations/0011_phone_identity_pilot_capability.py",
         "origination/migrations/0015_application_invalidation.py",
+        "portal_fca/migrations/0002_fca_capabilities.py",
+        "portal_fca/tests.py",
         "portal_legacy/migrations/0005_it_import_capability.py",
         "report_delivery/one_off.py"
       ]
@@ -461,6 +464,7 @@
         "origination/tests_references.py",
         "origination/tests_signing_presentation.py",
         "origination/tests_workflow_improvements.py",
+        "portal_fca/tests.py",
         "portal_lafs/tests.py",
         "portal_legacy/tests.py",
         "report_delivery/tests.py",
@@ -491,6 +495,7 @@
         "complaint_conversations/services.py",
         "complaint_legacy/services.py",
         "complaint_legacy/tests.py",
+        "core/api/portal_fca_views.py",
         "core/api/portal_views.py",
         "core/management/commands/check_portal_role_separation.py",
         "core/services/access_control.py",
@@ -536,6 +541,7 @@
         "origination/tests_signing_plans.py",
         "origination/tests_signing_presentation.py",
         "origination/tests_workflow_improvements.py",
+        "portal_fca/tests.py",
         "portal_lafs/tests.py",
         "portal_legacy/importer.py",
         "portal_legacy/services.py",
@@ -1039,6 +1045,7 @@
         "origination/tests_phone_identity.py",
         "origination/tests_signing_plans.py",
         "origination/tests_unsigned_applications.py",
+        "portal_fca/tests.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/tests.py",
         "report_delivery/tests_one_off.py",
@@ -1074,6 +1081,7 @@
         "origination/tests_phone_identity.py",
         "origination/tests_signing_plans.py",
         "origination/tests_unsigned_applications.py",
+        "portal_fca/tests.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/tests.py",
         "report_delivery/tests_one_off.py",
@@ -1165,6 +1173,7 @@
         "origination/tests_laf_bootstrap.py",
         "origination/tests_workflow_improvements.py",
         "payments/receipt_batches.py",
+        "portal_fca/services.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/tests_completion.py",
         "portal_legacy/tests_report_reads.py",
@@ -1476,6 +1485,8 @@
         "payments/tests.py",
         "payments/tests_invoice_agreements.py",
         "payments/tests_signed_scan_upload.py",
+        "portal_fca/services.py",
+        "portal_fca/tests.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/tests.py",
         "portal_legacy/tests_reconciliation.py",
@@ -1511,6 +1522,7 @@
         "core/api/browser_complaint_operations.py",
         "core/api/browser_complaint_views.py",
         "core/api/complaint_case_views.py",
+        "core/api/portal_fca_views.py",
         "core/api/portal_views.py",
         "core/management/commands/audit_named_sheet_columns.py",
         "core/management/commands/probe_integrations.py",
@@ -1576,6 +1588,8 @@
         "payments/tests.py",
         "payments/tests_invoice_agreements.py",
         "payments/tests_signed_scan_upload.py",
+        "portal_fca/services.py",
+        "portal_fca/tests.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/import_views.py",
         "portal_legacy/importer.py",
@@ -2319,6 +2333,8 @@
         "payments/receipt_batches.py",
         "payments/tests.py",
         "payments/tests_signed_scan_upload.py",
+        "portal_fca/services.py",
+        "portal_fca/tests.py",
         "portal_lafs/services.py",
         "portal_lafs/tests.py",
         "portal_lafs/tests_deletion.py",
@@ -2360,6 +2376,7 @@
       "source_of_truth": true,
       "table": "core_jawabufarmermaster",
       "used_by": [
+        "core/api/portal_fca_views.py",
         "core/api/portal_views.py",
         "core/management/commands/backfill_jbl_schedule_status.py",
         "core/management/commands/drain_portal_publications.py",
@@ -2418,6 +2435,8 @@
         "payments/services.py",
         "payments/tests.py",
         "payments/tests_signed_scan_upload.py",
+        "portal_fca/services.py",
+        "portal_fca/tests.py",
         "portal_lafs/models.py",
         "portal_lafs/services.py",
         "portal_lafs/tests.py",
@@ -2587,6 +2606,7 @@
         "core/services/jawabu_case360.py",
         "core/services/portal_full_reset.py",
         "core/services/portal_recognition.py",
+        "portal_fca/tests.py",
         "portal_legacy/tests_reconciliation.py",
         "portal_legacy/updates.py"
       ],
@@ -2606,6 +2626,7 @@
       "source_of_truth": true,
       "table": "core_jawabupipelineevent",
       "used_by": [
+        "core/api/portal_fca_views.py",
         "core/api/portal_views.py",
         "core/services/group_reset.py",
         "core/services/jawabu_case360.py",
@@ -2621,6 +2642,7 @@
         "core/services/workflow_timeline.py",
         "hb_operations/management/commands/reconcile_hb_deposit_holds.py",
         "payments/services.py",
+        "portal_fca/tests.py",
         "portal_legacy/tests_reconciliation.py",
         "portal_legacy/updates.py"
       ]
@@ -6611,6 +6633,7 @@
         "core/services/staff_lifecycle.py",
         "core/services/staff_telegram_onboarding.py",
         "origination/tests_phone_identity.py",
+        "portal_fca/tests.py",
         "portal_lafs/tests.py",
         "portal_legacy/tests.py",
         "requisitions/tests_operations_api.py",
@@ -6636,6 +6659,7 @@
         "core/services/telegram_identity.py",
         "core/services/user_hard_delete.py",
         "origination/tests_phone_identity.py",
+        "portal_fca/tests.py",
         "portal_lafs/tests.py",
         "portal_legacy/tests.py",
         "requisitions/tests_operations_api.py",
@@ -6798,6 +6822,7 @@
         "origination/tests_application_presentation.py",
         "origination/tests_references.py",
         "origination/tests_signing_presentation.py",
+        "portal_fca/tests.py",
         "report_delivery/tests_one_off.py"
       ],
       "django_model": "core.WorkflowRoleCapability",
@@ -6829,6 +6854,8 @@
         "origination/tests_application_presentation.py",
         "origination/tests_references.py",
         "origination/tests_signing_presentation.py",
+        "portal_fca/migrations/0002_fca_capabilities.py",
+        "portal_fca/tests.py",
         "portal_legacy/migrations/0005_it_import_capability.py",
         "report_delivery/tests_one_off.py"
       ]
@@ -6861,6 +6888,7 @@
         "complaint_legacy/migrations/0002_it_capability.py",
         "core/services/access_control.py",
         "hb_operations/tests_deposits.py",
+        "portal_fca/migrations/0002_fca_capabilities.py",
         "portal_legacy/migrations/0005_it_import_capability.py"
       ]
     },
@@ -8081,6 +8109,70 @@
         "portal_legacy/services.py",
         "portal_legacy/tests.py",
         "requisitions/tests.py"
+      ]
+    },
+    {
+      "application_area": "Portal Fca",
+      "children": [],
+      "classification": "authoritative_record",
+      "column_count": 3,
+      "cross_domain_parents": [
+        "auth.User"
+      ],
+      "direct_orm_writers": [
+        "portal_fca/services.py"
+      ],
+      "django_model": "portal_fca.FcaParticipant",
+      "domain": "portal_fca",
+      "explicit_indexes": [],
+      "lifecycle": "active",
+      "parents": [
+        "auth.User",
+        "portal_fca.Fca"
+      ],
+      "purpose": "Named officer membership of one daily FCA; never an access grant.",
+      "retention": "Plan lifetime; removed with the owning plan. Staff identities remain protected.",
+      "source_of_truth": true,
+      "table": "portal_fca_officer_membership",
+      "used_by": [
+        "core/services/database_catalog.py",
+        "portal_fca/migrations/0001_initial.py",
+        "portal_fca/models.py",
+        "portal_fca/services.py"
+      ]
+    },
+    {
+      "application_area": "Portal Fca",
+      "children": [
+        "portal_fca.FcaParticipant"
+      ],
+      "classification": "authoritative_record",
+      "column_count": 8,
+      "cross_domain_parents": [
+        "auth.User"
+      ],
+      "direct_orm_writers": [
+        "portal_fca/services.py",
+        "portal_fca/tests.py"
+      ],
+      "django_model": "portal_fca.Fca",
+      "domain": "portal_fca",
+      "explicit_indexes": [],
+      "lifecycle": "active",
+      "parents": [
+        "auth.User"
+      ],
+      "purpose": "Daily Portal officer plan and the latest generated FCA payload.",
+      "retention": "Plan lifetime; no automatic purge. Deletion requires separately reviewed administrative backup and scope.",
+      "source_of_truth": true,
+      "table": "portal_fca_plan_root",
+      "used_by": [
+        "core/api/portal_fca_views.py",
+        "core/services/database_catalog.py",
+        "portal_fca/migrations/0001_initial.py",
+        "portal_fca/models.py",
+        "portal_fca/services.py",
+        "portal_fca/tests.py"
       ]
     },
     {

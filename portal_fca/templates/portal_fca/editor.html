@@ -1,0 +1,20 @@
+<div class="sheet-overlay" id="fca-editor" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="fca-title">
+  <div class="sheet-panel">
+    <header class="sheet-header miniapp-panel-heading"><h2 id="fca-title">Prepare FCA</h2><button type="button" class="sheet-close-button" id="fca-close" aria-label="Close FCA">×</button></header>
+    <div class="sheet-body">
+      <p id="fca-message" role="status" aria-live="polite"></p>
+      <fieldset id="fca-fields">
+        <label>Planned visit date<span class="fca-date-control"><input type="text" id="fca-date" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off"><button type="button" id="fca-calendar" class="btn btn-secondary" aria-label="Choose planned visit date"><i data-lucide="calendar" aria-hidden="true"></i></button><input type="date" id="fca-native-date" tabindex="-1" aria-label="Calendar date"></span></label>
+        <fieldset id="fca-officers"><legend>Participating officers</legend></fieldset>
+        <div class="fca-add-controls"><label>Section<select id="fca-kind"><option value="appraisal">Appraisal visits</option><option value="collection">Collections</option></select></label><label>Find a case<input type="search" id="fca-search" placeholder="Name, ID Number or phone" autocomplete="off"></label><button type="button" class="btn btn-secondary" id="fca-find">Search</button></div>
+        <div id="fca-candidates" aria-live="polite"></div>
+        <button type="button" class="btn btn-secondary" id="fca-add-manual">Add collection customer</button>
+        <div id="fca-rows"></div>
+        <label class="fca-option"><input type="checkbox" id="fca-outcomes"> Include recorded visit outcomes</label>
+      </fieldset>
+      <div id="fca-warnings" role="status"></div><div id="fca-preview"></div>
+      <div id="fca-downloads" class="batch-action-row" hidden><button type="button" class="btn btn-secondary" data-fca-download="xlsx">Download Excel</button><button type="button" class="btn btn-secondary" data-fca-download="pdf">Download PDF</button></div>
+    </div>
+    <footer class="sheet-footer"><button type="button" class="btn btn-secondary" id="fca-preview-button">Preview FCA</button><button type="button" class="btn btn-primary" id="fca-generate" disabled>Generate latest FCA</button></footer>
+  </div>
+</div>

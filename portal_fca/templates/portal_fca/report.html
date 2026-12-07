@@ -1,0 +1,10 @@
+<article class="requisition-print-preview fca-report">
+  <header><h3>Field Control Visit Approval Form</h3><p>{{ reference }} · {{ visit_date }}</p><p>Officers: {{ report.officers|join:", " }}</p><p>Generated: {{ report.generated_at }}</p></header>
+  {% for section in sections %}
+  <h4>{{ section.label }}</h4>
+  <div class="requisition-print-scroll"><table><thead><tr><th>No.</th>{% for heading in section.headings %}<th>{{ heading }}</th>{% endfor %}</tr></thead><tbody>
+  {% for row in section.rows %}<tr><td>{{ forloop.counter }}</td>{% for value in row %}<td>{{ value|default_if_none:"" }}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="11">No {{ section.label|lower }} planned.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% endfor %}
+  <footer>Approved by: __________________ &nbsp; Signature: __________________ &nbsp; Date: __________________</footer>
+</article>
