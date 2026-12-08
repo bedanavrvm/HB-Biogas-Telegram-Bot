@@ -206,6 +206,7 @@ Generated from the current Django model graph. PostgreSQL remains authoritative 
 | platform | `payment_receipt_item` | `payments.PaymentReceiptItem` | processing_record | active | One parsed invoice and its payment disposition within a receipt batch. |
 | payments | `payment_sequence_event` | `payments.PaymentSequenceEvent` | immutable_event | active | Immutable evidence for every official payment-number allocation or adjustment. |
 | payments | `payment_sequence_state` | `payments.PaymentSequenceState` | configuration_state | active | Group-scoped source of truth for the next official payment number. |
+| portal_fca | `portal_fca_number_claim` | `portal_fca.FcaNumber` | authoritative_record | active | Permanent short display-number assignment to one UUID Portal FCA plan. |
 | portal_fca | `portal_fca_officer_membership` | `portal_fca.FcaParticipant` | authoritative_record | active | Named officer membership of one daily FCA; never an access grant. |
 | portal_fca | `portal_fca_plan_root` | `portal_fca.Fca` | authoritative_record | active | Daily Portal officer plan and the latest generated FCA payload. |
 | portal_lafs | `portal_lafs_case_record` | `portal_lafs.PortalLaf` | authoritative_record | active | Portal case active LAF source and current-version ownership. |
@@ -2464,6 +2465,17 @@ Generated from the current Django model graph. PostgreSQL remains authoritative 
 - Direct ORM writers: `payments/services.py`, `portal_legacy/tests.py`, `requisitions/tests.py`
 - Used by: `core/api/portal_views.py`, `core/services/database_catalog.py`, `core/services/portal_full_reset.py`, `payments/migrations/0001_initial.py`, `payments/migrations/0006_bind_payment_numbers.py`, `payments/models.py`, `payments/services.py`, `payments/tests.py`, `portal_legacy/services.py`, `portal_legacy/tests.py`, `requisitions/tests.py`
 
+### `portal_fca_number_claim`
+
+- Application identity: `portal_fca.FcaNumber` in **Portal Fca**
+- Source of truth: **Yes**
+- Retention: Plan lifetime; removed only with separately reviewed plan deletion. The native number sequence is never manually reset or recycled.
+- Parents: `portal_fca.Fca`
+- Children: None
+- Cross-domain parents: None
+- Direct ORM writers: `portal_fca/services.py`, `portal_fca/tests.py`
+- Used by: `core/services/database_catalog.py`, `portal_fca/migrations/0004_short_reference_numbers.py`, `portal_fca/models.py`, `portal_fca/services.py`, `portal_fca/tests.py`
+
 ### `portal_fca_officer_membership`
 
 - Application identity: `portal_fca.FcaParticipant` in **Portal Fca**
@@ -2481,10 +2493,10 @@ Generated from the current Django model graph. PostgreSQL remains authoritative 
 - Source of truth: **Yes**
 - Retention: Plan lifetime; no automatic purge. Deletion requires separately reviewed administrative backup and scope.
 - Parents: `auth.User`
-- Children: `portal_fca.FcaParticipant`
+- Children: `portal_fca.FcaNumber`, `portal_fca.FcaParticipant`
 - Cross-domain parents: `auth.User`
 - Direct ORM writers: `portal_fca/services.py`, `portal_fca/tests.py`
-- Used by: `core/api/portal_fca_views.py`, `core/services/database_catalog.py`, `portal_fca/migrations/0001_initial.py`, `portal_fca/models.py`, `portal_fca/services.py`, `portal_fca/tests.py`
+- Used by: `core/api/portal_fca_views.py`, `core/services/database_catalog.py`, `portal_fca/migrations/0001_initial.py`, `portal_fca/migrations/0004_short_reference_numbers.py`, `portal_fca/models.py`, `portal_fca/services.py`, `portal_fca/tests.py`
 
 ### `portal_lafs_case_record`
 

@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Portal FCA now follows the [supplied workbook form](reviews/2026-12-07-portal-fca.md#supplied-form-and-short-references),
+with short references, officer/County cards and 25-May-2026 dates.
+
 Portal FCA reuses Portal filters, searchable teams, compact pencil editing and
 Orders table previews. [Source and native browser evidence](reviews/2026-12-07-portal-fca.md),
 [interaction research](reviews/2026-12-07-portal-fca-ux-research.md).

@@ -4,6 +4,72 @@ The FCA workspace prepares daily plans and after-visit reports using eligible
 Portal cases and optional FCA-only collection customers. Generation never logs
 a visit, approves a case or interprets comments as decisions.
 
+## Supplied form and short references
+
+On 08-Dec-2026 the user supplied `JBL_FCA_Form_Redesigned.xlsx` as the expected
+Excel/PDF output, specified selected officers for To be visited by, County for
+Hub, short FCA numbers, meaningful filenames, officer/Hub-led cards and the
+`25-May-2026` date convention. These directions supersede earlier FCA document
+layout and date examples below; other Mini Apps retain their existing dates.
+
+The [sanitized blank asset](../../../portal_fca/assets/README.md) retains the
+logo, two sheets, grouped headings, borders, formulas and approval fields.
+Generation fills the preparing actor and selected officers, derives Hub from
+captured counties, pads five blank entry slots and expands larger selections
+without losing footer merges. PDF and preview share source-bound paper CSS;
+PDF page settings stay server-owned so other Portal print surfaces are unaffected.
+Paper tables disable shared sticky headers/columns so grouped headings stay above
+their rows in both themes; the browser journey checks their actual bounds.
+Collected remains visible but blank in plans and is populated after visits.
+Collection comments are retained as internal FCA notes, not invented form columns.
+
+Cards lead with FCA - selected officers - Hub, followed by short reference/date,
+section counts and generation time. A dedicated native database number claim
+keeps references stable through retries/regeneration while UUID authorization
+and links remain canonical. API and Telegram SDK share the same server-provided
+JBL_FCA_Form number/date/copy filename for both formats. ISO dates remain internal.
+
+Two native Playwright journeys pass on loopback 8002 with synthetic signed
+identities and native APIs: selected-officer/County headers, card hierarchy,
+short numbers, exact filename handoff, explicit 25-May-2026/01-Jun-2026 and
+23-Nov-2026/04-Dec-2026 round trips, Nairobi today under en-US locale, conditional
+results, both downloads, regeneration/stale links and scoped read-only Operations.
+Screenshots at 320px, 390px and 1280px were visually inspected in both themes:
+
+- [Officer/Hub-led cards](../../../test-results/fca-template/after-list-320.png).
+- [Preparation and month-name date](../../../test-results/fca-template/after-editor-390.png).
+- [Mobile form preview](../../../test-results/fca-browser/mobile-preview.png).
+- [Desktop outcome columns](../../../test-results/fca-browser/desktop-outcomes.png).
+- [Dark paper preview](../../../test-results/fca-browser/mobile-dark-320.png).
+- [Synthetic Excel print](../../../test-results/fca-template/excel-rendered-1.png).
+- [Synthetic PDF appraisal](../../../test-results/fca-template/synthetic-after-1.png).
+- [Synthetic PDF collections](../../../test-results/fca-template/synthetic-after-2.png).
+
+Local Excel opened the supplied source read-only for comparison and rendered the
+synthetic generated workbook; the source/sample customer content stays ignored.
+WeasyPrint output was checked separately. The 93-test backend/regression run
+has 90 passes, two PostgreSQL worker skips and the existing unrelated policy
+failure documented in KNOWN_GAPS. Tests cover blank-template privacy, canonical
+preparer/County mapping, both filename paths, migration backfill, stable numbers,
+planned leakage prevention, money/formula safety, 100-row PDF/Excel expansion
+and complete long-note continuation without repeated amounts.
+The artifact-classification tests also validate the new owned-path boundary.
+
+Actor retry locking uses the PostgreSQL no-key form so participant foreign keys
+remain possible while retries serialize; see the
+[Django locking reference](https://docs.djangoproject.com/en/5.2/ref/models/querysets/#select-for-update).
+Independent-worker proof still requires the dedicated local PostgreSQL database.
+The release must coordinate migration 0004 and worker cutover with FCA writes
+paused; mixed-version rolling writes are outside this bounded implementation.
+Older cards can show currently authorized counties, but saved reports never
+backfill header facts from live data. Regenerate older copies to capture the new
+County/preparer fields. No provider writes or production deployment occurred.
+
+Shared changes are the FCA transport, Portal shell asset references, database
+catalogue, artifact classification/allowlist, UI inventory and FCA date exception
+in AGENTS.md. Source hashes are appended without changing legacy baselines or
+Phase 6 authorization. New number metadata and reversal are in ADR 0085/runbook.
+
 ## User-provided compact layout
 
 On 08/12/2026 the user supplied a complete Prepare FCA HTML/CSS guide and

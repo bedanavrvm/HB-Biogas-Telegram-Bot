@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal FCA now follows the [supplied workbook form](reviews/2026-12-07-portal-fca.md#supplied-form-and-short-references),
+with short references, officer/County cards and 25-May-2026 dates.
+
 Portal FCA reuses filter sheets, clearable searches, selected officer chips,
 Appraisal/Collections tabs, pencil editing and Orders tables.
 [Source and browser evidence](reviews/2026-12-07-portal-fca.md),

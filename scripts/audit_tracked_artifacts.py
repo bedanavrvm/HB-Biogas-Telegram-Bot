@@ -28,6 +28,7 @@ CLASSIFICATION_PATH_PREFIXES = {
     "public_brand_asset": "core/static/",
     "sanitized_test_fixture": "core/test_fixtures/sanitized/",
     "blank_business_document": "origination/assets/lafs/",
+    "blank_portal_fca_template": "portal_fca/assets/",
     "public_signature_font": "origination/assets/signature_fonts/",
     "synthetic_ui_review": "docs/ui-standard/reviews/portal-ux-options-2026-10-29/assets/",
 }

@@ -1,12 +1,23 @@
 # Known Gaps and Verified Workarounds
 
-## FCA workbook layout - 08/12/2026
+## Redesigned FCA document verification - 08-Dec-2026
 
-The user requested a different Excel presentation and was asked to supply a
-blank template or example workbook. Template matching remains pending that
-file. The compact Prepare FCA screen correction leaves workbook generation
-unchanged. Its two native browser journeys pass; physical Telegram handset
-keyboard/download checks remain unverified.
+The supplied workbook is implemented through a sanitized blank asset and matching
+Excel/PDF/preview rendering. Both native Playwright journeys pass. The backend
+regression run has 90 passes, two PostgreSQL-only skips and the existing shared
+policy failure described below. Native Excel printing and synthetic PDF pagination
+were checked; physical Telegram keyboard/download behaviour remains unverified.
+The new number allocator and shared-team retry locking require the area-specific
+PostgreSQL worker checks before release acceptance. Local credentials remain
+unavailable; database authentication was not reset.
+
+Migration 0004 is required before running the new code.
+The release must pause FCA writes until backfill and worker code cutover finish;
+old workers do not create number claims. A mixed-version rolling write window
+requires separate dual-write support.
+Existing report snapshots need regeneration to capture newly introduced County/preparer fields. Legacy list
+cards may project currently authorized counties, but downloads never rewrite old
+snapshots from live data. No production migration, provider write or deployment.
 
 ## Portal FCA verification boundaries - 07/12/2026
 

@@ -102,15 +102,25 @@
 .fca-card-officers {font-weight:600}
 .fca-reference {font-size:9px;color:var(--text-muted);overflow-wrap:anywhere}
 .fca-case-checkbox {position:relative;z-index:1;width:22px;height:22px;flex-shrink:0;accent-color:var(--color-primary)}
-.fca-report td {white-space:pre-wrap;overflow-wrap:anywhere}
-.fca-report table {min-width:1600px}
-.fca-report :is(th,td):is(:nth-child(3),:nth-child(4)) {width:120px;white-space:nowrap}
-body.portal-app .fca-report :is(th,td) {background:#fff;color:#111827}
-body.portal-app .fca-report th {background:#f1f5f9}
-body.portal-app .fca-report > header p {color:#475569}
+#fca-preview .fca-paper {min-width:0;max-width:100%;box-sizing:border-box}
+#fca-preview .fca-paper-appraisal .fca-data-table {min-width:1300px}
+#fca-preview .fca-paper-collection .fca-data-table {min-width:1000px}
+#fca-preview .fca-data-table th,#fca-preview .fca-data-table td {color:#111;background:#fff;font-size:11px}
+#fca-preview .fca-data-table th {color:#333377;font-size:10px}
+#fca-preview .fca-data-table tfoot :is(th,td) {background:#f2f2f2}
+#fca-preview .fca-paper-appraisal .fca-data-table tbody td:nth-child(n+8) {background:#f8f8fb}
+.fca-list-card h3 {overflow-wrap:anywhere;min-width:0;flex:1;line-height:1.35}
+.fca-list-card .fca-card-heading {align-items:flex-start}
+.fca-card-details {font-variant-numeric:tabular-nums}
 @media(max-width:600px) {
-  .fca-report > header {display:block;text-align:left}
-  .fca-report > header h3 {font-size:13px}
-  .fca-report > header p {font-size:10px;margin:4px 0}
-  .fca-report > h4 {font-size:12px;margin:12px 0 8px}
+  #fca-preview .fca-paper-header {display:block;text-align:center}
+  #fca-preview .fca-paper-header img {width:100px;margin-bottom:8px}
+  #fca-preview .fca-paper-header h3 {font-size:13px}
+  #fca-preview .fca-metadata {display:block}
+  #fca-preview .fca-metadata colgroup {display:none}
+  #fca-preview .fca-metadata tbody {display:block}
+  #fca-preview .fca-metadata tr {display:grid;grid-template-columns:90px minmax(0,1fr)}
+  #fca-preview .fca-signoff th {width:90px}
+  #fca-preview .fca-signoff .fca-approval-blank {width:100%;max-width:160px}
+  #fca-preview .fca-generated {font-size:9px}
 }

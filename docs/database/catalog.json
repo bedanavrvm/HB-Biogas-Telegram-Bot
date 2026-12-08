@@ -8113,6 +8113,35 @@
       "application_area": "Portal Fca",
       "children": [],
       "classification": "authoritative_record",
+      "column_count": 2,
+      "cross_domain_parents": [],
+      "direct_orm_writers": [
+        "portal_fca/services.py",
+        "portal_fca/tests.py"
+      ],
+      "django_model": "portal_fca.FcaNumber",
+      "domain": "portal_fca",
+      "explicit_indexes": [],
+      "lifecycle": "active",
+      "parents": [
+        "portal_fca.Fca"
+      ],
+      "purpose": "Permanent short display-number assignment to one UUID Portal FCA plan.",
+      "retention": "Plan lifetime; removed only with separately reviewed plan deletion. The native number sequence is never manually reset or recycled.",
+      "source_of_truth": true,
+      "table": "portal_fca_number_claim",
+      "used_by": [
+        "core/services/database_catalog.py",
+        "portal_fca/migrations/0004_short_reference_numbers.py",
+        "portal_fca/models.py",
+        "portal_fca/services.py",
+        "portal_fca/tests.py"
+      ]
+    },
+    {
+      "application_area": "Portal Fca",
+      "children": [],
+      "classification": "authoritative_record",
       "column_count": 3,
       "cross_domain_parents": [
         "auth.User"
@@ -8142,6 +8171,7 @@
     {
       "application_area": "Portal Fca",
       "children": [
+        "portal_fca.FcaNumber",
         "portal_fca.FcaParticipant"
       ],
       "classification": "authoritative_record",
@@ -8168,6 +8198,7 @@
         "core/api/portal_fca_views.py",
         "core/services/database_catalog.py",
         "portal_fca/migrations/0001_initial.py",
+        "portal_fca/migrations/0004_short_reference_numbers.py",
         "portal_fca/models.py",
         "portal_fca/services.py",
         "portal_fca/tests.py"

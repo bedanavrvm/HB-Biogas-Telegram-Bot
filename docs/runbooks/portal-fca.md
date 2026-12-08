@@ -5,8 +5,11 @@
 The FCA page starts with all accessible visit dates and no date filter selected.
 Open Filters to choose a visit date, then Apply. Clear, or remove the date chip,
 to return to all dates. The date field and calendar stay inside the filter sheet.
-New FCA stays at the right of the page heading. Saved cards show date, team and appraisal/
-collection counts; opening one goes directly to its latest preview and downloads.
+New FCA stays at the right of the page heading. Cards lead with FCA - selected
+officers - Hub, followed by the short reference, visit date, section counts and
+generation time. Opening one goes directly to its latest preview and downloads.
+FCA dates use the explicit user-selected `25-May-2026` format; timestamps append
+Nairobi `HH:mm`. Native calendar/storage/API values remain ISO.
 Choose Edit plan to change it or include newly recorded visit outcomes.
 
 In JBL Visit Queue, select eligible cards, including across pages, then choose
@@ -40,7 +43,9 @@ and desktop; scroll within each table to inspect every column. Excel/PDF use
 the same captured report data.
 
 Choose the FCA copy: Planned visits leaves appraisal visit status and comments
-blank and omits collection results/comments from the form and exports.
+blank. The supplied form keeps a Collected column blank for field completion;
+saved collected values never appear in a planned copy. Internal collection
+comments are saved in the FCA but have no column in the supplied form.
 After-visit report includes what officers logged for the selected date and
 reveals the manually entered collection results/comments. Switching copies
 retains saved collection values; planned copies never include them. This choice
@@ -92,8 +97,36 @@ They never update a loan balance, payment, disbursement or other financial ledge
 Save the entry to collapse it into a compact customer/amount row. Its pencil
 reopens the populated form; Save changes applies edits and Cancel keeps the
 previous row. Save or cancel an open entry before previewing. X removes a row.
-Collection customers, balances and targets remain in both copies; collected
-amounts and comments belong only to the after-visit report.
+Collection customers, balances and targets remain in both copies. Collected
+amounts appear only in the after-visit copy; internal collection comments remain
+available in the FCA editor. County may be supplied for a manual customer; Hub
+is never guessed from its free-text address.
+
+## Form, references and filenames
+
+The user-supplied [blank form](../../portal_fca/assets/README.md) governs the
+Excel sheets, PDF and preview: logo, grouped headings, borders, totals and blank
+approval fields. Five numbered entry slots remain available; larger selections
+expand the form and repeat its two table-header rows across printed pages.
+Each PDF section starts on a new landscape page. Prepared by captures the
+preparing actor; To be visited by lists selected officers; Hub lists the selected
+rows' counties. Appraisal outcomes still come only from dated native visit events.
+
+Short references such as `FCA-000123` are permanent database-assigned numbers.
+Existing plans receive numbers in creation/UUID order. The UUID remains canonical
+for authorization, links and audit. Retries and regeneration keep the same number;
+there is no finance-number allocation, manual reset or automatic recycling.
+
+Both download paths use the same filename, for example
+`JBL_FCA_Form_000123_25-May-2026_Planned.xlsx` and
+`JBL_FCA_Form_000123_25-May-2026_After_Visit.pdf`. No customer or officer identity
+is placed in the filename. A regenerated copy invalidates earlier download links.
+
+Older report snapshots have no captured County/preparer fields; regenerate to
+populate them. For older list cards only, Hub may use the currently accessible
+cases' counties after a fresh scope check. Saved documents never backfill those
+header fields from live case data during download. To be visited by still uses
+the officers already captured in the report.
 
 ## Local verification and release
 
@@ -113,23 +146,28 @@ The source and interaction record is
 `docs/ui-standard/reviews/2026-12-07-portal-fca.md`. The shared UI registry adds
 the FCA template directory and source hashes without changing legacy baselines.
 
-The final local run on 07/12/2026 selected 84 tests across FCA, Portal navigation,
-workflow capabilities and channel context: 82 passed, the PostgreSQL-only test
-was skipped, and the unchanged shared capability test failed on a legacy
-Origination key. Both native Playwright FCA journeys passed, including typed
-search/clear, a 120-officer fixture, filter Apply/Clear, collection save/cancel/pencil,
-conditional outcomes, spreadsheet scrolling, mobile/desktop, dark-theme preview,
-read-only Operations, Retry, keyboard focus and Nairobi/en-US dates. UI source, migration
-graph/drift, database catalogue freshness and JavaScript syntax checks passed.
-The full repository suite and Ruff were not run; Ruff is unavailable locally.
-Repository-wide environment/dependency parity checks still fail on existing
-missing example settings and an unmapped `scripts` import. Detailed limitations
-are in `KNOWN_GAPS.md`, including historical artifact-audit failures. The scoped
-FCA changed/new-file artifact and high-confidence secret-pattern scan passed.
+The 08-Dec-2026 local run selected 93 tests across FCA, Portal navigation,
+workflow capabilities and channel context: 90 passed, two PostgreSQL worker tests
+were skipped, and the unchanged shared policy test failed on a legacy Origination
+key. Both native Playwright journeys passed, including template fields, SDK
+filename handoff, officer/Hub-led cards, 25-May-2026 and 01-Jun-2026 date round trips,
+planned/after-visit projection, regeneration, scope checks and mobile/dark preview.
+Synthetic Excel was opened read-only and printed through local Excel for visual
+comparison with the supplied form; WeasyPrint PDF and large-form pagination were
+checked separately. Screenshots, source customer examples and generated documents
+stay out of Git; only the reviewed sanitized blank template is retained.
+The full suite and Ruff remain unrun. Existing repository-wide limitations are in
+`KNOWN_GAPS.md`; SQLite/browser checks do not establish PostgreSQL concurrency.
 
 No new dependency, environment flag, Drive folder, Sheet projection or scheduler
 is required. In a separately approved release, apply `portal_fca` migrations
-0001–0003. The capability migration adds officer view/write and Operations view,
+0001-0004. Migration 0004 creates/backfills short-number claims and must precede
+the new code. Pause FCA writes until migration and worker code cutover finish:
+old workers do not create claims. This release requires a coordinated cutover,
+not a mixed-version rolling write window. The focused reversal is
+`.venv/Scripts/python.exe manage.py migrate portal_fca 0003`; back up the mapping
+first. UUID plans/audit survive reversal. Reapplying after plan deletion can
+assign different short numbers. The capability migration adds officer view/write and Operations view,
 audits the additions and increments the access-policy version for open clients.
 No existing visit, credit, order or payment grant changes.
 

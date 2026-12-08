@@ -25,7 +25,18 @@ class Fca(models.Model):
 
     @property
     def reference(self):
-        return f'FCA-{str(self.pk).upper()}'
+        return f'FCA-{self.number_record.number:06d}'
+
+
+class FcaNumber(models.Model):
+    """Stable short references allocated by the database, independent of finance."""
+
+    number = models.BigAutoField(primary_key=True, db_comment='Permanent short FCA number allocated by the native database sequence; never manually reset.')
+    fca = models.OneToOneField(Fca, on_delete=models.CASCADE, related_name='number_record', db_comment='Owning UUID plan; a number never supplies workflow access.')
+
+    class Meta:
+        db_table = 'portal_fca_number_claim'
+        db_table_comment = 'Authoritative short FCA number assignment for the plan lifetime; no automatic purge, reset or number recycling.'
 
 
 class FcaParticipant(models.Model):

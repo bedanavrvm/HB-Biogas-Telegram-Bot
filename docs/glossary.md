@@ -4,6 +4,8 @@
 officers. Appraisal results project explicitly logged date-specific visit events;
 collection-only facts remain report data. Generation never advances a case or
 records financial transactions. Only the latest generated copy is downloadable.
+Its short `FCA-000123` reference is independent of its canonical UUID and finance
+numbering. Hub means the selected cases' County; To be visited by names the selected officers.
 
 Last reviewed: 20-October-2026
 

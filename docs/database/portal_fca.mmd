@@ -1,8 +1,12 @@
 erDiagram
+  portal_fca_number_claim {
+    string id
+  }
   portal_fca_officer_membership {
     string id
   }
   portal_fca_plan_root {
     string id
   }
+  portal_fca_plan_root ||--o{ portal_fca_number_claim : contains
   portal_fca_plan_root ||--o{ portal_fca_officer_membership : contains

@@ -26,7 +26,8 @@ from core.models import (AccessControlPolicyState, AccessGrant, ComplianceAuditC
                          JawabuFarmerMaster, JawabuPipelineEvent, UserProfile, WorkflowRoleCapability)
 from core.services.telegram_identity import user_access
 from . import documents, services as svc
-from .models import Fca
+from .models import Fca, FcaNumber
+from .formatting import display_date
 
 
 class Fixtures:
@@ -188,14 +189,18 @@ class FcaServiceTests(Fixtures, TestCase):
         self.assertNotIn('Reported collected', html)
         self.assertNotIn('Synthetic after-visit note', html)
         workbook = load_workbook(BytesIO(documents.excel(fca.report, fca.reference)))
-        self.assertEqual(workbook['Collections'].max_column, 7)
+        self.assertEqual(workbook['Collections']['J13'].value, 'COLLECTED')
+        self.assertIsNone(workbook['Collections']['J14'].value)
+        self.assertEqual(workbook['Collections']['J14'].data_type, 'n')
+        self.assertEqual(workbook['Collections']['J14'].number_format, '#,##0.00')
         pdf_text = ''.join(page.extract_text() for page in PdfReader(BytesIO(documents.pdf(fca.report, fca.reference))).pages)
         self.assertNotIn('Reported collected', pdf_text)
         self.assertNotIn('Synthetic after-visit note', pdf_text)
         body.update(include_outcomes=True, revision=1)
         updated = self.save(body, key='collection-outcomes', fca=fca)
         self.assertEqual(updated.report['rows'][0]['collected'], '100.25')
-        self.assertIn('Synthetic after-visit note', documents.html(updated.report))
+        self.assertEqual(load_workbook(BytesIO(documents.excel(updated.report, updated.reference)))['Collections']['J14'].value, 100.25)
+        self.assertNotIn('Synthetic after-visit note', documents.html(updated.report))
 
     def test_retry_hash_revision_and_latest_copy(self):
         body = self.body()
@@ -270,15 +275,114 @@ class FcaServiceTests(Fixtures, TestCase):
         fca = self.save(self.body(include_outcomes=True))
         workbook = load_workbook(BytesIO(documents.excel(fca.report, fca.reference)))
         ws = workbook['Appraisal visits']
-        self.assertEqual(ws['B5'].data_type, 's')
-        self.assertEqual(ws['C5'].value, '00012345')
-        self.assertEqual(ws['H5'].value, '04/12/2026')
-        self.assertEqual(ws.print_title_rows, '$1:$4')
+        self.assertEqual(ws['D14'].data_type, 's')
+        self.assertEqual(ws['E14'].value, '00012345')
+        self.assertEqual(ws['J14'].value, '04-Dec-2026')
+        self.assertEqual(ws.print_title_rows, '$12:$13')
         rendered = documents.html(fca.report, fca.reference)
-        self.assertIn('ID Number', rendered)
-        self.assertIn('04/12/2026', rendered)
+        self.assertIn('ID No.', rendered)
+        self.assertIn('04-Dec-2026', rendered)
         pdf = PdfReader(BytesIO(documents.pdf(fca.report, fca.reference)))
         self.assertIn('00012345', ''.join(page.extract_text() for page in pdf.pages))
+
+    def test_short_number_is_unique_stable_and_reused_by_retries_and_regeneration(self):
+        first = self.save()
+        other = self.save(key='number-other', user=self.colleague)
+        self.assertRegex(first.reference, r'^FCA-\d{6}$')
+        self.assertEqual(other.number_record.number, first.number_record.number + 1)
+        self.assertEqual(self.save().reference, first.reference)
+        body = self.body(revision=1, include_outcomes=True)
+        self.assertEqual(self.save(body, key='number-update', fca=first).reference, first.reference)
+        self.assertEqual(FcaNumber.objects.filter(fca__in=[first, other]).count(), 2)
+
+    def test_number_backfill_is_ordered_and_idempotent(self):
+        migration = importlib.import_module('portal_fca.migrations.0004_short_reference_numbers')
+        earlier = Fca.objects.create(creator=self.officer, visit_date=self.day)
+        later = Fca.objects.create(creator=self.officer, visit_date=self.day)
+        migration.assign_numbers(apps, None)
+        self.assertLess(earlier.number_record.number, later.number_record.number)
+        count = FcaNumber.objects.count()
+        migration.assign_numbers(apps, None)
+        self.assertEqual(FcaNumber.objects.count(), count)
+
+    def test_template_metadata_officers_counties_and_dates_are_captured(self):
+        body = self.body(include_outcomes=True)
+        body['prepared_by'] = 'Forged preparer'
+        body['rows'][0]['county'] = 'Forged County'
+        body['rows'].append(dict(kind='collection', name='Synthetic Collection', county='Synthetic Collection County', balance='1200.50', target='500', collected='100.25'))
+        fca = self.save(body)
+        self.assertEqual(fca.report['prepared_by'], 'Synthetic Officer')
+        book = load_workbook(BytesIO(documents.excel(fca.report, fca.reference)))
+        self.assertEqual(book['Appraisal visits']['E8'].value, fca.reference)
+        self.assertEqual(book['Appraisal visits']['E9'].value, 'Synthetic Officer')
+        self.assertEqual(book['Appraisal visits']['M8'].value, '04-Dec-2026')
+        self.assertEqual(book['Appraisal visits']['M9'].value, 'SYNTHETIC COUNTY')
+        self.assertEqual(book['Collections']['I9'].value, 'SYNTHETIC COLLECTION COUNTY')
+        self.assertEqual(book['Collections']['E21'].value, ', '.join(fca.report['officers']))
+        self.assertIsNone(book['Collections']['E23'].value)
+        self.assertIn('SUM(H14:H18)', book['Collections']['H19'].value)
+        self.assertEqual(book['Collections']['J14'].value, 100.25)
+        self.assertEqual(len(book['Appraisal visits']._images), 1)
+        self.assertEqual(book['Collections'].page_setup.fitToWidth, 1)
+        self.assertEqual(display_date(date(2026, 5, 25)), '25-May-2026')
+        self.assertEqual(display_date(date(2026, 6, 1)), '01-Jun-2026')
+        # Regeneration captures new facts; downloads never consult changed live identities.
+        self.farmer.county = 'Changed County'
+        self.farmer.save(update_fields=['county'])
+        self.assertEqual(documents.report_context(fca.report)['sections'][0]['hub'], 'SYNTHETIC COUNTY')
+
+    def test_checked_in_template_is_blank_and_has_no_personal_metadata(self):
+        book = load_workbook(documents.TEMPLATE)
+        self.assertEqual(book.properties.creator, 'JBL')
+        self.assertIsNone(book.properties.lastModifiedBy)
+        self.assertFalse(book._external_links)
+        for sheet in book:
+            self.assertTrue(all(cell.value is None for row in sheet.iter_rows(min_row=14, max_row=18) for cell in row))
+            for name in ['E8', 'E9', 'M8', 'M9', 'I8', 'I9', 'E21', 'E23', 'M25', 'J26']:
+                cell = sheet[name]
+                if cell.value is not None:
+                    self.assertIn(cell.value, ['Date:', 'HUB:'])
+            self.assertFalse(any(cell.comment or cell.hyperlink for row in sheet for cell in row))
+
+    def test_expanding_both_sections_keeps_totals_footers_and_all_pdf_rows(self):
+        body = self.body(include_outcomes=True)
+        fca = self.save(body)
+        report = dict(fca.report)
+        report['rows'] = [dict(fca.report['rows'][0], name=f'Synthetic Appraisal {i:03}', deposit='5000.25') for i in range(1, 51)]
+        report['rows'] += [dict(kind='collection', name=f'Synthetic Collection {i:03}', national_id='00012345', phone='0700000001', location='Synthetic Village', county='Synthetic County', balance='1200.50', target='500', collected='100.25') for i in range(1, 51)]
+        book = load_workbook(BytesIO(documents.excel(report, fca.reference)))
+        for sheet, name in [('Appraisal visits', 'Synthetic Appraisal 050'), ('Collections', 'Synthetic Collection 050')]:
+            self.assertEqual(book[sheet]['D63'].value, name)
+            self.assertEqual(book[sheet]['C64'].value, 'TOTAL')
+            self.assertEqual(book[sheet]['C66'].value, 'To be visited by:')
+            self.assertEqual(book[sheet]['E66'].value, ', '.join(report['officers']))
+            self.assertIn('C64:', str(book[sheet].merged_cells))
+        self.assertIn('H14:H63', book['Collections']['H64'].value)
+        pdf = PdfReader(BytesIO(documents.pdf(report, fca.reference)))
+        self.assertGreater(len(pdf.pages), 2)
+        content = '\n'.join(page.extract_text() for page in pdf.pages)
+        self.assertIn('Synthetic Appraisal 050', content)
+        self.assertIn('Synthetic Collection 050', content)
+        self.assertIn('250,012.50', content)
+        self.assertIn('60,025.00', content)
+        self.assertIn('5,012.50', content)
+
+    def test_long_visit_comments_continue_without_losing_text_or_repeating_amounts(self):
+        fca = self.save(self.body(include_outcomes=True))
+        note = ''.join(f'Synthetic visit note {i:03}: follow up.\n' for i in range(100))
+        fca.report['rows'][0]['comments'] = note
+        context = documents.report_context(fca.report)
+        rendered = context['sections'][0]['rows']
+        self.assertEqual(''.join(row['values'][-1] for row in rendered), note)
+        self.assertEqual(sum(bool(row['values'][5]) for row in rendered), 1)
+        book = load_workbook(BytesIO(documents.excel(fca.report, fca.reference)))
+        sheet = book['Appraisal visits']
+        total = next(row[0].row for row in sheet if row[2].value == 'TOTAL')
+        self.assertEqual(''.join(sheet.cell(i, 13).value or '' for i in range(14, total)), note)
+        pdf = PdfReader(BytesIO(documents.pdf(fca.report, fca.reference)))
+        text = '\n'.join(page.extract_text() for page in pdf.pages)
+        self.assertIn('Synthetic visit note 099', text)
+        self.assertIn('(continued)', text)
 
 
 @override_settings(TELEGRAM_BOT_TOKEN='synthetic-fca-token', PORTAL_WEBAPP_REQUIRE_TELEGRAM_AUTH=True)
@@ -343,8 +447,35 @@ class FcaApiTests(Fixtures, TestCase):
         item = response.json()['items'][0]
         self.assertEqual(item['id'], str(fca.pk))
         self.assertEqual(item['visit_date'], self.day.isoformat())
+        self.assertEqual(item['hub'], 'SYNTHETIC COUNTY')
         self.assertCountEqual(item['officers'], ['Synthetic Officer', 'Synthetic Colleague'])
         self.assertEqual((item['appraisal_count'], item['collection_count']), (1, 0))
+
+    def test_download_names_are_shared_by_api_and_both_responses(self):
+        data = self.post('/api/portal/fca/save/', self.body()).json()
+        number = data['fca']['reference'].removeprefix('FCA-')
+        for kind in ['xlsx', 'pdf']:
+            expected = f'JBL_FCA_Form_{number}_04-Dec-2026_Planned.{kind}'
+            self.assertEqual(data['filenames'][kind], expected)
+            response = self.client.get(urlsplit(data['downloads'][kind]).path)
+            self.assertEqual(response['Content-Disposition'], f'attachment; filename="{expected}"')
+        updated = self.post(f"/api/portal/fca/{data['fca']['id']}/save/", self.body(revision=1, include_outcomes=True), key='filename-after').json()
+        self.assertIn('_After_Visit.xlsx', updated['filenames']['xlsx'])
+
+    def test_legacy_card_hub_uses_current_authority_without_rewriting_reports(self):
+        fca = self.save()
+        fca.rows[0].pop('county')
+        fca.report['rows'][0].pop('county')
+        fca.save(update_fields=['rows', 'report'])
+        self.farmer.county = 'Current Synthetic County'
+        self.farmer.save(update_fields=['county'])
+        response = self.client.get('/api/portal/fca/', HTTP_X_TELEGRAM_INIT_DATA=self.signed()).json()
+        self.assertEqual(response['items'][0]['hub'], 'CURRENT SYNTHETIC COUNTY')
+        fca.refresh_from_db()
+        self.assertEqual(documents.report_context(fca.report)['sections'][0]['hub'], '')
+        self.farmer.branch = 'Another Branch'
+        self.farmer.save(update_fields=['branch'])
+        self.assertEqual(self.client.get('/api/portal/fca/', HTTP_X_TELEGRAM_INIT_DATA=self.signed()).json()['items'], [])
 
     def test_officer_lookup_is_bounded_searchable_and_bootstraps_only_selected_people(self):
         users = get_user_model().objects.bulk_create([get_user_model()(username=f'synthetic-roster-{i:03}', first_name=f'Synthetic Roster {i:03}') for i in range(110)])
@@ -376,6 +507,19 @@ class FcaApiTests(Fixtures, TestCase):
 
 @skipUnless(connection.vendor == 'postgresql', 'Independent worker locking requires the area-specific PostgreSQL test database.')
 class FcaConcurrentTests(Fixtures, TransactionTestCase):
+    def test_independent_officers_sharing_a_team_receive_distinct_numbers(self):
+        def worker(person_id):
+            close_old_connections()
+            try:
+                user = get_user_model().objects.get(pk=person_id)
+                return svc.save_plan(user, self.access(user), self.body(), 'parallel-number').reference
+            finally:
+                close_old_connections()
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            references = list(workers.map(worker, [self.officer.pk, self.colleague.pk]))
+        self.assertEqual(len(set(references)), 2)
+        self.assertEqual(FcaNumber.objects.count(), 2)
+
     def test_independent_create_retry_yields_one_fca(self):
         def worker(_):
             close_old_connections()

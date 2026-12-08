@@ -1804,6 +1804,48 @@
       "sha256": "e970c21fb993d09aff3fa487c2b28573e3583abc684a8e2f11374c23cf9239e8",
       "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#user-provided-compact-layout",
       "reason": "User-supplied compact Prepare FCA guide: combined visit setup, inline officer chips/search, unified Cases card, right-aligned New FCA and unfiltered history. Native Playwright interactions and visual evidence; scoped shape/colour overrides only, no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.css",
+      "sha256": "f156b8243f7f7389b5ebae1efc76fed5d1cebe93c641222df2855d1991a11661",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#supplied-form-and-short-references",
+      "reason": "User-supplied workbook layout, officer/County headers and cards, stable short references, consistent filenames and explicit FCA month-name dates. Native Playwright, Excel-print and PDF evidence; no other workflow dates, legacy baselines or Phase 6 change."
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.js",
+      "sha256": "979585004520c6a4bf6203908bffd39a3a004de3590ed3ee7db7dbb58772d6d5",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#supplied-form-and-short-references",
+      "reason": "User-supplied workbook layout, officer/County headers and cards, stable short references, consistent filenames and explicit FCA month-name dates. Native Playwright, Excel-print and PDF evidence; no other workflow dates, legacy baselines or Phase 6 change."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "bb2c9ef1a65b67b9be466023b06d96537d0f67f44a0fea94dada706ae7fb6be1",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#supplied-form-and-short-references",
+      "reason": "User-supplied workbook layout, officer/County headers and cards, stable short references, consistent filenames and explicit FCA month-name dates. Native Playwright, Excel-print and PDF evidence; no other workflow dates, legacy baselines or Phase 6 change."
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "sha256": "470e1cef34d41a8581e88a64c87d5876ccea3a7cd36d5c10a51689baa584dd1c",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#supplied-form-and-short-references",
+      "reason": "User-supplied workbook layout, officer/County headers and cards, stable short references, consistent filenames and explicit FCA month-name dates. Native Playwright, Excel-print and PDF evidence; no other workflow dates, legacy baselines or Phase 6 change."
+    },
+    {
+      "path": "portal_fca/templates/portal_fca/editor.html",
+      "sha256": "2858b452029bf08f443cc417e0b21ff6e22d0f083fd3e05011f1c945f7c79c2b",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#supplied-form-and-short-references",
+      "reason": "User-supplied workbook layout, officer/County headers and cards, stable short references, consistent filenames and explicit FCA month-name dates. Native Playwright, Excel-print and PDF evidence; no other workflow dates, legacy baselines or Phase 6 change."
+    },
+    {
+      "path": "portal_fca/templates/portal_fca/report.html",
+      "sha256": "4c6b357185f1ea0eb8fbf624f3a1c51c9803211e1e2cb68c4473ffe936b63745",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#supplied-form-and-short-references",
+      "reason": "User-supplied workbook layout, officer/County headers and cards, stable short references, consistent filenames and explicit FCA month-name dates. Native Playwright, Excel-print and PDF evidence; no other workflow dates, legacy baselines or Phase 6 change."
+    },
+    {
+      "path": "portal_fca/static/portal_fca/report.css",
+      "sha256": "b808f222bbd47ebb2b2eb2fe0a0f4fd12e9e19d2bd4435fa242d9a7284443d17",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#supplied-form-and-short-references",
+      "reason": "User-supplied workbook layout, officer/County headers and cards, stable short references, consistent filenames and explicit FCA month-name dates. Native Playwright, Excel-print and PDF evidence; no other workflow dates, legacy baselines or Phase 6 change."
     }
   ],
   "source_roots": [
@@ -1820,7 +1862,8 @@
     "complaint_legacy/templates",
     "portal_lafs/static",
     "document_signing/static",
-    "portal_fca/templates"
+    "portal_fca/templates",
+    "portal_fca/static"
   ],
   "source_hash_format": "lf-text-v1"
 }

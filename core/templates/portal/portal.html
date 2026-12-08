@@ -228,7 +228,7 @@
         <aside class="miniapp-sheet" id="fca-filter-sheet" role="dialog" aria-modal="true" aria-labelledby="fca-filter-title">
           <header class="miniapp-sheet-header miniapp-panel-heading"><strong id="fca-filter-title">Filter FCAs</strong><button type="button" class="miniapp-icon-button" data-miniapp-sheet-close aria-label="Close FCA filters"><i data-lucide="x" aria-hidden="true"></i></button></header>
           <form id="fca-filter" class="miniapp-sheet-body">
-            <label>Visit date<span class="fca-date-control"><input type="text" id="fca-filter-date" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}"><button type="button" id="fca-filter-calendar" class="btn btn-secondary" aria-label="Choose FCA filter date"><i data-lucide="calendar" aria-hidden="true"></i></button><input type="date" id="fca-filter-native-date" tabindex="-1" aria-label="Filter calendar date"></span></label>
+            <label>Visit date<span class="fca-date-control"><input type="text" id="fca-filter-date" placeholder="dd-Mmm-yyyy" autocomplete="off" pattern="[0-9]{2}-[A-Za-z]{3}-[0-9]{4}"><button type="button" id="fca-filter-calendar" class="btn btn-secondary" aria-label="Choose FCA filter date"><i data-lucide="calendar" aria-hidden="true"></i></button><input type="date" id="fca-filter-native-date" tabindex="-1" aria-label="Filter calendar date"></span></label>
             <footer class="miniapp-sheet-actions"><button type="button" class="btn btn-secondary" id="fca-filter-clear">Clear</button><button type="submit" class="btn btn-primary">Apply</button></footer>
           </form>
         </aside>

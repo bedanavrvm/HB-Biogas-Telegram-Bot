@@ -50,6 +50,11 @@ DOMAIN_RULES = (
 # New models must be explicitly declared here. Existing models are covered by
 # scripts/database_catalog_existing_models.json and deterministic inference.
 MODEL_OVERRIDES: dict[str, dict[str, Any]] = {
+    'portal_fca.FcaNumber': {
+        'domain': 'portal_fca', 'purpose': 'Permanent short display-number assignment to one UUID Portal FCA plan.',
+        'classification': 'authoritative_record', 'source_of_truth': True, 'lifecycle': 'active',
+        'retention': 'Plan lifetime; removed only with separately reviewed plan deletion. The native number sequence is never manually reset or recycled.',
+    },
     'portal_fca.Fca': {
         'domain': 'portal_fca', 'purpose': 'Daily Portal officer plan and the latest generated FCA payload.',
         'classification': 'authoritative_record', 'source_of_truth': True, 'lifecycle': 'active',
