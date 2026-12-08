@@ -56,7 +56,7 @@ MODEL_OVERRIDES: dict[str, dict[str, Any]] = {
         'retention': 'Plan lifetime; removed only with separately reviewed plan deletion. The native number sequence is never manually reset or recycled.',
     },
     'portal_fca.Fca': {
-        'domain': 'portal_fca', 'purpose': 'Daily Portal officer plan and the latest generated FCA payload.',
+        'domain': 'portal_fca', 'purpose': 'One daily Portal officer plan filled from native visit logs, with an explicitly finalized report and completion actor/time.',
         'classification': 'authoritative_record', 'source_of_truth': True, 'lifecycle': 'active',
         'retention': 'Plan lifetime; no automatic purge. Deletion requires separately reviewed administrative backup and scope.',
     },

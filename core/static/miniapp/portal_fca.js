@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  let deps, current = null, rows = [], downloads = {}, previewBody = '', listPage = 1, dateFilter = '', filterSheet;
+  let deps, current = null, rows = [], downloads = {}, reportHash = '', previewBody = '', listPage = 1, dateFilter = '', filterSheet;
   let collectionDraft = null, editingIndex = -1, loadingPlan = false, officerMore = false;
   const selected = new Map();
   const officers = new Map();
@@ -36,12 +36,24 @@
     }
     if (focus) el(`fca-${kind}-tab`).focus();
   }
-  function describeReportType() {
-    el('fca-report-help').textContent = el('fca-report-after').checked
-      ? 'Includes appraisal outcomes logged for this date and the collection results you enter.'
-      : 'Plan the visit. Collection results and comments are entered in the after-visit report.';
-    el('fca-collection-outcomes').hidden = !el('fca-report-after').checked;
+  function visitDayStarted() {try{return isoDate(el('fca-date').value) <= isoDate(today());}catch{return false;}}
+  function describeVisitDate() {
+    el('fca-collection-outcomes').hidden = !visitDayStarted();
     renderRows();
+  }
+  function showLifecycle(generated) {
+    el('fca-lifecycle').hidden = !generated;
+    el('fca-complete').hidden = !generated || !current?.can_complete;
+    if (!generated) return;
+    el('fca-status').textContent = current.status[0].toUpperCase()+current.status.slice(1);
+    el('fca-status').dataset.fcaStatus = current.status;
+    const missing=current.report.rows.filter(row=>row.kind==='appraisal'&&!row.event_id).length;
+    el('fca-log-visits').hidden = Boolean(current.completed_at) || current.can_edit===false;
+    el('fca-lifecycle-detail').textContent = current.completed_at
+      ? `Marked complete by ${current.completed_by}. This final FCA is read-only.`
+      : (current.status==='planned' ? 'Visits will fill this FCA on its visit date. '
+        : `${current.status==='closed'?'Visit day ended. Late updates are allowed until completion. ':''}${missing} appraisal case${missing===1?' has':'s have'} no visit logged. `)
+        +'You can add cases and record collection results before marking complete.';
   }
   function showReview(generated) {
     el('fca-fields').hidden = true;
@@ -49,9 +61,10 @@
     el('fca-preview-button').hidden = true;
     el('fca-edit').hidden = current?.can_edit === false;
     el('fca-generate').hidden = generated || current?.can_edit === false;
-    el('fca-generate').textContent = current ? 'Generate updated FCA' : 'Generate FCA';
+    el('fca-generate').textContent = current ? 'Save changes' : 'Save FCA';
     el('fca-downloads').hidden = !generated;
-    el('fca-review-status').textContent = generated ? 'Latest generated copy · Download Excel or PDF to share.' : 'Preview · Check the details, then generate your FCA.';
+    el('fca-review-status').textContent = generated ? 'Current FCA · Download Excel or PDF to share.' : 'Preview · Check the details, then save your FCA.';
+    showLifecycle(generated);
     el('fca-editor').querySelector('.sheet-body').scrollTop = 0;
     el(generated ? 'fca-review-status' : 'fca-generate').focus({preventScroll:true});
   }
@@ -80,7 +93,7 @@
   }
   function body(planRows=rows) {
     return {id:current?.id || '', revision:current?.revision || 1, visit_date:isoDate(el('fca-date').value),
-      participant_ids:[...officers.keys()], rows:planRows, include_outcomes:el('fca-report-after').checked};
+      participant_ids:[...officers.keys()], rows:planRows};
   }
   async function search(kind) {
     const sequence = ++searchSequence[kind];
@@ -119,7 +132,7 @@
   function renderRows() {
     const rendered = rows.map((r,i) => {
       const facts = [['balance','Balance'],['target','Target']];
-      if(el('fca-report-after').checked)facts.push(['collected','Collected']);
+      if(visitDayStarted())facts.push(['collected','Collected']);
       return `<article class="fca-row"><div class="fca-row-heading"><div><strong>${esc(r.name)}</strong><small>${esc([r.national_id,r.location].filter(Boolean).join(' · '))}</small></div><div class="fca-row-actions">${r.kind==='collection'?`<button type="button" class="miniapp-icon-button" data-fca-edit="${i}" aria-label="Edit ${esc(r.name)}"><i data-lucide="pencil" aria-hidden="true"></i></button>`:''}<button type="button" class="miniapp-icon-button" data-fca-remove="${i}" aria-label="Remove ${esc(r.name)}"><i data-lucide="x" aria-hidden="true"></i></button></div></div>${r.kind==='collection'?`<p class="fca-row-facts">${facts.filter(([key])=>r[key]!==undefined&&r[key]!=='').map(([key,label])=>`${label}: KES ${esc(r[key])}`).join(' · ')||'Collection details not entered'}</p>`:''}</article>`;
     });
     for (const kind of ['appraisal','collection']) {
@@ -186,14 +199,12 @@
     showPlan(); message('Loading FCA…');
     if (id) {
       const data=await request(`/${encodeURIComponent(id)}/`);
-      current=data.fca; downloads=data.downloads; rows=current.rows; showReport(data.html);
+      current=data.fca; downloads=data.downloads; reportHash=data.report_hash; rows=current.rows; showReport(data.html);
     }
     el('fca-title').textContent=current ? 'FCA · '+displayDate(current.visit_date) : 'Prepare FCA';
     el('fca-date').value=current ? displayDate(current.visit_date) : today();
     el('fca-native-date').value=isoDate(el('fca-date').value);
-    el('fca-report-after').checked=Boolean(current?.report?.include_outcomes);
-    el('fca-report-planned').checked=!el('fca-report-after').checked;
-    describeReportType();
+    describeVisitDate();
     if (!current || current.can_edit) {
       const params=new URLSearchParams({date:isoDate(el('fca-date').value)});
       if(current)params.set('participant_ids',current.participant_ids.join(','));
@@ -222,7 +233,7 @@
     try { data=await request('/?'+params); }
     catch(error) {el('fca-list').innerHTML=`<div class="empty-state"><p>${esc(error.message)}</p><button type="button" class="btn btn-secondary" id="fca-list-retry">Retry</button></div>`;return;}
     finally {el('fca-list').setAttribute('aria-busy','false');}
-    el('fca-list').innerHTML=data.items.map(f=>`<article class="fca-list-card"><div class="fca-card-heading"><h3>${esc(`FCA - ${f.officers.join(", ") || "Officers not recorded"} - ${f.hub || "Hub not recorded"}`)}</h3><button type="button" class="btn btn-secondary" data-fca-open="${esc(f.id)}">Open FCA <i data-lucide="arrow-up-right" aria-hidden="true"></i></button></div><p class="fca-card-details">${esc(f.reference)} · ${esc(displayDate(f.visit_date))}</p><p>${f.appraisal_count} appraisal · ${f.collection_count} collection</p><p class="meta">${esc(f.generated_at ? 'Generated '+f.generated_at : 'Not generated')}</p></article>`).join('') || `<div class="empty-state"><p>${dateFilter?'No FCAs for this date.':'No FCAs yet.'}</p><p class="meta">${dateFilter?'Choose another date or clear the filter.':'Visit plans and reports will appear here.'}</p></div>`;
+    el('fca-list').innerHTML=data.items.map(f=>`<article class="fca-list-card"><div class="fca-card-heading"><h3>${esc(`FCA - ${f.officers.join(", ") || "Officers not recorded"} - ${f.hub || "Hub not recorded"}`)}</h3><button type="button" class="btn btn-secondary" data-fca-open="${esc(f.id)}">Open FCA <i data-lucide="arrow-up-right" aria-hidden="true"></i></button></div><span class="badge" data-fca-status="${esc(f.status)}">${esc(f.status[0].toUpperCase()+f.status.slice(1))}${f.completed?" \u00b7 Complete":""}</span><p class="fca-card-details">${esc(f.reference)} · ${esc(displayDate(f.visit_date))}</p><p>${f.appraisal_count} appraisal · ${f.collection_count} collection</p><p class="meta">${esc(f.generated_at ? 'Generated '+f.generated_at : 'Not generated')}</p></article>`).join('') || `<div class="empty-state"><p>${dateFilter?'No FCAs for this date.':'No FCAs yet.'}</p><p class="meta">${dateFilter?'Choose another date or clear the filter.':'Visit plans and reports will appear here.'}</p></div>`;
     el('fca-pages').innerHTML=`<button type="button" class="btn btn-secondary" id="fca-prev" ${page<=1?'disabled':''}>Previous</button><span>Page ${page}</span><button type="button" class="btn btn-secondary" id="fca-next" ${!data.more?'disabled':''}>Next</button>`;
     el('fca-pages').hidden=page===1&&!data.more; icons();
   }
@@ -232,7 +243,7 @@
       let checkbox=card.querySelector('.fca-case-checkbox');
       if(!checkbox) {
         checkbox=document.createElement('input'); checkbox.type='checkbox'; checkbox.className='fca-case-checkbox';
-        checkbox.dataset.id=card.dataset.farmerId; checkbox.setAttribute('aria-label','Select case for FCA'); card.prepend(checkbox);
+        checkbox.dataset.id=card.dataset.farmerId; checkbox.setAttribute('aria-label','Select case for FCA'); (card.querySelector('.jbl-queue-card-bottom')||card).prepend(checkbox);
       }
       checkbox.disabled=card.dataset.depositHold==='true';
       if(checkbox.disabled)selected.delete(checkbox.dataset.id);
@@ -272,9 +283,9 @@
         else selected.delete(node.dataset.id);
         syncSelection();
       }
-      if(node.matches('[name="fca-report-type"]'))describeReportType();
       if(node.matches('#fca-date')) {
         for (const kind of ['appraisal','collection']) {++searchSequence[kind];el(`fca-${kind}-matches`).hidden=true;}
+        try{describeVisitDate();}catch(error){message(error.message);}
       }
       if(node.closest('#fca-fields')&&!node.matches('[type="search"]'))dirty();
     });
@@ -328,15 +339,24 @@
         node.disabled=true;
         try {
           const data=await request(current?`/${current.id}/save/`:'/save/',{...body(),generate:true});
-          current=data.fca;downloads=data.downloads;rows=current.rows;el('fca-title').textContent='FCA · '+displayDate(current.visit_date);showReport(data.html);
+          current=data.fca;downloads=data.downloads;reportHash=data.report_hash;rows=current.rows;el('fca-title').textContent='FCA · '+displayDate(current.visit_date);showReport(data.html);
           selected.clear();syncSelection();previewBody='';message('');showReview(true);
         }catch(error){node.disabled=false;throw error;}
+      });
+      if(id==='fca-complete'&&current)run(async()=>{
+        if(!await window.PortalDialogs.confirmAction('Complete this FCA?', 'This saves the final report and prevents further FCA edits. Clients without visit logs remain marked No visit logged.', 'Complete FCA'))return;
+        node.disabled=true;
+        try {
+          const data=await request(`/${current.id}/save/`,{action:'complete',revision:current.revision,report_hash:reportHash});
+          current=data.fca;downloads=data.downloads;reportHash=data.report_hash;showReport(data.html);showReview(true);message('FCA marked complete. Download the final Excel or PDF.');
+        }finally{node.disabled=false;}
       });
       if(node.dataset.fcaDownload&&current)run(async()=>{
         node.disabled=true;
         try {
           const latest=await request(`/${current.id}/`);
           if(latest.fca.revision!==current.revision)throw new Error('This FCA changed. Reopen it before downloading.');
+          current=latest.fca;reportHash=latest.report_hash;showReport(latest.html);showReview(true);
           downloads=latest.downloads;
           deps.downloadPortalFile({url:downloads[node.dataset.fcaDownload],filename:latest.filenames[node.dataset.fcaDownload]});
         }

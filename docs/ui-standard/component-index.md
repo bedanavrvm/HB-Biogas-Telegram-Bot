@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal FCA uses [one plan through completion](reviews/2026-12-08-portal-fca-lifecycle.md),
+date-driven statuses, shared completion confirmation and the native/fallback visit action.
+
 Portal FCA now follows the [supplied workbook form](reviews/2026-12-07-portal-fca.md#supplied-form-and-short-references),
 with short references, officer/County cards and 25-May-2026 dates.
 
@@ -8,7 +11,7 @@ Appraisal/Collections tabs, pencil editing and Orders tables.
 [Source and browser evidence](reviews/2026-12-07-portal-fca.md),
 [interaction research](reviews/2026-12-07-portal-fca-ux-research.md).
 Its [supplied compact preparation](reviews/2026-12-07-portal-fca.md#user-provided-compact-layout)
-combines date/copy, officer chips/search and case tabs/rows into three cards.
+combines visit date, officer chips/search and case tabs/rows into three cards.
 
 Complaint copy reuses current headings, upload hints, chart help and recovery
 dialogs. [Source and Playwright evidence](reviews/2026-12-07-complaints-copy.md).

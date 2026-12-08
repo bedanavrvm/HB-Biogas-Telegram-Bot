@@ -61,7 +61,7 @@ _add(
     capability='portal.fca.write; every captured/current row scope and team membership is rechecked',
     scope='Complete group/branch/product grant for every row; participants confer no case authority',
     request_key_binding='Canonical Portal request key; save binds actor, body hash and exact FCA identity',
-    domain_replay='Actor and FCA row mutex, immutable audit receipt, revision guard; preview is read-only',
+    domain_replay='Actor/FCA mutex, immutable retry receipt, revision guard; completion locks cases and binds the reviewed report hash; preview is read-only',
 )
 
 

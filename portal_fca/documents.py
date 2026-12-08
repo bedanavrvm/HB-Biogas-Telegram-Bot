@@ -33,7 +33,7 @@ def hub(rows):
 
 
 def filename(fca, kind):
-    mode = 'After_Visit' if fca.report.get('include_outcomes') else 'Planned'
+    mode = {'planned': 'Planned', 'ongoing': 'Ongoing', 'closed': 'After_Visit'}[fca.status]
     return f'JBL_FCA_Form_{fca.reference.removeprefix("FCA-")}_{display_date(fca.visit_date)}_{mode}.{kind}'
 
 

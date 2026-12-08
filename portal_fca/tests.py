@@ -1,6 +1,6 @@
 """Synthetic FCA projection, transport, disclosure and retry contracts."""
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from io import BytesIO
 import hashlib
@@ -22,7 +22,7 @@ from django.utils import timezone
 from openpyxl import load_workbook
 from pypdf import PdfReader
 
-from core.models import (AccessControlPolicyState, AccessGrant, ComplianceAuditChainState, GroupSheetConfiguration,
+from core.models import (AccessControlPolicyState, AccessGrant, ComplianceAuditChainState, ComplianceAuditEvent, GroupSheetConfiguration,
                          JawabuFarmerMaster, JawabuPipelineEvent, UserProfile, WorkflowRoleCapability)
 from core.services.telegram_identity import user_access
 from . import documents, services as svc
@@ -96,12 +96,12 @@ class FcaServiceTests(Fixtures, TestCase):
         self.assertFalse(policy.enabled)
         self.assertEqual(policy.effect, 'deny')
 
-    def test_planned_blanks_and_generation_does_not_change_case(self):
+    def test_visit_results_are_automatic_and_generation_does_not_change_case(self):
         before = JawabuFarmerMaster.objects.filter(pk=self.farmer.pk).values().get()
         self.event()
         fca = self.save(self.body(include_outcomes=False))
-        self.assertEqual(fca.report['rows'][0]['status'], '')
-        self.assertEqual(fca.report['rows'][0]['comments'], '')
+        self.assertEqual(fca.report['rows'][0]['status'], 'Visited, Awaiting Credit Analysis')
+        self.assertIn('free text', fca.report['rows'][0]['comments'])
         self.assertEqual(before, JawabuFarmerMaster.objects.filter(pk=self.farmer.pk).values().get())
 
     def test_actual_date_wins_over_late_entry_and_later_pipeline_status(self):
@@ -180,6 +180,7 @@ class FcaServiceTests(Fixtures, TestCase):
 
     def test_planned_collection_hides_outcomes_in_all_exports_and_preserves_editable_values(self):
         body = self.body(include_outcomes=False)
+        body['visit_date'] = (timezone.localdate() + timedelta(days=1)).isoformat()
         body['rows'] = [dict(kind='collection', name='Synthetic Collection', target='500', collected='100.25', comments='Synthetic after-visit note')]
         fca = self.save(body)
         self.assertEqual(fca.rows[0]['collected'], '100.25')
@@ -196,11 +197,14 @@ class FcaServiceTests(Fixtures, TestCase):
         pdf_text = ''.join(page.extract_text() for page in PdfReader(BytesIO(documents.pdf(fca.report, fca.reference))).pages)
         self.assertNotIn('Reported collected', pdf_text)
         self.assertNotIn('Synthetic after-visit note', pdf_text)
-        body.update(include_outcomes=True, revision=1)
-        updated = self.save(body, key='collection-outcomes', fca=fca)
-        self.assertEqual(updated.report['rows'][0]['collected'], '100.25')
-        self.assertEqual(load_workbook(BytesIO(documents.excel(updated.report, updated.reference)))['Collections']['J14'].value, 100.25)
-        self.assertNotIn('Synthetic after-visit note', documents.html(updated.report))
+        with patch.object(timezone, 'localdate', return_value=date.fromisoformat(body['visit_date'])):
+            report = svc.current_report(fca)
+        self.assertEqual(report['rows'][0]['collected'], '100.25')
+        self.assertEqual(load_workbook(BytesIO(documents.excel(report, fca.reference)))['Collections']['J14'].value, 100.25)
+        self.assertNotIn('Synthetic after-visit note', documents.html(report))
+        fca.refresh_from_db()
+        self.assertEqual(fca.revision, 1)
+        self.assertEqual(fca.report['rows'][0]['collected'], '')
 
     def test_retry_hash_revision_and_latest_copy(self):
         body = self.body()
@@ -299,6 +303,7 @@ class FcaServiceTests(Fixtures, TestCase):
         migration = importlib.import_module('portal_fca.migrations.0004_short_reference_numbers')
         earlier = Fca.objects.create(creator=self.officer, visit_date=self.day)
         later = Fca.objects.create(creator=self.officer, visit_date=self.day)
+        Fca.objects.filter(pk=earlier.pk).update(created_at=timezone.now() - timedelta(minutes=1))
         migration.assign_numbers(apps, None)
         self.assertLess(earlier.number_record.number, later.number_record.number)
         count = FcaNumber.objects.count()
@@ -385,6 +390,78 @@ class FcaServiceTests(Fixtures, TestCase):
         self.assertIn('(continued)', text)
 
 
+class FcaLifecycleTests(Fixtures, TestCase):
+    def test_status_changes_at_nairobi_midnight_without_writes(self):
+        fca = self.save()
+        fca.visit_date = date(2026, 12, 8)
+        for instant, status in [('2026-12-07T20:59:00+00:00', 'planned'), ('2026-12-07T21:00:00+00:00', 'ongoing'), ('2026-12-08T21:00:00+00:00', 'closed')]:
+            with self.subTest(status=status), patch.object(timezone, 'now', return_value=datetime.fromisoformat(instant)):
+                self.assertEqual(fca.status, status)
+                suffix = {'planned':'Planned', 'ongoing':'Ongoing', 'closed':'After_Visit'}[status]
+                self.assertTrue(documents.filename(fca, 'pdf').endswith(f'_{suffix}.pdf'))
+        self.assertIsNone(fca.completed_at)
+
+    def test_same_plan_fills_from_native_logs_without_regeneration(self):
+        with patch.object(timezone, 'localdate', return_value=self.day - timedelta(days=1)):
+            fca = self.save()
+            self.assertFalse(svc.current_report(fca)['include_outcomes'])
+        reference, revision = fca.reference, fca.revision
+        event = self.event()
+        with patch.object(timezone, 'localdate', return_value=self.day):
+            report = svc.current_report(fca)
+        self.assertEqual(report['rows'][0]['event_id'], str(event.pk))
+        self.assertEqual(report['rows'][0]['actual_date'], self.day.isoformat())
+        fca.refresh_from_db()
+        self.assertEqual((fca.reference, fca.revision), (reference, revision))
+        self.assertEqual(fca.report['rows'][0]['status'], '')
+
+    def test_date_closed_plan_allows_late_case_additions_including_a_logged_jbl_lead(self):
+        fca = self.save()
+        self.assertEqual(fca.status, 'closed')
+        lead = JawabuFarmerMaster.objects.create(group_configuration=self.group, customer_name='Synthetic JBL Lead',
+            branch='Synthetic Branch', source='jawabu_office_lead', workflow_state='credit', status='active')
+        JawabuPipelineEvent.objects.create(farmer=lead, action='jbl_visit_completed', stage_key='jbl_visit',
+            new_values=dict(visit_date=self.day.isoformat(), status='Visited, Awaiting Credit Analysis'))
+        body = self.body(revision=1)
+        body['rows'].append(dict(kind='appraisal', case_id=str(lead.pk)))
+        updated = self.save(body, key='late-lead', fca=fca)
+        self.assertEqual(updated.pk, fca.pk)
+        self.assertEqual(updated.reference, fca.reference)
+        self.assertEqual(len(updated.rows), 2)
+        self.assertTrue(svc.serialize(updated, self.officer, self.access())['can_complete'])
+
+    def test_completion_is_review_bound_idempotent_and_freezes_without_claiming_missing_visits(self):
+        fca = self.save()
+        body = dict(action='complete', revision=fca.revision, report_hash=svc.report_hash(svc.current_report(fca)))
+        completed = self.save(body, key='complete-fca', fca=fca)
+        self.assertEqual(completed.status, 'closed')
+        self.assertEqual(completed.completed_by, self.officer)
+        self.assertIsNotNone(completed.completed_at)
+        self.assertEqual(completed.report['rows'][0]['status'], 'No visit logged')
+        self.assertEqual(self.save(body, key='complete-fca', fca=fca).revision, completed.revision)
+        frozen = svc.report_hash(completed.report)
+        self.event()
+        self.assertEqual(svc.report_hash(svc.current_report(completed)), frozen)
+        with self.assertRaisesMessage(svc.FcaError, 'complete'):
+            self.save(self.body(revision=completed.revision), key='edit-final', fca=completed)
+        self.assertEqual(ComplianceAuditEvent.objects.filter(action='fca_completed', subject_id=str(fca.pk)).count(), 1)
+        self.farmer.refresh_from_db()
+        self.assertEqual(self.farmer.workflow_state, 'jbl_visit')
+
+    def test_completion_rejects_future_stale_result_or_unprivileged_actor(self):
+        fca = self.save()
+        body = dict(action='complete', revision=1, report_hash=svc.report_hash(svc.current_report(fca)))
+        with patch.object(timezone, 'localdate', return_value=self.day - timedelta(days=1)), self.assertRaisesMessage(svc.FcaError, 'visit date'):
+            self.save(body, key='future-complete', fca=fca)
+        self.event()
+        with self.assertRaisesMessage(svc.FcaError, 'Visit results changed'):
+            self.save(body, key='stale-complete', fca=fca)
+        with self.assertRaises(PermissionDenied):
+            self.save(body, key='reader-complete', fca=fca, user=self.operations)
+        fca.refresh_from_db()
+        self.assertIsNone(fca.completed_at)
+
+
 @override_settings(TELEGRAM_BOT_TOKEN='synthetic-fca-token', PORTAL_WEBAPP_REQUIRE_TELEGRAM_AUTH=True)
 class FcaApiTests(Fixtures, TestCase):
     def signed(self, telegram_id=900001):
@@ -410,6 +487,54 @@ class FcaApiTests(Fixtures, TestCase):
         self.assertEqual(self.client.get(download).status_code, 200)
         AccessGrant.objects.filter(user=self.officer).update(active=False)
         self.assertEqual(self.client.get(download).status_code, 403)
+
+    def test_live_downloads_refresh_and_completion_freezes_the_reviewed_report(self):
+        from core.services.jawabu_pipeline import log_jbl_visit
+        data = self.post('/api/portal/fca/save/', self.body()).json()
+        path = f"/api/portal/fca/{data['fca']['id']}/"
+        old_url = urlsplit(data['downloads']['xlsx']).path
+        with patch('core.services.portal_publication.reserve_farmer_publication'):
+            ok, error = log_jbl_visit(self.farmer, visit_date=self.day, officer='Synthetic Officer',
+                visit_status='Rejected by JBL', comment='Visit logger free text', actor_user=self.officer,
+                request_id='native-visit-into-fca', expected_revision=self.farmer.workflow_revision)
+        self.assertTrue(ok, error)
+        self.assertEqual(self.client.get(old_url).status_code, 404)
+        live = self.client.get(path, HTTP_X_TELEGRAM_INIT_DATA=self.signed()).json()
+        self.assertNotEqual(data['report_hash'], live['report_hash'])
+        self.assertEqual(live['fca']['revision'], 1)
+        self.assertIn('free text', live['html'])
+        for value in ['04-Dec-2026', 'Synthetic Officer', 'Rejected by JBL', 'Visit logger free text']:
+            self.assertIn(value, live['html'])
+        preview = self.post('/api/portal/fca/preview/', self.body(id=data['fca']['id']), key='preview-logged-visit')
+        self.assertEqual(preview.status_code, 200, preview.content)
+        self.assertIn('Visit logger free text', preview.json()['html'])
+        request = dict(action='complete', revision=1, report_hash=live['report_hash'])
+        self.assertEqual(self.post(path+'save/', request, key='ops-complete', telegram_id=900003).status_code, 403)
+        completed = self.post(path+'save/', request, key='api-complete')
+        self.assertEqual(completed.status_code, 200, completed.content)
+        final = completed.json()
+        self.assertFalse(final['fca']['can_edit'])
+        self.assertFalse(final['fca']['can_complete'])
+        self.assertTrue(final['fca']['completed_at'])
+        self.assertEqual(self.post(path+'save/', request, key='api-complete').json()['fca']['revision'], 2)
+        self.event(comment='Later correction remains in native case history')
+        self.assertEqual(self.client.get(urlsplit(final['downloads']['xlsx']).path).status_code, 200)
+        self.assertEqual(self.client.get(path, HTTP_X_TELEGRAM_INIT_DATA=self.signed()).json()['report_hash'], final['report_hash'])
+        self.assertEqual(self.post(path+'save/', self.body(revision=2), key='edit-completed').status_code, 409)
+        self.assertEqual(self.post('/api/portal/fca/preview/', {**self.body(revision=2), 'id':data['fca']['id']}, key='preview-completed').status_code, 400)
+
+    def test_day_end_invalidates_ongoing_download_names_without_marking_complete(self):
+        with patch.object(timezone, 'localdate', return_value=self.day):
+            data = self.post('/api/portal/fca/save/', self.body()).json()
+            self.assertIn('_Ongoing.xlsx', data['filenames']['xlsx'])
+        with patch.object(timezone, 'localdate', return_value=self.day + timedelta(days=1)):
+            self.assertEqual(self.client.get(urlsplit(data['downloads']['xlsx']).path).status_code, 404)
+            latest = self.client.get(f"/api/portal/fca/{data['fca']['id']}/", HTTP_X_TELEGRAM_INIT_DATA=self.signed()).json()
+            self.assertEqual(latest['fca']['status'], 'closed')
+            self.assertTrue(latest['fca']['can_edit'])
+            self.assertTrue(latest['fca']['can_complete'])
+            self.assertFalse(latest['fca']['completed_at'])
+            self.assertIn('_After_Visit.xlsx', latest['filenames']['xlsx'])
 
     def test_operations_read_denied_edit_and_stale_download(self):
         data = self.post('/api/portal/fca/save/', self.body()).json()
@@ -455,7 +580,7 @@ class FcaApiTests(Fixtures, TestCase):
         data = self.post('/api/portal/fca/save/', self.body()).json()
         number = data['fca']['reference'].removeprefix('FCA-')
         for kind in ['xlsx', 'pdf']:
-            expected = f'JBL_FCA_Form_{number}_04-Dec-2026_Planned.{kind}'
+            expected = f'JBL_FCA_Form_{number}_04-Dec-2026_After_Visit.{kind}'
             self.assertEqual(data['filenames'][kind], expected)
             response = self.client.get(urlsplit(data['downloads'][kind]).path)
             self.assertEqual(response['Content-Disposition'], f'attachment; filename="{expected}"')
@@ -507,6 +632,24 @@ class FcaApiTests(Fixtures, TestCase):
 
 @skipUnless(connection.vendor == 'postgresql', 'Independent worker locking requires the area-specific PostgreSQL test database.')
 class FcaConcurrentTests(Fixtures, TransactionTestCase):
+    def test_two_officers_cannot_finalize_the_same_revision_twice(self):
+        fca = self.save()
+        body = dict(action='complete', revision=1, report_hash=svc.report_hash(svc.current_report(fca)))
+        def worker(person_id):
+            close_old_connections()
+            try:
+                user = get_user_model().objects.get(pk=person_id)
+                try:
+                    svc.save_plan(user, self.access(user), body, f'complete-{person_id}', fca.pk)
+                    return 'completed'
+                except svc.FcaError:
+                    return 'stale'
+            finally:
+                close_old_connections()
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            self.assertCountEqual(list(workers.map(worker, [self.officer.pk, self.colleague.pk])), ['completed', 'stale'])
+        self.assertEqual(ComplianceAuditEvent.objects.filter(action='fca_completed', subject_id=str(fca.pk)).count(), 1)
+
     def test_independent_officers_sharing_a_team_receive_distinct_numbers(self):
         def worker(person_id):
             close_old_connections()

@@ -1,5 +1,29 @@
 # Known Gaps and Verified Workarounds
 
+## FCA lifecycle and Telegram visit footer - 08-Dec-2026
+
+One FCA now fills from native visit logs until explicit officer completion.
+Date-based Closed remains editable until completion, including late case/JBL
+lead additions. Native visit workflows and collection accounting are independent.
+The native Telegram action previously hid the HTML visit button while retaining
+its empty footer. The scoped footer now collapses while that native action is
+active, and the HTML fallback remains available outside Telegram.
+
+Local verification: all three native-shell Playwright journeys pass, including
+ordinary scrolling with a simulated Telegram native button. The 101-test
+regression has 97 passes, three PostgreSQL skips and the existing unrelated
+policy failure. An additional focused check uses the actual JBL visit service
+and verifies that the original FCA preview immediately contains its recorded
+date/officer/outcome/comment without another FCA save or generation.
+
+Migration 0005 must be applied with the code cutover. Old workers do not enforce
+completion locks, so pause FCA writes during migration/worker replacement.
+Reversal to portal_fca 0004 removes completion metadata and the edit lock; back
+up completed-report metadata first. Existing plans are not marked complete.
+PostgreSQL concurrency and physical Telegram keyboard/camera/download checks
+remain release gates; local credentials have not been reset. The unrelated
+legacy capability-policy failure recorded below remains outside this change.
+
 ## Redesigned FCA document verification - 08-Dec-2026
 
 The supplied workbook is implemented through a sanitized blank asset and matching

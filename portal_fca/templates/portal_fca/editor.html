@@ -6,11 +6,7 @@
       <fieldset id="fca-fields">
         <section class="form-section fca-setup-section" aria-label="Visit setup">
           <div class="fca-setup-row"><label for="fca-date">Visit date</label><span class="fca-date-control fca-plan-date"><input type="text" id="fca-date" placeholder="dd-Mmm-yyyy" autocomplete="off"><button type="button" id="fca-calendar" class="miniapp-icon-button" aria-label="Choose planned visit date"><i data-lucide="calendar" aria-hidden="true"></i></button><input type="date" id="fca-native-date" tabindex="-1" aria-label="Calendar date"></span></div>
-          <div class="fca-setup-row"><span id="fca-copy-label">FCA copy</span><div class="fca-copy-options" role="radiogroup" aria-labelledby="fca-copy-label" aria-describedby="fca-report-help">
-            <label><input type="radio" name="fca-report-type" id="fca-report-planned" value="planned" aria-label="Planned visits" checked><span>Planned</span></label>
-            <label><input type="radio" name="fca-report-type" id="fca-report-after" value="after" aria-label="After-visit report"><span>After-visit</span></label>
-          </div></div>
-          <p id="fca-report-help" class="fca-accessible-only" aria-live="polite">Collection results and comments are entered in the after-visit report.</p>
+          <p class="meta">Plan once. Recorded visits fill this FCA automatically.</p>
         </section>
         <section id="fca-officers" class="form-section fca-setup-section" aria-labelledby="fca-officers-heading">
           <div class="fca-section-heading"><h3 id="fca-officers-heading">Visiting officers</h3><span id="fca-officer-count" class="fca-count">0 / 10</span></div>
@@ -28,6 +24,7 @@
         <section id="fca-appraisal-panel" class="fca-plan-section" role="tabpanel" aria-labelledby="fca-appraisal-tab">
           <label class="portal-queue-search fca-search-control"><i data-lucide="search" aria-hidden="true"></i><input type="search" id="fca-appraisal-search" placeholder="Add appraisal by name, ID or phone" aria-label="Find appraisal case" autocomplete="off"><button type="button" id="fca-appraisal-clear" class="fca-search-clear" aria-label="Clear appraisal search" hidden><i data-lucide="x" aria-hidden="true"></i></button></label>
           <div id="fca-appraisal-matches" class="fca-matches" aria-live="polite" hidden></div>
+          <p class="meta">New JBL leads can be added here after their first visit is logged.</p>
           <div class="fca-added-heading"><h3>Added cases</h3><span id="fca-appraisal-selected-count">0 selected</span></div>
           <div id="fca-appraisal-rows" class="fca-selected-rows"></div>
         </section>
@@ -53,8 +50,12 @@
         </section>
         </section>
       </fieldset>
-      <section id="fca-review" aria-label="FCA preview" hidden><p id="fca-review-status" class="meta" tabindex="-1"></p><div id="fca-warnings" role="status"></div><div id="fca-preview"></div></section>
+      <section id="fca-review" aria-label="FCA preview" hidden>
+        <p id="fca-review-status" class="meta" tabindex="-1"></p>
+        <section id="fca-lifecycle" class="form-section fca-lifecycle" hidden><span id="fca-status" class="status"></span><p id="fca-lifecycle-detail" class="meta"></p><a id="fca-log-visits" href="/portal/s/jbl/">Log visits in JBL Visit Queue</a><button type="button" id="fca-complete" class="btn btn-primary" hidden>Mark FCA complete</button></section>
+        <div id="fca-warnings" role="status"></div><div id="fca-preview"></div>
+      </section>
     </div>
-    <footer class="sheet-footer"><button type="button" class="btn btn-secondary" id="fca-edit" hidden>Edit plan</button><button type="button" class="btn btn-primary" id="fca-preview-button">Preview FCA <i data-lucide="arrow-right" aria-hidden="true"></i></button><button type="button" class="btn btn-primary" id="fca-generate" disabled hidden>Generate FCA</button><div id="fca-downloads" hidden><button type="button" class="btn btn-primary" data-fca-download="xlsx"><i data-lucide="download" aria-hidden="true"></i> Excel</button><button type="button" class="btn btn-secondary" data-fca-download="pdf"><i data-lucide="download" aria-hidden="true"></i> PDF</button></div></footer>
+    <footer class="sheet-footer"><button type="button" class="btn btn-secondary" id="fca-edit" hidden>Edit FCA</button><button type="button" class="btn btn-primary" id="fca-preview-button">Preview FCA <i data-lucide="arrow-right" aria-hidden="true"></i></button><button type="button" class="btn btn-primary" id="fca-generate" disabled hidden>Save FCA</button><div id="fca-downloads" hidden><button type="button" class="btn btn-primary" data-fca-download="xlsx"><i data-lucide="download" aria-hidden="true"></i> Excel</button><button type="button" class="btn btn-secondary" data-fca-download="pdf"><i data-lucide="download" aria-hidden="true"></i> PDF</button></div></footer>
   </div>
 </div>

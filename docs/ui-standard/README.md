@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Portal FCA is now [one plan through completion](reviews/2026-12-08-portal-fca-lifecycle.md),
+with dated live outcomes, queue statuses, bottom-left selection and a compact native visit footer.
+
 Portal FCA now follows the [supplied workbook form](reviews/2026-12-07-portal-fca.md#supplied-form-and-short-references),
 with short references, officer/County cards and 25-May-2026 dates.
 

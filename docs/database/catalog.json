@@ -1174,6 +1174,7 @@
         "origination/tests_workflow_improvements.py",
         "payments/receipt_batches.py",
         "portal_fca/services.py",
+        "portal_fca/tests.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/tests_completion.py",
         "portal_legacy/tests_report_reads.py",
@@ -2640,6 +2641,7 @@
         "core/services/workflow_timeline.py",
         "hb_operations/management/commands/reconcile_hb_deposit_holds.py",
         "payments/services.py",
+        "portal_fca/services.py",
         "portal_fca/tests.py",
         "portal_legacy/tests_reconciliation.py",
         "portal_legacy/updates.py"
@@ -8175,7 +8177,7 @@
         "portal_fca.FcaParticipant"
       ],
       "classification": "authoritative_record",
-      "column_count": 8,
+      "column_count": 10,
       "cross_domain_parents": [
         "auth.User"
       ],
@@ -8190,7 +8192,7 @@
       "parents": [
         "auth.User"
       ],
-      "purpose": "Daily Portal officer plan and the latest generated FCA payload.",
+      "purpose": "One daily Portal officer plan filled from native visit logs, with an explicitly finalized report and completion actor/time.",
       "retention": "Plan lifetime; no automatic purge. Deletion requires separately reviewed administrative backup and scope.",
       "source_of_truth": true,
       "table": "portal_fca_plan_root",
