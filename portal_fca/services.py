@@ -15,7 +15,8 @@ from core.models import ComplianceAuditEvent, GroupSheetConfiguration, JawabuFar
 from core.services.compliance_audit import record_event
 from core.services.portal_permissions import portal_access_decision, scope_portal_case_queryset
 from core.services.telegram_identity import user_access
-from .models import Fca, FcaParticipant
+from .models import Fca, FcaNumber, FcaParticipant
+from .formatting import display_date
 
 
 class FcaError(ValueError):
@@ -102,7 +103,7 @@ def identity(farmer):
     from hb_operations.deposits import recorded_deposit
     amount = recorded_deposit(farmer)
     return dict(name=farmer.customer_name, national_id=farmer.national_id, phone=farmer.primary_phone,
-                location=', '.join(filter(None, [farmer.county, farmer.sub_county, farmer.village])),
+                location=', '.join(filter(None, [farmer.county, farmer.sub_county, farmer.village])), county=farmer.county or '',
                 hb_staff=farmer.hb_sales_person, deposit=str(amount) if amount is not None else '')
 
 
@@ -171,7 +172,7 @@ def clean_plan(user, access, body, previous=None):
                 except (ValueError, TypeError, GroupSheetConfiguration.DoesNotExist):
                     raise FcaError('The collection customer’s Portal scope is unavailable.')
                 row.update(group_id=str(group.pk), branch=text(item.get('branch', '')), product=text(item.get('product', '')))
-            row.update({key: text(item.get(key, '')) for key in ('name', 'national_id', 'phone', 'location')})
+            row.update({key: text(item.get(key, '')) for key in ('name', 'national_id', 'phone', 'location', 'county')})
             if not row['name']:
                 raise FcaError('Enter the collection customer name.')
             if row['national_id'] and (not row['national_id'].isascii() or not row['national_id'].isdigit()):
@@ -212,7 +213,7 @@ def clean_plan(user, access, body, previous=None):
     return day, officers, rows
 
 
-def project(day, officers, rows, *, include_outcomes=True):
+def project(day, officers, rows, *, include_outcomes=True, prepared_by=''):
     result = []
     for source in rows:
         row = dict(source)
@@ -224,8 +225,10 @@ def project(day, officers, rows, *, include_outcomes=True):
         elif not include_outcomes:
             row.update(collected='', comments='')
         result.append(row)
+    now = timezone.localtime()
     return dict(visit_date=day.isoformat(), officers=[o.get_full_name() or o.username for o in officers],
-                generated_at=timezone.localtime().strftime('%d/%m/%Y %H:%M'), include_outcomes=include_outcomes, rows=result)
+                prepared_by=prepared_by, layout_version=2,
+                generated_at=f'{display_date(now.date())} {now:%H:%M}', include_outcomes=include_outcomes, rows=result)
 
 
 def duplicate_warnings(day, rows, user, access, exclude=None):
@@ -250,8 +253,8 @@ def serialize(fca, user, access):
 def save_plan(user, access, body, key, fca_id=None):
     if not key:
         raise FcaError('A request retry key is required.')
-    # Serialize create retries for an actor before looking up the audit receipt.
-    get_user_model().objects.select_for_update().get(pk=user.pk)
+    # Serialize actor retries without blocking participants' foreign-key references.
+    get_user_model().objects.select_for_update(no_key=True).get(pk=user.pk)
     operation_id = uuid.uuid5(uuid.NAMESPACE_URL, f'portal-fca:{user.pk}:{key}')
     receipt_key = f'portal-fca:{operation_id}'
     digest = hashlib.sha256(json.dumps({'body': body, 'fca_id': str(fca_id or '')}, sort_keys=True).encode()).hexdigest()
@@ -269,7 +272,8 @@ def save_plan(user, access, body, key, fca_id=None):
     if fca and body.get('revision') != fca.revision:
         raise FcaError('This FCA changed. Reopen it before saving again.')
     day, officers, rows = clean_plan(user, access, body, fca)
-    report = project(day, officers, rows, include_outcomes=bool(body.get('include_outcomes'))) if body.get('generate') else {}
+    report = project(day, officers, rows, include_outcomes=bool(body.get('include_outcomes')),
+                     prepared_by=user.get_full_name() or user.username) if body.get('generate') else {}
     before = dict(rows=fca.rows, visit_date=fca.visit_date.isoformat()) if fca else {}
     if fca:
         fca.visit_date, fca.rows, fca.report = day, rows, report
@@ -278,13 +282,14 @@ def save_plan(user, access, body, key, fca_id=None):
         fca.officer_memberships.exclude(officer__in=officers).delete()
     else:
         fca = Fca.objects.create(id=operation_id, creator=user, visit_date=day, rows=rows, report=report)
+        FcaNumber.objects.create(fca=fca)
     for officer in officers:
         FcaParticipant.objects.get_or_create(fca=fca, officer=officer)
     record_event(workflow='jawabu_portal', action='fca_generated' if report else 'fca_saved',
                  subject_type='portal_fca', subject_id=str(fca.pk), actor=user,
                  deduplication_key=receipt_key, request_id=key, sensitive=True,
                  before_values=before, after_values=dict(rows=rows, visit_date=day.isoformat(), participant_ids=[o.pk for o in officers]),
-                 metadata={'payload_hash': digest, 'revision': fca.revision})
+                 metadata={'payload_hash': digest, 'revision': fca.revision, 'reference': fca.reference})
     return fca
 
 

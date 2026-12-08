@@ -1,6 +1,11 @@
 {
   "version": 1,
   "artifacts": {
+    "portal_fca/assets/fca_form.xlsx": {
+      "sha256": "cfc827ab001e49a9a0a884634845aada6299596b039520288f83e5bd0740ebae",
+      "classification": "blank_portal_fca_template",
+      "purpose": "User-supplied FCA layout with static labels, logo and formulas only; all example rows, identities and personal workbook metadata removed. See portal_fca/assets/README.md."
+    },
     "origination/assets/signature_fonts/caveat.ttf": {
       "sha256": "0bdb6b660482d31531b3945849fba5916b3ef8695da7024a9e6b9ee3c4157988",
       "classification": "public_signature_font",

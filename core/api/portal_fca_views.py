@@ -31,7 +31,7 @@ def actor(request):
 def get_fca(request, fca_id, write=False):
     user, access = actor(request)
     try:
-        fca = Fca.objects.get(pk=fca_id)
+        fca = Fca.objects.select_related('number_record').get(pk=fca_id)
     except (Fca.DoesNotExist, ValidationError):
         raise Http404
     if not svc.can_open(fca, user, access, write=write):
@@ -44,7 +44,17 @@ def payload(request, fca, user, access):
     if fca.report:
         token = signing.dumps({'fca': str(fca.pk), 'actor': user.pk, 'revision': fca.revision}, salt='portal-fca-download')
         links = {kind: request.build_absolute_uri(reverse('portal_fca_download', kwargs={'token': token, 'format': kind})) for kind in ('xlsx', 'pdf')}
-    return dict(ok=True, fca=svc.serialize(fca, user, access), html=documents.html(fca.report, fca.reference) if fca.report else '', downloads=links)
+    return dict(ok=True, fca=svc.serialize(fca, user, access), html=documents.html(fca.report, fca.reference) if fca.report else '',
+                downloads=links, filenames={kind: documents.filename(fca, kind) for kind in links})
+
+
+def card_hub(fca, user, access):
+    rows = fca.report.get('rows', fca.rows)
+    if any('county' in row for row in rows):
+        return documents.hub(rows)
+    # Legacy cards can show current accessible counties; saved documents stay frozen.
+    cases = svc.require_rows(user, access, rows, 'portal.fca.view')
+    return documents.hub([dict(county=farmer.county or '') for farmer in cases.values()])
 
 
 @require_http_methods(['GET'])
@@ -104,7 +114,7 @@ def portal_fca_options(request):
 @portal_auth_required
 def portal_fca_list(request):
     user, access = actor(request)
-    qs = Fca.objects.all()
+    qs = Fca.objects.select_related('number_record')
     if request.GET.get('date'):
         try:
             qs = qs.filter(visit_date=date.fromisoformat(request.GET['date']))
@@ -119,7 +129,9 @@ def portal_fca_list(request):
     except ValueError:
         page = 1
     return JsonResponse(dict(ok=True, items=[dict(id=str(f.pk), reference=f.reference, visit_date=f.visit_date.isoformat(),
-        generated_at=f.report.get('generated_at', ''), row_count=len(f.rows), officers=f.report.get('officers', []),
+        generated_at=documents.timestamp(f.report.get('generated_at', '')), row_count=len(f.rows),
+        hub=card_hub(f, user, access),
+        officers=f.report.get('officers') or [person.get_full_name() or person.username for person in f.participants.all()],
         appraisal_count=sum(r['kind'] == 'appraisal' for r in f.rows),
         collection_count=sum(r['kind'] == 'collection' for r in f.rows)) for f in visible[(page-1)*20:page*20]],
         page=page, more=len(visible) > page*20))
@@ -142,7 +154,8 @@ def portal_fca_preview(request):
     try:
         previous = get_fca(request, body['id'], write=True)[0] if body.get('id') else None
         day, officers, rows = svc.clean_plan(user, access, body, previous)
-        report = svc.project(day, officers, rows, include_outcomes=bool(body.get('include_outcomes')))
+        report = svc.project(day, officers, rows, include_outcomes=bool(body.get('include_outcomes')),
+                             prepared_by=user.get_full_name() or user.username)
         warnings = svc.duplicate_warnings(day, rows, user, access, previous.pk if previous else None)
         return JsonResponse(dict(ok=True, rows=rows, html=documents.html(report, previous.reference if previous else 'Preview'), warnings=warnings))
     except svc.FcaError as exc:
@@ -180,6 +193,6 @@ def portal_fca_download(request, token, format):
         raise Http404
     content = documents.excel(fca.report, fca.reference) if format == 'xlsx' else documents.pdf(fca.report, fca.reference)
     response = HttpResponse(content, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' if format == 'xlsx' else 'application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="{fca.reference}-{fca.visit_date.isoformat()}.{format}"'
+    response['Content-Disposition'] = f'attachment; filename="{documents.filename(fca, format)}"'
     response['Cache-Control'] = 'private, no-store'
     return response

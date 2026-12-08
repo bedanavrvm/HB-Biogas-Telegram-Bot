@@ -1,5 +1,31 @@
 # Changelog
 
+## 08-Dec-2026 - Redesigned FCA documents and short references
+
+- Use the supplied Appraisal/Collections workbook layout for Excel, PDF and
+  preview: logo, grouped headers, totals and approval fields. Fill To be visited
+  by from the selected officers, Prepared by from the actor and Hub from County.
+- Keep Collected blank in planned copies and populate it after the visit.
+  Expand longer worklists without losing footer merges or printed header rows.
+- Assign stable short FCA numbers while retaining UUID links/audit. Share one
+  meaningful filename convention between the API, browser, Excel and PDF.
+- Lead FCA cards with officers and Hub; display FCA dates as 25-May-2026.
+  Other workflows retain their existing date convention.
+- Add migration 0004 for native short-number claims and ordered backfill.
+  Reverse with `manage.py migrate portal_fca 0003` after backing up the mapping.
+  Production migration/deployment were not performed.
+
+## 08/12/2026 - Compact Prepare FCA layout
+
+- Follow the supplied layout: combined date/copy setup, inline officer chips
+  and search, and one Cases card containing tabs, search and selected rows.
+- Keep New FCA at the right of the page heading. Open the FCA list without a
+  date filter; new plans still start on today's Nairobi date.
+- Preserve native keyboard controls, query clearing, collection pencil editing
+  and preview/generation/download behaviour. Both native Playwright journeys
+  pass at mobile/desktop widths and in dark mode. Workbook formatting awaits
+  the user's template; this correction changes no exporter or workflow authority.
+
 ## 07/12/2026 - Portal FCA page organisation
 
 - Default the FCA date filter and new-plan date to today in Africa/Nairobi.

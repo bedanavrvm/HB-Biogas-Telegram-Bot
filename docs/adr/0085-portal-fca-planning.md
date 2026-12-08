@@ -34,6 +34,37 @@ Only that latest payload is downloadable. Audit receipts retain edits and reques
 binding, not a document-version archive. Existing openpyxl and WeasyPrint render
 downloads locally. A blank approval footer is for external approval only.
 
+### Supplied form and short references - 08/12/2026
+
+The user's redesigned workbook now owns the Appraisal/Collections layout for
+Excel, PDF and preview. Only a metadata-sanitized blank copy is retained in
+`portal_fca/assets/`; no sample identities, populated dates or customer rows.
+Prepared by captures the generating actor, To be visited by captures the selected
+officers, and Hub lists the selected rows' counties. Collected remains a blank
+column on plans and is populated only on explicit after-visit copies. This
+supersedes omission of that column, not the rule against leaking saved outcomes.
+Collection comments remain stored but have no column in the supplied form.
+
+FCA references become stable `FCA-000001` numbers through a Portal-owned
+one-to-one number claim with a native auto-incrementing primary key. The existing
+UUID remains canonical for URLs, authorization and audit. Allocate a claim only
+inside the successful create transaction; retries reuse it and regeneration never
+allocates again. Backfill existing plans in creation/UUID order. Numbers are
+independent of finance, never manually reset or automatically recycled, and
+remain for the plan lifetime. No new permission or approval follows.
+
+FCA cards lead with FCA - selected officers - Hub. Visible FCA dates use the
+user's explicit `25-May-2026` convention, with Nairobi time on timestamps; other
+workflows retain their existing format. Download names share one server-owned
+`JBL_FCA_Form_<number>_<date>_<Planned|After_Visit>.<xlsx|pdf>` convention.
+Older report snapshots lack newly captured header facts until regeneration;
+downloads never fill those gaps from current case state.
+
+Reversal: `.venv/Scripts/python.exe manage.py migrate portal_fca 0003` removes
+short-number assignments while retaining plans, UUIDs and audit. Back up the
+number mapping before any separately authorized production reversal; reapplying
+can assign different display numbers after intervening plan deletion.
+
 ## Consequences
 
 Regeneration is explicit. Earlier offline copies cannot be recalled. Existing

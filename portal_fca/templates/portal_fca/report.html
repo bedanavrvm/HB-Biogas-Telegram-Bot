@@ -1,10 +1,16 @@
-<article class="requisition-print-preview fca-report">
-  <header><h3>Field Control Visit Approval Form</h3><p>{{ reference }} · {{ visit_date }}</p><p>Officers: {{ report.officers|join:", " }}</p><p>Generated: {{ report.generated_at }}</p></header>
-  {% for section in sections %}
-  <h4>{{ section.label }}</h4>
-  <div class="requisition-print-scroll"><table><thead><tr><th>No.</th>{% for heading in section.headings %}<th>{{ heading }}</th>{% endfor %}</tr></thead><tbody>
-  {% for row in section.rows %}<tr><td>{{ forloop.counter }}</td>{% for value in row %}<td>{{ value|default_if_none:"" }}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="11">No {{ section.label|lower }} planned.</td></tr>{% endfor %}
-  </tbody></table></div>
-  {% endfor %}
-  <footer>Approved by: __________________ &nbsp; Signature: __________________ &nbsp; Date: __________________</footer>
-</article>
+<div class="fca-report">
+{% for section in sections %}
+  <article class="fca-paper fca-paper-{{ section.kind }}">
+    <header class="fca-paper-header"><img src="{{ logo }}" alt="Jawabu Biashara"><div><h3>JAWABU FIELD CONTROL VISIT APPROVAL FORM</h3><h4>{{ section.label }}</h4></div></header>
+    <table class="fca-metadata"><colgroup><col class="fca-label-column"><col class="fca-value-column"><col class="fca-date-label-column"><col class="fca-hub-column"></colgroup><tbody><tr><th>FCA No:</th><td class="fca-document-reference">{{ reference }}</td><th>Date:</th><td>{{ visit_date }}</td></tr><tr><th>Prepared by:</th><td>{{ report.prepared_by|default:"" }}</td><th>HUB:</th><td>{{ section.hub }}</td></tr></tbody></table>
+    <div class="requisition-print-scroll" data-section="{{ section.label }}"><table class="fca-data-table">
+      <colgroup>{% for width in section.widths %}<col style="width:{{ width|floatformat:"2u" }}%">{% endfor %}</colgroup>
+      <thead><tr><th rowspan="2">No.</th>{% for key, heading in section.leading %}<th rowspan="2">{{ heading }}</th>{% endfor %}<th colspan="{{ section.grouped|length }}">{{ section.group_label }}</th></tr><tr>{% for key, heading in section.grouped %}<th>{{ heading }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in section.rows %}<tr><td>{{ row.number }}</td>{% for value in row.values %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      <tfoot><tr><th colspan="{% if section.kind == 'appraisal' %}6{% else %}5{% endif %}">TOTAL</th>{% for total in section.totals %}<td>{{ total }}</td>{% endfor %}{% if section.kind == 'appraisal' %}<td colspan="4"></td>{% endif %}</tr></tfoot>
+    </table></div>
+    <table class="fca-signoff"><tbody><tr><th>To be visited by:</th><td><span>{{ report.officers|join:", " }}</span></td></tr><tr><th>Approved by:</th><td><span class="fca-approval-blank"></span></td></tr></tbody></table>
+    <footer class="fca-generated"><table><tbody><tr><th>Generated on:</th><td>{{ generated_at }}</td></tr></tbody></table></footer>
+  </article>
+{% endfor %}
+</div>

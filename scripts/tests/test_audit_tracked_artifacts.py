@@ -14,6 +14,20 @@ from scripts.audit_tracked_artifacts import (
 
 
 class TrackedArtifactAuditTests(TestCase):
+    def test_fca_templates_are_accepted_only_in_the_owned_asset_directory(self):
+        metadata = dict(sha256='0' * 64, classification='blank_portal_fca_template', purpose='Boundary test')
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'allowlist.json'
+            for relative in ['exports/customer.xlsx', 'portal_fca/assets/fca_form.xlsx']:
+                with self.subTest(relative=relative):
+                    path.write_text(json.dumps(dict(version=1, artifacts={relative: metadata})), encoding='utf-8')
+                    with patch.object(audit_tracked_artifacts, 'ALLOWLIST_PATH', path):
+                        if relative.startswith('portal_fca/'):
+                            self.assertIn(relative, load_allowlist())
+                        else:
+                            with self.assertRaisesRegex(ValueError, 'outside portal_fca/assets/'):
+                                load_allowlist()
+
     def test_blank_business_documents_have_one_private_bounded_directory(self):
         self.assertEqual(CLASSIFICATION_PATH_PREFIXES['blank_business_document'], 'origination/assets/lafs/')
 
