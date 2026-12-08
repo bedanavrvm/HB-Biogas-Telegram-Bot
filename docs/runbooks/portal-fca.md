@@ -2,27 +2,31 @@
 
 ## Prepare and share
 
-The FCA page starts on today's Nairobi date. Open Filters to change the visit
-date, then Apply. Clear, or remove the date chip, to browse all dates. The date
-field and its calendar stay inside the filter sheet. Saved cards show date, team and appraisal/
+The FCA page starts with all accessible visit dates and no date filter selected.
+Open Filters to choose a visit date, then Apply. Clear, or remove the date chip,
+to return to all dates. The date field and calendar stay inside the filter sheet.
+New FCA stays at the right of the page heading. Saved cards show date, team and appraisal/
 collection counts; opening one goes directly to its latest preview and downloads.
 Choose Edit plan to change it or include newly recorded visit outcomes.
 
 In JBL Visit Queue, select eligible cards, including across pages, then choose
 Generate FCA. Deposit-pending cases remain unselectable. Alternatively open FCA
 and choose New FCA. Choose one planned date and one or several officers visiting
-together. All officers must already have Portal FCA authority for every row.
+together. The new plan's date defaults to today in Africa/Nairobi, independently
+of the list filter. Visit date and the Planned/After-visit copy switch share the
+compact Visit setup card. All officers must already have Portal FCA authority for every row.
 Search officers by name and Add them to the selected team; X removes a selection.
 The roster is never expanded in full: searches return at most 20 matches, and
-one FCA supports up to ten officers. Narrow the name when more matches exist.
+one FCA supports up to ten officers. Selected chips and the officer search share
+one wrapping control. Narrow the name when more matches exist.
 
 Search and add appraisal cases or collection cases. An appraisal can also be
 added after its visit has been logged for the selected date. A duplicate case
 on another FCA for that date produces a warning; it does not block generation.
 Another team's private reference and roster are not disclosed.
 
-Appraisal and Collections are separate tabs, each with its own search and
-selected-case list. Switching tabs preserves entered values and selections;
+Appraisal and Collections are tabs within one Cases card, each with its own
+search and selected-case list/count. Switching tabs preserves entered values and selections;
 both sections are included in the combined FCA.
 Type at least two characters of a name, ID Number or phone to see matches;
 the search's X clears the query and hides results without removing added cases.

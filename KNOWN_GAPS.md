@@ -1,5 +1,13 @@
 # Known Gaps and Verified Workarounds
 
+## FCA workbook layout - 08/12/2026
+
+The user requested a different Excel presentation and was asked to supply a
+blank template or example workbook. Template matching remains pending that
+file. The compact Prepare FCA screen correction leaves workbook generation
+unchanged. Its two native browser journeys pass; physical Telegram handset
+keyboard/download checks remain unverified.
+
 ## Portal FCA verification boundaries - 07/12/2026
 
 The latest correction passes both native Playwright journeys, including a

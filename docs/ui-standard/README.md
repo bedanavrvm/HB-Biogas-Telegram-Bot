@@ -3,6 +3,8 @@
 Portal FCA reuses Portal filters, searchable teams, compact pencil editing and
 Orders table previews. [Source and native browser evidence](reviews/2026-12-07-portal-fca.md),
 [interaction research](reviews/2026-12-07-portal-fca-ux-research.md).
+The [supplied compact layout](reviews/2026-12-07-portal-fca.md#user-provided-compact-layout)
+now governs preparation; FCA history starts without a date filter.
 
 Complaint labels remove repeated instructions and keep actionable recovery,
 historical timing and accessibility context. [Source and Playwright evidence](reviews/2026-12-07-complaints-copy.md).

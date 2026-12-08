@@ -107,7 +107,7 @@
     ).join('')||'<p class="meta">No matching officers.</p>')+(officerMore?'<p class="meta">Showing 20 matches. Type more of the name to narrow the search.</p>':'');
   }
   function renderOfficers() {
-    el('fca-officer-count').textContent=`${officers.size}/10`;
+    el('fca-officer-count').textContent=`${officers.size} / 10`;
     el('fca-selected-officers').innerHTML=[...officers].map(([id,name])=>
       `<button type="button" class="miniapp-filter-chip" data-fca-officer-remove="${id}" aria-label="Remove ${esc(name)} from visiting officers">${esc(name)} <i data-lucide="x" aria-hidden="true"></i></button>`
     ).join('')||'<p class="meta">Add at least one visiting officer.</p>';
@@ -123,6 +123,7 @@
     for (const kind of ['appraisal','collection']) {
       const count = rows.filter(row => row.kind === kind).length;
       el(`fca-${kind}-count`).textContent = count;
+      el(`fca-${kind}-selected-count`).textContent = `${count} selected`;
       el(`fca-${kind}-rows`).innerHTML = rendered.filter((_,index) => rows[index].kind === kind).join('') || `<p class="fca-no-rows">${kind==='appraisal'?'Search above to add appraisal cases.':'Optional · Search an existing case or add a customer.'}</p>`;
     }
     el('fca-summary').textContent = `${rows.filter(r=>r.kind==='appraisal').length} appraisal · ${rows.filter(r=>r.kind==='collection').length} collection`;
@@ -219,7 +220,7 @@
     try { data=await request('/?'+params); }
     catch(error) {el('fca-list').innerHTML=`<div class="empty-state"><p>${esc(error.message)}</p><button type="button" class="btn btn-secondary" id="fca-list-retry">Retry</button></div>`;return;}
     finally {el('fca-list').setAttribute('aria-busy','false');}
-    el('fca-list').innerHTML=data.items.map(f=>`<article class="fca-list-card"><div class="fca-card-heading"><h3>${esc(displayDate(f.visit_date))}</h3><button type="button" class="btn btn-secondary" data-fca-open="${esc(f.id)}">Open FCA <i data-lucide="arrow-up-right" aria-hidden="true"></i></button></div><p class="fca-card-officers">${esc(f.officers.join(', '))}</p><p>${f.appraisal_count} appraisal · ${f.collection_count} collection</p><p class="meta">${esc(f.generated_at ? 'Generated '+f.generated_at : 'Not generated')}</p><small class="fca-reference">${esc(f.reference)}</small></article>`).join('') || '<div class="empty-state"><p>No FCAs for this date.</p><p class="meta">Choose another date or create a new FCA.</p></div>';
+    el('fca-list').innerHTML=data.items.map(f=>`<article class="fca-list-card"><div class="fca-card-heading"><h3>${esc(displayDate(f.visit_date))}</h3><button type="button" class="btn btn-secondary" data-fca-open="${esc(f.id)}">Open FCA <i data-lucide="arrow-up-right" aria-hidden="true"></i></button></div><p class="fca-card-officers">${esc(f.officers.join(', '))}</p><p>${f.appraisal_count} appraisal · ${f.collection_count} collection</p><p class="meta">${esc(f.generated_at ? 'Generated '+f.generated_at : 'Not generated')}</p><small class="fca-reference">${esc(f.reference)}</small></article>`).join('') || `<div class="empty-state"><p>${dateFilter?'No FCAs for this date.':'No FCAs yet.'}</p><p class="meta">${dateFilter?'Choose another date or clear the filter.':'Visit plans and reports will appear here.'}</p></div>`;
     el('fca-pages').innerHTML=`<button type="button" class="btn btn-secondary" id="fca-prev" ${page<=1?'disabled':''}>Previous</button><span>Page ${page}</span><button type="button" class="btn btn-secondary" id="fca-next" ${!data.more?'disabled':''}>Next</button>`;
     el('fca-pages').hidden=page===1&&!data.more; icons();
   }
@@ -248,7 +249,6 @@
       window.MiniAppComponents.bindSearch({input:el(`fca-${kind}-search`),clearButton:el(`fca-${kind}-clear`),delay:250,onSearch:()=>run(()=>search(kind))});
     }
     if (el('fca-filter-date')) {
-      dateFilter=today();
       const dateInput=el('fca-filter-date');
       const validate=()=>{try{if(dateInput.value)isoDate(dateInput.value);dateInput.setCustomValidity('');}catch(error){dateInput.setCustomValidity(error.message);}};
       dateInput.addEventListener('input',validate);

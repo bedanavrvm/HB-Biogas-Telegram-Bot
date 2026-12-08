@@ -1,5 +1,16 @@
 # Changelog
 
+## 08/12/2026 - Compact Prepare FCA layout
+
+- Follow the supplied layout: combined date/copy setup, inline officer chips
+  and search, and one Cases card containing tabs, search and selected rows.
+- Keep New FCA at the right of the page heading. Open the FCA list without a
+  date filter; new plans still start on today's Nairobi date.
+- Preserve native keyboard controls, query clearing, collection pencil editing
+  and preview/generation/download behaviour. Both native Playwright journeys
+  pass at mobile/desktop widths and in dark mode. Workbook formatting awaits
+  the user's template; this correction changes no exporter or workflow authority.
+
 ## 07/12/2026 - Portal FCA page organisation
 
 - Default the FCA date filter and new-plan date to today in Africa/Nairobi.

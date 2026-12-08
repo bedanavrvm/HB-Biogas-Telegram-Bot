@@ -4,6 +4,54 @@ The FCA workspace prepares daily plans and after-visit reports using eligible
 Portal cases and optional FCA-only collection customers. Generation never logs
 a visit, approves a case or interprets comments as decisions.
 
+## User-provided compact layout
+
+On 08/12/2026 the user supplied a complete Prepare FCA HTML/CSS guide and
+explicitly requested right-aligned New FCA and no initial list-date selection.
+This direction supersedes the layout and today-filter default recorded below.
+
+The native editor now has three compact cards: Visit setup combines the date
+with a segmented Planned/After-visit choice; Visiting officers combines selected
+chips and search in one wrapping control; Cases contains tabs, contextual search,
+added counts and compact selected rows. The calendar button remains functional.
+Existing IDs, native radio keyboard behaviour, tab semantics, search clearing,
+collection pencil/save/cancel, scope validation and document actions remain.
+There are no added Tailwind/font/icon downloads or fixed sample identities.
+The supplied shapes, spacing, type sizes and primary action colours are scoped
+to this dialog, including narrow overrides of enforced shared shapes; surrounding
+surfaces still follow Telegram themes. No global component stylesheet changes.
+
+The list initially requests all authorized dates without a date parameter,
+count badge or filter chip. Explicit Apply/Clear and removable chips still work.
+The new plan independently defaults to Nairobi today. New FCA aligns to the
+header's right content edge at 320px, 390px and 1280px.
+
+Both native journeys in `core/tests_browser/portal_fca_live.spec.js` pass against
+the synthetic loopback server on port 8002. They also verify the first selected
+row fits the initial mobile editor, native copy-switch arrow keys, tab keyboard
+navigation, search/clear, 120-officer lookup, retained collections, preview,
+generation/downloads, read-only Operations, invalid-date recovery and Retry.
+The Nairobi day-boundary test displays 08/12/2026; fixed visible dates also
+round-trip 23/11/2026 and 04/12/2026 under en-US locale.
+
+Inspected current screenshots (ignored local evidence):
+
+- [Compact preparation, 390px](../../../test-results/fca-compact/after-editor-390.png).
+- [Desktop preparation](../../../test-results/fca-compact/after-editor-1280.png).
+- [Inline officer search](../../../test-results/fca-compact/officer-search-390.png).
+- [Collection rows](../../../test-results/fca-compact/collection-compact-390.png).
+- [Dark collections, 320px](../../../test-results/fca-compact/collections-dark-320.png).
+- [Unfiltered history and right-aligned action](../../../test-results/fca-compact/after-list-320.png).
+
+Shared edits are the Portal FCA page, FCA asset versions and the source-review
+registry. The native backend/export journeys exercise unchanged server code;
+the backend regression suite was not rerun for this presentation-only correction.
+Excel restyling is awaiting the user's workbook template. Production and provider
+services remain unchanged. Physical Telegram and PostgreSQL concurrency evidence
+remain outside these local browser checks; no Phase 6 adoption is implied.
+
+The following sections retain the 07/12/2026 iteration's source/evidence history.
+
 ## User-requested organisation correction
 
 The earlier iteration introduced typed case search, separate Appraisal and

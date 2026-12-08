@@ -1774,6 +1774,36 @@
       "sha256": "aed3f5eeb1f9a920224b87d2ec9cc6e01014c1a03a02757a74697a96456dc43b",
       "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#filter-and-collection-correction",
       "reason": "Explicit user correction: reuse Portal filter/search/section/pencil patterns, bounded searchable visiting team, conditional collection outcomes and Orders tables at all widths. Native signed Playwright evidence and visual review; no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.css",
+      "sha256": "874d2c0a6de77a5df208aab5046a138e874aab2cb9aeb0f12e0f9e2b9ae2ef99",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#user-provided-compact-layout",
+      "reason": "User-supplied compact Prepare FCA guide: combined visit setup, inline officer chips/search, unified Cases card, right-aligned New FCA and unfiltered history. Native Playwright interactions and visual evidence; scoped shape/colour overrides only, no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.js",
+      "sha256": "46a0ea2ae2c6610eb28da5b28d76ad30eae6d8f5e87cfd0ba425892fe1cd1aa3",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#user-provided-compact-layout",
+      "reason": "User-supplied compact Prepare FCA guide: combined visit setup, inline officer chips/search, unified Cases card, right-aligned New FCA and unfiltered history. Native Playwright interactions and visual evidence; scoped shape/colour overrides only, no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "8a8a4c7bc8e69e558ff66bc310ce1da73f2025f38057138a37fd4bb6caf63634",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#user-provided-compact-layout",
+      "reason": "User-supplied compact Prepare FCA guide: combined visit setup, inline officer chips/search, unified Cases card, right-aligned New FCA and unfiltered history. Native Playwright interactions and visual evidence; scoped shape/colour overrides only, no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "sha256": "968fecf9209e1dfabb8b63417e48c4fe66ed2429018ee3f89f95ab68dd4d0269",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#user-provided-compact-layout",
+      "reason": "User-supplied compact Prepare FCA guide: combined visit setup, inline officer chips/search, unified Cases card, right-aligned New FCA and unfiltered history. Native Playwright interactions and visual evidence; scoped shape/colour overrides only, no legacy baseline or Phase 6 change."
+    },
+    {
+      "path": "portal_fca/templates/portal_fca/editor.html",
+      "sha256": "e970c21fb993d09aff3fa487c2b28573e3583abc684a8e2f11374c23cf9239e8",
+      "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#user-provided-compact-layout",
+      "reason": "User-supplied compact Prepare FCA guide: combined visit setup, inline officer chips/search, unified Cases card, right-aligned New FCA and unfiltered history. Native Playwright interactions and visual evidence; scoped shape/colour overrides only, no legacy baseline or Phase 6 change."
     }
   ],
   "source_roots": [
