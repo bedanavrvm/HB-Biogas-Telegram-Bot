@@ -220,7 +220,7 @@ test('sent-letter download names the file and agreement upload sends the file wi
   await expect(page.getByRole('dialog')).toContainText('Training-name-change.docx');
   await page.getByRole('button', {name:'Download', exact:true}).click();
   expect(await page.evaluate(() => downloadCalls[0])).toEqual({url:'https://example.invalid/synthetic-letter/', file_name:'Training-name-change.docx'});
-  expect(await page.evaluate(() => notices.some(message => message.includes('Download requested: Training-name-change.docx')))).toBe(true);
+  expect(await page.evaluate(() => notices.some(message => message === 'Download requested.'))).toBe(true);
   await page.locator('.invoice-name-change-agreement').click();
   await page.locator('#invoice-signed-letter').setInputFiles({name:'Training-agreed.pdf', mimeType:'application/pdf', buffer:Buffer.from('%PDF-synthetic-fixture')});
   await page.locator('input[name="confirmed"]').check();

@@ -18,7 +18,7 @@ async function mountQueue(page,theme='light'){
       {id:'closed',reference:'FCA-000001',visit_date:'2026-12-08',status:'closed',completed:false,officers:['Training Officer','Training Colleague'],hub:"MURANG'A, NAKURU, NYERI",appraisal_count:2,collection_count:1,generated_at:'08-Dec-2026 08:36'},
       {id:'future',reference:'FCA-000003',visit_date:'2026-12-10',status:'planned',completed:false,officers:['Training Officer'],hub:'NYERI',appraisal_count:1,collection_count:0,generated_at:'09-Dec-2026 08:40'},
       {id:'complete',reference:'FCA-000004',visit_date:'2026-12-09',status:'closed',completed:true,officers:['Training Colleague'],hub:'NAKURU',appraisal_count:0,collection_count:2,generated_at:'09-Dec-2026 08:50'}];
-    PortalFca.init({hasCapability:()=>true,showToast:message=>toasts.push(message),apiFetch:async url=>{
+    PortalFca.init({hasCapability:()=>true,showToast:message=>toasts.push(message),apiFetch:async (url,options)=>{
       const parsed=new URL(url,'http://local.test');
       if(parsed.pathname==='/fca/'){
         const query=Object.fromEntries(parsed.searchParams);listCalls.push(query);
@@ -30,9 +30,21 @@ async function mountQueue(page,theme='light'){
         if(window.failList)return {ok:false,data:{error:'Synthetic queue unavailable'}};
         return response;
       }
-      if(parsed.pathname==='/fca/options/')return {ok:true,data:{ok:true,actor_id:1,officers:[{id:1,name:'Training Officer'}]}};
+      if(parsed.pathname==='/fca/preview/')return window.failPreview?{ok:false,data:{error:'Synthetic validation error'}}:{ok:true,data:{ok:true,rows:JSON.parse(options.body).rows,html:'<p>Synthetic report</p>',warnings:[]}};
+      if(parsed.pathname==='/fca/options/'){
+        const query=parsed.searchParams;
+        const people=[{id:1,name:'Training Officer'},{id:2,name:'Training Colleague'},{id:3,name:'Training Helper'}];
+        const cases=[{id:'alice',name:'Training Alice',national_id:'TEST-1'},{id:'ben',name:'Training Ben',national_id:'TEST-2'}];
+        const response={ok:true,data:{ok:true,actor_id:1,officers:people.filter(p=>!query.get('officer_search')||p.name.toLowerCase().includes(query.get('officer_search').toLowerCase())),cases:cases.filter(p=>p.name.toLowerCase().includes((query.get('search')||'').toLowerCase()))}};
+        if(window.holdSearch&&(query.has('search')||query.has('officer_search')))return new Promise(resolve=>(window.pendingSearch||=[]).push(()=>resolve(window.failHeldSearch?{ok:false,data:{error:'Old search failed'}}:response)));
+        return response;
+      }
       const plan=plans.find(plan=>parsed.pathname===`/fca/${plan.id}/`);
-      if(plan){window.openedPlan=plan.id;return {ok:true,data:{ok:true,fca:{...plan,revision:1,can_edit:false,can_complete:false,rows:[],report:{rows:[]}},downloads:{},filenames:{},report_hash:'synthetic',html:'<p>Synthetic report</p>'}};}
+      if(plan){window.openedPlan=plan.id;
+        if(window.failDetail)return {ok:false,data:{error:'Synthetic load error'}};
+        const response={ok:true,data:{ok:true,fca:{...plan,revision:1,can_edit:false,can_complete:false,rows:[],report:{rows:[]}},downloads:{},filenames:{},report_hash:'synthetic',html:'<p>Synthetic report</p>'}};
+        if(window.holdDetails)return new Promise(resolve=>(window.pendingDetails||=[]).push(()=>resolve(response)));
+        return response;}
       throw new Error('Unexpected fixture URL '+url);
     }});
     return PortalFca.load();
@@ -44,6 +56,7 @@ for(const width of [320,390,1280])for(const theme of ['light','dark'])test(`FCA 
   await expect(page.locator('#fca-filter-label')).toHaveText('All dates');
   expect(await page.evaluate(()=>listCalls[0])).toEqual({page:'1'});
   await expect(page.locator('.fca-list-card')).toHaveCount(2);
+  expect(await page.locator('.fca-card-top .badge').evaluateAll(nodes=>new Set(nodes.map(n=>getComputedStyle(n).backgroundColor)).size)).toBe(2);
   await expect(page.locator('.fca-card-reference').first()).toHaveText('FCA-000002');
   await expect(page.locator('.fca-card-date').first()).toHaveText('09-Dec-2026');
   await expect(page.locator('.fca-list-card h3').first()).toHaveText('FCA - Training Officer - NYERI');
@@ -62,6 +75,7 @@ for(const width of [320,390,1280])for(const theme of ['light','dark'])test(`FCA 
   await expect(page.locator('#fca-status-closed')).toBeFocused();
   await expect(page.locator('.fca-list-card')).toHaveCount(2);
   await expect(page.locator('[data-fca-status="closed"]').last()).toHaveText('Closed · Complete');
+  expect(await page.locator('.fca-card-top .badge').evaluateAll(nodes=>new Set(nodes.map(n=>getComputedStyle(n).backgroundColor)).size)).toBe(2);
   await page.keyboard.press('Home');await expect(page.locator('#fca-status-all')).toBeFocused();
   await page.locator('#fca-next').click();await expect(page.locator('.fca-list-card h3').first()).toContainText('Training Officer');
   await expect(page.locator('[data-fca-status="planned"]')).toHaveText('Planned');
@@ -69,6 +83,91 @@ for(const width of [320,390,1280])for(const theme of ['light','dark'])test(`FCA 
   await page.getByRole('button',{name:'Open FCA-000002',exact:true}).click();
   expect(await page.evaluate(()=>toasts)).toEqual([]);
   await expect(page.locator('#fca-review')).toBeVisible();expect(await page.evaluate(()=>openedPlan)).toBe('ongoing');
+});
+
+test('Saved FCA opens through a loading state without exposing preparation, and supports retry and close',async({page})=>{
+  await mountQueue(page);
+  await page.evaluate(()=>window.holdDetails=true);
+  await page.getByRole('button',{name:'Open FCA-000002',exact:true}).click();
+  await expect(page.locator('#fca-title')).toHaveText('FCA');
+  await expect(page.locator('#fca-loading')).toContainText('Loading FCA');
+  await expect(page.locator('#fca-fields')).toBeHidden();
+  await expect(page.locator('#fca-preview-button')).toBeHidden();
+  await page.locator('#fca-close').click();
+  await page.evaluate(()=>pendingDetails.shift()());
+  await expect(page.locator('#fca-editor')).not.toHaveClass(/open/);
+  await page.evaluate(()=>{window.holdDetails=false;window.failDetail=true;});
+  await page.getByRole('button',{name:'Open FCA-000002',exact:true}).click();
+  await expect(page.locator('#fca-loading')).toContainText('Synthetic load error');
+  await expect(page.locator('#fca-fields')).toBeHidden();
+  await page.evaluate(()=>window.failDetail=false);
+  await page.locator('#fca-open-retry').click();
+  await expect(page.locator('#fca-review')).toBeVisible();
+  await expect(page.locator('#fca-title')).toBeFocused();
+  await expect(page.locator('#fca-file-details,#fca-file-list,#fca-review-status')).toHaveCount(0);
+  await page.locator('#fca-close').click();
+  await page.evaluate(()=>window.holdDetails=true);
+  await page.getByRole('button',{name:'Open FCA-000002',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>pendingDetails.length)).toBe(1);
+  await page.locator('#fca-close').click();
+  await page.evaluate(()=>window.holdDetails=false);
+  await page.getByRole('button',{name:'Open FCA-000001',exact:true}).click();
+  await expect(page.locator('#fca-title')).toContainText('08-Dec-2026');
+  await page.evaluate(()=>pendingDetails.shift()());
+  await expect(page.locator('#fca-title')).toContainText('08-Dec-2026');
+});
+
+test('Clearing an added case or officer also invalidates pending search results',async({page})=>{
+  await mountQueue(page);await page.locator('#fca-new').click();
+  await expect(page.locator('#fca-fields')).toBeVisible();
+  for(const [kind,oldQuery,newQuery]of [['appraisal','Ben','Alice'],['officer','Helper','Colleague']]){
+    await page.evaluate(()=>window.holdSearch=true);
+    await page.locator(`#fca-${kind}-search`).fill(oldQuery);
+    await expect.poll(()=>page.evaluate(()=>window.pendingSearch?.length)).toBe(1);
+    await page.evaluate(()=>window.holdSearch=false);
+    await page.locator(`#fca-${kind}-search`).fill(newQuery);
+    await page.locator(`#fca-${kind}-matches`).getByRole('button',{name:'Add',exact:true}).click();
+    await page.evaluate(()=>{window.failHeldSearch=true;pendingSearch.shift()();});
+    await expect(page.locator(`#fca-${kind}-search`)).toHaveValue('');
+    await expect(page.locator(`#fca-${kind}-matches`)).toBeHidden();
+    expect(await page.evaluate(()=>toasts)).toEqual([]);
+  }
+});
+
+test('FCA additions clear and refocus searches while collection failures and cancellation preserve input',async({page})=>{
+  await mountQueue(page);await page.locator('#fca-new').click();
+  await expect(page.locator('#fca-fields')).toBeVisible();
+  for(const name of ['Alice','Ben']){
+    await page.locator('#fca-appraisal-search').fill(name);
+    await page.locator('#fca-appraisal-matches').getByRole('button',{name:'Add',exact:true}).click();
+    await expect(page.locator('#fca-appraisal-search')).toHaveValue('');
+    await expect(page.locator('#fca-appraisal-search')).toBeFocused();
+    await expect(page.locator('#fca-appraisal-matches')).toBeHidden();
+    await expect(page.locator('#fca-appraisal-clear')).toBeHidden();
+  }
+  await expect(page.locator('#fca-appraisal-rows .fca-row')).toHaveCount(2);
+  for(const name of ['Colleague','Helper']){
+    await page.locator('#fca-officer-search').fill(name);
+    await page.locator('#fca-officer-matches').getByRole('button',{name:'Add',exact:true}).click();
+    await expect(page.locator('#fca-officer-search')).toHaveValue('');
+    await expect(page.locator('#fca-officer-search')).toBeFocused();
+    await expect(page.locator('#fca-officer-matches')).toBeHidden();
+  }
+  await expect(page.locator('#fca-officer-count')).toHaveText('3 / 10');
+  await page.locator('#fca-collection-tab').click();await page.locator('#fca-collection-search').fill('Alice');
+  await page.locator('#fca-collection-matches').getByRole('button',{name:'Add',exact:true}).click();
+  await page.locator('#fca-collection-cancel').click();
+  await expect(page.locator('#fca-collection-search')).toHaveValue('Alice');
+  await page.locator('#fca-collection-matches').getByRole('button',{name:'Add',exact:true}).click();
+  await page.evaluate(()=>window.failPreview=true);await page.locator('#fca-collection-save').click();
+  await expect(page.locator('#fca-collection-editor-message')).toHaveText('Synthetic validation error');
+  await expect(page.locator('#fca-collection-search')).toHaveValue('Alice');
+  await page.evaluate(()=>window.failPreview=false);await page.locator('#fca-collection-save').click();
+  await expect(page.locator('#fca-collection-search')).toHaveValue('');
+  await expect(page.locator('#fca-collection-search')).toBeFocused();
+  await page.locator('#fca-collection-search').fill('Ben');
+  await page.getByRole('button',{name:'Edit Training Alice',exact:true}).click();await page.locator('#fca-collection-save').click();
+  await expect(page.locator('#fca-collection-search')).toHaveValue('Ben');
 });
 test('FCA queue date filters, empty/error recovery and late requests preserve the chosen status',async({page})=>{
   await page.setViewportSize({width:390,height:844});await mountQueue(page);

@@ -1,5 +1,19 @@
 # Known Gaps and Verified Workarounds
 
+## FCA interaction refinements - 09/12/2026
+
+Local verification passed 49 backend/navigation tests, with three PostgreSQL-only
+skips; 28 focused UI checks and three native Portal browser journeys also passed.
+The first threaded SQLite native run hit `database is locked` during an update;
+the complete native suite passed using the local `--nothreading` server. This is
+the local SQLite acceptance route, not proof of PostgreSQL concurrency. Keep the
+dedicated `jbl_portal_test` worker checks as a separate pre-release gate.
+
+Telegram's suggested filename and the HTTP filename/CORS headers are verified;
+the actual Android/iOS download dialog and saved-device file remain unverified.
+There is no filename list in the preview. No production or provider writes were
+performed. [Source and evidence](docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md#interaction-refinements).
+
 ## FCA queue guide - 09/12/2026
 
 The queue now follows the supplied compact layout. All/Ongoing/Closed filtering

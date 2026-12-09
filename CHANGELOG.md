@@ -1,5 +1,22 @@
 # Changelog
 
+## 09/12/2026 - FCA opening, search and download refinements
+
+- Open saved FCAs through a loading/retry state without flashing preparation;
+  discard responses after closing or switching FCAs.
+- Clear and refocus searches after adding cases, officers or saved new collection
+  customers, including pending search results. Preserve cancelled/failed input.
+- Remove filename/status listings from the preview; keep compact download actions
+  and short shared Portal handoff notices. Send the same server-owned filename
+  to Telegram and Content-Disposition, with Telegram Web's recommended CORS header.
+- Reuse Portal segmented tabs and status colours; distinguish date-closed from
+  explicitly completed plans. Retain dd-Mmm-yyyy dates and workflow boundaries.
+- Verified locally with 49 backend/navigation passes (three PostgreSQL skips),
+  28 focused browser passes and three native port-8002 journeys. No schema,
+  dependency, configuration, permission or production change.
+- Shared edits: Portal download-notice copy, shell asset versions, FCA API response
+  headers and UI source registry. See the FCA runbook and queue review record.
+
 ## 09/12/2026 - FCA queue redesign
 
 - Follow the supplied queue guide with a sticky heading and right-aligned New

@@ -1984,6 +1984,42 @@
       "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md",
       "reason": "User-supplied compact FCA queue guide: sticky heading, status/date controls and grouped cards. Source-bound real-shell and native Playwright evidence; lifecycle, scoped access, legacy baselines and Phase 6 hold preserved.",
       "sha256": "0e5be052bb7a42238c1486ec0cb43c0aa9fb73a0b340f24a58957022909121ab"
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.css",
+      "sha256": "9d7fde499cdf37ddb1799fa1523f2cf753d1d64392486d69ee211179b4447760",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md#interaction-refinements",
+      "reason": "User-directed FCA opening/loading, clear-and-refocus searches, compact download controls and Portal semantic status colours; native and intercepted synthetic browser evidence. Shared Portal download notice copy and asset versions are covered. No Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.js",
+      "sha256": "a4dc3b0b1574d9a3498e52fd5e06d4fabbac1a9f5ffeff52dd0e0fa250ed85bb",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md#interaction-refinements",
+      "reason": "User-directed FCA opening/loading, clear-and-refocus searches, compact download controls and Portal semantic status colours; native and intercepted synthetic browser evidence. Shared Portal download notice copy and asset versions are covered. No Phase 6 migration."
+    },
+    {
+      "path": "portal_fca/templates/portal_fca/editor.html",
+      "sha256": "a5555ec2b612a862f562d856e557252b1f6da729561f3321b0a77923ea157021",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md#interaction-refinements",
+      "reason": "User-directed FCA opening/loading, clear-and-refocus searches, compact download controls and Portal semantic status colours; native and intercepted synthetic browser evidence. Shared Portal download notice copy and asset versions are covered. No Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/portal.js",
+      "sha256": "9031f52d3b6433727468879f2d1a5000298bc502889b5d6359e2b4ff714a12e7",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md#interaction-refinements",
+      "reason": "User-directed FCA opening/loading, clear-and-refocus searches, compact download controls and Portal semantic status colours; native and intercepted synthetic browser evidence. Shared Portal download notice copy and asset versions are covered. No Phase 6 migration."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "646b8164c2699f4f3baf9b98b585933dae7e63e36bfad40e9d855380f0b617e4",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md#interaction-refinements",
+      "reason": "User-directed FCA opening/loading, clear-and-refocus searches, compact download controls and Portal semantic status colours; native and intercepted synthetic browser evidence. Shared Portal download notice copy and asset versions are covered. No Phase 6 migration."
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "sha256": "74e79e745afacfbbe9bf87d9c19ec17b68f1da16988d46db5918f425e08a23a5",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md#interaction-refinements",
+      "reason": "User-directed FCA opening/loading, clear-and-refocus searches, compact download controls and Portal semantic status colours; native and intercepted synthetic browser evidence. Shared Portal download notice copy and asset versions are covered. No Phase 6 migration."
     }
   ],
   "source_roots": [

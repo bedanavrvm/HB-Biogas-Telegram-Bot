@@ -223,8 +223,8 @@
     <header class="portal-queue-header"><div><h1>FCA</h1><p class="meta">Visit plans and daily reports</p></div><button type="button" class="btn btn-primary" id="fca-new" data-required-capability="portal.fca.write"><i data-lucide="plus" aria-hidden="true"></i> New FCA</button></header>
     <section class="portal-queue-tools" aria-label="FCA filters">
       <div class="portal-queue-tools-primary">
-        <div id="fca-status-tabs" role="tablist" aria-label="Filter by FCA status">
-          <button type="button" id="fca-status-all" role="tab" aria-selected="true" aria-controls="fca-list" data-fca-status-filter="all">All <span id="fca-all-count"></span></button>
+        <div id="fca-status-tabs" class="portal-segmented-tabs" role="tablist" aria-label="Filter by FCA status">
+          <button type="button" id="fca-status-all" class="active" role="tab" aria-selected="true" aria-controls="fca-list" data-fca-status-filter="all">All <span id="fca-all-count"></span></button>
           <button type="button" id="fca-status-ongoing" role="tab" aria-selected="false" aria-controls="fca-list" tabindex="-1" data-fca-status-filter="ongoing">Ongoing</button>
           <button type="button" id="fca-status-closed" role="tab" aria-selected="false" aria-controls="fca-list" tabindex="-1" data-fca-status-filter="closed">Closed</button>
         </div>

@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+FCA [opening/search/download refinements](reviews/2026-12-09-portal-fca-queue.md#interaction-refinements)
+reuse loading/retry, search clearing, segmented tabs and shared semantic status colours.
+
 The FCA queue uses [compact header, status tabs and cards](reviews/2026-12-09-portal-fca-queue.md),
 retaining the shared date-filter sheet, Portal shell and authorized pagination.
 

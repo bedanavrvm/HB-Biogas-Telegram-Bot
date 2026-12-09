@@ -1376,7 +1376,7 @@
         tg.downloadFile({ url, file_name: safeFilename }, accepted => {
           onStatus?.(accepted === false ? 'cancelled' : 'requested');
           showToast(
-            accepted === false ? `Download cancelled: ${safeFilename}. Select download to try again.` : `Download requested: ${safeFilename}. Check your device downloads.`,
+            accepted === false ? 'Download cancelled.' : 'Download requested.',
             accepted === false ? 'info' : 'success',
           );
         });
@@ -1387,7 +1387,7 @@
     }
     openPortalLink(url);
     onStatus?.('browser-opened');
-    showToast(`Opened in your browser for download: ${safeFilename}.`, 'info');
+    showToast('Opened in browser.', 'info');
   }
 
   function summaryGrid(items) {

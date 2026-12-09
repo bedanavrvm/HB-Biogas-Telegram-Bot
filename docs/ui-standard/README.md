@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+FCA [opening/search/download refinements](reviews/2026-12-09-portal-fca-queue.md#interaction-refinements)
+reuse Portal loading feedback, segmented tabs, status colours and download controls.
+
 The FCA queue follows the [supplied compact queue guide](reviews/2026-12-09-portal-fca-queue.md),
 with status tabs, scoped counts and organized cards.
 

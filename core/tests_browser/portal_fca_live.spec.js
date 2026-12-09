@@ -62,12 +62,12 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   await expect(page.locator('#fca-selected-officers button')).toHaveCount(1);
   await page.locator('#fca-officer-search').fill('Synthetic Roster');
   await expect(page.locator('#fca-officer-matches .fca-match')).toHaveCount(20);
-  await expect(page.locator('#fca-officer-matches')).toContainText('Type more of the name');
+  await expect(page.locator('#fca-officer-matches')).toContainText('Refine your search');
   await page.screenshot({path:path.join(ux,'officer-search-390.png'),fullPage:true,animations:'disabled'});
   await page.locator('#fca-officer-search').fill('Roster 119');
   await expect(page.locator('#fca-officer-matches .fca-match')).toHaveCount(1);
   await page.locator('#fca-officer-matches').getByRole('button',{name:'Add',exact:true}).click();
-  await page.locator('#fca-officer-clear').click();
+  await expect(page.locator('#fca-officer-clear')).toBeHidden();
   await expect(page.locator('#fca-officer-search')).toHaveValue('');
   await expect(page.locator('#fca-officer-search')).toBeFocused();
   await expect(page.locator('#fca-officer-matches')).toBeHidden();
@@ -76,7 +76,7 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   await expect(page.locator('#fca-appraisal-matches .fca-match')).toHaveCount(1);
   await page.locator('#fca-appraisal-matches').getByRole('button',{name:'Add',exact:true}).click();
   await expect(page.locator('#fca-appraisal-count')).toHaveText('3');
-  await expect(page.locator('#fca-appraisal-matches')).toContainText('Search results');
+  await expect(page.locator('#fca-appraisal-matches')).toBeHidden();
   await expect(page.locator('#fca-appraisal-panel')).toContainText('Added cases');
   await page.screenshot({path:path.join(ux,'results-and-added-390.png'),fullPage:true,animations:'disabled'});
   await page.locator('#fca-appraisal-rows').getByRole('button',{name:'Remove Synthetic FCA Client 02',exact:true}).click();
@@ -86,10 +86,9 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   await expect(page.locator('#fca-appraisal-panel')).toBeHidden();
   await page.screenshot({path:path.join(ux,'collections-390.png'),fullPage:true,animations:'disabled'});
   await page.locator('#fca-appraisal-tab').click();
-  await expect(page.locator('#fca-appraisal-search')).toHaveValue('Client 02');
+  await expect(page.locator('#fca-appraisal-search')).toHaveValue('');
   await expect(page.locator('#fca-appraisal-rows .fca-row')).toHaveCount(2);
-  await page.locator('#fca-appraisal-clear').click();
-  await expect(page.locator('#fca-appraisal-search')).toBeFocused();
+  await expect(page.locator('#fca-appraisal-clear')).toBeHidden();
   await expect(page.locator('#fca-appraisal-rows .fca-row')).toHaveCount(2);
   await expect(page.locator('#fca-appraisal-matches')).toBeHidden();
   await page.locator('#fca-collection-tab').click();
@@ -102,7 +101,8 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   await page.locator('#fca-collection-save').click();
   await expect(page.locator('#fca-collection-editor')).toBeHidden();
   await expect(page.locator('#fca-collection-count')).toHaveText('1');
-  await page.locator('#fca-collection-clear').click();
+  await expect(page.locator('#fca-collection-clear')).toBeHidden();
+  await expect(page.locator('#fca-collection-search')).toHaveValue('');
   await expect(page.locator('#fca-collection-rows .fca-row')).toHaveCount(1);
   await page.locator('#fca-date').fill('23-Nov-2026');
   await expect(page.locator('#fca-date')).toHaveValue('23-Nov-2026');
@@ -169,30 +169,31 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   expect(saved.fca.rows.filter(row=>row.kind==='collection')).toHaveLength(2);
   expect(saved.fca.rows.find(row=>row.name==='Synthetic Collection Customer').collected).toBe('100.25');
   await expect(page.locator('#fca-downloads')).toBeVisible();
-  await expect(page.locator('#fca-file-list')).toContainText(saved.filenames.xlsx);
-  await expect(page.locator('#fca-file-list')).toContainText(saved.filenames.pdf);
-  await expect(page.locator('#fca-file-list li')).toHaveCount(2);
-  await expect(page.locator('#fca-review-status')).toBeFocused();
+  await expect(page.locator('#fca-file-list,#fca-file-details')).toHaveCount(0);
+  await expect(page.locator('#fca-editor')).not.toContainText(saved.filenames.xlsx);
   await page.locator('[data-fca-download="xlsx"]').click();
   await expect.poll(()=>page.evaluate(()=>window.__fcaDownloads?.at(-1)?.file_name)).toBe(saved.filenames.xlsx);
-  await expect(page.locator('#fca-file-list li').first()).toContainText('Download requested');
   await page.evaluate(()=>{
     window.__originalFcaDownload=window.Telegram.WebApp.downloadFile;
     window.Telegram.WebApp.downloadFile=(_options,callback)=>callback(false);
   });
   await page.locator('[data-fca-download="pdf"]').click();
-  await expect(page.locator('#fca-file-list li').last()).toContainText('Download cancelled');
+  await expect(page.getByText('Download cancelled.',{exact:true}).first()).toBeVisible();
   await page.evaluate(()=>{
     window.Telegram.WebApp.downloadFile=null;
     window.Telegram.WebApp.openLink=url=>{window.__browserFcaLink=url;};
   });
   await page.locator('[data-fca-download="pdf"]').click();
-  await expect(page.locator('#fca-file-list li').last()).toContainText('Opened in browser');
-  await page.screenshot({path:'test-results/fca-lifecycle/named-downloads-390.png',fullPage:true,animations:'disabled'});
-  await page.evaluate(()=>{window.Telegram.WebApp.downloadFile=(_options,callback)=>{window.__lateFcaDownload=callback;};});
-  await page.locator('[data-fca-download="xlsx"]').click();
-  await expect.poll(()=>page.evaluate(()=>typeof window.__lateFcaDownload)).toBe('function');
+  await expect.poll(()=>page.evaluate(()=>window.__browserFcaLink)).toContain('/api/portal/fca-download/');
+  await page.screenshot({path:'test-results/fca-lifecycle/preview-downloads-390.png',fullPage:true,animations:'disabled'});
   await page.evaluate(()=>{window.Telegram.WebApp.downloadFile=window.__originalFcaDownload;});
+  for(const platform of ['android','tdesktop']){
+    await page.evaluate(platform=>window.Telegram.WebApp.platform=platform,platform);
+    for(const kind of ['xlsx','pdf']){
+      await page.locator(`[data-fca-download="${kind}"]`).click();
+      await expect.poll(()=>page.evaluate(()=>window.__fcaDownloads.at(-1).file_name)).toBe(saved.filenames[kind]);
+    }
+  }
   expect(saved.filenames.xlsx).toMatch(/^JBL_FCA_Form_\d{6}_04-Dec-2026_After_Visit\.xlsx$/);
   await expect(page.locator('#fca-preview')).toContainText('To be visited by:');
   await expect(page.locator('#fca-preview')).toContainText('SYNTHETIC COLLECTION COUNTY');
@@ -217,9 +218,7 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   expect(updated.ok,JSON.stringify(updated)).toBeTruthy();
   expect(updated.fca.revision).toBe(2);
   expect(updated.fca.report.include_outcomes).toBeTruthy();
-  await page.evaluate(()=>window.__lateFcaDownload(true));
-  await expect(page.locator('#fca-file-list')).not.toContainText('Download requested');
-  await expect(page.locator('#fca-file-list')).not.toContainText('Opened in browser');
+  await expect(page.locator('#fca-file-list,#fca-file-details')).toHaveCount(0);
   expect((await page.request.get(saved.downloads.xlsx)).status()).toBe(404);
   await page.setViewportSize({width:1280,height:900});
   await page.locator('#fca-preview .requisition-print-scroll').evaluateAll(nodes=>nodes.forEach(node=>{node.scrollLeft=node.scrollWidth;}));
@@ -287,7 +286,7 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   await expect(page.locator('#fca-complete')).toBeVisible();
   await expect(page.locator('#fca-fields')).toBeHidden();
   await expect(page.locator('#fca-status')).toHaveText('Closed');
-  await expect(page.locator('#fca-lifecycle-detail')).toContainText('Late updates are allowed');
+  await expect(page.locator('#fca-lifecycle-detail')).toContainText('Late updates allowed.');
   await page.screenshot({path:'test-results/fca-lifecycle/closed-awaiting-completion.png',fullPage:true,animations:'disabled'});
   await page.locator('#fca-complete').click();
   await page.locator('[data-confirm-cancel]').click();
@@ -302,7 +301,7 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   expect(completed.fca.completed_at).toBeTruthy();
   await expect(page.locator('#fca-edit')).toBeHidden();
   await expect(page.locator('#fca-complete')).toBeHidden();
-  await expect(page.locator('#fca-lifecycle-detail')).toContainText('read-only');
+  await expect(page.locator('#fca-lifecycle-detail')).toContainText('Completed by');
   await page.screenshot({path:'test-results/fca-lifecycle/completed-320.png',fullPage:true,animations:'disabled'});
   expect((await page.request.get(completed.downloads.pdf)).status()).toBe(200);
   expect(failures).toEqual([]);
@@ -409,7 +408,7 @@ test('FCA history starts unfiltered, New FCA stays right aligned and compact pla
   await page.locator('#fca-appraisal-search').fill('S');
   const searchSpacing=await page.locator('#fca-appraisal-search').evaluate(input=>({text:input.getBoundingClientRect().left+parseFloat(getComputedStyle(input).paddingLeft),icon:input.parentElement.querySelector('svg').getBoundingClientRect().right}));
   expect(searchSpacing.text).toBeGreaterThan(searchSpacing.icon+3);
-  await expect(page.locator('#fca-appraisal-matches')).toContainText('Type at least 2 characters');
+  await expect(page.locator('#fca-appraisal-matches')).toContainText('Enter at least 2 characters');
   await page.locator('#fca-appraisal-search').fill('no-such-synthetic-customer');
   await expect(page.locator('#fca-appraisal-matches')).toContainText('No matching cases');
   await page.locator('#fca-appraisal-clear').click();
