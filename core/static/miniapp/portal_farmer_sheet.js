@@ -2205,7 +2205,7 @@
       if (id === 'jbl-status') return;
       const field = el(id);
       if (!field) return;
-      if (field.tagName === 'SELECT' && value && !Array.from(field.options).some(option => option.value === value)) {
+      if (field.tagName === 'SELECT' && id !== 'jbl-reason-code' && value && !Array.from(field.options).some(option => option.value === value)) {
         field.add(new Option(value, value));
       }
       field.value = value;

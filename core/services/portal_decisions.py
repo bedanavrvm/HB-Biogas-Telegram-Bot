@@ -28,11 +28,11 @@ def decision_context(farmer, approvals):
     comment = approval.get('comment') or (
         farmer.final_decision_comment if stage == 'final' else
         farmer.jbl_visit_comment if stage == 'jbl_visit' else '')
-    from core.services.jawabu_approvals import REJECTED_REASONS, DEFERRED_REASONS
+    from core.services.jawabu_approvals import REASON_LABELS
     event = farmer.pipeline_events.filter(stage_key=gate or stage, action__in=['jbl_visit_completed', 'credit_decision_recorded', 'final_decision_recorded']).order_by('-occurred_at', '-created_at').first()
     facts = event.new_values if event else {}
     if not str(facts.get('decision') or facts.get('status') or '').lower().startswith(outcome.lower()): facts = {}
-    reason = approval.get('reason_label') or dict(REJECTED_REASONS + DEFERRED_REASONS).get(facts.get('reason_code'), '')
+    reason = approval.get('reason_label') or REASON_LABELS.get(facts.get('reason_code'), '')
     comment = comment or facts.get('comment', '')
     from portal_legacy.services import case_payload
     legacy = case_payload(farmer)

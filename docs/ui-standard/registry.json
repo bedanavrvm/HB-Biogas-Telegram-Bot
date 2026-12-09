@@ -2092,6 +2092,18 @@
       "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-collections-gallery.md",
       "reason": "Authorized FCA saved-plan collection editing, collapsed comments and telephone links; one Portal gallery toolbar with existing swipe/zoom gestures, horizontal swap arrows and stronger capture feedback. Source-bound real-shell behavior and native FCA evidence; no baseline or Phase 6 change.",
       "sha256": "ee30b95dfa0194cf59e9383482b581f6b7328eff41cc8086a85bd535ff25d38a"
+    },
+    {
+      "path": "core/static/miniapp/portal_farmer_sheet.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-reason-choices.md",
+      "reason": "User-requested Portal reason catalogue: restoring a JBL draft must not re-add retired reason codes. Existing select layout retained; source-bound reason behavior and native metadata checked, no baseline or Phase 6 change.",
+      "sha256": "b62f8ea8bb33b1dc49a98d755554f1949afe672e8f8419091a97612bf94f7231"
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-reason-choices.md",
+      "reason": "User-requested Portal reason catalogue: restoring a JBL draft must not re-add retired reason codes. Existing select layout retained; source-bound reason behavior and native metadata checked, no baseline or Phase 6 change.",
+      "sha256": "4131987292dec9a505681f6401db73087cb2897cfcc59b1c3ba7d0f9f40c9387"
     }
   ],
   "source_roots": [

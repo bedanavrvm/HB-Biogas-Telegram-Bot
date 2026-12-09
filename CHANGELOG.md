@@ -1,5 +1,18 @@
 # Changelog
 
+## Portal decision reason choices - 09/12/2026
+
+- Remove Customer unavailable, Deposit pending and Reassessment pending from new
+  deferred decisions. Rename KYC pending to KYC/Form Filling, Existing Loan Not
+  Cleared to Servicing a loan, and rejected Affordability to Affordability/Low
+  cashflow. Keep existing reason codes and historical retired-reason labels.
+- Restoring an old JBL draft no longer re-adds retired reasons to the dropdown;
+  its comment survives and the officer selects a current reason. Shared Portal
+  metadata supplies JBL, credit and final-review choices. No data migration,
+  configuration, dependency or production change.
+- Ten focused backend checks, six browser checks and a native port-8002 catalogue
+  check pass. See the [review and validation limits](docs/ui-standard/reviews/2026-12-09-portal-reason-choices.md).
+
 ## FCA collections and visit gallery - 09/12/2026
 
 - Hide Collected during new FCA preparation; expose it through saved-FCA editing,

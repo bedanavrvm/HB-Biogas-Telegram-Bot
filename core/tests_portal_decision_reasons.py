@@ -8,11 +8,51 @@ import json
 from core.services.jawabu_approvals import (
     REJECTED_REASONS, DEFERRED_REASONS, validate_pipeline_reason,
     validate_reason, JawabuApprovalError,
-    record_approval,
+    record_approval, approval_payload,
 )
 
 
 class PipelineReasonTests(SimpleTestCase):
+    def test_deferred_catalogue_preserves_codes_and_retires_unavailable_choices(self):
+        self.assertEqual(dict(REJECTED_REASONS)['r01'], 'Affordability/Low cashflow')
+        self.assertEqual(dict(DEFERRED_REASONS), {
+            'd01': 'Customer deciding', 'd02': 'KYC/Form Filling',
+            'd04': 'Site not prepared', 'd05': 'Not enough livestock',
+            'd07': 'Family/spouse deciding', 'd08': 'Health/personal circumstances',
+            'd09': 'Land/ownership issue pending', 'd11': 'Servicing a loan',
+            'd12': 'Other reason',
+        })
+        for code in ['d03', 'd06', 'd10']:
+            with self.subTest(code=code):
+                with self.assertRaises(JawabuApprovalError):
+                    validate_pipeline_reason(decision='Deferred / On Hold', reason_code=code)
+                with self.assertRaises(JawabuApprovalError):
+                    validate_reason(decision='Deferred / On Hold', reason_code=code)
+
+    def test_retired_reason_labels_survive_approval_and_visit_history_reads(self):
+        from core.services.portal_decisions import decision_context
+        from unittest.mock import Mock
+        for code, label in [('d03', 'Customer unavailable'), ('d06', 'Deposit pending'),
+                            ('d10', 'Reassessment pending')]:
+            with self.subTest(code=code):
+                record = SimpleNamespace(status='active', decision='Deferred / On Hold',
+                                         reason_code=code, comment='', expires_at=None,
+                                         STATUS_INVALIDATED='invalidated', conditions=Mock())
+                record.conditions.all.return_value = []
+                with patch('core.services.jawabu_approvals.current_approval', return_value=record):
+                    payload = approval_payload(None)
+                self.assertEqual(payload['credit']['reason_label'], label)
+                self.assertEqual(payload['final_review']['reason_label'], label)
+                event = SimpleNamespace(new_values={'status': 'Deferred / On Hold', 'reason_code': code})
+                farmer = SimpleNamespace(deferred_stage='jbl_visit', jbl_visit_comment='',
+                                         deferred_at=None, pipeline_events=Mock())
+                farmer.pipeline_events.filter.return_value.order_by.return_value.first.return_value = event
+                event.occurred_at = SimpleNamespace(isoformat=lambda: '2026-12-09T10:00:00+03:00')
+                with patch('core.services.jawabu_pipeline.current_workflow_state', return_value='deferred'), \
+                     patch('portal_legacy.services.case_payload', return_value=None):
+                    self.assertEqual(decision_context(farmer, {})['reason_label'], label)
+                self.assertEqual(event.new_values['reason_code'], code)
+
     def test_all_outcomes_and_other_explanations(self):
         for decision, reasons in [('Rejected', REJECTED_REASONS), ('Rejected by JBL', REJECTED_REASONS),
                                   ('Deferred / On Hold', DEFERRED_REASONS)]:

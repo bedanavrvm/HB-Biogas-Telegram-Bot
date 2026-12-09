@@ -14,8 +14,8 @@ const fn = (text, name) => {
   return match[0];
 };
 const reasons = {
-  rejected: ['Affordability','Poor credit history','Multi-funded','Insufficient livestock','Missing Consent','Policy not met','Other reason'].map((label,i)=>({value:`r0${i+1}`,label})),
-  deferred: ['Customer deciding','KYC pending','Customer unavailable','Site not prepared','Not enough livestock','Deposit pending','Family/spouse deciding','Health/personal circumstances','Land/ownership issue pending','Reassessment pending','Existing Loan Not Cleared','Other reason'].map((label,i)=>({value:`d${String(i+1).padStart(2,'0')}`,label})),
+  rejected: ['Affordability/Low cashflow','Poor credit history','Multi-funded','Insufficient livestock','Missing Consent','Policy not met','Other reason'].map((label,i)=>({value:`r0${i+1}`,label})),
+  deferred: [['d01','Customer deciding'],['d02','KYC/Form Filling'],['d04','Site not prepared'],['d05','Not enough livestock'],['d07','Family/spouse deciding'],['d08','Health/personal circumstances'],['d09','Land/ownership issue pending'],['d11','Servicing a loan'],['d12','Other reason']].map(([value,label])=>({value,label})),
 };
 
 for(const prefix of ['jbl','final']) {
@@ -24,7 +24,7 @@ for(const prefix of ['jbl','final']) {
     await page.evaluate(({code,prefix,reasons})=>{
       const deps={escapeHtml:value=>String(value??'')},state=()=>({metaPipelineReasons:reasons});
       const el=id=>document.getElementById(id);
-      const jblLocationRefresh=null,syncJblDateControls=()=>{},setGpsUnavailableReasonVisible=()=>{};
+      const jblLocationRefresh=null,syncJblDateControls=()=>{},setGpsUnavailableReasonVisible=()=>{},updateJblOutcomeRequirements=()=>{};
       eval(code+`
         el('form').innerHTML = '<select id="'+(prefix==='jbl'?'jbl-status':'final-decision')+'"><option>Approved</option><option>Rejected</option><option>Deferred / On Hold</option></select><textarea id="'+prefix+'-comment"></textarea>'+decisionReasonMarkup(prefix,false);
         wireDecisionReasonFields(prefix);
@@ -40,6 +40,12 @@ for(const prefix of ['jbl','final']) {
     await expect(page.locator(`#${prefix}-reason-code`)).toHaveValue('d12');
     await expect(page.locator(`#${prefix}-reason-code option`)).toHaveText(['Select a reason',...reasons.deferred.map(r=>r.label)]);
     await expect(page.locator(`#${prefix}-comment`)).toHaveAttribute('required','');
+    if(prefix==='jbl')for(const reason of ['d03','d06','d10']){
+      await page.evaluate(reason=>window.restoreDraft({values:{'jbl-status':'Deferred / On Hold','jbl-reason-code':reason,'jbl-comment':'Retained draft note'}}),reason);
+      await expect(page.locator('#jbl-reason-code')).toHaveValue('');
+      await expect(page.locator('#jbl-reason-code option')).toHaveText(['Select a reason',...reasons.deferred.map(r=>r.label)]);
+      await expect(page.locator('#jbl-comment')).toHaveValue('Retained draft note');
+    }
   });
 }
 

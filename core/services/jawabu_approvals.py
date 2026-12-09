@@ -40,17 +40,23 @@ REASON_CODES = (
 )
 REASON_CODE_VALUES = {value for value, _label in REASON_CODES}
 REJECTED_REASONS = (
-    ('r01', 'Affordability'), ('r02', 'Poor credit history'), ('r03', 'Multi-funded'),
+    ('r01', 'Affordability/Low cashflow'), ('r02', 'Poor credit history'), ('r03', 'Multi-funded'),
     ('r04', 'Insufficient livestock'), ('r05', 'Missing Consent'),
     ('r06', 'Policy not met'), ('r07', 'Other reason'),
 )
 DEFERRED_REASONS = (
-    ('d01', 'Customer deciding'), ('d02', 'KYC pending'), ('d03', 'Customer unavailable'),
-    ('d04', 'Site not prepared'), ('d05', 'Not enough livestock'), ('d06', 'Deposit pending'),
+    ('d01', 'Customer deciding'), ('d02', 'KYC/Form Filling'),
+    ('d04', 'Site not prepared'), ('d05', 'Not enough livestock'),
     ('d07', 'Family/spouse deciding'), ('d08', 'Health/personal circumstances'),
-    ('d09', 'Land/ownership issue pending'), ('d10', 'Reassessment pending'),
-    ('d11', 'Existing Loan Not Cleared'), ('d12', 'Other reason'),
+    ('d09', 'Land/ownership issue pending'),
+    ('d11', 'Servicing a loan'), ('d12', 'Other reason'),
 )
+# Retired choices remain readable in saved approvals and visit history only.
+RETIRED_DEFERRED_REASONS = (
+    ('d03', 'Customer unavailable'), ('d06', 'Deposit pending'),
+    ('d10', 'Reassessment pending'),
+)
+REASON_LABELS = dict(REASON_CODES + REJECTED_REASONS + DEFERRED_REASONS + RETIRED_DEFERRED_REASONS)
 
 
 def validate_pipeline_reason(*, decision: str, reason_code: str = '', comment: str = '') -> str:
@@ -572,7 +578,7 @@ def approval_payload(farmer) -> dict:
             'state': record.status if record else 'legacy',
             'decision': record.decision if record else '',
             'reason_code': record.reason_code if record else '',
-            'reason_label': dict(REASON_CODES + REJECTED_REASONS + DEFERRED_REASONS).get(record.reason_code, record.reason_code) if record else '',
+            'reason_label': REASON_LABELS.get(record.reason_code, record.reason_code) if record else '',
             'comment': record.comment if record else '',
             'invalidation_reason': record.invalidation_reason if record and record.status == record.STATUS_INVALIDATED else '',
             'expires_at': record.expires_at.isoformat() if record and record.expires_at else None,
