@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+FCA [detail actions and queue typography](reviews/2026-12-09-portal-fca-detail-actions.md)
+follow the supplied compact card and reuse Portal controls and semantic badges.
+
 Portal [FCA collections and visit gallery](reviews/2026-12-09-portal-fca-collections-gallery.md)
 reuse collapsed comments, telephone links and one swipe-enabled media toolbar.
 

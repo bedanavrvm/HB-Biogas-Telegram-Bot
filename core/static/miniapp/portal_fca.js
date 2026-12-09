@@ -46,16 +46,21 @@
     el('fca-lifecycle').hidden = !generated;
     el('fca-complete').hidden = !generated || !current?.can_complete;
     if (!generated) return;
-    el('fca-status').textContent = current.status[0].toUpperCase()+current.status.slice(1)+(current.completed_at?' \u00b7 Complete':'');
+    const status = current.completed_at ? 'Completed' : current.status[0].toUpperCase()+current.status.slice(1);
+    const icon = current.completed_at ? 'circle-check' : current.status==='closed' ? 'moon' : current.status==='planned' ? 'calendar-clock' : 'clock-3';
+    el('fca-status').innerHTML = `<i data-lucide="${icon}" aria-hidden="true"></i><span>${esc(status)}</span>`;
+    el('fca-lifecycle-reference').textContent = [current.reference,current.report.prepared_by].filter(Boolean).join(' \u00b7 ');
     el('fca-status').dataset.fcaStatus = current.status;
     const missing=current.report.rows.filter(row=>row.kind==='appraisal'&&!row.event_id).length;
     el('fca-log-visits').hidden = Boolean(current.completed_at) || current.can_edit===false;
+    el('fca-lifecycle-actions').hidden = el('fca-log-visits').hidden && el('fca-complete').hidden;
     el('fca-status').dataset.fcaComplete=String(Boolean(current.completed_at));
     const details=current.completed_at
       ? [`Completed by ${current.completed_by}`]
       : [current.status==='closed'?'Day ended. Late updates allowed.':'', current.status!=='planned'&&missing?`${missing} visit${missing===1?'':'s'} not logged`:''];
     el('fca-lifecycle-detail').textContent=details.filter(Boolean).join(' ');
     el('fca-lifecycle-detail').hidden=!el('fca-lifecycle-detail').textContent;
+    icons();
   }
   function showReview(generated) {
     el('fca-loading').hidden=true;

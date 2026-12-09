@@ -46,6 +46,11 @@ is needed. Its UUID, short number and selected cases remain the same.
 A physical visit belongs to its actual date, including late entry. Outcome-only
 records such as Rescheduled belong to the Nairobi action date. Missing logs say
 No visit logged. Comments never become approval, credit decisions or visits.
+For Rescheduled outcomes with a valid next visit date, the report appends
+`Rescheduled: 25-May-2027` after the saved visit comment. The date belongs to that
+event, not a later case edit, and appears in preview, Excel and PDF. Missing or
+invalid historical dates leave the comment unchanged. Completed reports remain
+frozen.
 
 Edit FCA adds cases or changes collection facts without re-entering the plan.
 Collected is hidden while preparing a new FCA. Save the plan, open it and choose
@@ -68,6 +73,9 @@ silently rewrite the finalized FCA.
 ## Mark complete
 
 Open the FCA, review its current report and select Mark FCA complete. The
+card above the report pairs Log visits and Mark FCA complete beneath its
+status and FCA reference/preparer. Planned FCAs have no completion action;
+read-only and completed FCAs expose no write actions. The
 confirmation explains that further FCA edits will be locked. Clients without
 visit logs remain explicitly unlogged; completion never fabricates a visit or
 advances case workflow. Completion is allowed on or after the visit date.

@@ -1,5 +1,18 @@
 # Changelog
 
+## FCA detail actions and rescheduled dates - 09/12/2026
+
+- Follow the supplied detail guide with a compact status/reference/preparer row
+  and paired Log visits / Mark FCA complete actions above the form preview.
+  Completion, late updates and read-only rules remain enforced.
+- Match FCA queue card titles and metadata to Portal typography; keep the
+  supplied workbook's paper typography separate from the operational queue.
+- Append the saved visit event's rescheduled date after its comment in FCA
+  preview, Excel and PDF. Use dd-Mmm-yyyy, preserve the comment and completed
+  report snapshots, and never substitute a later case-level rescheduled date.
+- No schema, configuration, dependency or production-service change. See the
+  [source-bound UI and export evidence](docs/ui-standard/reviews/2026-12-09-portal-fca-detail-actions.md).
+
 ## Portal decision reason choices - 09/12/2026
 
 - Remove Customer unavailable, Deposit pending and Reassessment pending from new

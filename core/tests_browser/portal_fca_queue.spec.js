@@ -42,7 +42,7 @@ async function mountQueue(page,theme='light'){
       const plan=plans.find(plan=>parsed.pathname===`/fca/${plan.id}/`);
       if(plan){window.openedPlan=plan.id;
         if(window.failDetail)return {ok:false,data:{error:'Synthetic load error'}};
-        const response={ok:true,data:{ok:true,fca:{...plan,revision:1,participant_ids:[1],can_edit:!!window.editablePlan,can_complete:false,rows:window.planRows||[],report:{rows:[]}},downloads:{},filenames:{},report_hash:'synthetic',html:'<p>Synthetic report</p>'}};
+        const response={ok:true,data:{ok:true,fca:{...plan,revision:1,participant_ids:[1],can_edit:!!window.editablePlan,can_complete:!!window.completablePlan,rows:window.planRows||[],report:{rows:[],prepared_by:window.preparedBy||'Training Officer'},...window.detailOverrides},downloads:{},filenames:{},report_hash:'synthetic',html:'<p>Synthetic report</p>'}};
         if(window.holdDetails)return new Promise(resolve=>(window.pendingDetails||=[]).push(()=>resolve(response)));
         return response;}
       throw new Error('Unexpected fixture URL '+url);
@@ -60,6 +60,13 @@ for(const width of [320,390,1280])for(const theme of ['light','dark'])test(`FCA 
   await expect(page.locator('.fca-card-reference').first()).toHaveText('FCA-000002');
   await expect(page.locator('.fca-card-date').first()).toHaveText('09-Dec-2026');
   await expect(page.locator('.fca-list-card h3').first()).toHaveText('FCA - Training Officer - NYERI');
+  expect(await page.evaluate(()=>{
+    const card=document.createElement('div');card.className='farmer-card';
+    card.innerHTML='<span class="fc-name">Reference title</span>';document.body.append(card);
+    const expected=getComputedStyle(card.firstChild),actual=getComputedStyle(document.querySelector('.fca-list-card h3'));
+    const same=['fontFamily','fontSize','fontWeight','lineHeight'].every(property=>expected[property]===actual[property]);
+    card.remove();return same;
+  })).toBe(true);
   await expect(page.locator('.fca-card-footer').first()).toContainText('1 appraisal0 collection');
   const card=page.locator('.fca-list-card').first(),open=card.getByRole('button',{name:'Open FCA-000002',exact:true});
   const bounds=await card.boundingBox(),button=await open.boundingBox();
@@ -83,6 +90,58 @@ for(const width of [320,390,1280])for(const theme of ['light','dark'])test(`FCA 
   await page.getByRole('button',{name:'Open FCA-000002',exact:true}).click();
   expect(await page.evaluate(()=>toasts)).toEqual([]);
   await expect(page.locator('#fca-review')).toBeVisible();expect(await page.evaluate(()=>openedPlan)).toBe('ongoing');
+});
+
+for(const width of [320,390,1280])for(const theme of ['light','dark'])test(`FCA detail status and paired actions ${width} ${theme}`,async({page},info)=>{
+  await page.setViewportSize({width,height:844});await mountQueue(page,theme);
+  await page.evaluate(()=>{window.editablePlan=true;window.completablePlan=true;});
+  await page.locator('[data-fca-open]').first().click();
+  const panel=page.getByRole('region',{name:'FCA status and actions'});
+  await expect(panel).toBeVisible();
+  await expect(page.locator('#fca-lifecycle-reference')).toHaveText('FCA-000002 · Training Officer');
+  await expect(page.locator('#fca-status')).toHaveText('Ongoing');
+  await expect(page.locator('#fca-status svg')).toBeVisible();
+  const log=page.locator('#fca-log-visits'),complete=page.locator('#fca-complete');
+  await expect(log).toHaveAttribute('href','/portal/s/jbl/');
+  await expect(log).toBeInViewport({ratio:1});await expect(complete).toBeInViewport({ratio:1});
+  const left=await log.boundingBox(),right=await complete.boundingBox(),card=await panel.boundingBox();
+  expect(card.height).toBeLessThan(180);
+  expect((await page.locator('#fca-status').boundingBox()).width).toBeLessThan(140);
+  expect((await page.locator('#fca-lifecycle-reference').boundingBox()).width).toBeGreaterThan(100);
+  expect(Math.abs(left.y-right.y)).toBeLessThan(1);expect(right.x).toBeGreaterThan(left.x+left.width);
+  expect(left.height).toBeGreaterThanOrEqual(44);expect(right.height).toBeGreaterThanOrEqual(44);
+  const preview=await page.locator('#fca-preview').boundingBox();
+  expect(card.y+card.height).toBeLessThanOrEqual(preview.y);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await page.screenshot({path:info.outputPath(`fca-detail-${width}-${theme}.png`),animations:'disabled'});
+});
+
+for(const state of ['planned','closed','completed','reader'])test(`FCA detail preserves ${state} actions`,async({page})=>{
+  await page.setViewportSize({width:320,height:844});await mountQueue(page);
+  await page.evaluate(state=>{
+    window.editablePlan=state!=='reader'&&state!=='completed';
+    window.completablePlan=state==='closed';
+    window.preparedBy='Training officer with a deliberately long display name';
+    window.detailOverrides={status:state==='completed'?'closed':state==='reader'?'ongoing':state,
+      completed_at:state==='completed'?'2026-12-09T10:00:00+03:00':'',completed_by:'Training Officer'};
+  },state);
+  await page.locator('[data-fca-open]').first().click();
+  await expect(page.locator('#fca-lifecycle')).toBeVisible();
+  await expect(page.locator('#fca-lifecycle-reference')).toContainText('deliberately long');
+  if(state==='completed'||state==='reader'){
+    await expect(page.locator('#fca-lifecycle-actions')).toBeHidden();
+    await expect(page.locator('#fca-edit')).toBeHidden();
+  }else{
+    await expect(page.locator('#fca-log-visits')).toBeVisible();
+    if(state==='planned')await expect(page.locator('#fca-complete')).toBeHidden();
+    else await expect(page.locator('#fca-complete')).toBeVisible();
+  }
+  if(state==='completed'){
+    await expect(page.locator('#fca-status')).toHaveText('Completed');
+    await expect(page.locator('#fca-lifecycle-detail')).toHaveText('Completed by Training Officer');
+  }
+  await expect(page.getByRole('button',{name:'Reopen FCA'})).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test('Saved FCA opens through a loading state without exposing preparation, and supports retry and close',async({page})=>{

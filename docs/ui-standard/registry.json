@@ -2104,6 +2104,30 @@
       "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-reason-choices.md",
       "reason": "User-requested Portal reason catalogue: restoring a JBL draft must not re-add retired reason codes. Existing select layout retained; source-bound reason behavior and native metadata checked, no baseline or Phase 6 change.",
       "sha256": "4131987292dec9a505681f6401db73087cb2897cfcc59b1c3ba7d0f9f40c9387"
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.css",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-detail-actions.md",
+      "reason": "User-supplied compact FCA detail action card, scoped content-sized status pill and queue typography aligned with Portal cards. Real-shell light/dark and native completion checks; existing authorization/freeze preserved, no baseline or Phase 6 change.",
+      "sha256": "f6061bad4bba4e7602474cfa16c3f59721f93459574ddda25268507b1ce2da24"
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-detail-actions.md",
+      "reason": "User-supplied compact FCA detail action card, scoped content-sized status pill and queue typography aligned with Portal cards. Real-shell light/dark and native completion checks; existing authorization/freeze preserved, no baseline or Phase 6 change.",
+      "sha256": "b5f7b2b5d11738d42e1294ce8b0ec75e152e14056f9381f150368f6fd3b3e066"
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-detail-actions.md",
+      "reason": "User-supplied compact FCA detail action card, scoped content-sized status pill and queue typography aligned with Portal cards. Real-shell light/dark and native completion checks; existing authorization/freeze preserved, no baseline or Phase 6 change.",
+      "sha256": "8e5d3dec33311b3b1c662f7ead4dce11563a34263e50ab114c11b2bd88602434"
+    },
+    {
+      "path": "portal_fca/templates/portal_fca/editor.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-detail-actions.md",
+      "reason": "User-supplied compact FCA detail action card, scoped content-sized status pill and queue typography aligned with Portal cards. Real-shell light/dark and native completion checks; existing authorization/freeze preserved, no baseline or Phase 6 change.",
+      "sha256": "e1f58ea8af76714005365adf561d3a14a58b65154922cd3a22bb5933e0f318cf"
     }
   ],
   "source_roots": [

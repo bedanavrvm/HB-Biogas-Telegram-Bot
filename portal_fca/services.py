@@ -97,7 +97,15 @@ def visit_result(farmer, day):
         physical = event.action == 'jbl_visit_completed' and facts.get('visit_occurred', True)
         effective_day = facts.get('visit_date') if physical else timezone.localtime(event.occurred_at).date().isoformat()
         if effective_day == day.isoformat():
-            return dict(status=facts.get('status', ''), comments=facts.get('comment', ''),
+            comment = facts.get('comment') or ''
+            if facts.get('status') == 'Rescheduled' and facts.get('next_visit_date'):
+                try:
+                    next_day = date.fromisoformat(facts['next_visit_date'])
+                except (ValueError, TypeError):
+                    pass  # Historical invalid dates must not prevent the report from opening.
+                else:
+                    comment = '\n'.join(filter(None, [comment, f'Rescheduled: {display_date(next_day)}']))
+            return dict(status=facts.get('status', ''), comments=comment,
                         actual_date=facts.get('visit_date', '') if physical else '',
                         actual_officer=facts.get('officer') or event.actor or '', event_id=str(event.pk),
                         recorded_at=event.occurred_at.isoformat())

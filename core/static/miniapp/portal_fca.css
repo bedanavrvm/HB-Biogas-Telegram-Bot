@@ -107,7 +107,7 @@
 #fca-list {display:grid;gap:10px}
 #page-fca .fca-list-card {display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-surface)}
 #page-fca .fca-card-top {display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
-.fca-card-details {display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;min-width:0;font-size:12px;font-variant-numeric:tabular-nums}
+.fca-card-details {display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;min-width:0;font-size:var(--portal-text-meta);font-weight:500;font-variant-numeric:tabular-nums}
 .fca-card-reference {padding:2px 6px;border:1px solid var(--border-color);border-radius:6px;background:color-mix(in srgb,var(--text-muted) 8%,var(--bg-surface));color:var(--text-primary)}
 .fca-card-date {display:inline-flex;align-items:center;gap:4px;color:var(--text-muted);white-space:nowrap}
 .fca-card-date svg {width:14px;height:14px}
@@ -120,10 +120,10 @@
 #fca-loading {padding:16px 0;color:var(--text-muted)}
 #fca-loading-message {margin:0 0 8px;font-size:13px}
 
-#page-fca .fca-list-card h3 {margin:0;min-width:0;font-size:16px;font-weight:500;line-height:1.4;overflow-wrap:anywhere}
+#page-fca .fca-list-card h3 {margin:0;min-width:0;font-size:15px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
 .fca-card-footer {display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--border-color)}
 .fca-card-facts {display:grid;gap:4px;min-width:0}
-.fca-card-counts {display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:12px;font-variant-numeric:tabular-nums}
+.fca-card-counts {display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:var(--portal-text-meta);font-weight:500;font-variant-numeric:tabular-nums}
 .fca-card-counts > span {display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .fca-card-counts svg {width:14px;height:14px;color:var(--brand-primary)}
 .fca-card-counts > .fca-zero-count, .fca-zero-count > svg {color:var(--text-muted)}
@@ -137,12 +137,18 @@
 #page-jbl .jbl-queue-card-bottom .fca-case-checkbox {margin:0}
 #page-jbl .jbl-queue-card-bottom:has(.fca-case-checkbox) {justify-content:flex-start;gap:8px}
 #page-jbl .jbl-queue-card-bottom:has(.fca-case-checkbox) .jbl-queue-card-date {margin-left:auto}
-.fca-lifecycle {display:grid;gap:8px;margin:0 0 12px;padding:12px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface)}
+.fca-lifecycle {display:grid;gap:8px;margin:0 0 12px;padding:10px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-surface)}
+.fca-lifecycle-meta {display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+#fca-lifecycle-reference {min-width:0;text-align:right;font-size:12px;color:var(--text-muted);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.fca-lifecycle-actions {display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;min-width:0}
+.fca-lifecycle-actions:has(>[hidden]) {grid-template-columns:minmax(0,1fr)}
+#fca-editor .fca-lifecycle-actions .btn {display:inline-flex;justify-content:center;align-items:center;gap:5px;width:auto;min-width:0;min-height:44px;margin:0;padding:8px 9px;font-size:12px;line-height:1.3;text-decoration:none}
+#fca-editor #fca-log-visits {border:1px solid var(--border-color);border-radius:8px;background:var(--bg-base);color:var(--text-primary)}
+.fca-lifecycle-actions svg {width:16px;height:16px;flex-shrink:0}
 .fca-lifecycle p {margin:0}
-.fca-lifecycle h3 {margin:0;font-size:14px}
-.fca-lifecycle .status {width:fit-content;font-size:11px}
-.fca-lifecycle a {font-size:12px;color:var(--brand-primary)}
-#fca-editor #fca-complete {width:auto;justify-self:start;min-height:40px;padding:8px 12px}
+.fca-lifecycle .status {display:inline-flex;align-items:center;gap:4px;width:auto;flex:0 0 auto;min-height:0;font-size:12px;font-weight:600}
+.fca-lifecycle .status svg {width:14px;height:14px}
+.fca-lifecycle .meta {font-size:12px;color:var(--text-muted);overflow-wrap:anywhere}
 #fca-preview .fca-paper {min-width:0;max-width:100%;box-sizing:border-box}
 #fca-preview .fca-paper-appraisal .fca-data-table {min-width:1300px}
 #fca-preview .fca-paper-collection .fca-data-table {min-width:1000px}

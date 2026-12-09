@@ -51,7 +51,11 @@
         </section>
       </fieldset>
       <section id="fca-review" aria-label="FCA preview" hidden>
-        <section id="fca-lifecycle" class="form-section fca-lifecycle" hidden><span id="fca-status" class="status"></span><p id="fca-lifecycle-detail" class="meta"></p><a id="fca-log-visits" href="/portal/s/jbl/">Log visits</a><button type="button" id="fca-complete" class="btn btn-primary" hidden>Mark FCA complete</button></section>
+        <section id="fca-lifecycle" class="form-section fca-lifecycle" aria-label="FCA status and actions" hidden>
+          <div class="fca-lifecycle-meta"><span id="fca-status" class="status"></span><span id="fca-lifecycle-reference"></span></div>
+          <div id="fca-lifecycle-actions" class="fca-lifecycle-actions"><a id="fca-log-visits" class="btn btn-secondary" href="/portal/s/jbl/"><i data-lucide="notebook-pen" aria-hidden="true"></i> Log visits</a><button type="button" id="fca-complete" class="btn btn-primary" hidden><i data-lucide="circle-check" aria-hidden="true"></i> Mark FCA complete</button></div>
+          <p id="fca-lifecycle-detail" class="meta"></p>
+        </section>
         <div id="fca-warnings" role="status"></div><div id="fca-preview"></div>
       </section>
     </div>

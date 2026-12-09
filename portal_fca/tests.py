@@ -117,11 +117,40 @@ class FcaServiceTests(Fixtures, TestCase):
         self.assertEqual(later['status'], 'No visit logged')
 
     def test_rescheduled_and_no_visit_are_distinct(self):
-        event = self.event(action='jbl_outcome_recorded', status='Rescheduled', visit_occurred=False, visit_date=None, comment='Not available')
+        event = self.event(action='jbl_outcome_recorded', status='Rescheduled', visit_occurred=False, visit_date=None, comment='Not available', next_visit_date='2027-05-25')
         original_day = timezone.localtime(event.occurred_at).date()
         self.assertEqual(svc.visit_result(self.farmer, original_day)['status'], 'Rescheduled')
         self.assertEqual(svc.visit_result(self.farmer, original_day - timedelta(days=1))['status'], 'No visit logged')
         self.assertEqual(svc.visit_result(self.farmer, original_day)['actual_date'], '')
+        self.assertEqual(svc.visit_result(self.farmer, original_day)['comments'], 'Not available\nRescheduled: 25-May-2027')
+
+    def test_rescheduled_date_follows_comment_in_preview_excel_and_pdf(self):
+        self.day = timezone.localdate()
+        self.event(action='jbl_outcome_recorded', status='Rescheduled', visit_occurred=False,
+                   comment='Customer requested another day.', next_visit_date='2027-06-01')
+        self.farmer.jbl_next_visit_date = date(2027, 11, 23)
+        self.farmer.save(update_fields=['jbl_next_visit_date'])
+        fca = self.save()
+        comment = 'Customer requested another day.\nRescheduled: 01-Jun-2027'
+        self.assertEqual(fca.report['rows'][0]['comments'], comment)
+        self.assertIn(comment, documents.html(fca.report, fca.reference))
+        workbook = load_workbook(BytesIO(documents.excel(fca.report, fca.reference)))
+        self.assertIn(comment, [cell.value for row in workbook.worksheets[0] for cell in row])
+        pdf_text = '\n'.join(page.extract_text() for page in PdfReader(BytesIO(documents.pdf(fca.report, fca.reference))).pages)
+        self.assertIn('Customer requested another day.', pdf_text)
+        self.assertIn('01-Jun-2027', pdf_text)
+        self.assertNotIn('23-Nov-2027', pdf_text)
+
+    def test_rescheduled_date_requires_a_valid_saved_date_and_rescheduled_outcome(self):
+        event = self.event(status='Rescheduled', comment='Original note')
+        self.farmer.fca_visit_events = [event]
+        for value in [None, '', '2027-99-99', 'not a date']:
+            event.new_values['next_visit_date'] = value
+            self.assertEqual(svc.visit_result(self.farmer, self.day)['comments'], 'Original note')
+        event.new_values.update(next_visit_date='2027-11-23', comment='')
+        self.assertEqual(svc.visit_result(self.farmer, self.day)['comments'], 'Rescheduled: 23-Nov-2027')
+        event.new_values.update(status='Visited, Awaiting Credit Analysis', comment='Original note')
+        self.assertEqual(svc.visit_result(self.farmer, self.day)['comments'], 'Original note')
 
     def test_collection_manual_identity_amounts_and_comments_do_not_create_cases(self):
         row = dict(kind='collection', group_id=str(self.group.pk), branch='Synthetic Branch', product='',
