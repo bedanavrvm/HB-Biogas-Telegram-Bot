@@ -116,6 +116,9 @@ def portal_fca_options(request):
 @portal_auth_required
 def portal_fca_list(request):
     user, access = actor(request)
+    status = request.GET.get('status', 'all')
+    if status not in {'all', 'ongoing', 'closed'}:
+        return JsonResponse({'ok': False, 'error': 'Choose a valid FCA status.'}, status=400)
     qs = Fca.objects.select_related('number_record').prefetch_related('participants')
     if request.GET.get('date'):
         try:
@@ -126,6 +129,9 @@ def portal_fca_list(request):
     if not decision.technical_override and 'OPERATIONS_ADMIN' not in decision.roles:
         qs = qs.filter(Q(creator=user) | Q(officer_memberships__officer=user)).distinct()
     visible = [f for f in qs if svc.can_open(f, user, access)]
+    total = len(visible)
+    if status != 'all':
+        visible = [f for f in visible if f.status == status]
     try:
         page = max(1, int(request.GET.get('page', 1)))
     except ValueError:
@@ -137,7 +143,7 @@ def portal_fca_list(request):
         officers=f.report.get('officers') or [person.get_full_name() or person.username for person in f.participants.all()],
         appraisal_count=sum(r['kind'] == 'appraisal' for r in f.rows),
         collection_count=sum(r['kind'] == 'collection' for r in f.rows)) for f in visible[(page-1)*20:page*20]],
-        page=page, more=len(visible) > page*20))
+        total=total, page=page, more=len(visible) > page*20))
 
 
 @require_http_methods(['GET'])

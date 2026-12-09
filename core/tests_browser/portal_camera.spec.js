@@ -122,7 +122,7 @@ test('Create lead file picker is wired independently from server draft recovery'
   })).toBe(true);
   await expect(page.locator('.jbl-document-slot:visible')).toHaveCount(0);
   await expect(page.locator('#jbl-id-media-complete')).not.toHaveAttribute('multiple');
-  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQZkAAAAASUVORK5CYII=','base64');
+  const png=Buffer.from(await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;canvas.getContext('2d').fillRect(0,0,640,480);return canvas.toDataURL('image/png').split(',')[1];}),'base64');
   const fileChooser = page.waitForEvent('filechooser');
   await page.getByRole('button', {name:'Upload Client ID document', exact:true}).focus();
   await page.keyboard.press('Enter');
@@ -131,6 +131,10 @@ test('Create lead file picker is wired independently from server draft recovery'
   await expect(page.locator('#jbl-id-media-complete')).toHaveValue('');
   await expect(page.locator('#jbl-id-media-name')).toHaveText('Document selected');
   await expect(page.locator('#jbl-id-media-previews')).toContainText('synthetic-combined-id.png');
+  const uploaded=page.locator('#jbl-id-media-previews > .jbl-media-preview-item');
+  const uploadedImage=uploaded.locator('img');
+  await expect(uploadedImage).toHaveCSS('object-fit','contain');
+  expect(Math.abs((await uploadedImage.boundingBox()).width-(await uploaded.boundingBox()).width)).toBeLessThan(2);
   await page.locator('#jbl-id-media-complete').evaluate(input => {
     const files = new DataTransfer();
     for (const name of ['page1.png', 'page2.png']) files.items.add(new File([new Uint8Array(5000)], name, {type:'image/png'}));
@@ -228,9 +232,44 @@ test('LAF repayment entry waits for both camera pages and supports page retakes'
   await expect(page.locator('#jbl-laf-media-name')).toContainText('Ready');
   await page.locator('#jbl-camera-close').click();
   await expect(page.locator('#jbl-repayment-section')).toBeVisible();
+  const swap=page.getByRole('button',{name:'Swap LAF pages',exact:true});
+  await expect(swap).toHaveText('');
+  await expect(swap.locator('svg')).toBeVisible();
+  const front=page.locator('[data-jbl-field="laf_page_1"] .jbl-document-slot-preview');
+  const back=page.locator('[data-jbl-field="laf_page_2"] .jbl-document-slot-preview');
+  const frontId=await front.getAttribute('data-media-item-id'),backId=await back.getAttribute('data-media-item-id');
+  const imageBox=await front.locator('img').boundingBox();
+  const tileBox=await front.locator('..').boundingBox();
+  expect(Math.abs(imageBox.width-tileBox.width)).toBeLessThan(3);
+  expect(Math.abs(imageBox.width/imageBox.height-640/480)).toBeLessThan(.02);
+  await expect(front.locator('img')).toHaveCSS('object-fit','contain');
+  await swap.click();
+  await expect(front).toHaveAttribute('data-media-item-id',backId);
+  await expect(back).toHaveAttribute('data-media-item-id',frontId);
+  await page.setViewportSize({width:320,height:800});
+  await swap.scrollIntoViewIfNeeded();
+  await page.screenshot({path:'test-results/jbl-swap-icon-320.png',animations:'disabled'});
   await page.locator('[data-jbl-field="laf_page_1"] .jbl-document-slot-preview').click();
   await page.locator('[data-selection-preview-action="retake"]').click();
   await expect(page.locator('#jbl-live-camera-title')).toContainText('Page 1');
   await page.locator('#jbl-camera-shutter').click();
   await expect(page.locator('#jbl-laf-media-name')).toContainText('Ready');
+});
+
+test('One captured LAF page shows a visible Page 2 warning on save',async({page},info)=>{
+  await mountCamera(page);
+  await page.locator('#jbl-status').evaluate(select=>select.add(new Option('Visited, Awaiting Credit Analysis','Visited, Awaiting Credit Analysis')));
+  await page.locator('#jbl-status').selectOption('Visited, Awaiting Credit Analysis');
+  await page.locator('[data-camera-category="LAF"]').click();
+  await page.locator('#jbl-camera-shutter').click();
+  await page.locator('#jbl-camera-close').click();
+  await page.locator('#btn-submit-jbl').click();
+  const error=page.locator('.jbl-document-upload[data-media-category="LAF"] > .miniapp-field-error');
+  await expect(error).toBeVisible();await expect(error).toContainText('Page 2');
+  await expect(error).not.toContainText('Page 1');
+  await expect(page.locator('#jbl-repayment-section')).toBeHidden();
+  await expect(page.getByRole('button',{name:'Swap LAF pages',exact:true})).toBeHidden();
+  await page.setViewportSize({width:320,height:800});
+  await error.scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('partial-laf-warning-320.png'),animations:'disabled'});
 });

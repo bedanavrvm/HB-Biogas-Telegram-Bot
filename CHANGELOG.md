@@ -1,5 +1,42 @@
 # Changelog
 
+## 09/12/2026 - FCA queue redesign
+
+- Follow the supplied queue guide with a sticky heading and right-aligned New
+  FCA, All/Ongoing/Closed tabs, a compact All dates filter and organized cards.
+- Put reference/date/status above the officer/Hub title, with case counts,
+  generated time and Open below a divider. Preserve long names and multiple hubs.
+- Apply status before pagination and count only authorized FCAs. Keep future
+  Planned FCAs in All and distinguish day-ended Closed from marked Complete.
+- Preserve date filtering, dd-Mmm-yyyy FCA dates, report/download behavior and
+  independent Portal authority. No schema, dependency or production changes.
+
+## 09/12/2026 - Compact Case History and visit recovery
+
+- Follow the supplied compact Case History design: customer summary, separate
+  workflow progress card and wrapping stage chips; keep the existing detail tabs.
+- Make Re-sync to Sheet an accessible icon and retain scoped edit/publication access.
+- Clear location-only validation after successful GPS recapture, preserving other
+  visit errors, entered values and evidence.
+- Fill Client ID/LAF preview cards with complete, proportionate images. Preserve
+  page swap/retake/remove controls and use readable document thumbnail resolution.
+- Keep repayment entry and numeric day fields as digits. Show normal lowercase
+  ordinals in summaries, new text values, publication projections and new payment
+  workbooks; retain existing records, audit history and retained document bytes.
+- No schema, dependency, production provider or deployment changes.
+
+## 09/12/2026 - Visit upload feedback and named FCA downloads
+
+- Show missing/partial ID and LAF feedback below visible upload headings, with
+  a warning toast and focus on a visible correction control, including server errors.
+- Use an accessible icon for swapping captured document pages. Keep repayment
+  fields dependent on a complete LAF and explain that dependency before upload.
+- Enforce the approved 1-24-month period in JBL visit inputs and forwarding
+  validation; retain historical values and shared legacy parsing.
+- List exact Excel/PDF names and request/cancellation/browser-opened states in
+  FCA. Report download handoff truthfully, without claiming a device saved a file.
+- No new dependency, schema migration, provider write or production deployment.
+
 ## 08-Dec-2026 - One FCA from planning through completion
 
 - Remove the Planned/After-visit selector. The saved FCA fills from dated native

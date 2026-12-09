@@ -30,17 +30,32 @@ async function mountReview(page, mode = 'final_review') {
     };
     window.fixtureCase = {id:'synthetic-case',customer_name:'Synthetic training customer',county:'Training county',
       workflow_revision:1, credit_decision:'Approved',imab_created:'Yes',customer_no:'90001',
-      final_decision:'Approved',repayment_day:12,repayment_tenor_months:24,jbl_media_count:3,
+      final_decision:'Approved',repayment_day:12,repayment_day_label:'12th',repayment_tenor_months:24,jbl_media_count:3,
       final_decision_comment:'Customer prefers an afternoon installation.',product_terms:{}};
     window.requests = []; window.toasts = [];
     window.PortalMiniAppFarmerSheet.init({el,state:window.fixtureState,escapeHtml,fmt:value=>value || '-',fmtDate:value=>value || '-',
       locationText:()=> 'Training county',setButtonLoading:()=>{},onClose:()=>{},
+      getCookie:()=>'',portalApi:{postForm:async(url,body)=>{window.requests.push({url,body});return window.visitReply;},
+        postJson:async(url,body)=>{window.requests.push({url,body});return window.publicationReply || {ok:true,data:{ok:true}};}},
       apiFetch:async(url,options)=>{window.requests.push({url,body:options?.body}); return {ok:true,data:{ok:true,media:[]}};},
       showToast:message=>window.toasts.push(message),reloadCurrentQueue:async()=>{},loadDashboard:async()=>{},
     });
     window.PortalMiniAppFarmerSheet.openFarmerSheet(window.fixtureCase, mode);
   },mode);
   await page.evaluate(()=>window.lucide.createIcons());
+}
+
+async function fillVisitFacts(page) {
+  await page.selectOption('#jbl-status','Visited, Awaiting Credit Analysis');
+  await page.evaluate(()=>{
+    document.getElementById('jbl-date').value='2026-12-09';
+    document.getElementById('jbl-date-display').value='09/12/2026';
+    document.getElementById('jbl-county').innerHTML='<option value="training" selected>Training county</option>';
+    document.getElementById('jbl-sub-county').innerHTML='<option value="training" selected>Training constituency</option>';
+    document.getElementById('jbl-village').value='Training village';
+    document.getElementById('jbl-location-unavailable').value='Training GPS unavailable';
+    window.fixtureState.selectedFarmer.visit_evidence={JBL_VISIT_PHOTO:1};
+  });
 }
 
 for (const width of [320,360,390,430,768,1280]) for (const theme of ['light','dark']) {
@@ -155,6 +170,79 @@ test('Case History keeps loan-cycle order for every entry source',async({page})=
     const selected = {jbl:'jbl_visit',my_visits:'jbl_visit',credit:'credit',final:'final_review'}[source];
     if(selected) await expect(page.locator(`[data-case-section="${selected}"]`)).toHaveAttribute('open','');
   }
+});
+
+for(const shared of [false,true]) test(`GPS recapture clears only location feedback (${shared?'shared':'fallback'})`,async({page})=>{
+  await mountReview(page,'jbl_visit');
+  if(shared) await page.addScriptTag({path:asset('utils.js')});
+  await fillVisitFacts(page);
+  await page.evaluate(()=>{
+    document.getElementById('jbl-location-unavailable').value='';
+    Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(success,failure){
+      failure({code:2,POSITION_UNAVAILABLE:2});
+    }}});
+  });
+  await page.locator('#btn-gps').click();
+  await expect(page.locator('#gps-coords')).toHaveText('Location unavailable');
+  await page.locator('#btn-submit-jbl').click();
+  const gps=page.locator('[data-jbl-field="capture_location"]');
+  await expect(gps).toContainText('Capture GPS or explain');
+  const laf=page.locator('.jbl-document-upload[data-media-category="LAF"]');
+  await expect(laf).toContainText(/Capture|Upload/);
+  await page.evaluate(()=>{navigator.geolocation.getCurrentPosition=success=>success({coords:{latitude:-0.4,longitude:36.9}});});
+  await page.locator('#btn-gps').click();
+  await expect(page.locator('#gps-coords')).toHaveText('-0.400000, 36.900000');
+  await expect(gps).not.toContainText('Capture GPS or explain');
+  await expect(gps.locator('[aria-invalid="true"]')).toHaveCount(0);
+  await expect(page.locator('#btn-gps')).not.toHaveAttribute('aria-describedby',/error/);
+  await expect(page.locator('#jbl-location-unavailable-wrap')).toBeHidden();
+  await expect(laf.locator('.miniapp-field-error,.jbl-field-error').filter({hasText:/Capture|Upload/}).first()).toBeVisible();
+  await expect(page.locator('#jbl-village')).toHaveValue('Training village');
+});
+
+for(const width of [320,390,1280]) for(const theme of ['light','dark']) test(`Compact Case History ${width} ${theme}`,async({page},info)=>{
+  await page.setViewportSize({width,height:844});
+  await mountReview(page);
+  await page.evaluate(theme=>{
+    window.PortalMiniAppFarmerSheet.closeSheet();
+    document.documentElement.dataset.miniappColorScheme=theme;
+    const colors=theme==='dark' ? {bg_color:'#17171e',secondary_bg_color:'#20202c',text_color:'#ffffff',hint_color:'#a8a8b3',button_color:'#63a7eb',button_text_color:'#10131a',link_color:'#63a7eb'} : {bg_color:'#f8fafc',secondary_bg_color:'#ffffff',text_color:'#0f172a',hint_color:'#475569',button_color:'#0284c7',button_text_color:'#ffffff',link_color:'#0284c7'};
+    for(const [key,value] of Object.entries(colors)) document.documentElement.style.setProperty('--tg-theme-'+key.replaceAll('_','-'),value);
+    document.getElementById('portal-screen').insertAdjacentHTML('afterbegin', '<header class="case-history-page-header"><a class="case-history-back" href="/portal/" aria-label="Back to Portal"><i data-lucide="arrow-left"></i></a><div><h1>Complete Case History</h1><p class="meta">Record, workflow timeline, TAT &amp; documents</p></div></header>');
+    window.historyFixture={farmer_id:'synthetic-case',case_reference:'JBL-42',workflow_state:'jbl_visit',current_pipeline_state:'Awaiting JBL Visit',can_correct:true,can_resync:true,
+      sections:{identity:{customer_name:'Synthetic training customer',national_id:'TEST-ID',primary_phone:'0000000000'},intake:{branch:'Training'},final_review:{repayment_day:21,repayment_day_label:'21st'}},
+      tat:{stages:[{label:'Intake',stage_state:'completed'},{label:'JBL Visit',stage_state:'in_progress'},{label:'Credit Analysis',stage_state:'not_started'},{label:'Head of Rural Review',stage_state:'not_started'}]},correction:{fields:[]}};
+    window.PortalMiniAppFarmerSheet.renderCase360(window.historyFixture);
+  },theme);
+  await expect(page.locator('.case360-workflow-heading')).toHaveText('Workflow2 / 4 · JBL Visit');
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow','1');
+  await expect(page.locator('.case360-flow [aria-current="step"]')).toContainText('JBL Visit');
+  const sync=page.getByRole('button',{name:'Re-sync to Sheet',exact:true});
+  await expect(sync).toHaveText('');await expect(sync.locator('svg')).toBeVisible();
+  expect((await sync.boundingBox()).width).toBe(40);
+  await sync.click();
+  expect(await page.evaluate(()=>window.requests.at(-1))).toEqual({url:'/publication/attempt/',body:{farmer_id:'synthetic-case',refresh_snapshot:true}});
+  await expect.poll(()=>page.evaluate(()=>window.toasts.at(-1))).toBe('Sheet refresh queued.');
+  await page.evaluate(()=>window.publicationReply={ok:false,data:{error:'Synthetic refresh unavailable'}});
+  await sync.click();
+  await expect.poll(()=>page.evaluate(()=>window.toasts.at(-1))).toBe('Synthetic refresh unavailable');
+  await expect(sync).toBeEnabled();
+  await expect(page.locator('.case360-bio a')).toHaveAttribute('href','tel:0000000000');
+  await expect(page.getByRole('button',{name:'Edit case fields',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Edit case fields',exact:true}).click();
+  await expect(page.locator('.case360-correction-form')).toBeVisible();
+  await expect(page.locator('.case360-edit-toggle')).toHaveText('View');
+  await expect(page.locator('.case360-edit-toggle')).toHaveAttribute('aria-label','Return to view mode');
+  await page.locator('.case360-edit-toggle').click();
+  await expect(page.locator('.case360-correction-form')).toBeHidden();
+  await page.locator('[data-case-section="final_review"] summary').click();
+  await expect(page.locator('[data-case-section="final_review"]')).toContainText('21st');
+  await expect(page.locator('[data-case-section="final_review"]')).not.toContainText('Repayment Day Label');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await page.screenshot({path:info.outputPath(`case-history-${width}-${theme}.png`),animations:'disabled'});
+  await page.evaluate(()=>{window.historyFixture.can_correct=false;window.historyFixture.can_resync=false;window.PortalMiniAppFarmerSheet.renderCase360(window.historyFixture);});
+  await expect(page.getByRole('button',{name:'Re-sync to Sheet',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Edit case fields',exact:true})).toHaveCount(0);
 });
 
 test('Server-rendered PDF previews keep gallery controls inside the mobile viewport',async({page},info)=>{
@@ -332,6 +420,7 @@ test('Visit repayment terms follow complete LAF selection and preserve their dra
   await page.locator('#jbl-repayment-section').scrollIntoViewIfNeeded();
   await page.screenshot({path:info.outputPath('repayment-terms-390.png')});
   await expect(page.locator('#jbl-repayment-day')).toHaveAttribute('placeholder','5th or 12th');
+  await expect(page.getByLabel('Period (1–24 months)',{exact:false})).toHaveAttribute('max','24');
   await expect(page.locator('#jbl-repayment-section')).not.toHaveClass(/jbl-support-card/);
   await expect(page.locator('#jbl-repayment-day')).toHaveAttribute('required','');
   await page.fill('#jbl-repayment-day','17');await page.fill('#jbl-repayment-tenor','18');
@@ -351,6 +440,58 @@ test('Visit repayment terms follow complete LAF selection and preserve their dra
   await page.selectOption('#jbl-status','Visited, Awaiting Credit Analysis');
   await expect(page.locator('#jbl-repayment-day')).toBeEnabled();
   await expect(page.locator('#jbl-repayment-day')).toHaveValue('17');
+});
+
+for (const accessible of [false,true]) test(`Missing visit documents focus visible upload cards (${accessible?'shared':'fallback'} errors)`,async({page},info)=>{
+  await mountReview(page,'jbl_visit');
+  if(accessible)await page.addScriptTag({path:asset('utils.js')});
+  await fillVisitFacts(page);
+  await page.locator('#btn-submit-jbl').click();
+  for(const category of ['CLIENT_ID','LAF']) {
+    const card=page.locator(`.jbl-document-upload[data-media-category="${category}"]`);
+    await expect(card.locator('.miniapp-field-error,.jbl-field-error').filter({hasText:/Capture|Upload/}).first()).toBeVisible();
+  }
+  await expect.poll(()=>page.evaluate(()=>window.toasts.join(' '))).toMatch(/Visit not saved/);
+  await expect(page.getByRole('button',{name:'Upload Client ID document',exact:true})).toBeFocused();
+  await expect(page.locator('#jbl-repayment-section')).toBeHidden();
+  await expect(page.locator('#jbl-repayment-upload-hint')).toBeVisible();
+  await expect(page.locator('.jbl-media-source-actions .miniapp-field-error')).toHaveCount(0);
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Upload Client ID document',exact:true}).scrollIntoViewIfNeeded();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  await page.screenshot({path:info.outputPath('missing-documents.png'),animations:'disabled'});
+});
+
+for(const present of ['CLIENT_ID','LAF'])test(`Missing other document remains visible after ${present} upload`,async({page})=>{
+  await mountReview(page,'jbl_visit');
+  await page.addScriptTag({path:asset('utils.js')});
+  await fillVisitFacts(page);
+  const input=present==='LAF'?'#jbl-laf-media-complete':'#jbl-id-media-complete';
+  await page.setInputFiles(input,{name:'synthetic-document.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(5000,65)});
+  await page.locator('#btn-submit-jbl').click();
+  const missing=present==='LAF'?'CLIENT_ID':'LAF';
+  await expect(page.locator(`[data-media-category="${missing}"] > .miniapp-field-error`)).toBeVisible();
+  await expect(page.locator(`[data-media-category="${present}"] > .miniapp-field-error`)).toHaveCount(0);
+  await expect(page.locator('#jbl-repayment-section'))[present==='LAF'?'toBeVisible':'toBeHidden']();
+});
+
+test('Server document page errors stay visible and retain the visit draft',async({page})=>{
+  await mountReview(page,'jbl_visit');
+  await page.addScriptTag({path:asset('utils.js')});
+  await fillVisitFacts(page);
+  for(const input of ['#jbl-laf-media-complete','#jbl-id-media-complete'])
+    await page.setInputFiles(input,{name:'synthetic-document.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(5000,65)});
+  await page.evaluate(()=>{
+    window.visitReply={ok:false,status:400,data:{error:'Missing evidence',field_errors:{client_id_front:'Capture Client ID front.',laf_page_2:'Capture LAF Page 2.'}}};
+  });
+  await page.locator('#jbl-comment').fill('Retain this draft after rejection');
+  await page.locator('#btn-submit-jbl').click();
+  for(const category of ['CLIENT_ID','LAF'])await expect(page.locator(`[data-media-category="${category}"] > .miniapp-field-error`)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Upload Client ID document',exact:true})).toBeFocused();
+  await expect(page.locator('#jbl-comment')).toHaveValue('Retain this draft after rejection');
+  await expect(page.locator('#jbl-repayment-tenor')).toHaveValue('24');
+  expect(await page.evaluate(()=>window.requests.filter(r=>r.url.includes('/complete-visit/')).length)).toBe(1);
+  await expect.poll(()=>page.evaluate(()=>window.toasts.join(' '))).toContain('Visit not saved');
 });
 
 test('An existing stored LAF reveals saved repayment terms without another upload',async({page})=>{
@@ -426,7 +567,7 @@ test('Biogas form action is an icon alongside upload and camera, with the featur
   const fill = actions.getByRole('button',{name:'Fill Biogas LAF',exact:true});
   await expect(fill).toBeVisible();
   await expect(fill).toHaveText('');
-  await expect(actions.locator('button')).toHaveCount(3);
+  await expect(actions.locator('button:visible')).toHaveCount(3);
   await fill.click();
   await expect(page.locator('.portal-laf-dialog')).toBeVisible();
   expect(await page.evaluate(()=>lafCalls[0].action)).toBe('start');

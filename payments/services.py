@@ -902,7 +902,7 @@ def serialize_batch(batch: PaymentBatch, *, include_cases=True):
                 'amount': str(item.farmer.balance_due or ''),
                 'preferred_repayment_date': format_repayment_day(
                     item.farmer.repayment_day or item.farmer.repayment_date
-                ),
+                ).lower(),
                 'payment_mode': item.payment_mode,
                 'payment_mode_label': item.get_payment_mode_display(),
                 'decision': decision,

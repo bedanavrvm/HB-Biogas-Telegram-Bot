@@ -1888,6 +1888,102 @@
       "review_reference": "docs/ui-standard/reviews/2026-12-08-portal-fca-lifecycle.md",
       "reason": "User-directed single FCA lifecycle, live visit projection and completion, date statuses, bottom-left selection and native visit-footer correction. Native-shell behaviour/visual evidence; no legacy baseline or Phase 6 change.",
       "sha256": "1ebe67f8be4965ac352edd12158847a58b13eebf25b1f3ce26606399b8da844e"
+    },
+    {
+      "path": "core/static/miniapp/portal.css",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-visit-validation-downloads.md",
+      "reason": "User-approved visible JBL document feedback, accessible page-swap icon, LAF-dependent 1-24-month entry and named FCA file handoff. Native-shell/browser evidence; existing authority, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "d8de04f38ee23ea631bc4932029518cc402863bf18dbcaa264f36041b2d92af3"
+    },
+    {
+      "path": "core/static/miniapp/portal.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-visit-validation-downloads.md",
+      "reason": "User-approved visible JBL document feedback, accessible page-swap icon, LAF-dependent 1-24-month entry and named FCA file handoff. Native-shell/browser evidence; existing authority, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "191b6ba6cb8f5634bf1a6d3a9df72c4d1267c3cc65b55595ed0d102d533521d1"
+    },
+    {
+      "path": "core/static/miniapp/portal_farmer_sheet.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-visit-validation-downloads.md",
+      "reason": "User-approved visible JBL document feedback, accessible page-swap icon, LAF-dependent 1-24-month entry and named FCA file handoff. Native-shell/browser evidence; existing authority, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "85fc728b66e20a154f91221099e4078270c4d9463d86704145d6ea495e5936b3"
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.css",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-visit-validation-downloads.md",
+      "reason": "User-approved visible JBL document feedback, accessible page-swap icon, LAF-dependent 1-24-month entry and named FCA file handoff. Native-shell/browser evidence; existing authority, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "04f74e6fea7ebc1e31f14472860776bf886684d0589f7c8d1d77aa083a012b7d"
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-visit-validation-downloads.md",
+      "reason": "User-approved visible JBL document feedback, accessible page-swap icon, LAF-dependent 1-24-month entry and named FCA file handoff. Native-shell/browser evidence; existing authority, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "6c30056fd2b6f4d24e8b2e18a1b587879923e1e869237534932cbe5ba9a457db"
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-visit-validation-downloads.md",
+      "reason": "User-approved visible JBL document feedback, accessible page-swap icon, LAF-dependent 1-24-month entry and named FCA file handoff. Native-shell/browser evidence; existing authority, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "284ae623869314275bebd55026295d2bd4e1290b08f39adc8b1594c8039ae3de"
+    },
+    {
+      "path": "portal_fca/templates/portal_fca/editor.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-visit-validation-downloads.md",
+      "reason": "User-approved visible JBL document feedback, accessible page-swap icon, LAF-dependent 1-24-month entry and named FCA file handoff. Native-shell/browser evidence; existing authority, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "b84380c84ca527748ff713cf271494b6f11dde20c1f47bbce0acd1b40b82582b"
+    },
+    {
+      "path": "core/static/miniapp/portal.css",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-case-history.md",
+      "reason": "User-supplied compact Case History guide, icon-only scoped re-sync, GPS error recovery and proportionate document previews. Real-shell Playwright evidence; legacy baselines and Phase 6 hold preserved.",
+      "sha256": "d456eb93fbe177cbe53a60cfae3c649e7c6e16b01190f5379efd6d8e69bf7f1a"
+    },
+    {
+      "path": "core/static/miniapp/portal_farmer_sheet.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-case-history.md",
+      "reason": "User-supplied compact Case History guide, icon-only scoped re-sync, GPS error recovery and proportionate document previews. Real-shell Playwright evidence; legacy baselines and Phase 6 hold preserved.",
+      "sha256": "101f919fdb378a8654b93336c26d2b64c90e4647af4f00147eadfcfddbccba59"
+    },
+    {
+      "path": "core/static/miniapp/utils.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-case-history.md",
+      "reason": "User-supplied compact Case History guide, icon-only scoped re-sync, GPS error recovery and proportionate document previews. Real-shell Playwright evidence; legacy baselines and Phase 6 hold preserved.",
+      "sha256": "350dcf3d756b3f56ff240d11b3ecc957754429c9822f077a8f374673c8b84a48"
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-case-history.md",
+      "reason": "User-supplied compact Case History guide, icon-only scoped re-sync, GPS error recovery and proportionate document previews. Real-shell Playwright evidence; legacy baselines and Phase 6 hold preserved.",
+      "sha256": "468b21dfa7dc1cb53fb0ecc95a315b8320392d0969a61158aada18a84b49d014"
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-case-history.md",
+      "reason": "User-supplied compact Case History guide, icon-only scoped re-sync, GPS error recovery and proportionate document previews. Real-shell Playwright evidence; legacy baselines and Phase 6 hold preserved.",
+      "sha256": "fad457e670c96f9c89689d2db64cb8b7659bbfcf38796cc59673e2756ac13186"
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.css",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md",
+      "reason": "User-supplied compact FCA queue guide: sticky heading, status/date controls and grouped cards. Source-bound real-shell and native Playwright evidence; lifecycle, scoped access, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "c632cff2d23a5e16aabdd9b2325228bddf507ff20a017d9d4475316bf132af27"
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md",
+      "reason": "User-supplied compact FCA queue guide: sticky heading, status/date controls and grouped cards. Source-bound real-shell and native Playwright evidence; lifecycle, scoped access, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "0013edf247ca28fa3626f145e2dc3adf369f9db802e594285c7cae2b6baa820a"
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md",
+      "reason": "User-supplied compact FCA queue guide: sticky heading, status/date controls and grouped cards. Source-bound real-shell and native Playwright evidence; lifecycle, scoped access, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "f925f17e2b83f49455b47fd2778076eb231f2c7a8925c267db3a530bd14c7105"
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md",
+      "reason": "User-supplied compact FCA queue guide: sticky heading, status/date controls and grouped cards. Source-bound real-shell and native Playwright evidence; lifecycle, scoped access, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "0e5be052bb7a42238c1486ec0cb43c0aa9fb73a0b340f24a58957022909121ab"
     }
   ],
   "source_roots": [

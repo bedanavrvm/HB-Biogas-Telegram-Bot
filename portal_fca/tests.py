@@ -602,6 +602,44 @@ class FcaApiTests(Fixtures, TestCase):
         self.farmer.save(update_fields=['branch'])
         self.assertEqual(self.client.get('/api/portal/fca/', HTTP_X_TELEGRAM_INIT_DATA=self.signed()).json()['items'], [])
 
+    def test_queue_status_filter_precedes_pagination_and_counts_only_accessible_plans(self):
+        base = self.save()
+        today = timezone.localdate()
+        base.visit_date = today
+        base.save(update_fields=['visit_date'])
+        Fca.objects.bulk_create([Fca(creator=self.officer, visit_date=today - timedelta(days=1),
+            rows=base.rows, report=base.report) for _ in range(21)])
+        future = Fca.objects.create(creator=self.officer, visit_date=today + timedelta(days=1), rows=base.rows, report=base.report)
+        Fca.objects.create(creator=self.officer, visit_date=today, rows=base.rows, report=base.report,
+            completed_at=timezone.now(), completed_by=self.officer)
+        hidden_rows = [dict(base.rows[0], branch='Another Branch')]
+        Fca.objects.create(creator=self.officer, visit_date=today, rows=hidden_rows)
+        FcaNumber.objects.bulk_create([FcaNumber(fca=fca) for fca in Fca.objects.filter(number_record__isnull=True)])
+        def listing(**query):
+            response = self.client.get('/api/portal/fca/', query, HTTP_X_TELEGRAM_INIT_DATA=self.signed())
+            self.assertEqual(response.status_code, 200, response.content)
+            return response.json()
+        all_plans = listing()
+        self.assertEqual(all_plans['total'], 24)
+        self.assertTrue(all_plans['more'])
+        ongoing = listing(status='ongoing')
+        self.assertEqual([item['id'] for item in ongoing['items']], [str(base.pk)])
+        self.assertEqual(ongoing['total'], 24)
+        self.assertFalse(ongoing['more'])
+        closed = listing(status='closed')
+        self.assertEqual(len(closed['items']), 20)
+        self.assertTrue(all(item['status'] == 'closed' for item in closed['items']))
+        self.assertTrue(closed['more'])
+        self.assertEqual(len(listing(status='closed', page=2)['items']), 2)
+        dated = listing(status='closed', date=today.isoformat())
+        self.assertEqual(dated['total'], 2)
+        self.assertEqual(len(dated['items']), 1)
+        future_plans = listing(date=future.visit_date.isoformat())
+        self.assertEqual(future_plans['items'][0]['status'], 'planned')
+        self.assertEqual(listing(status='closed', date=future.visit_date.isoformat())['items'], [])
+        self.assertEqual(self.client.get('/api/portal/fca/', {'status': 'invalid'},
+            HTTP_X_TELEGRAM_INIT_DATA=self.signed()).status_code, 400)
+
     def test_officer_lookup_is_bounded_searchable_and_bootstraps_only_selected_people(self):
         users = get_user_model().objects.bulk_create([get_user_model()(username=f'synthetic-roster-{i:03}', first_name=f'Synthetic Roster {i:03}') for i in range(110)])
         AccessGrant.objects.bulk_create([AccessGrant(user=user, workflow='jawabu_portal', role='JBL_OFFICER', group_configuration=self.group, branch='Synthetic Branch') for user in users])

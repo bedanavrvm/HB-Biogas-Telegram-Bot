@@ -4,8 +4,12 @@
 
 The FCA page starts with all accessible dates and no date filter. Filters contains
 one date control; Apply selects a date and Clear/removing its chip returns to all
-dates. New FCA remains right aligned. Cards lead with FCA - selected officers -
-Hub, followed by status, short reference, date and section counts.
+dates. New FCA remains right aligned in the sticky heading. All/Ongoing/Closed
+tabs filter authorized plans before pagination and reset to the first page.
+All includes future Planned FCAs; its count respects the selected date scope.
+Cards show reference, date and status above FCA - selected officers - Hub,
+then section counts, generated time and Open below a divider. Closed by date
+uses a different icon from an FCA explicitly marked Complete.
 FCA dates use `25-May-2026`; timestamps append Nairobi `HH:mm`. API/storage and
 hidden native calendar values remain ISO.
 
@@ -102,6 +106,12 @@ independent of finance. UUIDs remain canonical for access, links and audit.
 Filename suffix follows lifecycle automatically: Planned, Ongoing or After_Visit,
 for example `JBL_FCA_Form_000123_25-May-2026_After_Visit.pdf`. Names contain no
 customer/officer identity. API and Telegram native downloads use identical names.
+
+The Files section lists the current Excel and PDF filenames. Download actions
+show request, cancellation, browser-opened or failure status against that file.
+Telegram accepting a request is not proof that the device saved the file. These
+indicators belong to the current open FCA/report, reset when that report changes,
+and are not a persistent download history. Footer download buttons stay compact.
 
 Links expire after ten minutes and bind actor, plan revision and current report
 hash. New native outcomes invalidate older live links; downloads fetch fresh

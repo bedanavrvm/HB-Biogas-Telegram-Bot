@@ -138,3 +138,18 @@ test('download handler falls back when Telegram exposes an unsupported download 
     expect(opened).toEqual(['https://example.invalid/synthetic-letter']);
   }
 });
+
+test('download status reports handoff and cancellation with the exact filename',()=>{
+  const source=fs.readFileSync(asset('portal.js'),'utf8');
+  const code=source.slice(source.indexOf('  function downloadPortalFile('),source.indexOf('  function summaryGrid('));
+  for(const outcome of ['requested','cancelled','browser-opened','failed']){
+    const states=[],notices=[];
+    const context={tg:outcome==='browser-opened'?{}:{downloadFile(_options,callback){callback(outcome!=='cancelled');}},
+      showToast:text=>notices.push(text),openPortalLink(){},onStatus:status=>states.push(status)};
+    vm.createContext(context);vm.runInContext(code,context);
+    vm.runInContext(`downloadPortalFile({url:${outcome==='failed'?"''":"'https://example.invalid/fca'"},filename:'Synthetic FCA.pdf',onStatus})`,context);
+    expect(states).toEqual([outcome]);
+    if(outcome!=='failed')expect(notices[0]).toContain('Synthetic FCA.pdf');
+    expect(notices[0]).not.toMatch(/file saved|download completed/i);
+  }
+});

@@ -72,7 +72,7 @@ class VisitRepaymentTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.farmer.refresh_from_db()
         self.assertEqual((self.farmer.repayment_day, self.farmer.repayment_tenor_months), (15, 12))
-        self.assertEqual((self.farmer.repayment_date, self.farmer.repayment_tenor), ('15', '12'))
+        self.assertEqual((self.farmer.repayment_date, self.farmer.repayment_tenor), ('15th', '12'))
         self.assertEqual(self.farmer.workflow_state, 'credit')
         event = self.farmer.pipeline_events.get(action='jbl_visit_completed')
         self.assertEqual(event.new_values['repayment_day'], 15)
@@ -80,7 +80,7 @@ class VisitRepaymentTests(TestCase):
         self.assertEqual(event.revision_after, self.farmer.workflow_revision)
 
     def test_bounds_and_fractional_terms_are_rejected(self):
-        for day, months in [('', '12'), ('15', ''), ('0', '12'), ('32', '12'), ('15', '0'), ('15', '121'), ('15.5', '12'), ('15', '6.5')]:
+        for day, months in [('', '12'), ('15', ''), ('0', '12'), ('32', '12'), ('15', '0'), ('15', '25'), ('15', '120'), ('15', '121'), ('15.5', '12'), ('15', '6.5')]:
             with self.subTest(day=day, months=months):
                 response = self.visit(repayment_date=day, repayment_tenor=months)
                 self.assertEqual(response.status_code, 400, response.content)
@@ -95,6 +95,23 @@ class VisitRepaymentTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.farmer.refresh_from_db()
         self.assertEqual((self.farmer.repayment_day, self.farmer.repayment_tenor_months), (10, 6))
+
+    def test_visit_limits_leave_historical_terms_and_shared_parser_unchanged(self):
+        from core.services.jawabu_pipeline import jbl_repayment_terms
+        from core.services.jawabu_validation import parse_tenor_months
+        for months in ['1', '24']:
+            terms, error = jbl_repayment_terms(self.farmer, repayment_date='15', repayment_tenor=months)
+            self.assertEqual(error, '')
+            self.assertEqual(terms['repayment_tenor_months'], int(months))
+        self.assertEqual(parse_tenor_months('120 months'), 120)
+        self.farmer.repayment_tenor, self.farmer.repayment_tenor_months = '120 months', 120
+        self.farmer.save()
+        response = self.visit(repayment_date='15', repayment_tenor='120')
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('1 to 24', json.loads(response.content)['error'])
+        self.farmer.refresh_from_db()
+        self.assertEqual(self.farmer.repayment_tenor_months, 120)
+        self.assertFalse(self.farmer.pipeline_events.exists())
 
     def test_valid_legacy_terms_are_reused_without_reentry(self):
         self.farmer.repayment_date, self.farmer.repayment_tenor = '10TH', '12 MONTHS'
@@ -134,6 +151,8 @@ class VisitRepaymentTests(TestCase):
         event = self.farmer.pipeline_events.get(action='final_decision_recorded')
         self.assertEqual(event.old_values['repayment_day'], 15)
         self.assertEqual(event.new_values['repayment_day'], 20)
+        self.farmer.refresh_from_db()
+        self.assertEqual(self.farmer.repayment_date, '20th')
         self.assertEqual(event.new_values['repayment_tenor_months'], 18)
 
     def test_draft_contract_includes_visit_terms_and_final_correction_mode(self):
@@ -155,8 +174,28 @@ class VisitRepaymentTests(TestCase):
         self.assertEqual(self.visit(repayment_date='15', repayment_tenor='12').status_code, 200)
         self.farmer.refresh_from_db()
         projected = master_projection_fields(self.farmer)
-        self.assertEqual(projected['repayment_date'][1], '15')
+        self.assertEqual(projected['repayment_date'][1], '15th')
+        self.assertEqual(projected['repayment_day'][1], '15th')
         self.assertEqual(projected['repayment_tenor'][1], '12')
+
+    def test_ordinal_projections_preserve_numeric_days_and_historical_storage(self):
+        from core.services.jawabu_pipeline import farmer_to_card, internal_order_projection_fields, jbl_repayment_terms
+        from core.services.jawabu_case360 import serialize_case360
+        for day, label in [(1, '1st'), (2, '2nd'), (3, '3rd'), (5, '5th'), (11, '11th'), (12, '12th'), (13, '13th'), (21, '21st'), (22, '22nd'), (23, '23rd'), (31, '31st')]:
+            with self.subTest(day=day):
+                terms, error = jbl_repayment_terms(self.farmer, repayment_date=str(day), repayment_tenor='12')
+                self.assertFalse(error)
+                self.assertEqual((terms['repayment_day'], terms['repayment_date']), (day, label))
+        self.farmer.repayment_day, self.farmer.repayment_date = 11, '11TH'
+        self.farmer.save(update_fields=['repayment_day', 'repayment_date'])
+        card = farmer_to_card(self.farmer)
+        self.assertEqual((card['repayment_day'], card['repayment_day_label']), (11, '11th'))
+        review = serialize_case360(self.farmer)['sections']['final_review']
+        self.assertEqual((review['repayment_day'], review['repayment_day_label']), (11, '11th'))
+        from core.services.sheet_publication import aliases_for
+        self.assertEqual(internal_order_projection_fields(self.farmer)[aliases_for('internal_order', 'repayment_date')[0]][1], '11th')
+        self.farmer.refresh_from_db()
+        self.assertEqual(self.farmer.repayment_date, '11TH')
 
     def test_visit_draft_round_trip_keeps_repayment_values(self):
         from core.api.portal_views import portal_jbl_visit_draft

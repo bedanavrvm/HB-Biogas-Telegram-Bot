@@ -203,7 +203,7 @@ class PaymentBatchServiceTests(TestCase):
         farmer.save(update_fields=['repayment_date', 'repayment_day', 'updated_at'])
         batch = self.add(self.batch(), farmer)
 
-        self.assertEqual(serialize_batch(batch)['cases'][0]['preferred_repayment_date'], '2ND')
+        self.assertEqual(serialize_batch(batch)['cases'][0]['preferred_repayment_date'], '2nd')
 
     @patch('payments.services.payment_readiness', side_effect=ready.__func__)
     def test_generation_receives_the_exact_mode_for_every_approved_case(self, _readiness):

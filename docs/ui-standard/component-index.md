@@ -1,5 +1,14 @@
 # Component index and migration hold
 
+The FCA queue uses [compact header, status tabs and cards](reviews/2026-12-09-portal-fca-queue.md),
+retaining the shared date-filter sheet, Portal shell and authorized pagination.
+
+Portal Case History uses [compact summary and workflow cards](reviews/2026-12-09-portal-case-history.md),
+retaining its shell, detail tabs, scoped actions and shared form feedback.
+
+Portal reuses upload icon controls and its form adapter for [document warnings,
+repayment bounds and named FCA downloads](reviews/2026-12-09-portal-visit-validation-downloads.md).
+
 Portal FCA uses [one plan through completion](reviews/2026-12-08-portal-fca-lifecycle.md),
 date-driven statuses, shared completion confirmation and the native/fallback visit action.
 

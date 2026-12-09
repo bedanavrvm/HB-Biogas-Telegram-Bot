@@ -1,5 +1,57 @@
 # Known Gaps and Verified Workarounds
 
+## FCA queue guide - 09/12/2026
+
+The queue now follows the supplied compact layout. All/Ongoing/Closed filtering
+uses the existing authorized API before pagination; All counts the accessible
+plans for the selected date scope and includes future Planned FCAs. Date-based
+closure still allows late updates until explicit completion. No workflow grant
+or document/export policy changed.
+
+Validation: 40 FCA backend tests pass, with three PostgreSQL-only skips. All ten
+Playwright checks pass (seven queue checks and three native Portal journeys).
+Additional port-8002 checks verify real status filtering, sticky creation action
+and light/dark layouts without browser errors. JS/Ruff/Django/migration-drift/UI
+checks pass. Physical Telegram and dedicated PostgreSQL checks remain open;
+credentials are unavailable locally. Production services were unchanged.
+See [source-bound evidence and shared-code handoff](docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md).
+
+## Case History and visit recovery - 09/12/2026
+
+The compact history screen uses canonical stage facts and existing permissions.
+GPS success clears only its own validation. Document thumbnails now preserve
+aspect ratio and fill their cards; PDF placeholders/viewers remain unchanged.
+Numeric repayment inputs/storage coexist with ordinal text and display labels.
+Historical records and retained workbooks are not rewritten.
+
+Validation: 137 focused backend tests and 112 browser tests pass. Six additional
+checks cover the final Edit/View interaction at mobile/desktop widths in both
+themes. Native port-8002 synthetic journeys verify queue/history/visit return,
+officer versus Operations actions, document previews and both themes. See the
+[source-bound evidence and handoff](docs/ui-standard/reviews/2026-12-09-portal-case-history.md).
+
+The broader 161-test backend selection exposed four unrelated failures, each
+also reproduced with the original HEAD service code: daily TAT snapshots,
+provenance timeline projection and two payment signed-scan tests requiring an
+exact-version proof. These remain open. A prior invoice-cleanup test also failed
+once in the initial run and passed in both subsequent selections. Full-suite,
+physical Telegram/GPS/camera and PostgreSQL checks are not claimed; the dedicated
+local PostgreSQL credentials remain unavailable. Production services were unchanged.
+
+## JBL visit feedback and FCA downloads - 09/12/2026
+
+Missing ID/LAF feedback now targets visible upload cards, including page-keyed
+server errors. Native and fallback actions retain validation and draft values.
+The approved 1-24-month limit applies to JBL forwarding; existing historical
+terms and shared parsers remain unchanged. FCA lists file names and request
+status, not a persistent download history or verified device delivery.
+
+Focused browser/real-shell journeys pass. The 106-test backend selection has
+102 passes, three PostgreSQL skips and one existing PDF-rendering check blocked
+by missing `fitz` in this virtual environment. No dependency was added to hide
+that limitation. Physical Telegram camera/keyboard/device-save verification and
+PostgreSQL worker checks remain open; production services were unchanged.
+
 ## FCA lifecycle and Telegram visit footer - 08-Dec-2026
 
 One FCA now fills from native visit logs until explicit officer completion.

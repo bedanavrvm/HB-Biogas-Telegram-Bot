@@ -1,5 +1,14 @@
 # Mini App Design Lab
 
+The FCA queue follows the [supplied compact queue guide](reviews/2026-12-09-portal-fca-queue.md),
+with status tabs, scoped counts and organized cards.
+
+Portal Case History follows the [supplied compact layout](reviews/2026-12-09-portal-case-history.md),
+with scoped icon actions, GPS recovery and proportionate document previews.
+
+Portal visit uploads now have [visible validation and named FCA downloads](reviews/2026-12-09-portal-visit-validation-downloads.md),
+with accessible swap icons and complete-LAF-dependent 1-24-month repayment entry.
+
 Portal FCA is now [one plan through completion](reviews/2026-12-08-portal-fca-lifecycle.md),
 with dated live outcomes, queue statuses, bottom-left selection and a compact native visit footer.
 

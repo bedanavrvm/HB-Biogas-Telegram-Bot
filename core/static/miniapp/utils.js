@@ -993,6 +993,7 @@
     form.addEventListener('focusout', phoneBlur);
     const controller = {
       collect, show, validate, clear: reset,
+      clearField(key) { const next = {...errors}; delete next[key]; return show(next, false); },
       configure(next) { settings = {...settings, ...next}; prepare(); },
       dispose() {
         form.removeEventListener('submit', submit, true); form.removeEventListener('input', corrected);

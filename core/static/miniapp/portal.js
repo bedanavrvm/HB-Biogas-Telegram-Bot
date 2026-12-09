@@ -1364,17 +1364,19 @@
     else window.open(url, '_blank', 'noopener');
   }
 
-  function downloadPortalFile({ url, filename }) {
+  function downloadPortalFile({ url, filename, onStatus }) {
     if (!url) {
       showToast('This download is unavailable. Reopen the record and try again.', 'error');
+      onStatus?.('failed');
       return;
     }
     const safeFilename = String(filename || 'download').trim() || 'download';
     if (typeof tg?.downloadFile === 'function' && (!tg.isVersionAtLeast || tg.isVersionAtLeast('8.0'))) {
       try {
         tg.downloadFile({ url, file_name: safeFilename }, accepted => {
+          onStatus?.(accepted === false ? 'cancelled' : 'requested');
           showToast(
-            accepted === false ? 'Download cancelled. Select download to try again.' : 'Download requested. Check your device downloads.',
+            accepted === false ? `Download cancelled: ${safeFilename}. Select download to try again.` : `Download requested: ${safeFilename}. Check your device downloads.`,
             accepted === false ? 'info' : 'success',
           );
         });
@@ -1384,7 +1386,8 @@
       }
     }
     openPortalLink(url);
-    showToast('The file was opened in your browser for download.', 'info');
+    onStatus?.('browser-opened');
+    showToast(`Opened in your browser for download: ${safeFilename}.`, 'info');
   }
 
   function summaryGrid(items) {
