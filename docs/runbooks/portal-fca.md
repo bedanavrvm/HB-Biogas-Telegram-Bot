@@ -4,8 +4,12 @@
 
 The FCA page starts with all accessible dates and no date filter. Filters contains
 one date control; Apply selects a date and Clear/removing its chip returns to all
-dates. New FCA remains right aligned. Cards lead with FCA - selected officers -
-Hub, followed by status, short reference, date and section counts.
+dates. New FCA remains right aligned in the sticky heading. All/Ongoing/Closed
+tabs filter authorized plans before pagination and reset to the first page.
+All includes future Planned FCAs; its count respects the selected date scope.
+Cards show reference, date and status above FCA - selected officers - Hub,
+then section counts, generated time and Open below a divider. Closed by date
+uses a different icon from an FCA explicitly marked Complete.
 FCA dates use `25-May-2026`; timestamps append Nairobi `HH:mm`. API/storage and
 hidden native calendar values remain ISO.
 

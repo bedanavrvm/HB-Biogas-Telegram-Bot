@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+The FCA queue follows the [supplied compact queue guide](reviews/2026-12-09-portal-fca-queue.md),
+with status tabs, scoped counts and organized cards.
+
 Portal Case History follows the [supplied compact layout](reviews/2026-12-09-portal-case-history.md),
 with scoped icon actions, GPS recovery and proportionate document previews.
 

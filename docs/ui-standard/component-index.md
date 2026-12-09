@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+The FCA queue uses [compact header, status tabs and cards](reviews/2026-12-09-portal-fca-queue.md),
+retaining the shared date-filter sheet, Portal shell and authorized pagination.
+
 Portal Case History uses [compact summary and workflow cards](reviews/2026-12-09-portal-case-history.md),
 retaining its shell, detail tabs, scoped actions and shared form feedback.
 

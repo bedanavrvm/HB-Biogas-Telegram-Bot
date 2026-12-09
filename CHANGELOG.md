@@ -1,5 +1,16 @@
 # Changelog
 
+## 09/12/2026 - FCA queue redesign
+
+- Follow the supplied queue guide with a sticky heading and right-aligned New
+  FCA, All/Ongoing/Closed tabs, a compact All dates filter and organized cards.
+- Put reference/date/status above the officer/Hub title, with case counts,
+  generated time and Open below a divider. Preserve long names and multiple hubs.
+- Apply status before pagination and count only authorized FCAs. Keep future
+  Planned FCAs in All and distinguish day-ended Closed from marked Complete.
+- Preserve date filtering, dd-Mmm-yyyy FCA dates, report/download behavior and
+  independent Portal authority. No schema, dependency or production changes.
+
 ## 09/12/2026 - Compact Case History and visit recovery
 
 - Follow the supplied compact Case History design: customer summary, separate

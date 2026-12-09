@@ -222,7 +222,15 @@
   <section id="page-fca" class="page active fca-page">
     <header class="portal-queue-header"><div><h1>FCA</h1><p class="meta">Visit plans and daily reports</p></div><button type="button" class="btn btn-primary" id="fca-new" data-required-capability="portal.fca.write"><i data-lucide="plus" aria-hidden="true"></i> New FCA</button></header>
     <section class="portal-queue-tools" aria-label="FCA filters">
-      <div class="portal-queue-tools-primary"><p id="fca-list-context" class="meta" role="status"></p><button type="button" class="miniapp-filter-trigger" id="fca-filter-trigger" aria-label="Filter FCAs"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span>Filters</span><span class="miniapp-filter-count" id="fca-filter-count" hidden>0</span></button></div>
+      <div class="portal-queue-tools-primary">
+        <div id="fca-status-tabs" role="tablist" aria-label="Filter by FCA status">
+          <button type="button" id="fca-status-all" role="tab" aria-selected="true" aria-controls="fca-list" data-fca-status-filter="all">All <span id="fca-all-count"></span></button>
+          <button type="button" id="fca-status-ongoing" role="tab" aria-selected="false" aria-controls="fca-list" tabindex="-1" data-fca-status-filter="ongoing">Ongoing</button>
+          <button type="button" id="fca-status-closed" role="tab" aria-selected="false" aria-controls="fca-list" tabindex="-1" data-fca-status-filter="closed">Closed</button>
+        </div>
+        <button type="button" class="miniapp-filter-trigger" id="fca-filter-trigger" aria-label="Filter FCAs by visit date"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span id="fca-filter-label">All dates</span><span class="miniapp-filter-count" id="fca-filter-count" hidden>0</span></button>
+      </div>
+      <p id="fca-list-context" class="sr-only" role="status"></p>
       <div id="fca-filter-chips" class="miniapp-filter-chips" aria-live="polite"></div>
       <div class="miniapp-sheet-overlay" id="fca-filter-overlay" aria-hidden="true" hidden>
         <aside class="miniapp-sheet" id="fca-filter-sheet" role="dialog" aria-modal="true" aria-labelledby="fca-filter-title">
@@ -234,7 +242,7 @@
         </aside>
       </div>
     </section>
-    <div id="fca-list" aria-live="polite"></div><div id="fca-pages" class="pagination" hidden></div>
+    <div id="fca-list" role="tabpanel" aria-labelledby="fca-status-all" aria-live="polite"></div><div id="fca-pages" class="pagination" hidden></div>
   </section>
   {% endif %}
   {% if active_screen == 'jbl' %}

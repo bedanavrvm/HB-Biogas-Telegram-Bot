@@ -83,15 +83,43 @@
 #fca-message:empty,#fca-warnings:empty {display:none}
 #fca-warnings {padding:8px 10px;margin-bottom:10px;border:1px solid var(--border-color);border-radius:6px;background:var(--bg-muted);font-size:11px}
 #fca-review-status {margin:0 0 10px;font-size:11px}
-#page-fca>.portal-queue-header {display:flex;flex-direction:row;align-items:center;justify-content:space-between;width:100%}
-#page-fca>.portal-queue-header>#fca-new {width:auto;min-width:0;flex:0 0 auto;font-size:12px;margin-left:auto}
-#fca-list-context {font-size:12px;margin:0;flex:1}
+/* Supplied compact queue guide, scoped to FCA within the existing Portal shell. */
+#page-fca > .portal-queue-header {position:sticky;top:0;z-index:10;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:10px 0;margin:0 0 10px;border-bottom:1px solid var(--border-color);background:var(--bg-base)}
+#page-fca > .portal-queue-header > div {min-width:0}
+#page-fca > .portal-queue-header h1 {margin:0;font-size:20px;font-weight:600;line-height:1.3}
+#page-fca > .portal-queue-header .meta {margin:2px 0 0;font-size:12px;line-height:1.4}
+#page-fca > .portal-queue-header > #fca-new {width:auto;min-width:0;min-height:40px;flex:0 0 auto;font-size:12px;margin-left:auto;padding:7px 10px;border-radius:8px;gap:5px}
+#page-fca #fca-new svg {width:16px;height:16px}
+#page-fca .portal-queue-tools {margin:0 0 10px;padding:0;border:0;background:transparent;box-shadow:none}
+#page-fca .portal-queue-tools-primary {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+#fca-status-tabs {display:flex;gap:3px;padding:3px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface)}
+#page-fca #fca-status-tabs > button {display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;gap:3px;width:auto;min-width:0;min-height:36px;padding:5px 8px;border:0;border-radius:6px;background:transparent;color:var(--text-muted);font-size:12px;font-weight:500;white-space:nowrap}
+#page-fca #fca-status-tabs > button[aria-selected="true"] {background:color-mix(in srgb,var(--text-muted) 12%,var(--bg-surface));color:var(--text-primary)}
+#page-fca #fca-filter-trigger {width:auto;flex:0 0 auto;min-width:0;min-height:40px;margin-left:auto;padding:6px 9px;gap:5px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface);font-size:12px;font-weight:500;color:var(--text-primary)}
+#page-fca #fca-filter-trigger > svg {width:15px;height:15px}
+#page-fca #fca-filter-trigger > #fca-filter-label {display:inline}
+#fca-filter-chips:empty {display:none}
+#fca-list {display:grid;gap:10px}
+#page-fca .fca-list-card {display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--border-color);border-radius:12px;background:var(--bg-surface)}
+#page-fca .fca-card-top {display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+.fca-card-details {display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;min-width:0;font-size:12px;font-variant-numeric:tabular-nums}
+.fca-card-reference {padding:2px 6px;border:1px solid var(--border-color);border-radius:6px;background:color-mix(in srgb,var(--text-muted) 8%,var(--bg-surface));color:var(--text-primary)}
+.fca-card-date {display:inline-flex;align-items:center;gap:4px;color:var(--text-muted);white-space:nowrap}
+.fca-card-date svg {width:14px;height:14px}
+#page-fca .fca-card-top > .badge {display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;min-height:0;padding:3px 7px;border:1px solid var(--border-color);border-radius:999px;background:var(--bg-base);color:var(--text-muted);font-size:12px;font-weight:500;line-height:1.4;white-space:nowrap}
+#page-fca .fca-card-top > [data-fca-status="ongoing"] {border-color:var(--brand-primary);color:var(--text-primary)}
+.fca-card-top > .badge svg {width:13px;height:13px}
+#page-fca .fca-list-card h3 {margin:0;min-width:0;font-size:16px;font-weight:500;line-height:1.4;overflow-wrap:anywhere}
+.fca-card-footer {display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--border-color)}
+.fca-card-facts {display:grid;gap:4px;min-width:0}
+.fca-card-counts {display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:12px;font-variant-numeric:tabular-nums}
+.fca-card-counts > span {display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.fca-card-counts svg {width:14px;height:14px;color:var(--brand-primary)}
+.fca-card-counts > .fca-zero-count, .fca-zero-count > svg {color:var(--text-muted)}
+#page-fca .fca-card-footer .meta {margin:0;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+#page-fca .fca-card-footer > button {display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;width:auto;min-width:0;min-height:40px;padding:6px 9px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-base);color:var(--text-primary);font-size:12px;font-weight:500}
+.fca-card-footer > button svg {width:15px;height:15px;color:var(--brand-primary)}
 #fca-filter label {display:grid;gap:6px;font-size:12px}
-#fca-list {display:grid;gap:8px}
-.fca-list-card {display:grid;gap:4px;padding:12px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface)}
-.fca-list-card h3 {margin:0;font-size:14px}
-.fca-list-card p {margin:0;font-size:11px}
-.fca-card-heading .btn {width:auto;min-width:0;flex:0 0 auto;min-height:34px;padding:6px 9px;font-size:11px}
 .fca-card-officers {font-weight:600}
 .fca-reference {font-size:9px;color:var(--text-muted);overflow-wrap:anywhere}
 .fca-case-checkbox {position:relative;z-index:1;width:22px;height:22px;min-height:22px;flex:0 0 22px;margin:0;accent-color:var(--color-primary)}
@@ -105,7 +133,7 @@
 #fca-file-list li {display:grid;gap:3px;min-width:0;font-size:12px}
 #fca-file-list span {overflow-wrap:anywhere}
 #fca-file-list small {color:var(--text-muted);font-size:11px}
-.fca-lifecycle .status,.fca-list-card>.badge {width:fit-content;font-size:11px}
+.fca-lifecycle .status {width:fit-content;font-size:11px}
 .fca-lifecycle a {font-size:12px;color:var(--brand-primary)}
 #fca-editor #fca-complete {width:auto;justify-self:start;min-height:40px;padding:8px 12px}
 #fca-preview .fca-paper {min-width:0;max-width:100%;box-sizing:border-box}
@@ -115,9 +143,6 @@
 #fca-preview .fca-data-table th {color:#333377;font-size:10px}
 #fca-preview .fca-data-table tfoot :is(th,td) {background:#f2f2f2}
 #fca-preview .fca-paper-appraisal .fca-data-table tbody td:nth-child(n+8) {background:#f8f8fb}
-.fca-list-card h3 {overflow-wrap:anywhere;min-width:0;flex:1;line-height:1.35}
-.fca-list-card .fca-card-heading {align-items:flex-start}
-.fca-card-details {font-variant-numeric:tabular-nums}
 @media(max-width:600px) {
   #fca-preview .fca-paper-header {display:block;text-align:center}
   #fca-preview .fca-paper-header img {width:100px;margin-bottom:8px}

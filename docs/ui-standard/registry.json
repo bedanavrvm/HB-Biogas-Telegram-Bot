@@ -1960,6 +1960,30 @@
       "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-case-history.md",
       "reason": "User-supplied compact Case History guide, icon-only scoped re-sync, GPS error recovery and proportionate document previews. Real-shell Playwright evidence; legacy baselines and Phase 6 hold preserved.",
       "sha256": "fad457e670c96f9c89689d2db64cb8b7659bbfcf38796cc59673e2756ac13186"
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.css",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md",
+      "reason": "User-supplied compact FCA queue guide: sticky heading, status/date controls and grouped cards. Source-bound real-shell and native Playwright evidence; lifecycle, scoped access, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "c632cff2d23a5e16aabdd9b2325228bddf507ff20a017d9d4475316bf132af27"
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md",
+      "reason": "User-supplied compact FCA queue guide: sticky heading, status/date controls and grouped cards. Source-bound real-shell and native Playwright evidence; lifecycle, scoped access, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "0013edf247ca28fa3626f145e2dc3adf369f9db802e594285c7cae2b6baa820a"
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md",
+      "reason": "User-supplied compact FCA queue guide: sticky heading, status/date controls and grouped cards. Source-bound real-shell and native Playwright evidence; lifecycle, scoped access, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "f925f17e2b83f49455b47fd2778076eb231f2c7a8925c267db3a530bd14c7105"
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md",
+      "reason": "User-supplied compact FCA queue guide: sticky heading, status/date controls and grouped cards. Source-bound real-shell and native Playwright evidence; lifecycle, scoped access, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "0e5be052bb7a42238c1486ec0cb43c0aa9fb73a0b340f24a58957022909121ab"
     }
   ],
   "source_roots": [

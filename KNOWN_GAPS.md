@@ -1,5 +1,21 @@
 # Known Gaps and Verified Workarounds
 
+## FCA queue guide - 09/12/2026
+
+The queue now follows the supplied compact layout. All/Ongoing/Closed filtering
+uses the existing authorized API before pagination; All counts the accessible
+plans for the selected date scope and includes future Planned FCAs. Date-based
+closure still allows late updates until explicit completion. No workflow grant
+or document/export policy changed.
+
+Validation: 40 FCA backend tests pass, with three PostgreSQL-only skips. All ten
+Playwright checks pass (seven queue checks and three native Portal journeys).
+Additional port-8002 checks verify real status filtering, sticky creation action
+and light/dark layouts without browser errors. JS/Ruff/Django/migration-drift/UI
+checks pass. Physical Telegram and dedicated PostgreSQL checks remain open;
+credentials are unavailable locally. Production services were unchanged.
+See [source-bound evidence and shared-code handoff](docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md).
+
 ## Case History and visit recovery - 09/12/2026
 
 The compact history screen uses canonical stage facts and existing permissions.

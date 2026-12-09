@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  let deps, current = null, rows = [], downloads = {}, reportHash = '', previewBody = '', listPage = 1, dateFilter = '', filterSheet;
+  let deps, current = null, rows = [], downloads = {}, reportHash = '', previewBody = '', listPage = 1, dateFilter = '', statusFilter = 'all', listSequence = 0, filterSheet;
   let collectionDraft = null, editingIndex = -1, loadingPlan = false, officerMore = false;
   let filenames = {}, fileStates = {}, fileVersion = '';
   const selected = new Map();
@@ -235,21 +235,41 @@
     message(''); icons();
   }
   async function load(page=1) {
+    const sequence=++listSequence;
     listPage=page;
     const params=new URLSearchParams({page});
     if(dateFilter) params.set('date',isoDate(dateFilter));
+    if(statusFilter!=='all') params.set('status',statusFilter);
     el('fca-list-context').textContent=dateFilter ? 'Visit plans for '+dateFilter : 'All visit dates';
+    el('fca-filter-label').textContent=dateFilter ? 'Visit date' : 'All dates';
     el('fca-filter-count').textContent=dateFilter?'1':'0';el('fca-filter-count').hidden=!dateFilter;
     window.MiniAppComponents.renderFilterChips(el('fca-filter-chips'),{date:{label:'Visit date',value:dateFilter}},()=>{dateFilter='';load().catch(error=>deps.showToast(error.message,'error'));});
     el('fca-list').setAttribute('aria-busy','true');
-    if (!el('fca-list').children.length) el('fca-list').innerHTML='<p class="meta">Loading FCAs…</p>';
+    el('fca-pages').hidden=true;
+    if (!el('fca-list').children.length) el('fca-list').innerHTML='<p class="meta">Loading FCAs&#8230;</p>';
     let data;
     try { data=await request('/?'+params); }
-    catch(error) {el('fca-list').innerHTML=`<div class="empty-state"><p>${esc(error.message)}</p><button type="button" class="btn btn-secondary" id="fca-list-retry">Retry</button></div>`;return;}
-    finally {el('fca-list').setAttribute('aria-busy','false');}
-    el('fca-list').innerHTML=data.items.map(f=>`<article class="fca-list-card"><div class="fca-card-heading"><h3>${esc(`FCA - ${f.officers.join(", ") || "Officers not recorded"} - ${f.hub || "Hub not recorded"}`)}</h3><button type="button" class="btn btn-secondary" data-fca-open="${esc(f.id)}">Open FCA <i data-lucide="arrow-up-right" aria-hidden="true"></i></button></div><span class="badge" data-fca-status="${esc(f.status)}">${esc(f.status[0].toUpperCase()+f.status.slice(1))}${f.completed?" \u00b7 Complete":""}</span><p class="fca-card-details">${esc(f.reference)} · ${esc(displayDate(f.visit_date))}</p><p>${f.appraisal_count} appraisal · ${f.collection_count} collection</p><p class="meta">${esc(f.generated_at ? 'Generated '+f.generated_at : 'Not generated')}</p></article>`).join('') || `<div class="empty-state"><p>${dateFilter?'No FCAs for this date.':'No FCAs yet.'}</p><p class="meta">${dateFilter?'Choose another date or clear the filter.':'Visit plans and reports will appear here.'}</p></div>`;
+    catch(error) {if(sequence===listSequence)el('fca-list').innerHTML=`<div class="empty-state"><p>${esc(error.message)}</p><button type="button" class="btn btn-secondary" id="fca-list-retry">Retry</button></div>`;return;}
+    finally {if(sequence===listSequence)el('fca-list').setAttribute('aria-busy','false');}
+    if(sequence!==listSequence)return;
+    el('fca-all-count').textContent=`(${data.total})`;
+    el('fca-list').innerHTML=data.items.map(f=>`<article class="fca-list-card" data-status="${esc(f.status)}">
+      <div class="fca-card-top"><div class="fca-card-details"><span class="fca-card-reference">${esc(f.reference)}</span> <span class="fca-card-date"><i data-lucide="calendar-days" aria-hidden="true"></i>${esc(displayDate(f.visit_date))}</span></div><span class="badge" data-fca-status="${esc(f.status)}"><i data-lucide="${f.completed?'circle-check':f.status==='closed'?'moon':f.status==='planned'?'calendar-clock':'clock-3'}" aria-hidden="true"></i>${esc(f.status[0].toUpperCase()+f.status.slice(1))}${f.completed?' &#183; Complete':''}</span></div>
+      <h3>${esc(`FCA - ${f.officers.join(', ') || 'Officers not recorded'} - ${f.hub || 'Hub not recorded'}`)}</h3>
+      <div class="fca-card-footer"><div class="fca-card-facts"><div class="fca-card-counts"><span class="${f.appraisal_count?'':'fca-zero-count'}"><i data-lucide="clipboard-list" aria-hidden="true"></i>${f.appraisal_count} appraisal</span><span class="${f.collection_count?'':'fca-zero-count'}"><i data-lucide="banknote" aria-hidden="true"></i>${f.collection_count} collection</span></div><p class="meta">${esc(f.generated_at ? 'Generated '+f.generated_at.replace(/ (\d{2}:\d{2})$/,' \u00b7 $1') : 'Not generated')}</p></div><button type="button" class="btn btn-secondary" data-fca-open="${esc(f.id)}" aria-label="Open ${esc(f.reference)}">Open <i data-lucide="arrow-up-right" aria-hidden="true"></i></button></div>
+    </article>`).join('') || `<div class="empty-state"><p>${statusFilter!=='all'?`No ${statusFilter} FCAs${dateFilter?' for this date':''}.`:dateFilter?'No FCAs for this date.':'No FCAs yet.'}</p><p class="meta">${statusFilter!=='all'?'Choose All to see other visit plans.':dateFilter?'Choose another date or clear the filter.':'Visit plans and reports will appear here.'}</p></div>`;
     el('fca-pages').innerHTML=`<button type="button" class="btn btn-secondary" id="fca-prev" ${page<=1?'disabled':''}>Previous</button><span>Page ${page}</span><button type="button" class="btn btn-secondary" id="fca-next" ${!data.more?'disabled':''}>Next</button>`;
     el('fca-pages').hidden=page===1&&!data.more; icons();
+  }
+  function setStatus(value, focus=false) {
+    statusFilter=value;
+    el('fca-status-tabs').querySelectorAll('[role="tab"]').forEach(tab=>{
+      const active=tab.dataset.fcaStatusFilter===value;
+      tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;
+      if(active&&focus)tab.focus();
+    });
+    el('fca-list').setAttribute('aria-labelledby','fca-status-'+value);
+    return load();
   }
   function syncSelection() {
     if (!deps?.hasCapability('portal.fca.write')) {selected.clear();return;}
@@ -314,6 +334,7 @@
       if(id==='fca-close') {el('fca-editor').classList.remove('open');if(el('fca-list'))run(()=>load(listPage));}
       if(id==='fca-clear-selection'){selected.clear();syncSelection();}
       if(id==='fca-from-queue')run(()=>open(null,[...selected.values()].map(r=>({...r}))));
+      if(node.dataset.fcaStatusFilter)run(()=>setStatus(node.dataset.fcaStatusFilter));
       if(id==='fca-new')run(()=>open());
       if(id==='fca-edit'){showPlan();el('fca-date').focus();}
       if(node.dataset.fcaOpen)run(()=>open(node.dataset.fcaOpen));
@@ -381,6 +402,13 @@
         catch(error){fileStates[node.dataset.fcaDownload]='failed';renderFiles();throw error;}
         finally {node.disabled=false;}
       });
+    });
+    el('fca-status-tabs')?.addEventListener('keydown',event=>{
+      if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+      event.preventDefault();
+      const values=['all','ongoing','closed'],index=values.indexOf(statusFilter);
+      const next=event.key==='Home'?0:event.key==='End'?2:(index+(event.key==='ArrowRight'?1:2))%3;
+      run(()=>setStatus(values[next],true));
     });
     el('fca-case-tabs').addEventListener('keydown',event=>{
       if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;

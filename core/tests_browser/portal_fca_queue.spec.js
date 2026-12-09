@@ -1,0 +1,95 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path');
+const {test,expect}=require('playwright/test');
+const {mountPortalShell}=require('./fixtures/portal_shell');
+const asset=name=>path.resolve(__dirname,'../static/miniapp',name);
+const template=fs.readFileSync(path.resolve(__dirname,'../templates/portal/portal.html'),'utf8');
+const queue=template.slice(template.indexOf('  <section id="page-fca"'),template.indexOf("  {% if active_screen == 'jbl' %}"));
+const editor=fs.readFileSync(path.resolve(__dirname,'../../portal_fca/templates/portal_fca/editor.html'),'utf8');
+async function mountQueue(page,theme='light'){
+  await mountPortalShell(page,`<main id="content"><div id="portal-screen">${queue}</div></main>${editor}`);
+  for(const name of ['components.js','utils.js','portal_dialogs.js','portal_fca.js'])await page.addScriptTag({path:asset(name)});
+  await page.evaluate(theme=>{
+    const colors=theme==='dark'?{bg_color:'#17171e',secondary_bg_color:'#20202c',text_color:'#fff',hint_color:'#a8a8b3',button_color:'#63a7eb',button_text_color:'#10131a',link_color:'#63a7eb'}:{bg_color:'#f8fafc',secondary_bg_color:'#fff',text_color:'#0f172a',hint_color:'#475569',button_color:'#0284c7',button_text_color:'#fff',link_color:'#0284c7'};
+    for(const [key,value]of Object.entries(colors))document.documentElement.style.setProperty('--tg-theme-'+key.replaceAll('_','-'),value);
+    document.documentElement.dataset.miniappColorScheme=theme;
+    window.listCalls=[];window.toasts=[];window.pendingLists=[];
+    window.plans=[{id:'ongoing',reference:'FCA-000002',visit_date:'2026-12-09',status:'ongoing',completed:false,officers:['Training Officer'],hub:'NYERI',appraisal_count:1,collection_count:0,generated_at:'09-Dec-2026 08:17'},
+      {id:'closed',reference:'FCA-000001',visit_date:'2026-12-08',status:'closed',completed:false,officers:['Training Officer','Training Colleague'],hub:"MURANG'A, NAKURU, NYERI",appraisal_count:2,collection_count:1,generated_at:'08-Dec-2026 08:36'},
+      {id:'future',reference:'FCA-000003',visit_date:'2026-12-10',status:'planned',completed:false,officers:['Training Officer'],hub:'NYERI',appraisal_count:1,collection_count:0,generated_at:'09-Dec-2026 08:40'},
+      {id:'complete',reference:'FCA-000004',visit_date:'2026-12-09',status:'closed',completed:true,officers:['Training Colleague'],hub:'NAKURU',appraisal_count:0,collection_count:2,generated_at:'09-Dec-2026 08:50'}];
+    PortalFca.init({hasCapability:()=>true,showToast:message=>toasts.push(message),apiFetch:async url=>{
+      const parsed=new URL(url,'http://local.test');
+      if(parsed.pathname==='/fca/'){
+        const query=Object.fromEntries(parsed.searchParams);listCalls.push(query);
+        let all=plans.filter(plan=>!query.date||plan.visit_date===query.date);
+        const total=all.length;all=all.filter(plan=>!query.status||plan.status===query.status);
+        const offset=(Number(query.page||1)-1)*2;
+        const response={ok:true,data:{ok:true,total,items:all.slice(offset,offset+2),more:all.length>offset+2}};
+        if(window.holdLists)return new Promise(resolve=>pendingLists.push(()=>resolve(response)));
+        if(window.failList)return {ok:false,data:{error:'Synthetic queue unavailable'}};
+        return response;
+      }
+      if(parsed.pathname==='/fca/options/')return {ok:true,data:{ok:true,actor_id:1,officers:[{id:1,name:'Training Officer'}]}};
+      const plan=plans.find(plan=>parsed.pathname===`/fca/${plan.id}/`);
+      if(plan){window.openedPlan=plan.id;return {ok:true,data:{ok:true,fca:{...plan,revision:1,can_edit:false,can_complete:false,rows:[],report:{rows:[]}},downloads:{},filenames:{},report_hash:'synthetic',html:'<p>Synthetic report</p>'}};}
+      throw new Error('Unexpected fixture URL '+url);
+    }});
+    return PortalFca.load();
+  },theme);
+}
+for(const width of [320,390,1280])for(const theme of ['light','dark'])test(`FCA queue guide ${width} ${theme}`,async({page},info)=>{
+  await page.setViewportSize({width,height:844});await mountQueue(page,theme);
+  await expect(page.locator('#fca-status-all')).toHaveText('All (4)');
+  await expect(page.locator('#fca-filter-label')).toHaveText('All dates');
+  expect(await page.evaluate(()=>listCalls[0])).toEqual({page:'1'});
+  await expect(page.locator('.fca-list-card')).toHaveCount(2);
+  await expect(page.locator('.fca-card-reference').first()).toHaveText('FCA-000002');
+  await expect(page.locator('.fca-card-date').first()).toHaveText('09-Dec-2026');
+  await expect(page.locator('.fca-list-card h3').first()).toHaveText('FCA - Training Officer - NYERI');
+  await expect(page.locator('.fca-card-footer').first()).toContainText('1 appraisal0 collection');
+  const card=page.locator('.fca-list-card').first(),open=card.getByRole('button',{name:'Open FCA-000002',exact:true});
+  const bounds=await card.boundingBox(),button=await open.boundingBox();
+  expect(button.y).toBeGreaterThan(bounds.y+bounds.height/2);
+  const newBounds=await page.locator('#fca-new').boundingBox(),header=await page.locator('#page-fca > header').boundingBox();
+  expect(Math.abs(newBounds.x+newBounds.width-header.x-header.width)).toBeLessThan(2);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:info.outputPath(`fca-queue-${width}-${theme}.png`),animations:'disabled'});
+  await page.locator('#fca-status-ongoing').click();await expect(page.locator('.fca-list-card')).toHaveCount(1);
+  await expect(page.locator('#fca-status-ongoing')).toHaveAttribute('aria-selected','true');
+  expect(await page.evaluate(()=>listCalls.at(-1))).toEqual({page:'1',status:'ongoing'});
+  await page.locator('#fca-status-closed').focus();await page.keyboard.press('End');
+  await expect(page.locator('#fca-status-closed')).toBeFocused();
+  await expect(page.locator('.fca-list-card')).toHaveCount(2);
+  await expect(page.locator('[data-fca-status="closed"]').last()).toHaveText('Closed · Complete');
+  await page.keyboard.press('Home');await expect(page.locator('#fca-status-all')).toBeFocused();
+  await page.locator('#fca-next').click();await expect(page.locator('.fca-list-card h3').first()).toContainText('Training Officer');
+  await expect(page.locator('[data-fca-status="planned"]')).toHaveText('Planned');
+  await page.locator('#fca-status-ongoing').click();await expect(page.locator('#fca-pages')).toBeHidden();
+  await page.getByRole('button',{name:'Open FCA-000002',exact:true}).click();
+  expect(await page.evaluate(()=>toasts)).toEqual([]);
+  await expect(page.locator('#fca-review')).toBeVisible();expect(await page.evaluate(()=>openedPlan)).toBe('ongoing');
+});
+test('FCA queue date filters, empty/error recovery and late requests preserve the chosen status',async({page})=>{
+  await page.setViewportSize({width:390,height:844});await mountQueue(page);
+  await page.locator('#fca-status-ongoing').click();await expect(page.locator('.fca-list-card')).toHaveCount(1);
+  await page.locator('#fca-filter-trigger').click();
+  for(const [iso,display]of [['2026-11-23','23-Nov-2026'],['2026-05-25','25-May-2026']]){
+    await page.locator('#fca-filter-native-date').evaluate((node,value)=>{node.value=value;node.dispatchEvent(new Event('change',{bubbles:true}));},iso);
+    await expect(page.locator('#fca-filter-date')).toHaveValue(display);
+  }
+  await page.locator('#fca-filter').getByRole('button',{name:'Apply',exact:true}).click();
+  await expect(page.locator('#fca-list')).toContainText('No ongoing FCAs for this date.');
+  expect(await page.evaluate(()=>listCalls.at(-1))).toEqual({page:'1',date:'2026-05-25',status:'ongoing'});
+  await page.getByRole('button',{name:'Remove Visit date filter',exact:true}).click();
+  await expect(page.locator('.fca-list-card')).toHaveCount(1);await expect(page.locator('#fca-filter-label')).toHaveText('All dates');
+  await page.evaluate(()=>window.holdLists=true);
+  await page.locator('#fca-status-closed').click();await page.locator('#fca-status-ongoing').click();
+  await expect.poll(()=>page.evaluate(()=>pendingLists.length)).toBe(2);
+  await page.evaluate(()=>{pendingLists[1]();pendingLists[0]();window.holdLists=false;});
+  await expect(page.locator('.fca-list-card')).toHaveCount(1);await expect(page.locator('.fca-list-card')).toHaveAttribute('data-status','ongoing');
+  await page.evaluate(()=>window.failList=true);await page.locator('#fca-status-closed').click();
+  await expect(page.locator('#fca-list')).toContainText('Synthetic queue unavailable');await expect(page.locator('#fca-pages')).toBeHidden();
+  await page.evaluate(()=>window.failList=false);await page.locator('#fca-list-retry').click();await expect(page.locator('.fca-list-card')).toHaveCount(2);
+  await expect(page.locator('#fca-status-closed')).toHaveAttribute('aria-selected','true');
+});
