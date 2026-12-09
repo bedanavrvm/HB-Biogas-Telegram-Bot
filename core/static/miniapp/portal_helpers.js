@@ -114,7 +114,7 @@
     }).join('')}</div>`;
   }
 
-  function batchClientRows(farmers, blockedById) {
+  function batchClientRows(farmers, blockedById, historyLinks) {
     const blocked = blockedById || {};
     if (!farmers.length) return '<div class="empty-state"><div class="es-title">No clients</div></div>';
     return farmers.map(function (farmer) {
@@ -122,7 +122,7 @@
       const invoice = farmer.invoice_number ? `Invoice ${escapeHtml(farmer.invoice_number)}` : 'No invoice';
       return `
         <div class="batch-client-row">
-          <div class="name">${escapeHtml(farmer.customer_name || 'Unnamed client')}</div>
+          <div class="name">${historyLinks ? `<a href="/portal/cases/${encodeURIComponent(farmer.id)}/?from=batches&amp;order=${encodeURIComponent(historyLinks)}">${escapeHtml(farmer.customer_name || 'Unnamed client')}</a>` : escapeHtml(farmer.customer_name || 'Unnamed client')}</div>
           <div class="meta">ID ${escapeHtml(farmer.national_id || '-')} | ${phoneLink(farmer.primary_phone)} | ${escapeHtml(locationText(farmer))}</div>
           <div class="meta">${escapeHtml(invoice)}${farmer.invoice_amount ? ' | KES ' + escapeHtml(farmer.invoice_amount) : ''}</div>
           ${missing.length ? `<div class="batch-warning" style="margin-top:8px;">Missing: ${missing.map(escapeHtml).join(', ')}</div>` : ''}

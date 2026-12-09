@@ -1,5 +1,10 @@
 # JBL visit validation and FCA download details
 
+The later [FCA interaction correction](2026-12-09-portal-fca-queue.md#interaction-refinements)
+supersedes the Files list and filename notices described here. Current FCA
+previews omit that list and send the name to Telegram's native download request,
+with matching filename and recommended CORS response headers.
+
 The user requested a page-swap icon, visible missing-document warnings, a
 1-24-month repayment limit and FCA file details. They explicitly retained the
 complete-LAF dependency for repayment inputs and chose file details in the FCA

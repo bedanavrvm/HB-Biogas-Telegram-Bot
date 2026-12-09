@@ -1,12 +1,12 @@
 <div class="sheet-overlay" id="fca-editor" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="fca-title">
   <div class="sheet-panel">
-    <header class="sheet-header miniapp-panel-heading"><div><h2 id="fca-title">Prepare FCA</h2><p id="fca-summary" class="meta"></p></div><button type="button" class="miniapp-icon-button" id="fca-close" aria-label="Close FCA"><i data-lucide="x" aria-hidden="true"></i></button></header>
+    <header class="sheet-header miniapp-panel-heading"><div><h2 id="fca-title" tabindex="-1">Prepare FCA</h2><p id="fca-summary" class="meta"></p></div><button type="button" class="miniapp-icon-button" id="fca-close" aria-label="Close FCA"><i data-lucide="x" aria-hidden="true"></i></button></header>
     <div class="sheet-body">
       <p id="fca-message" role="status" aria-live="polite"></p>
+      <section id="fca-loading" aria-label="Loading FCA" hidden><p id="fca-loading-message" role="status"></p><button type="button" class="btn btn-secondary" id="fca-open-retry" hidden>Retry</button></section>
       <fieldset id="fca-fields">
         <section class="form-section fca-setup-section" aria-label="Visit setup">
           <div class="fca-setup-row"><label for="fca-date">Visit date</label><span class="fca-date-control fca-plan-date"><input type="text" id="fca-date" placeholder="dd-Mmm-yyyy" autocomplete="off"><button type="button" id="fca-calendar" class="miniapp-icon-button" aria-label="Choose planned visit date"><i data-lucide="calendar" aria-hidden="true"></i></button><input type="date" id="fca-native-date" tabindex="-1" aria-label="Calendar date"></span></div>
-          <p class="meta">Plan once. Recorded visits fill this FCA automatically.</p>
         </section>
         <section id="fca-officers" class="form-section fca-setup-section" aria-labelledby="fca-officers-heading">
           <div class="fca-section-heading"><h3 id="fca-officers-heading">Visiting officers</h3><span id="fca-officer-count" class="fca-count">0 / 10</span></div>
@@ -22,14 +22,13 @@
           <button type="button" id="fca-collection-tab" role="tab" aria-controls="fca-collection-panel" aria-selected="false" tabindex="-1">Collections <span id="fca-collection-count" class="fca-count">0</span></button>
         </div>
         <section id="fca-appraisal-panel" class="fca-plan-section" role="tabpanel" aria-labelledby="fca-appraisal-tab">
-          <label class="portal-queue-search fca-search-control"><i data-lucide="search" aria-hidden="true"></i><input type="search" id="fca-appraisal-search" placeholder="Add appraisal by name, ID or phone" aria-label="Find appraisal case" autocomplete="off"><button type="button" id="fca-appraisal-clear" class="fca-search-clear" aria-label="Clear appraisal search" hidden><i data-lucide="x" aria-hidden="true"></i></button></label>
+          <label class="portal-queue-search fca-search-control"><i data-lucide="search" aria-hidden="true"></i><input type="search" id="fca-appraisal-search" placeholder="Name, ID or phone" aria-label="Find appraisal case" autocomplete="off"><button type="button" id="fca-appraisal-clear" class="fca-search-clear" aria-label="Clear appraisal search" hidden><i data-lucide="x" aria-hidden="true"></i></button></label>
           <div id="fca-appraisal-matches" class="fca-matches" aria-live="polite" hidden></div>
-          <p class="meta">New JBL leads can be added here after their first visit is logged.</p>
           <div class="fca-added-heading"><h3>Added cases</h3><span id="fca-appraisal-selected-count">0 selected</span></div>
           <div id="fca-appraisal-rows" class="fca-selected-rows"></div>
         </section>
         <section id="fca-collection-panel" class="fca-plan-section" role="tabpanel" aria-labelledby="fca-collection-tab" hidden>
-          <label class="portal-queue-search fca-search-control"><i data-lucide="search" aria-hidden="true"></i><input type="search" id="fca-collection-search" placeholder="Add collection by name, ID or phone" aria-label="Find collection case" autocomplete="off"><button type="button" id="fca-collection-clear" class="fca-search-clear" aria-label="Clear collection search" hidden><i data-lucide="x" aria-hidden="true"></i></button></label>
+          <label class="portal-queue-search fca-search-control"><i data-lucide="search" aria-hidden="true"></i><input type="search" id="fca-collection-search" placeholder="Name, ID or phone" aria-label="Find collection case" autocomplete="off"><button type="button" id="fca-collection-clear" class="fca-search-clear" aria-label="Clear collection search" hidden><i data-lucide="x" aria-hidden="true"></i></button></label>
           <div id="fca-collection-matches" class="fca-matches" aria-live="polite" hidden></div>
           <div class="fca-added-heading"><h3>Added customers</h3><span id="fca-collection-selected-count">0 selected</span><button type="button" class="btn btn-secondary" id="fca-add-manual"><i data-lucide="plus" aria-hidden="true"></i> Add customer</button></div>
           <div id="fca-collection-rows" class="fca-selected-rows"></div>
@@ -44,16 +43,14 @@
               <label>County<input data-fca-collection-field="county" maxlength="255" autocomplete="off"></label>
             </div>
             <div class="fca-collection-fields"><label>Balance (KES)<input data-fca-collection-field="balance" inputmode="decimal"></label><label>Amount targeted (KES)<input data-fca-collection-field="target" inputmode="decimal"></label></div>
-            <div id="fca-collection-outcomes" class="fca-collection-fields" hidden><label>Collected (KES)<input data-fca-collection-field="collected" inputmode="decimal"></label><label class="fca-wide">Internal comments<textarea data-fca-collection-field="comments" maxlength="4000" rows="3"></textarea><small class="meta">Saved with the FCA; not printed on the form.</small></label></div>
+            <div id="fca-collection-outcomes" class="fca-collection-fields" hidden><label>Collected (KES)<input data-fca-collection-field="collected" inputmode="decimal"></label><label class="fca-wide">Internal comments<textarea data-fca-collection-field="comments" maxlength="4000" rows="3"></textarea></label></div>
             <div class="fca-entry-actions"><button type="button" id="fca-collection-cancel" class="btn btn-secondary">Cancel</button><button type="button" id="fca-collection-save" class="btn btn-primary">Add customer</button></div>
           </fieldset>
         </section>
         </section>
       </fieldset>
       <section id="fca-review" aria-label="FCA preview" hidden>
-        <p id="fca-review-status" class="meta" tabindex="-1"></p>
-        <section id="fca-lifecycle" class="form-section fca-lifecycle" hidden><span id="fca-status" class="status"></span><p id="fca-lifecycle-detail" class="meta"></p><a id="fca-log-visits" href="/portal/s/jbl/">Log visits in JBL Visit Queue</a><button type="button" id="fca-complete" class="btn btn-primary" hidden>Mark FCA complete</button></section>
-        <section id="fca-file-details" class="fca-lifecycle" aria-labelledby="fca-files-title" hidden><h3 id="fca-files-title">Files</h3><ul id="fca-file-list" aria-live="polite"></ul></section>
+        <section id="fca-lifecycle" class="form-section fca-lifecycle" hidden><span id="fca-status" class="status"></span><p id="fca-lifecycle-detail" class="meta"></p><a id="fca-log-visits" href="/portal/s/jbl/">Log visits</a><button type="button" id="fca-complete" class="btn btn-primary" hidden>Mark FCA complete</button></section>
         <div id="fca-warnings" role="status"></div><div id="fca-preview"></div>
       </section>
     </div>

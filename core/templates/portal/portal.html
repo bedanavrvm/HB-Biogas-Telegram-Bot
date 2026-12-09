@@ -3,7 +3,7 @@
   <div id="portal-offline-banner">Offline. You can view already loaded data, but uploads and updates need a connection.</div>
 {% endif %}
 
-<div id="portal-screen" data-screen="{{ active_screen }}" data-case-farmer-id="{{ case_history_farmer_id|default:'' }}" data-report-view="{{ report_view|default:'' }}" data-report-id="{{ report_id|default:'' }}" data-report-step="{{ report_step|default:'' }}" data-invoice-view="{{ invoice_view|default:'' }}" data-invoice-id="{{ invoice_id|default:'' }}" data-payment-view="{{ payment_view|default:'' }}" data-payment-batch-id="{{ payment_batch_id|default:'' }}" data-farmup-batch-id="{{ farmup_batch_id|default:'' }}" data-hb-action-view="{{ hb_action_view|default:'' }}" data-hb-action-farmer-id="{{ hb_action_farmer_id|default:'' }}" data-top-level="{% if case_history_farmer_id or farmup_batch_id or payment_batch_id or hb_action_farmer_id %}false{% elif report_view and report_view != 'catalogue' %}false{% elif invoice_view and invoice_view != 'inbox' %}false{% else %}true{% endif %}">
+<div id="portal-screen" data-screen="{{ active_screen }}" data-order-reference="{{ order_reference|default:'' }}" data-case-farmer-id="{{ case_history_farmer_id|default:'' }}" data-report-view="{{ report_view|default:'' }}" data-report-id="{{ report_id|default:'' }}" data-report-step="{{ report_step|default:'' }}" data-invoice-view="{{ invoice_view|default:'' }}" data-invoice-id="{{ invoice_id|default:'' }}" data-payment-view="{{ payment_view|default:'' }}" data-payment-batch-id="{{ payment_batch_id|default:'' }}" data-farmup-batch-id="{{ farmup_batch_id|default:'' }}" data-hb-action-view="{{ hb_action_view|default:'' }}" data-hb-action-farmer-id="{{ hb_action_farmer_id|default:'' }}" data-top-level="{% if order_reference or case_history_farmer_id or farmup_batch_id or payment_batch_id or hb_action_farmer_id %}false{% elif report_view and report_view != 'catalogue' %}false{% elif invoice_view and invoice_view != 'inbox' %}false{% else %}true{% endif %}">
 
   <!-- Dashboard -->
   {% if active_screen == 'dashboard' %}
@@ -223,8 +223,8 @@
     <header class="portal-queue-header"><div><h1>FCA</h1><p class="meta">Visit plans and daily reports</p></div><button type="button" class="btn btn-primary" id="fca-new" data-required-capability="portal.fca.write"><i data-lucide="plus" aria-hidden="true"></i> New FCA</button></header>
     <section class="portal-queue-tools" aria-label="FCA filters">
       <div class="portal-queue-tools-primary">
-        <div id="fca-status-tabs" role="tablist" aria-label="Filter by FCA status">
-          <button type="button" id="fca-status-all" role="tab" aria-selected="true" aria-controls="fca-list" data-fca-status-filter="all">All <span id="fca-all-count"></span></button>
+        <div id="fca-status-tabs" class="portal-segmented-tabs" role="tablist" aria-label="Filter by FCA status">
+          <button type="button" id="fca-status-all" class="active" role="tab" aria-selected="true" aria-controls="fca-list" data-fca-status-filter="all">All <span id="fca-all-count"></span></button>
           <button type="button" id="fca-status-ongoing" role="tab" aria-selected="false" aria-controls="fca-list" tabindex="-1" data-fca-status-filter="ongoing">Ongoing</button>
           <button type="button" id="fca-status-closed" role="tab" aria-selected="false" aria-controls="fca-list" tabindex="-1" data-fca-status-filter="closed">Closed</button>
         </div>
@@ -539,10 +539,12 @@
   <!-- Batches -->
   {% if active_screen == 'batches' %}
   <section id="page-batches" class="page{% if active_screen == 'batches' %} active{% endif %}">
+    {% if not order_reference %}
     <header class="portal-queue-header">
-      <div><h1>Order Archive</h1><p class="meta">Generated order batches</p></div>
+      <div><h1>Order Details</h1><p class="meta">Find and manage orders</p></div>
       <button type="button" class="queue-refresh-button" data-queue-refresh="batches" aria-label="Refresh order batches" title="Refresh"><i data-lucide="refresh-cw" aria-hidden="true"></i></button>
     </header>
+    <label class="portal-queue-search" for="order-search"><i data-lucide="search" aria-hidden="true"></i><input type="search" id="order-search" placeholder="Search order, client, ID or phone" aria-label="Search orders" autocomplete="off" enterkeyhint="search"><button type="button" id="order-search-clear" aria-label="Clear order search" hidden><i data-lucide="x" aria-hidden="true"></i></button></label>
     <div id="batches-list" class="farmer-list">
       <div class="empty-state">
         <div class="spinner-inline"></div>
@@ -550,6 +552,7 @@
       </div>
     </div>
     <div class="pagination" id="pg-batches"></div>
+    {% endif %}
   </section>
   {% endif %}
 
@@ -815,22 +818,25 @@
 </div>
 
 <!-- Batch detail overlay -->
-<div class="sheet-overlay" id="batch-detail-overlay" role="dialog" aria-modal="true">
+<div class="{% if order_reference %}order-detail-page{% else %}sheet-overlay{% endif %}" id="batch-detail-overlay" {% if not order_reference %}role="dialog" aria-modal="true"{% endif %}>
+  {% if order_reference %}<a class="btn btn-secondary" href="/portal/s/batches/?search={{ order_back_search|urlencode }}">Back to Order Details</a>{% endif %}
   <div class="sheet-panel">
     <div class="sheet-handle"></div>
     <div class="sheet-header">
       <div class="sheet-heading-row">
         <div>
-          <h2 id="batch-detail-title">Batch</h2>
+          <h2 id="batch-detail-title">Order details</h2>
           <p class="sheet-sub" id="batch-detail-sub">Generated output details</p>
         </div>
-        <button type="button" id="batch-detail-close" class="sheet-close-button miniapp-icon-button" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+        {% if not order_reference %}<button type="button" id="batch-detail-close" class="sheet-close-button miniapp-icon-button" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>{% endif %}
       </div>
     </div>
     <div class="sheet-body">
       <div id="batch-detail-summary" class="batch-summary-grid"></div>
       <div id="batch-detail-actions" class="batch-action-row"></div>
       <div id="batch-detail-invoice-result"></div>
+      <section id="batch-detail-signoff" class="history-document-card"></section>
+      <h3>Clients</h3>
       <div id="batch-detail-clients" class="batch-client-list"></div>
     </div>
   </div>

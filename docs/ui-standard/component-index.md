@@ -1,5 +1,11 @@
 # Component index and migration hold
 
+Portal [Order Details](reviews/2026-12-09-portal-order-details.md) reuses clearable search,
+semantic badges, signed-scan controls and linked Case History in one order workspace.
+
+FCA [opening/search/download refinements](reviews/2026-12-09-portal-fca-queue.md#interaction-refinements)
+reuse loading/retry, search clearing, segmented tabs and shared semantic status colours.
+
 The FCA queue uses [compact header, status tabs and cards](reviews/2026-12-09-portal-fca-queue.md),
 retaining the shared date-filter sheet, Portal shell and authorized pagination.
 

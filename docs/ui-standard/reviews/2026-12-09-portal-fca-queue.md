@@ -65,3 +65,50 @@ dialog, permission and date helpers are unchanged. JBL queue selection styles
 are retained and covered by the native regression. No model, schema, flag,
 dependency or deployment change. Code rollback restores the former queue; no
 data reversal is required. No main merge/push or production action occurred.
+
+## Interaction refinements
+
+The user's follow-up removes the filename listing from the preview and addresses
+the blank native download prompt, preparation flashing before an existing FCA,
+status colours, visual consistency and search clearing after an addition.
+
+Existing FCA opening now hides both setup and preview until the requested plan
+loads. A request sequence prevents closed/older requests from replacing the
+current plan; loading failures retain a focused Retry. Searches clear and refocus
+after successful additions, invalidating pending responses. Collection validation
+failures/cancellation keep entered data and the original search. Current rows,
+team limits and authorization continue through the existing service boundaries.
+
+The file listing and file-status tracking are removed. Excel/PDF actions pass
+the exact server-owned name to the existing Telegram helper. The file response
+now supplies the [officially recommended download headers](https://core.telegram.org/bots/webapps#downloadfileparams),
+including Content-Disposition and Access-Control-Allow-Origin for
+https://web.telegram.org. This does not grant API access: current grants, report
+hash, revision and token expiry are still required. Physical client confirmation
+is outstanding; browser SDK acceptance does not prove handset display/delivery.
+
+Segmented tabs use the existing Portal component class. Ongoing uses shared info
+colours, date-Closed warning colours, and explicit completion success colours.
+Labels/icons remain visible in both themes. Reviewed current synthetic screenshots:
+
+- [390px light queue](../../../test-results/fca-resumed-browser/portal_fca_queue-FCA-queue-guide-390-light/fca-queue-390-light.png).
+- [320px dark queue](../../../test-results/fca-resumed-browser/portal_fca_queue-FCA-queue-guide-320-dark/fca-queue-320-dark.png).
+- [Native compact preview](../../../test-results/fca-lifecycle/preview-downloads-390.png).
+
+Current verification: 52 backend/navigation tests ran, 49 passed and three
+PostgreSQL-only tests skipped. All 28 queue/media browser checks and three native
+port-8002 journeys passed. The native journeys cover real local Django auth,
+creation/editing/completion, actual Excel/PDF responses, unchanged filenames in
+the SDK handoff, cancellation/fallback, row persistence, read-only Operations and
+date boundaries. API tests assert filename and private-cache/CORS headers.
+The first threaded SQLite native run hit a write lock; the full native suite then
+passed with the local --nothreading server. Independent PostgreSQL remains open.
+
+Django check, migration drift, scoped Ruff, JavaScript syntax (187 files), write
+inventory (224 routes), diff whitespace and the source-bound UI ratchet pass.
+
+Shared changes for this follow-up are Portal download-notice copy (including
+other Portal callers), shell asset versions, FCA response headers and UI source
+ratchet entries. Invoice/media regression checks cover retained callers. No new
+grant, schema, dependency, provider or production change. Baselines and Phase 6
+authorization are unchanged. Code rollback needs no data reversal.

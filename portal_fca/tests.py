@@ -584,6 +584,8 @@ class FcaApiTests(Fixtures, TestCase):
             self.assertEqual(data['filenames'][kind], expected)
             response = self.client.get(urlsplit(data['downloads'][kind]).path)
             self.assertEqual(response['Content-Disposition'], f'attachment; filename="{expected}"')
+            self.assertEqual(response['Access-Control-Allow-Origin'], 'https://web.telegram.org')
+            self.assertEqual(response['Cache-Control'], 'private, no-store')
         updated = self.post(f"/api/portal/fca/{data['fca']['id']}/save/", self.body(revision=1, include_outcomes=True), key='filename-after').json()
         self.assertIn('_After_Visit.xlsx', updated['filenames']['xlsx'])
 

@@ -206,5 +206,7 @@ def portal_fca_download(request, token, format):
     content = documents.excel(report, fca.reference) if format == 'xlsx' else documents.pdf(report, fca.reference)
     response = HttpResponse(content, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' if format == 'xlsx' else 'application/pdf')
     response['Content-Disposition'] = f'attachment; filename="{documents.filename(fca, format)}"'
+    # Telegram Web needs this alongside Content-Disposition for native downloads.
+    response['Access-Control-Allow-Origin'] = 'https://web.telegram.org'
     response['Cache-Control'] = 'private, no-store'
     return response

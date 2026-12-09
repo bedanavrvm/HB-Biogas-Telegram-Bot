@@ -1,5 +1,11 @@
 # Mini App Design Lab
 
+Portal [Order Details](reviews/2026-12-09-portal-order-details.md) reuses clearable search,
+semantic badges, signed-scan controls and linked Case History in one order workspace.
+
+FCA [opening/search/download refinements](reviews/2026-12-09-portal-fca-queue.md#interaction-refinements)
+reuse Portal loading feedback, segmented tabs, status colours and download controls.
+
 The FCA queue follows the [supplied compact queue guide](reviews/2026-12-09-portal-fca-queue.md),
 with status tabs, scoped counts and organized cards.
 

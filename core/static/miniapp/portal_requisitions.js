@@ -785,6 +785,11 @@
   }
 
   async function openBatchDetail(orderNumber) {
+    const pageReference = document.getElementById('portal-screen')?.dataset.orderReference;
+    if (!pageReference) {
+      window.location.assign('/portal/orders/' + encodeURIComponent(orderNumber) + '/?' + new URLSearchParams({search: state().searches?.batches || ''}));
+      return;
+    }
     if (!orderNumber) return;
     const overlay = el('batch-detail-overlay');
     const title = el('batch-detail-title');
@@ -810,26 +815,29 @@
     title.textContent = `Order ${batch.order_number}`;
     activeBatch = batch;
     const inv = batch.invoice_summary || {};
-    sub.textContent = `${batch.requisition_date || 'No date'} · v${batch.version || 1} · ${batch.status === 'cancelled' ? 'Cancelled' : batch.finalized ? 'Signed' : 'Awaiting signed copy'}`;
+    sub.textContent = `${batch.requisition_date ? deps.fmtDate(batch.requisition_date) : 'No date'}${batch.is_legacy ? '' : ' | v' + batch.version}`;
     summary.innerHTML = deps.summaryGrid([
       { label: 'Clients', value: String(batch.farmer_count || 0) },
       { label: 'Invoiced', value: String(inv.invoiced_count || 0) },
       { label: 'Pending invoices', value: String(inv.pending_invoice_count ?? 0) },
     ]);
     const hasRequisitionOutput = Boolean(batch.drive_url);
-    const drivePending = batch.drive_sync_status === 'pending';
-    const driveRetryNeeded = batch.drive_sync_status === 'retryable_failure';
-    actions.innerHTML = `
+    const legacyRecord = !batch.id;
+    const drivePending = batch.status !== 'cancelled' && batch.drive_sync_status === 'pending';
+    const driveRetryNeeded = batch.status !== 'cancelled' && batch.drive_sync_status === 'retryable_failure';
+    actions.innerHTML = `<span class="badge badge-${deps.escapeHtml(batch.status_colour)}">${deps.escapeHtml(batch.status_label)}</span>${batch.is_legacy ? '<span class="badge badge-grey">Legacy</span>' : ''}
       ${hasRequisitionOutput
         ? '<button class="btn btn-primary" id="batch-detail-download" aria-label="Open in Drive" title="Open in Drive"><i data-lucide="external-link" aria-hidden="true"></i></button>'
         : drivePending
           ? '<button class="btn btn-primary" disabled>Saving to Drive…</button>'
           : driveRetryNeeded
             ? '<button class="btn btn-secondary" id="batch-detail-retry-sync">Retry Drive storage</button>'
-            : '<span class="badge badge-grey">Legacy batch has no stored final form</span>'}
-      <button class="btn btn-secondary" id="batch-detail-preview" aria-label="Preview order" title="Preview order"><i data-lucide="eye" aria-hidden="true"></i></button>
-      ${batch.finalized && state().capabilities?.has('portal.invoice.write') ? '<button class="btn btn-secondary" id="batch-detail-upload" aria-label="Upload invoices" title="Upload invoices"><i data-lucide="upload" aria-hidden="true"></i></button>' : ''}
-      ${batch.can_cancel && state().capabilities?.has('portal.requisition.finalize') ? '<button class="btn btn-secondary" id="batch-detail-cancel" aria-label="Cancel unsigned order" title="Cancel unsigned order"><i data-lucide="trash-2" aria-hidden="true"></i></button>' : ''}
+            : '<span class="badge badge-grey">No stored Drive copy</span>'}
+      ${batch.has_requisition_file && batch.status !== 'cancelled' ? '<button class="btn btn-secondary" id="batch-detail-preview" aria-label="Preview order" title="Preview order"><i data-lucide="eye" aria-hidden="true"></i></button>' : ''}
+      ${batch.download_url ? `<a class="btn btn-secondary" href="${deps.escapeHtml(batch.download_url)}" data-order-workbook="true">Download workbook</a>` : ''}
+      ${batch.status !== 'cancelled' && batch.finalized && state().capabilities?.has('portal.invoice.write') ? '<button class="btn btn-secondary" id="batch-detail-upload" aria-label="Upload invoices" title="Upload invoices"><i data-lucide="upload" aria-hidden="true"></i></button>' : ''}
+      ${batch.can_cancel && state().capabilities?.has('portal.requisition.write') ? `<a class="btn btn-secondary" href="/portal/s/requisition/?partner=${encodeURIComponent(batch.fulfillment_partner)}&date=${encodeURIComponent(batch.requisition_date)}&append_order=${encodeURIComponent(batch.id)}">Add clients</a>` : ''}
+      ${batch.can_cancel && state().capabilities?.has('portal.requisition.finalize') ? '<button class="btn btn-secondary" id="batch-detail-cancel" aria-label="Cancel order" title="Cancel order">Cancel order</button>' : ''}
     `;
     window.lucide?.createIcons();
     if (inv.last_invoice_upload_status) {
@@ -840,24 +848,27 @@
         ? `<span class="badge badge-green">${inv.invoiced_count} invoiced</span>`
         : '<span class="badge badge-grey">Awaiting invoices</span>';
     }
-    if (batch.drive_sync_status === 'pending') {
+    if (batch.status !== 'cancelled' && batch.drive_sync_status === 'pending') {
       invoiceResult.insertAdjacentHTML('beforeend', ' <span class="badge badge-orange">Drive storage pending</span>');
       scheduleRequisitionDriveSync(batch).then((updated) => {
         if (updated?.drive_sync_status === 'succeeded' && activeBatch?.id === batch.id) {
           openBatchDetail(batch.id);
         }
       });
-    } else if (batch.drive_sync_status === 'retryable_failure') {
+    } else if (batch.status !== 'cancelled' && batch.drive_sync_status === 'retryable_failure') {
       invoiceResult.insertAdjacentHTML('beforeend', ' <span class="badge badge-red">Drive storage needs retry</span>');
       scheduleRequisitionDriveSync(batch);
     }
-    clients.innerHTML = deps.batchClientRows(batch.farmers || []);
+    if (batch.status === 'cancelled') invoiceResult.innerHTML = `<a class="btn btn-primary" href="/portal/s/requisition/?partner=${encodeURIComponent(batch.fulfillment_partner)}">View released cases</a>`;
+    else if (batch.is_legacy) invoiceResult.innerHTML = '';
+    el('batch-detail-signoff').innerHTML = batch.status === 'cancelled' ? '<p>Cancelled order retained for history.</p>' : legacyRecord ? '<p>Historical record. No retained document is available for signed-copy upload.</p>' : deps.renderOrderSignoff(batch);
+    clients.innerHTML = deps.portalHelpers.batchClientRows(batch.farmers || [], {}, batch.reference);
   }
 
-  async function requestRequisitionPreview(appendBatchId = '') {
+  async function requestRequisitionPreview(appendBatchId = null) {
     const payload = currentRequisitionPayload();
     if (!payload) return;
-    payload.append_batch_id = appendBatchId;
+    payload.append_batch_id = appendBatchId === null ? (new URLSearchParams(window.location.search).get('append_order') || '') : appendBatchId;
     const sequence = ++previewSequence;
     try {
       deps.showToast('Preparing batch preview...');
@@ -1017,7 +1028,7 @@
       }
       deps.showToast(result.drive_sync_pending
         ? 'Requisition saved. Saving the current workbook to Drive.'
-        : 'Order workbook saved to Order Archive. Awaiting signed copy.', 'success');
+        : 'Order workbook saved to Order Details. Awaiting signed copy.', 'success');
       const batch = result.batch || {};
       const summary = el('requisition-preview-summary');
       const warnings = el('requisition-preview-warnings');
@@ -1243,7 +1254,9 @@
                 if (!result.ok || !result.data?.ok) throw new Error(result.data?.error || 'Cancellation failed.');
                 el('batch-detail-overlay').classList.remove('open');
                 deps.showToast('Order cancelled.', 'success');
-                deps.loadQueue('batches', 1);
+                deps.loadQueue('requisition', 1);
+                deps.loadDashboard();
+                openBatchDetail(activeBatch.id);
               }).catch(error => deps.showToast(error.message, 'error'))
               .finally(() => deps.setButtonLoading(action, false));
           }
@@ -1370,8 +1383,11 @@
       updateBatchPanel();
       deps.loadQueue('requisition', 1);
     });
+    const orderDate = new URLSearchParams(window.location.search).get('date');
+    if (orderDate && el('batch-req-date')) { selectedDate = orderDate; el('batch-req-date').value = orderDate; updateBatchPanel(); }
     bindEvents();
-    window.setTimeout(loadOrderSequence, 0);
+    const reference = document.getElementById('portal-screen')?.dataset.orderReference;
+    if (!reference) window.setTimeout(loadOrderSequence, 0);
   }
 
   window.PortalMiniAppRequisitions = {

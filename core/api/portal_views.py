@@ -598,7 +598,7 @@ def _portal_order_scope_error(request, order_number: str, capability: str = ''):
     try:
         batch = resolve_order(order_number)
     except ValueError:
-        return JsonResponse({'ok': False, 'error': 'Open the order from Order Archive.'}, status=409)
+        return JsonResponse({'ok': False, 'error': 'Open the order from Order Details.'}, status=409)
     farmers = JawabuFarmerMaster.objects.filter(pk__in=batch.farmer_ids)
     for farmer in farmers:
         access_error = (
@@ -1168,8 +1168,28 @@ def _requisition_order_date_conflict(
 
 
 def _serialize_batch(batch, farmers, request, include_farmers: bool = True) -> dict:
-    from requisitions.services import signed_order
-    finalized = signed_order(batch) if batch.pk else False
+    from requisitions.services import signed_order, has_signed_scan, order_has_finance_evidence
+    legacy = batch._state.adding
+    finalized = signed_order(batch) if not legacy else False
+    scan_retained = has_signed_scan(batch) if not legacy else False
+    from core.services.document_signoffs import document_signoff_summary, can_approve_physical_signoff
+    signoff = document_signoff_summary('requisition', batch, can_upload=(
+        not legacy and batch.status != 'cancelled' and can_approve_physical_signoff(
+            getattr(request, 'portal_user', None), getattr(request, 'portal_access', None), 'requisition')))
+    if batch.status == 'cancelled':
+        status_label, status_colour = 'Cancelled', 'red'
+    elif finalized:
+        status_label, status_colour = 'Signed copy received', 'green'
+    elif scan_retained:
+        status_label, status_colour = 'Signed copy pending', 'orange'
+    elif legacy or not batch.file_content:
+        status_label, status_colour = 'Historical order', 'grey'
+    else:
+        status_label, status_colour = 'Awaiting signed copy', 'grey'
+    reference = f'legacy:{farmers[0].pk}' if legacy and farmers else str(batch.pk)
+    from urllib.parse import urlencode
+    back_query = urlencode({'search': request.GET.get('search', '')})
+    detail_url = '/portal/orders/' + reference + '/?' + back_query
     summary = _invoice_summary_for_batch(farmers, batch.invoice_summary)
     farmers_payload = []
     if include_farmers:
@@ -1200,13 +1220,17 @@ def _serialize_batch(batch, farmers, request, include_farmers: bool = True) -> d
                 'workflow_revision': farmer.workflow_revision,
             })
     return {
-        'id': str(batch.id),
+        'id': '' if legacy else str(batch.id),
+        'reference': reference, 'detail_url': detail_url, 'is_legacy': legacy or not bool(batch.file_content),
+        'status_label': status_label, 'status_colour': status_colour,
+        'physical_signoff': signoff,
         'order_number': batch.order_number,
         'fulfillment_partner': getattr(batch, 'fulfillment_partner', 'HB') or 'HB',
         'requisition_template_name': getattr(getattr(batch, 'requisition_template', None), 'name', '') or '',
         'version': getattr(batch, 'version', 0) or 0,
         'preview_version': getattr(batch, 'preview_version', 0) or 0,
         'requisition_date': batch.requisition_date.strftime('%Y-%m-%d') if batch.requisition_date else None,
+        'requisition_date_display': batch.requisition_date.strftime('%d/%m/%Y') if batch.requisition_date else '',
         'generated_by': batch.generated_by,
         'generated_at': batch.created_at.isoformat() if batch.created_at else None,
         'finalized_at': batch.finalized_at.isoformat() if getattr(batch, 'finalized_at', None) else None,
@@ -1215,7 +1239,8 @@ def _serialize_batch(batch, farmers, request, include_farmers: bool = True) -> d
             if getattr(batch, 'finalized_by_id', None) else ''
         ),
         'finalized': finalized,
-        'can_cancel': bool(batch.group_configuration_id and batch.status != 'cancelled' and not finalized),
+        'can_cancel': bool(not legacy and batch.group_configuration_id and batch.status != 'cancelled'
+                           and not scan_retained and not order_has_finance_evidence(batch)),
         'content_checksum': getattr(batch, 'content_checksum', '') or '',
         'membership_digest': getattr(batch, 'membership_digest', '') or '',
         'updated_at': batch.updated_at.isoformat() if batch.updated_at else None,
@@ -1402,82 +1427,108 @@ def _requisition_assignment_revisions(body: dict, farmers, order_number: str, re
     return expected
 
 
-def _portal_requisition_batches_payload(request) -> tuple[list[dict], dict]:
-    from django.db.models import Count, Max
+def _legacy_order_groups():
+    """Group historical assignments without conflating reused native display numbers."""
     from core.models import JawabuFarmerMaster, RequisitionBatch
-
-    county = (request.GET.get('county') or '').strip().lower()
-    branch = (request.GET.get('branch') or '').strip().lower()
-
-    batches_list = []
-    seen_orders = set()
-    for batch in RequisitionBatch.objects.all().order_by('-requisition_date', '-updated_at'):
-        all_farmers = _farmers_for_batch(batch.order_number, batch.farmer_ids or None)
-        farmers = _portal_scoped_farmers(
-            all_farmers, request,
-        )
-        if len(farmers) != len(all_farmers):
-            # Do not expose a mixed-branch batch with a misleading total.
+    from core.services.requisition_partners import fulfillment_partner_for_farmer
+    represented = set()
+    for batch in RequisitionBatch.objects.exclude(status='cancelled').only('order_number', 'farmer_ids'):
+        represented.update((str(pk), batch.order_number) for pk in (batch.farmer_ids or []))
+    groups = {}
+    for farmer in JawabuFarmerMaster.objects.filter(requisition_batch__isnull=True).exclude(order_number='').order_by('customer_name', 'pk'):
+        if (str(farmer.pk), farmer.order_number) in represented:
             continue
-        if county:
-            farmers = [farmer for farmer in farmers if (farmer.county or '').lower() == county]
-        if branch:
-            farmers = [farmer for farmer in farmers if (farmer.branch or '').lower() == branch]
-        if (county or branch) and not farmers:
+        key = (farmer.group_configuration_id, fulfillment_partner_for_farmer(farmer), farmer.order_number)
+        groups.setdefault(key, []).append(farmer)
+    return groups
+
+
+def _legacy_order_payload(farmers, request, partner):
+    from core.models import RequisitionBatch
+    batch = RequisitionBatch(order_number=farmers[0].order_number, fulfillment_partner=partner,
+        requisition_date=max((f.requisition_date for f in farmers if f.requisition_date), default=None),
+        farmer_ids=[str(f.pk) for f in farmers])
+    payload = _serialize_batch(batch, farmers, request)
+    for key in ('id', 'generated_by', 'generated_at', 'updated_at', 'filename', 'drive_url'):
+        payload[key] = ''
+    return payload
+
+
+def _portal_order_payload(request, reference):
+    from requisitions.services import resolve_order
+    from core.models import RequisitionBatch
+    if reference.startswith('legacy:'):
+        anchor = reference.removeprefix('legacy:')
+        for (_, partner, _), farmers in _legacy_order_groups().items():
+            if any(str(f.pk) == anchor for f in farmers):
+                error = _portal_farmers_scope_error(request, farmers, capability='portal.batches.view')
+                return (None, error) if error else (_legacy_order_payload(farmers, request, partner), None)
+        return None, JsonResponse({'ok': False, 'error': 'Historical order not found.'}, status=404)
+    try:
+        batch = resolve_order(reference)
+    except ValueError:
+        # Compatibility for old number-only links: never choose among several groups.
+        if RequisitionBatch.objects.filter(order_number=reference).exists():
+            raise
+        matches = [(partner, farmers) for (_, partner, number), farmers in _legacy_order_groups().items() if number == reference]
+        if len(matches) != 1:
+            raise ValueError('Open this order from Order Details; its reference is missing or ambiguous.')
+        partner, farmers = matches[0]
+        error = _portal_farmers_scope_error(request, farmers, capability='portal.batches.view')
+        return (None, error) if error else (_legacy_order_payload(farmers, request, partner), None)
+    farmers = _farmers_for_batch(batch.order_number, batch.farmer_ids)
+    error = _portal_farmers_scope_error(request, farmers, capability='portal.batches.view')
+    allowed = _portal_import_group_ids(request)
+    if not error and allowed is not None and (not batch.group_configuration_id or str(batch.group_configuration.group_id) not in allowed):
+        error = JsonResponse({'ok': False, 'error': 'Order not found in your scope.'}, status=404)
+    return (None, error) if error else (_serialize_batch(batch, farmers, request), None)
+
+
+def _portal_requisition_batches_payload(request) -> tuple[list[dict], dict]:
+    from core.models import RequisitionBatch
+    from core.services.portal_search import case_search
+    from core.services.requisition_partners import master_order_reference
+    search = str(request.GET.get('search') or '').strip()
+    matching_ids = set()
+    if search:
+        from core.models import JawabuFarmerMaster
+        matching_ids = set(JawabuFarmerMaster.objects.filter(case_search(search, fields=(
+            'national_id', 'primary_phone', 'secondary_phone', 'customer_no',))).values_list('pk', flat=True))
+    def matches(payload, farmers):
+        for field in ('county', 'branch'):
+            value = str(request.GET.get(field) or '').strip().casefold()
+            if value and not any(str(getattr(f, field) or '').casefold() == value for f in farmers):
+                return False
+        return (not search or search.casefold() in payload['order_number'].casefold()
+                or search.casefold() == master_order_reference(payload['order_number']).casefold()
+                or any(f.pk in matching_ids for f in farmers))
+    result = []
+    for batch in RequisitionBatch.objects.exclude(status='preview').order_by('-requisition_date', '-updated_at'):
+        farmers = _farmers_for_batch(batch.order_number, batch.farmer_ids)
+        if _portal_farmers_scope_error(request, farmers, capability='portal.batches.view') is not None:
             continue
-        batches_list.append(_serialize_batch(batch, farmers, request))
-        seen_orders.add(batch.order_number)
+        allowed = _portal_import_group_ids(request)
+        if allowed is not None and (not batch.group_configuration_id or str(batch.group_configuration.group_id) not in allowed):
+            continue
+        payload = _serialize_batch(batch, farmers, request)
+        if matches(payload, farmers):
+            result.append(payload)
+    for (_, partner, _), farmers in _legacy_order_groups().items():
+        if _portal_farmers_scope_error(request, farmers, capability='portal.batches.view') is not None:
+            continue
+        payload = _legacy_order_payload(farmers, request, partner)
+        if matches(payload, farmers):
+            result.append(payload)
+    result.sort(key=lambda row: (row.get('requisition_date') or '', row.get('updated_at') or '', row['order_number']), reverse=True)
+    return _paginate_list(result, request)
 
-    qs = JawabuFarmerMaster.objects.filter(order_number__isnull=False).exclude(order_number='')
-    staff_branches = [
-        str(value).strip() for value in getattr(request, 'portal_access', {}).get('branches', [])
-        if str(value).strip()
-    ]
-    if staff_branches:
-        from django.db.models import Q
-        branch_scope = Q()
-        for staff_branch in staff_branches:
-            branch_scope |= Q(branch__iexact=staff_branch)
-        qs = qs.filter(branch_scope)
-    if county:
-        qs = qs.filter(county__iexact=county)
-    if branch:
-        qs = qs.filter(branch__iexact=branch)
-    legacy_data = qs.exclude(order_number__in=seen_orders).values('order_number').annotate(
-        req_date=Max('requisition_date'),
-        farmer_count=Count('id'),
-    )
-    for item in legacy_data:
-        order_no = item['order_number']
-        farmers = list(qs.filter(order_number=order_no).order_by('customer_name'))
-        summary = _invoice_summary_for_farmers(farmers)
-        pseudo = RequisitionBatch(
-            order_number=order_no,
-            requisition_date=item['req_date'],
-            farmer_count=item['farmer_count'],
-            status=summary.get('status', 'generated'),
-            invoice_summary=summary,
-        )
-        payload = _serialize_batch(pseudo, farmers, request)
-        payload.update({
-            'id': '',
-            'generated_by': '',
-            'generated_at': '',
-            'updated_at': '',
-            'filename': '',
-            'has_requisition_file': False,
-            'download_url': '',
-            'preview_drive_url': '',
-            'preview_generated_at': None,
-            'last_invoice_result': {},
-        })
-        batches_list.append(payload)
 
-    batches_list.sort(
-        key=lambda item: (item.get('requisition_date') or '', item.get('updated_at') or '', item.get('order_number') or ''),
-        reverse=True,
-    )
-    return _paginate_list(batches_list, request)
+@require_http_methods(['GET', 'HEAD'])
+def portal_order_detail_screen(request, reference):
+    context = _portal_screen_context('batches', order_reference=reference,
+        order_back_search=str(request.GET.get('search') or '')[:120])
+    return render(request, 'portal/portal_screen_full.html', context)
+
 
 @require_http_methods(["GET", "HEAD"])
 def portal_home(request):
@@ -1660,6 +1711,7 @@ def portal_case_history_detail(request, farmer_id: str):
         'credit': 'Credit Analysis',
         'final': 'Order Approval',
         'requisition': 'Prepare Orders',
+        'batches': 'Order Details',
         'deferred': 'Revisit Cases',
         'all': 'All Cases',
         'payments': 'Payment Preparation',
@@ -1676,6 +1728,9 @@ def portal_case_history_detail(request, farmer_id: str):
         else reverse('portal_hb_actions_screen') if source == 'hb_actions'
         else reverse('portal_screen', kwargs={'screen': source})
     )
+    order_reference = str(request.GET.get('order') or '')
+    if source == 'batches' and re.fullmatch(r'(?:legacy:)?[0-9a-fA-F-]{36}', order_reference):
+        context['case_history_back_url'] = reverse('portal_order_detail_screen', args=[order_reference])
     if request.htmx:
         return _portal_screen_fragment(request, 'case_history', context=context)
     return render(request, 'portal/portal_screen_full.html', context)
@@ -6564,13 +6619,13 @@ def portal_requisition_finalize(request):
         existing = prior_event.batch
     if existing:
         if not prior_event and existing.finalization_payload_digest and existing.finalization_payload_digest != payload_digest:
-            return JsonResponse({'ok': False, 'code': 'order_request_conflict', 'error': 'This attempt refers to a different order preview. Check Order Archive, then return to Prepare Orders and preview again.'}, status=409)
+            return JsonResponse({'ok': False, 'code': 'order_request_conflict', 'error': 'This attempt refers to a different order preview. Check Order Details, then return to Prepare Orders and preview again.'}, status=409)
         if not prior_event and not existing.finalization_payload_digest and (
             existing.membership_digest != membership_digest
             or str(existing.order_number) != str(signed.get('order_number'))
             or (existing.requisition_date.isoformat() if existing.requisition_date else '') != str(signed.get('requisition_date'))
         ):
-            return JsonResponse({'ok': False, 'code': 'order_request_conflict', 'error': 'This attempt refers to different order details. Check Order Archive, then return to Prepare Orders and preview again.'}, status=409)
+            return JsonResponse({'ok': False, 'code': 'order_request_conflict', 'error': 'This attempt refers to different order details. Check Order Details, then return to Prepare Orders and preview again.'}, status=409)
         farmers = _farmers_for_batch(existing.order_number, existing.farmer_ids)
         scope_error = _portal_farmers_scope_error(
             request, farmers, capability='portal.requisition.finalize',
@@ -6607,10 +6662,10 @@ def portal_requisition_finalize(request):
             target = None
             if signed.get('append_batch_id'):
                 target = RequisitionBatch.objects.select_for_update().get(pk=signed['append_batch_id'])
-                from requisitions.services import order_has_finance_evidence
+                from requisitions.services import order_has_finance_evidence, has_signed_scan
                 if (target.version != signed.get('append_version') or target.status in {'cancelled', 'preview'}
                     or target.group_configuration_id != sequence.group_configuration_id or target.fulfillment_partner != partner
-                    or target.requisition_date != requisition_date or signed_order(target)
+                    or target.requisition_date != requisition_date or has_signed_scan(target)
                     or not set(target.farmer_ids).issubset(farmer_ids) or order_has_finance_evidence(target)):
                     raise ValueError('This order changed or was signed. Preview again.')
             farmers = list(JawabuFarmerMaster.objects.select_for_update().filter(id__in=farmer_ids).order_by('id'))
@@ -6943,7 +6998,8 @@ def portal_requisition_batches_fragment(request):
         'pagination': pagination,
         'county': request.GET.get('county', '').strip(),
         'branch': request.GET.get('branch', '').strip(),
-        'empty_title': 'No batches found',
+        'search': request.GET.get('search', '').strip(),
+        'empty_title': 'No orders found',
         'empty_sub': 'No requisition batches match the current filters.',
         'calculated_at': timezone.now().isoformat(),
     })
@@ -6952,37 +7008,16 @@ def portal_requisition_batches_fragment(request):
 @csrf_exempt
 @require_http_methods(["GET"])
 def portal_requisition_batch_detail(request, order_number: str):
-    """GET /api/portal/requisition-batches/<order_number>/ - one batch with clients and invoice state."""
-    from core.models import JawabuFarmerMaster, RequisitionBatch
-
+    error = _portal_read_access_error(request, capability='portal.batches.view')
+    if error:
+        return error
     try:
-        from requisitions.services import resolve_order
-        batch = resolve_order(order_number)
-        order_number = batch.order_number
-        farmers = _farmers_for_batch(order_number, batch.farmer_ids or None)
-        access_error = _portal_capability_error(request, 'portal.batches.view') or _portal_farmers_scope_error(request, farmers, capability='portal.batches.view')
-        if access_error:
-            return access_error
-        payload = _serialize_batch(batch, farmers, request)
+        payload, error = _portal_order_payload(request, order_number)
+        if error is not None:
+            return error
         return JsonResponse({'ok': True, 'batch': payload})
     except ValueError as exc:
         return JsonResponse({'ok': False, 'error': str(exc)}, status=409)
-    except RequisitionBatch.DoesNotExist:
-        farmers = list(JawabuFarmerMaster.objects.filter(order_number=order_number).order_by('customer_name'))
-        if not farmers:
-            return JsonResponse({'ok': False, 'error': 'Batch not found.'}, status=404)
-        access_error = _portal_capability_error(request, 'portal.batches.view') or _portal_farmers_scope_error(request, farmers, capability='portal.batches.view')
-        if access_error:
-            return access_error
-        summary = _invoice_summary_for_farmers(farmers)
-        pseudo = RequisitionBatch(
-            order_number=order_number,
-            requisition_date=farmers[0].requisition_date,
-            farmer_count=len(farmers),
-            status=summary.get('status', 'generated'),
-            invoice_summary=summary,
-        )
-        return JsonResponse({'ok': True, 'batch': _serialize_batch(pseudo, farmers, request)})
 
 
 @csrf_exempt
@@ -10202,6 +10237,7 @@ def portal_document_history(request):
             for doc in documents
             if _portal_saved_document_in_scope(request, doc.order_number, doc.farmer_ids, capability='portal.documents.view')
         ]})
+    from requisitions.services import has_signed_scan
     partner = (request.GET.get('partner') or '').strip().upper()
     if partner and partner not in {'HB', 'ECOCONSERVE'}:
         return JsonResponse({'ok': False, 'error': 'Choose HB or Eco-conserve.'}, status=400)
@@ -10212,6 +10248,7 @@ def portal_document_history(request):
     return JsonResponse({'ok': True, 'kind': 'orders', 'documents': [
         {
             'id': str(doc.id), 'order_number': doc.order_number,
+            'status': doc.status, 'scan_retained': has_signed_scan(doc),
             'fulfillment_partner': getattr(doc, 'fulfillment_partner', 'HB') or 'HB',
             'version': getattr(doc, 'version', 0) or 0,
             'filename': doc.filename,

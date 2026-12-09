@@ -107,11 +107,19 @@ Filename suffix follows lifecycle automatically: Planned, Ongoing or After_Visit
 for example `JBL_FCA_Form_000123_25-May-2026_After_Visit.pdf`. Names contain no
 customer/officer identity. API and Telegram native downloads use identical names.
 
-The Files section lists the current Excel and PDF filenames. Download actions
-show request, cancellation, browser-opened or failure status against that file.
-Telegram accepting a request is not proof that the device saved the file. These
-indicators belong to the current open FCA/report, reset when that report changes,
-and are not a persistent download history. Footer download buttons stay compact.
+The preview has compact Excel/PDF download buttons without a filename listing.
+The server-provided name is passed to Telegram as `file_name`; the file response
+uses the same name in Content-Disposition and includes the recommended
+Access-Control-Allow-Origin header for https://web.telegram.org. Short notices
+report request/cancellation/browser handoff, never verified device delivery.
+See [Telegram's download contract](https://core.telegram.org/bots/webapps#downloadfileparams).
+
+Opening a saved FCA shows a loading state before its preview, with retry on
+failure. Closing or opening a different FCA discards stale responses. Searches
+clear and regain focus after adding an appraisal case, officer or saved new
+collection customer. Unsaved/failed collection edits retain their input.
+Status colours reuse Portal informational, warning and success colours;
+Closed by date remains distinct from explicit completion.
 
 Links expire after ten minutes and bind actor, plan revision and current report
 hash. New native outcomes invalidate older live links; downloads fetch fresh

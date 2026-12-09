@@ -1,0 +1,72 @@
+/* Synthetic data and real signed Portal APIs on loopback only. */
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const {chromium} = require('playwright');
+(async () => {
+  let input=''; for await (const part of process.stdin) input+=part;
+  const config=JSON.parse(input);
+  assert.equal(new URL(config.origin).hostname, '127.0.0.1');
+  assert.equal(new URL(config.origin).port, '8002');
+  fs.mkdirSync(config.artifacts,{recursive:true});
+  const browser=await chromium.launch();
+  try {
+    const page=await browser.newPage({viewport:{width:390,height:844}});
+    const errors=[]; page.on('pageerror',e=>{errors.push(e.message); console.error('PAGE ERROR:',e.message);});
+    page.setDefaultTimeout(20000);
+    await page.route('**/*',r=>new URL(r.request().url()).origin===config.origin?r.continue():r.abort());
+    await page.setExtraHTTPHeaders({'X-Telegram-Init-Data':config.initData});
+    await page.addInitScript(initData=>{
+      window.Telegram={WebApp:{initData,colorScheme:'light',themeParams:{},ready(){},expand(){},onEvent(){},offEvent(){},
+        BackButton:{show(){},hide(){},onClick(){},offClick(){}},MainButton:{hide(){},offClick(){},onClick(){}}}};
+    },config.initData);
+    const go=p=>page.goto(config.origin+p);
+    await go('/portal/s/batches/');
+    await page.locator('.htmx-batch-card').first().waitFor();
+    assert.match(await page.locator('#page-batches').innerText(),/Signed copy received/);
+    await page.getByRole('searchbox',{name:'Search orders'}).fill('Alpha Customer');
+    await page.waitForFunction(()=>document.querySelectorAll('.htmx-batch-card').length===1);
+    await page.screenshot({path:path.join(config.artifacts,'search-390.png'),fullPage:true});
+    await page.locator('.htmx-batch-card').getByRole('link',{name:'View order HB-10'}).click();
+    await page.screenshot({path:path.join(config.artifacts,'detail-loading.png'),fullPage:true});
+    await page.locator('#batch-detail-clients .name a').waitFor();
+    assert.match(await page.locator('#batch-detail-sub').innerText(),/23\/11\/2026/);
+    await page.locator('#batch-detail-signoff .physical-signoff-upload > summary').click();
+    await page.locator('.history-upload-signed-scan').waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
+    await page.screenshot({path:path.join(config.artifacts,'order-390.png'),fullPage:true});
+    await page.locator('#batch-detail-clients .name a').click();
+    await page.locator('#case-history-content').waitFor();
+    assert.match(page.url(),/portal\/cases/);
+    await page.goBack();
+    await page.getByRole('button',{name:'Cancel order',exact:true}).waitFor();
+    page.once('dialog',d=>d.accept());
+    await page.getByRole('button',{name:'Cancel order',exact:true}).click();
+    await page.getByRole('link',{name:'View released cases'}).waitFor();
+    assert.match(await page.locator('#batch-detail-actions').innerText(),/Cancelled/);
+    await page.getByRole('link',{name:'View released cases'}).click();
+    await page.waitForFunction(()=>/synthetic alpha customer/i.test(document.querySelector('#req-list')?.innerText || ''));
+    await go('/portal/s/batches/?search=Beta');
+    await page.locator('.htmx-batch-card').getByRole('link',{name:'View order 229'}).click();
+    await page.locator('#batch-detail-clients .name a').waitFor();
+    assert.match(await page.locator('#batch-detail-sub').innerText(),/01\/12\/2026/);
+    assert.equal(await page.locator('#batch-detail-cancel').count(),0);
+    assert.match(await page.locator('#batch-detail-actions').innerText(),/Legacy/);
+    await page.screenshot({path:path.join(config.artifacts,'legacy-390.png'),fullPage:true});
+    await page.setViewportSize({width:1280,height:900});
+    await page.screenshot({path:path.join(config.artifacts,'legacy-1280.png'),fullPage:true});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
+    await go('/portal/s/history/');
+    await page.getByRole('link',{name:'Open order'}).first().waitFor();
+    assert.equal(await page.locator('.history-upload-signed-scan').count(),0);
+    assert.match(await page.locator('#history-list').innerText(),/Cancelled/);
+    assert.match(await page.locator('#history-list').innerText(),/Signed copy received/);
+    await page.route('**/vendor-htmx-*.js*',r=>r.abort());
+    await go('/portal/s/batches/?search=Beta');
+    await page.locator('#batches-list .batch-card').waitFor();
+    assert.match(await page.locator('#batches-list').innerText(),/229/);
+    assert.deepEqual(errors,[]);
+    console.log('Native order search, dates, legacy details, case history, cancellation and queue return passed.');
+  } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
