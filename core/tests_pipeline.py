@@ -2852,13 +2852,20 @@ class JblPipelineApiTestCase(TestCase):
             invoice_summary={'invoiced_count': 0, 'pending_invoice_count': 1},
         )
 
-        response = self.client.get(reverse('portal_requisition_batches_fragment'))
+        from django.contrib.auth import get_user_model
+        from core.models import UserProfile
+        from core.tests_telegram_authentication import BOT_TOKEN, signed_init_data
+        actor = get_user_model().objects.create_user(username='synthetic-order-reader', is_superuser=True)
+        UserProfile.objects.update_or_create(user=actor, defaults={'telegram_id': '9955101'})
+        with override_settings(TELEGRAM_BOT_TOKEN=BOT_TOKEN, PORTAL_WEBAPP_REQUIRE_TELEGRAM_AUTH=True):
+            response = self.client.get(reverse('portal_requisition_batches_fragment'),
+                HTTP_X_TELEGRAM_INIT_DATA=signed_init_data(user={'id': 9955101}))
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'portal/partials/batch_list.html')
         self.assertContains(response, 'Order JBL-ORD-001')
-        self.assertContains(response, 'btn-view-batch')
-        self.assertContains(response, 'btn-download-batch')
-        self.assertContains(response, 'btn-upload-invoices')
+        self.assertContains(response, '/portal/orders/')
+        self.assertNotContains(response, 'btn-upload-invoices')
+        self.assertContains(response, 'Historical order')
 
     def test_dashboard_api(self):
         """Verify GET /api/portal/dashboard/ counts."""

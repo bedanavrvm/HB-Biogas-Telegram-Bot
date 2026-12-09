@@ -66,3 +66,16 @@ and confirmation. Deleting deliveries would destroy invoice evidence.
 - Exercise signed/unsigned orders, append, cancel/reuse, invoice linking and
   payment sign-off on PostgreSQL with synthetic data before production release.
   SQLite passing results do not verify row locks or concurrent PostgreSQL behavior.
+
+
+## Clarification - 09/12/2026
+
+The owner confirmed that retaining a signed-scan upload, including pending or
+failed Drive storage, locks order cancellation. Acceptance of the exact current
+scan remains the separate HB release/finality event; upload alone never grants
+that handover. Additions use the same retained-upload lock to avoid changing the
+source while a scan is pending. Cancelled orders remain auditable workspaces.
+The existing order row lock serializes upload and cancellation; no schema,
+permission or dependency change is required. Rollback is a code revert with
+no migration, but retain all scan/workspace evidence and do not automatically
+cancel or reopen any order on rollback.

@@ -1,5 +1,17 @@
 # Changelog
 
+## Portal Order Details - 09/12/2026
+
+- Rename Order Archive to Order Details, with server-side client/order search,
+  readable status badges and one order-management page. Legacy records open
+  scoped client lists with links to Complete Case History.
+- Document History links to the same order workspace. Retained signed scans
+  block cancellation/additions, including pending storage. Cancellation retains
+  history and provides a route back to released cases under their partner.
+- Existing capabilities and financial safeguards remain; no migration, external
+  dependency, production change or data repair. See the order-number runbook
+  and source-bound UI review for validation and remaining gates.
+
 ## 09/12/2026 - FCA opening, search and download refinements
 
 - Open saved FCAs through a loading/retry state without flashing preparation;

@@ -37,6 +37,11 @@ def signed_order(batch):
     ).exists()
 
 
+def has_signed_scan(batch):
+    """Retained upload evidence locks cancellation before external storage finishes."""
+    return DocumentPhysicalSignoff.objects.filter(requisition_batch=batch).exists()
+
+
 def resolve_order(reference):
     """UUID is canonical. A legacy number must identify exactly one workspace."""
     import uuid
@@ -134,7 +139,7 @@ def unsigned_daily_orders(sequence, request_date):
         group_configuration_id=sequence.group_configuration_id,
         fulfillment_partner=sequence.partner, requisition_date=request_date,
     ).exclude(status__in=['cancelled', 'preview']).order_by('created_at')
-        if not signed_order(batch) and not order_has_finance_evidence(batch)]
+        if not has_signed_scan(batch) and not order_has_finance_evidence(batch)]
 
 
 def order_has_finance_evidence(batch):
@@ -165,6 +170,8 @@ def cancel_order(batch_id, *, expected_version, actor, request_id):
         raise ValueError('This order changed. Refresh before cancelling it.')
     if signed_order(batch):
         raise ValueError('A signed order is final and cannot be cancelled.')
+    if has_signed_scan(batch):
+        raise ValueError('A signed order scan has been uploaded; the order cannot be cancelled while that evidence is retained.')
     if batch.status == 'cancelled':
         return batch
     if batch.assigned_cases.exclude(pk__in=batch.farmer_ids or []).exists():

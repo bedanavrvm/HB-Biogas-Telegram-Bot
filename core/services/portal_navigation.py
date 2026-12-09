@@ -17,7 +17,7 @@ PORTAL_NAV_ITEMS = (
     ('requisition', 'Prepare Orders', 'shopping-bag', 'portal.requisition.view'),
     ('deferred', 'Revisit Cases', 'clock', 'portal.deferred.view'),
     ('all', 'All Cases', 'database', 'portal.case.read'),
-    ('batches', 'Order Archive', 'layers', 'portal.batches.view'),
+    ('batches', 'Order Details', 'layers', 'portal.batches.view'),
     ('hb_actions', 'HB Actions', 'wrench', 'portal.hb_action.view'),
     ('invoices', 'Invoices', 'receipt-text', 'portal.invoice.view'),
     ('payments', 'Payment Preparation', 'banknote', 'portal.payment.view'),

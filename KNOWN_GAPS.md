@@ -1,5 +1,22 @@
 # Known Gaps and Verified Workarounds
 
+
+## Order Details verification - 09/12/2026
+
+Synthetic signed-Portal tests verify cancellation and queue return, but
+production order 229 was unavailable in the local database. Its reported
+Ready for Order/queue discrepancy remains a case-specific investigation;
+no production data repair is included. Cancellation returns eligible cases to
+**Prepare Orders**, under their partner, without repeating Order Approval.
+
+Local PostgreSQL authentication requires a password unavailable in this session.
+Run the guarded upload/cancellation worker test against dedicated
+`jbl_portal_test` before release. Serial SQLite browser evidence on port 8002
+verifies interactions, not PostgreSQL locks or physical Telegram downloads.
+The broader legacy capability/API suite encountered governed-grant fixture and
+unauthenticated-request failures; it is not counted as passing validation.
+[Scope and evidence](docs/ui-standard/reviews/2026-12-09-portal-order-details.md).
+
 ## FCA interaction refinements - 09/12/2026
 
 Local verification passed 49 backend/navigation tests, with three PostgreSQL-only
@@ -3131,3 +3148,7 @@ The broad catalogue check reports the pre-existing duplicate explicit index on
 `core.RequisitionBatch.order_number` (`core_requis_order_n_097497_idx`). The Portal
 Biogas LAF change does not alter this financial model or index. Resolving that
 separate schema issue remains outside this implementation.
+
+The full-repository artifact audit also reports existing image allowlist/hash
+findings outside this change. Its unchanged reviewed baselines were not rewritten.
+The scoped audit of all 24 changed source/documentation files passes.

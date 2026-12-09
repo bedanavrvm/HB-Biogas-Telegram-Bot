@@ -59,3 +59,47 @@ the calendar retains an ISO machine value.
 
 No data repair, historical timestamp backfill, migration or production action is
 required by this change. Deployment and any live operational check are separate.
+
+
+## Order Details - 09/12/2026
+
+The former Order Archive is now **Order Details**. Search by order number,
+customer name (words in any order), National ID, phone or customer number.
+Search applies before pagination and the return link retains the search.
+Select an order to open its dedicated page. Client names open Complete Case
+History and its back link returns to the order. The document-history Orders
+list links to this same workspace; payment document controls are unchanged.
+
+Order Details owns order preview/download, existing additions, signed-scan
+upload/replacement, storage retry and cancellation, subject to existing Portal
+capabilities. Adding clients opens the existing preparation/preview flow with
+the partner, date and explicit target order. No new permissions are granted.
+
+Status badges use text as well as colour: Cancelled (red), Signed copy received
+(green, only an accepted current-version scan), Awaiting signed copy (grey),
+and Signed copy pending (amber, with the existing retry/review controls).
+A retained signed upload prevents cancellation and additions even before its
+Drive storage or approval finishes. The check runs while the order is locked,
+so upload and cancellation cannot both win. Existing financial-evidence blocks
+still apply. Use Cancel order, not permanent deletion; cancelled membership,
+workbook versions and audit evidence remain available.
+
+Cancellation clears the exact case/order assignment, preserves credit/final
+approvals and releases eligible cases to Prepare Orders under the appropriate
+HB/Eco-conserve tab. The cancelled detail offers View released cases. Existing
+scope and filters still govern the queue; cancellation does not invent missing
+approvals or override branch/product access. Historical cancelled membership
+is retained even if cases later join another order. Number reuse follows the
+existing allocator and never rewinds its counter.
+
+Legacy orders carry a small Legacy badge. Their detail is reconstructed from
+canonical historical assignments within one group, fulfilment partner and
+order reference. Anchor references grant no authority. Native UUIDs distinguish
+reused display numbers; ambiguous old number-only links are rejected. Missing
+historical documents do not imply a new signature requirement. Historical
+records without retained source bytes have no signing or cancellation action.
+No batch, signature, approval or file is fabricated to make a legacy row open.
+
+Local verification uses synthetic data and port 8002. Production order 229 was
+not present locally; its reported Ready for Order/queue mismatch needs a scoped
+read-only production investigation before any specific data repair is proposed.

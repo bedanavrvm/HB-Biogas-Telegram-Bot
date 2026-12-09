@@ -1129,9 +1129,9 @@
     },
     {
       "path": "core/static/miniapp/portal_helpers.js",
-      "sha256": "7d799145ab8bce5b7ae62ceaae04cc4468d07eeb98761163381e62b030baad7d",
-      "review_reference": "docs/ui-standard/reviews/2026-11-12-date-format.md",
-      "reason": "User-required dd/mm/yyyy presentation: shared formatters, fixed visit input with calendar and cache versions; source-bound Playwright and PostgreSQL verification."
+      "sha256": "e8d415cb465e6ecda1c55e7ed49716b9b463bcf75e23b57d85cc9098b376dc28",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-details.md",
+      "reason": "Owner-requested Order Details search, scoped legacy membership, status badges and centralized signed-copy/cancellation controls. Native shell evidence uses existing patterns; no baseline or Phase 6 change."
     },
     {
       "path": "core/static/miniapp/portal_requisitions.js",
@@ -1507,9 +1507,9 @@
     },
     {
       "path": "core/static/miniapp/portal_requisitions.js",
-      "sha256": "b8e7c25452f27b524562cd85ff94d0357b26b8dbe0c454bf4fa4030c2a1090be",
-      "review_reference": "docs/ui-standard/reviews/2026-11-17-portal-chronology-search-orders.md",
-      "reason": "User-requested chronological Portal timing and selected-group official numbering; reuse existing progress, paired fields, calendar and inline Retry. Native signed Django/PostgreSQL Playwright evidence recorded; Phase 6 hold retained."
+      "sha256": "964dc79ced3fe4dbf877219dfb021446301e34e33f653494a070cdf3a4b69efb",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-details.md",
+      "reason": "Owner-requested Order Details search, scoped legacy membership, status badges and centralized signed-copy/cancellation controls. Native shell evidence uses existing patterns; no baseline or Phase 6 change."
     },
     {
       "path": "core/static/miniapp/portal.css",
@@ -1933,9 +1933,9 @@
     },
     {
       "path": "core/static/miniapp/portal.css",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-case-history.md",
-      "reason": "User-supplied compact Case History guide, icon-only scoped re-sync, GPS error recovery and proportionate document previews. Real-shell Playwright evidence; legacy baselines and Phase 6 hold preserved.",
-      "sha256": "d456eb93fbe177cbe53a60cfae3c649e7c6e16b01190f5379efd6d8e69bf7f1a"
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-details.md",
+      "reason": "Owner-requested Order Details search, scoped legacy membership, status badges and centralized signed-copy/cancellation controls. Native shell evidence uses existing patterns; no baseline or Phase 6 change.",
+      "sha256": "6854eb5d936693bdb8db4bb29eb21f73fde766e42f5a29e9dfa17f1ee7646575"
     },
     {
       "path": "core/static/miniapp/portal_farmer_sheet.js",
@@ -2005,21 +2005,33 @@
     },
     {
       "path": "core/static/miniapp/portal.js",
-      "sha256": "9031f52d3b6433727468879f2d1a5000298bc502889b5d6359e2b4ff714a12e7",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md#interaction-refinements",
-      "reason": "User-directed FCA opening/loading, clear-and-refocus searches, compact download controls and Portal semantic status colours; native and intercepted synthetic browser evidence. Shared Portal download notice copy and asset versions are covered. No Phase 6 migration."
+      "sha256": "3c8ae20551c68af79861c50619d1fe0f23f24726351d231dd996aa8c04a31f3c",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-details.md",
+      "reason": "Owner-requested Order Details search, scoped legacy membership, status badges and centralized signed-copy/cancellation controls. Native shell evidence uses existing patterns; no baseline or Phase 6 change."
     },
     {
       "path": "core/templates/base_shell.html",
-      "sha256": "646b8164c2699f4f3baf9b98b585933dae7e63e36bfad40e9d855380f0b617e4",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md#interaction-refinements",
-      "reason": "User-directed FCA opening/loading, clear-and-refocus searches, compact download controls and Portal semantic status colours; native and intercepted synthetic browser evidence. Shared Portal download notice copy and asset versions are covered. No Phase 6 migration."
+      "sha256": "17610475d75af475ec8cdb1301a5b6e27ef1209e4e21e2bff3cea0453b0fde8f",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-details.md",
+      "reason": "Owner-requested Order Details search, scoped legacy membership, status badges and centralized signed-copy/cancellation controls. Native shell evidence uses existing patterns; no baseline or Phase 6 change."
     },
     {
       "path": "core/templates/portal/portal.html",
-      "sha256": "74e79e745afacfbbe9bf87d9c19ec17b68f1da16988d46db5918f425e08a23a5",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-queue.md#interaction-refinements",
-      "reason": "User-directed FCA opening/loading, clear-and-refocus searches, compact download controls and Portal semantic status colours; native and intercepted synthetic browser evidence. Shared Portal download notice copy and asset versions are covered. No Phase 6 migration."
+      "sha256": "14a4f06d24f1724811c6dc68395942e1ad26631d82e4dafe5d8fe3ad9afae7bc",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-details.md",
+      "reason": "Owner-requested Order Details search, scoped legacy membership, status badges and centralized signed-copy/cancellation controls. Native shell evidence uses existing patterns; no baseline or Phase 6 change."
+    },
+    {
+      "path": "core/templates/portal/partials/batch_card.html",
+      "sha256": "23a3a1901bcd54adccdeacfe6d453f393fea2af8cd87538cc5e9ef137dc9176a",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-details.md",
+      "reason": "Owner-requested Order Details search, scoped legacy membership, status badges and centralized signed-copy/cancellation controls. Native shell evidence uses existing patterns; no baseline or Phase 6 change."
+    },
+    {
+      "path": "core/templates/portal/partials/batch_list.html",
+      "sha256": "b4bc91ccafb7495fa07a220c1dab5faf4ffd1569f0805fb757f6dbbb78d996fa",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-details.md",
+      "reason": "Owner-requested Order Details search, scoped legacy membership, status badges and centralized signed-copy/cancellation controls. Native shell evidence uses existing patterns; no baseline or Phase 6 change."
     }
   ],
   "source_roots": [
