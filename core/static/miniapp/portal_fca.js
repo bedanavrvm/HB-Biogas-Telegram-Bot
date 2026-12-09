@@ -37,9 +37,9 @@
     }
     if (focus) el(`fca-${kind}-tab`).focus();
   }
-  function visitDayStarted() {try{return isoDate(el('fca-date').value) <= isoDate(today());}catch{return false;}}
+  const canEnterCollected = () => Boolean(current?.id) && current.can_edit !== false;
   function describeVisitDate() {
-    el('fca-collection-outcomes').hidden = !visitDayStarted();
+    el('fca-collection-outcomes').hidden = !canEnterCollected();
     renderRows();
   }
   function showLifecycle(generated) {
@@ -130,9 +130,13 @@
     el(`fca-${kind}-matches`).innerHTML = '<h4>Search results</h4>'+ (matches[kind].map((row,index) => {
       const added = rows.some(r => r.case_id === row.id && r.kind === kind);
       const held = kind === 'appraisal' && row.deposit_hold && !row.logged;
-      return `<div class="fca-match"><div><strong>${esc(row.name)}</strong><small>${esc([row.national_id,row.phone,row.location].filter(Boolean).join(' · '))}</small></div><button type="button" class="btn btn-secondary" data-fca-add="${index}" data-kind="${kind}" ${added||held||collectionDraft?'disabled':''}>${added?'Added':held?'Deposit pending':'Add'}</button></div>`;
+      return `<div class="fca-match"><div><strong>${esc(row.name)}</strong><small>${esc([row.national_id,row.location].filter(Boolean).join(' · '))}</small>${phoneLink(row.phone)}</div><button type="button" class="btn btn-secondary" data-fca-add="${index}" data-kind="${kind}" ${added||held||collectionDraft?'disabled':''}>${added?'Added':held?'Deposit pending':'Add'}</button></div>`;
     }).join('') || '<p class="meta">No matching cases.</p>');
     icons();
+  }
+  function phoneLink(phone) {
+    const dial = String(phone || '').replace(/[^+0-9]/g,'');
+    return /\d/.test(dial) ? `<a class="portal-phone-link" href="tel:${esc(dial)}">${esc(phone)}</a>` : '';
   }
   function renderOfficerMatches() {
     el('fca-officer-matches').innerHTML='<h4>Search results</h4>'+(matches.officer.map((person,index)=>
@@ -150,8 +154,8 @@
   function renderRows() {
     const rendered = rows.map((r,i) => {
       const facts = [['balance','Balance'],['target','Target']];
-      if(visitDayStarted())facts.push(['collected','Collected']);
-      return `<article class="fca-row"><div class="fca-row-heading"><div><strong>${esc(r.name)}</strong><small>${esc([r.national_id,r.location].filter(Boolean).join(' · '))}</small></div><div class="fca-row-actions">${r.kind==='collection'?`<button type="button" class="miniapp-icon-button" data-fca-edit="${i}" aria-label="Edit ${esc(r.name)}"><i data-lucide="pencil" aria-hidden="true"></i></button>`:''}<button type="button" class="miniapp-icon-button" data-fca-remove="${i}" aria-label="Remove ${esc(r.name)}"><i data-lucide="x" aria-hidden="true"></i></button></div></div>${r.kind==='collection'?`<p class="fca-row-facts">${facts.filter(([key])=>r[key]!==undefined&&r[key]!=='').map(([key,label])=>`${label}: KES ${esc(r[key])}`).join(' · ')||'No amounts entered'}</p>`:''}</article>`;
+      if(canEnterCollected())facts.push(['collected','Collected']);
+      return `<article class="fca-row"><div class="fca-row-heading"><div><strong>${esc(r.name)}</strong><small>${esc([r.national_id,r.location].filter(Boolean).join(' · '))}</small>${phoneLink(r.phone)}</div><div class="fca-row-actions">${r.kind==='collection'?`<button type="button" class="miniapp-icon-button" data-fca-edit="${i}" aria-label="Edit ${esc(r.name)}"><i data-lucide="pencil" aria-hidden="true"></i></button>`:''}<button type="button" class="miniapp-icon-button" data-fca-remove="${i}" aria-label="Remove ${esc(r.name)}"><i data-lucide="x" aria-hidden="true"></i></button></div></div>${r.kind==='collection'?`<p class="fca-row-facts">${facts.filter(([key])=>r[key]!==undefined&&r[key]!=='').map(([key,label])=>`${label}: KES ${esc(r[key])}`).join(' · ')||'No amounts entered'}</p>`:''}</article>`;
     });
     for (const kind of ['appraisal','collection']) {
       const count = rows.filter(row => row.kind === kind).length;
@@ -174,6 +178,7 @@
     el('fca-collection-save').textContent=index<0?'Add customer':'Save changes';
     el('fca-collection-editor-message').textContent='';
     el('fca-collection-identity').hidden=Boolean(row.case_id);
+    el('fca-collection-comments').open=false;
     el('fca-collection-editor').querySelectorAll('[data-fca-collection-field]').forEach(input=>{input.value=row[input.dataset.fcaCollectionField]||'';});
     el('fca-collection-editor').hidden=false;
     renderRows();
@@ -352,7 +357,7 @@
       if(node.dataset.fcaStatusFilter)run(()=>setStatus(node.dataset.fcaStatusFilter));
       if(id==='fca-open-retry'&&opening)run(()=>open(opening.id,opening.queueRows));
       if(id==='fca-new')run(()=>open());
-      if(id==='fca-edit'){showPlan();el('fca-date').focus();}
+      if(id==='fca-edit'){showPlan();describeVisitDate();el('fca-date').focus();}
       if(node.dataset.fcaOpen)run(()=>open(node.dataset.fcaOpen));
       if(id==='fca-calendar'||id==='fca-filter-calendar')run(()=>{
         const filtering=id==='fca-filter-calendar',input=el(filtering?'fca-filter-date':'fca-date'),picker=el(filtering?'fca-filter-native-date':'fca-native-date');

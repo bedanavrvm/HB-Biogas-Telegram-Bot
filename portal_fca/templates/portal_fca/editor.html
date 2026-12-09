@@ -43,7 +43,8 @@
               <label>County<input data-fca-collection-field="county" maxlength="255" autocomplete="off"></label>
             </div>
             <div class="fca-collection-fields"><label>Balance (KES)<input data-fca-collection-field="balance" inputmode="decimal"></label><label>Amount targeted (KES)<input data-fca-collection-field="target" inputmode="decimal"></label></div>
-            <div id="fca-collection-outcomes" class="fca-collection-fields" hidden><label>Collected (KES)<input data-fca-collection-field="collected" inputmode="decimal"></label><label class="fca-wide">Internal comments<textarea data-fca-collection-field="comments" maxlength="4000" rows="3"></textarea></label></div>
+            <div id="fca-collection-outcomes" class="fca-collection-fields" hidden><label>Collected (KES)<input data-fca-collection-field="collected" inputmode="decimal"></label></div>
+            <details id="fca-collection-comments" class="fca-collection-comments"><summary>Internal comments</summary><label class="sr-only" for="fca-comments">Internal comments</label><textarea id="fca-comments" data-fca-collection-field="comments" maxlength="4000" rows="3"></textarea></details>
             <div class="fca-entry-actions"><button type="button" id="fca-collection-cancel" class="btn btn-secondary">Cancel</button><button type="button" id="fca-collection-save" class="btn btn-primary">Add customer</button></div>
           </fieldset>
         </section>

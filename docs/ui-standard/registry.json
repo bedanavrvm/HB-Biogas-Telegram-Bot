@@ -2050,6 +2050,48 @@
       "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-performance.md",
       "reason": "Authorized nonvisual order-queue performance: direct HTML loading with JSON fallback, scoped page hydration, optional abort signals and shared in-flight metadata reads. Existing real-shell behavior verified; no design baseline or Phase 6 change.",
       "sha256": "51c4c7b24aee08972d1d3dbbd453a433405f37558212916514b3d5ddb2fa61a3"
+    },
+    {
+      "path": "core/static/miniapp/portal.css",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-collections-gallery.md",
+      "reason": "Authorized FCA saved-plan collection editing, collapsed comments and telephone links; one Portal gallery toolbar with existing swipe/zoom gestures, horizontal swap arrows and stronger capture feedback. Source-bound real-shell behavior and native FCA evidence; no baseline or Phase 6 change.",
+      "sha256": "f9c5b68caeeb1d71b0e889b46893b9d0cb67b9c7d1af9d649652fb4c666917a4"
+    },
+    {
+      "path": "core/static/miniapp/portal_farmer_sheet.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-collections-gallery.md",
+      "reason": "Authorized FCA saved-plan collection editing, collapsed comments and telephone links; one Portal gallery toolbar with existing swipe/zoom gestures, horizontal swap arrows and stronger capture feedback. Source-bound real-shell behavior and native FCA evidence; no baseline or Phase 6 change.",
+      "sha256": "a6045cf4157b04fa571a17f2b2ce429f4d0fcfe5759f5fc86274b15b961b7140"
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.css",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-collections-gallery.md",
+      "reason": "Authorized FCA saved-plan collection editing, collapsed comments and telephone links; one Portal gallery toolbar with existing swipe/zoom gestures, horizontal swap arrows and stronger capture feedback. Source-bound real-shell behavior and native FCA evidence; no baseline or Phase 6 change.",
+      "sha256": "4d9b569ad191cac5d9b69d62858aa4570621b1af6658102df54b13701ac5d2a9"
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-collections-gallery.md",
+      "reason": "Authorized FCA saved-plan collection editing, collapsed comments and telephone links; one Portal gallery toolbar with existing swipe/zoom gestures, horizontal swap arrows and stronger capture feedback. Source-bound real-shell behavior and native FCA evidence; no baseline or Phase 6 change.",
+      "sha256": "05f0cfc5885235d5761f1978355f9d8b432c558f3d85e9b23900a7cd22b3453c"
+    },
+    {
+      "path": "core/static/miniapp/secure_media_viewer.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-collections-gallery.md",
+      "reason": "Authorized FCA saved-plan collection editing, collapsed comments and telephone links; one Portal gallery toolbar with existing swipe/zoom gestures, horizontal swap arrows and stronger capture feedback. Source-bound real-shell behavior and native FCA evidence; no baseline or Phase 6 change.",
+      "sha256": "87bbe103ffef94c11ffe51192fcdad6ab7c94199a6b1c5b3b4a9b450377d829d"
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-collections-gallery.md",
+      "reason": "Authorized FCA saved-plan collection editing, collapsed comments and telephone links; one Portal gallery toolbar with existing swipe/zoom gestures, horizontal swap arrows and stronger capture feedback. Source-bound real-shell behavior and native FCA evidence; no baseline or Phase 6 change.",
+      "sha256": "55277d09a9aa4c1c46309ced54be7789478fb37f28cc0e748e259432579d6569"
+    },
+    {
+      "path": "portal_fca/templates/portal_fca/editor.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-collections-gallery.md",
+      "reason": "Authorized FCA saved-plan collection editing, collapsed comments and telephone links; one Portal gallery toolbar with existing swipe/zoom gestures, horizontal swap arrows and stronger capture feedback. Source-bound real-shell behavior and native FCA evidence; no baseline or Phase 6 change.",
+      "sha256": "ee30b95dfa0194cf59e9383482b581f6b7328eff41cc8086a85bd535ff25d38a"
     }
   ],
   "source_roots": [

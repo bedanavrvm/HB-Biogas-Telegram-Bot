@@ -48,6 +48,13 @@ records such as Rescheduled belong to the Nairobi action date. Missing logs say
 No visit logged. Comments never become approval, credit decisions or visits.
 
 Edit FCA adds cases or changes collection facts without re-entering the plan.
+Collected is hidden while preparing a new FCA. Save the plan, open it and choose
+Edit FCA, then use the collection customer's pencil to enter collected amounts.
+Any saved, editable FCA permits entry, including future-dated plans; their
+reports omit collection outcomes until the visit date. Internal comments are
+available during preparation and editing behind a collapsed disclosure. They
+remain internal and do not appear in the supplied export form. Search results
+and added customer cards include a telephone link when a number is available.
 For a JBL lead not yet shared by HB, use the existing New JBL lead/first-visit
 flow. Search for and add its resulting case to this same FCA. A logged case can
 be added for that date after leaving the visit queue. This creates no alternative

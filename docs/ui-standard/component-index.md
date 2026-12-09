@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal [FCA collections and visit gallery](reviews/2026-12-09-portal-fca-collections-gallery.md)
+reuse details disclosures, phone links and the shared secure-media controls.
+
 Portal [order-queue loading](reviews/2026-12-09-portal-order-performance.md)
 reuses existing fragments, card hydration, JSON fallback and retry controls.
 

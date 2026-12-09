@@ -57,6 +57,10 @@
 .fca-match:last-child {border-bottom:0}
 .fca-match strong,.fca-row-heading strong {font-size:14px;font-weight:500;overflow-wrap:anywhere}
 .fca-match small,.fca-row-heading small {display:block;margin-top:2px;font-size:12px;color:var(--text-muted);overflow-wrap:anywhere}
+.fca-match .portal-phone-link,.fca-row-heading .portal-phone-link {font-size:12px;min-height:28px}
+.fca-collection-comments {margin-top:8px;font-size:13px}
+.fca-collection-comments summary {cursor:pointer;color:var(--text-secondary);padding:6px 0}
+.fca-collection-comments textarea {margin-top:4px;width:100%}
 #fca-editor .fca-match .btn,#fca-editor #fca-add-manual {width:auto;min-width:0;flex:0 0 auto;min-height:36px;padding:6px 9px;font-size:11px}
 .fca-selected-rows {display:grid;gap:6px}
 .fca-row {padding:10px 12px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-base)}

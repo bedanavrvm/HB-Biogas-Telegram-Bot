@@ -34,7 +34,7 @@ async function mountQueue(page,theme='light'){
       if(parsed.pathname==='/fca/options/'){
         const query=parsed.searchParams;
         const people=[{id:1,name:'Training Officer'},{id:2,name:'Training Colleague'},{id:3,name:'Training Helper'}];
-        const cases=[{id:'alice',name:'Training Alice',national_id:'TEST-1'},{id:'ben',name:'Training Ben',national_id:'TEST-2'}];
+        const cases=[{id:'alice',name:'Training Alice',national_id:'TEST-1',phone:'0700000001'},{id:'ben',name:'Training Ben',national_id:'TEST-2'}];
         const response={ok:true,data:{ok:true,actor_id:1,officers:people.filter(p=>!query.get('officer_search')||p.name.toLowerCase().includes(query.get('officer_search').toLowerCase())),cases:cases.filter(p=>p.name.toLowerCase().includes((query.get('search')||'').toLowerCase()))}};
         if(window.holdSearch&&(query.has('search')||query.has('officer_search')))return new Promise(resolve=>(window.pendingSearch||=[]).push(()=>resolve(window.failHeldSearch?{ok:false,data:{error:'Old search failed'}}:response)));
         return response;
@@ -42,7 +42,7 @@ async function mountQueue(page,theme='light'){
       const plan=plans.find(plan=>parsed.pathname===`/fca/${plan.id}/`);
       if(plan){window.openedPlan=plan.id;
         if(window.failDetail)return {ok:false,data:{error:'Synthetic load error'}};
-        const response={ok:true,data:{ok:true,fca:{...plan,revision:1,can_edit:false,can_complete:false,rows:[],report:{rows:[]}},downloads:{},filenames:{},report_hash:'synthetic',html:'<p>Synthetic report</p>'}};
+        const response={ok:true,data:{ok:true,fca:{...plan,revision:1,participant_ids:[1],can_edit:!!window.editablePlan,can_complete:false,rows:window.planRows||[],report:{rows:[]}},downloads:{},filenames:{},report_hash:'synthetic',html:'<p>Synthetic report</p>'}};
         if(window.holdDetails)return new Promise(resolve=>(window.pendingDetails||=[]).push(()=>resolve(response)));
         return response;}
       throw new Error('Unexpected fixture URL '+url);
@@ -169,6 +169,53 @@ test('FCA additions clear and refocus searches while collection failures and can
   await page.getByRole('button',{name:'Edit Training Alice',exact:true}).click();await page.locator('#fca-collection-save').click();
   await expect(page.locator('#fca-collection-search')).toHaveValue('Ben');
 });
+for(const width of [320,390,768])test(`FCA collection planning and saved editing at ${width}`,async({page},info)=>{
+  await page.setViewportSize({width,height:844});await mountQueue(page,width===320?'dark':'light');
+  await page.locator('#fca-new').click();
+  await page.locator('#fca-appraisal-search').fill('Alice');
+  const appraisalPhone=page.locator('#fca-appraisal-matches a[href="tel:0700000001"]');
+  await expect(appraisalPhone).toHaveText('0700000001');
+  await page.locator('#fca-appraisal-matches').getByRole('button',{name:'Add',exact:true}).click();
+  await expect(page.locator('#fca-appraisal-rows a[href="tel:0700000001"]')).toBeVisible();
+  await page.locator('#fca-collection-tab').click();await page.locator('#fca-collection-search').fill('Alice');
+  await expect(page.locator('#fca-collection-matches a[href="tel:0700000001"]')).toBeVisible();
+  await page.locator('#fca-collection-matches').getByRole('button',{name:'Add',exact:true}).click();
+  await expect(page.locator('[data-fca-collection-field="collected"]')).toBeHidden();
+  const comments=page.locator('#fca-collection-comments');
+  await expect(comments).not.toHaveAttribute('open');
+  await comments.locator('summary').click();
+  await page.locator('#fca-comments').fill('Internal planning note');
+  await comments.locator('summary').click();
+  await page.locator('#fca-collection-save').click();
+  await expect(page.locator('#fca-collection-rows a[href="tel:0700000001"]')).toBeVisible();
+  await page.getByRole('button',{name:'Edit Training Alice',exact:true}).click();
+  await expect(comments).not.toHaveAttribute('open');
+  await expect(page.locator('#fca-comments')).toHaveValue('Internal planning note');
+  await expect(page.locator('[data-fca-collection-field="collected"]')).toBeHidden();
+  await page.locator('#fca-collection-cancel').click();await page.locator('#fca-close').click();
+  await page.evaluate(()=>{
+    window.editablePlan=true;
+    window.planRows=[{kind:'collection',name:'Training Alice',phone:'0700000001',target:'500',collected:'125',comments:'Internal saved note'}];
+  });
+  await page.locator('[data-fca-open]').first().click();
+  await page.locator('#fca-edit').click();
+  await page.locator('#fca-date').fill('25-May-2099');
+  await page.locator('#fca-collection-tab').click();
+  await page.getByRole('button',{name:'Edit Training Alice',exact:true}).click();
+  await expect(page.locator('[data-fca-collection-field="collected"]')).toBeVisible();
+  await expect(page.locator('[data-fca-collection-field="collected"]')).toHaveValue('125');
+  await expect(comments).not.toHaveAttribute('open');
+  await page.locator('[data-fca-collection-field="collected"]').fill('150');
+  await page.locator('#fca-collection-save').click();
+  await expect(page.locator('#fca-collection-rows')).toContainText('Collected: KES 150');
+  await page.getByRole('button',{name:'Edit Training Alice',exact:true}).click();
+  await comments.locator('summary').click();
+  await expect(page.locator('#fca-comments')).toHaveValue('Internal saved note');
+  await comments.locator('summary').click();
+  await expect(page.locator('[data-fca-collection-field="collected"]')).toHaveValue('150');
+  await page.screenshot({path:info.outputPath(`collection-edit-${width}.png`),animations:'disabled'});
+});
+
 test('FCA queue date filters, empty/error recovery and late requests preserve the chosen status',async({page})=>{
   await page.setViewportSize({width:390,height:844});await mountQueue(page);
   await page.locator('#fca-status-ongoing').click();await expect(page.locator('.fca-list-card')).toHaveCount(1);

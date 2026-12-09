@@ -128,7 +128,7 @@
       node.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
       node.addEventListener('click', handler); parent.appendChild(node); return node;
     }
-    let index = 0;
+    let index = settings.startAtEnd ? pages.length - 1 : 0;
     const controller = bindImageGestures(stage, img, {onNavigate:navigate});
     function navigate(offset) {
       if (index + offset >= 0 && index + offset < pages.length) { index += offset; render(); }
@@ -156,6 +156,7 @@
       count.hidden = pages.length === 1;
     }
     container.append(stage,controls); render();
+    settings.onControlsReady?.(controls);
   }
 
   async function fetchAuthorizedBlob(url, options) {

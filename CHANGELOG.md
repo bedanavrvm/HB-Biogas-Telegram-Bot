@@ -1,5 +1,21 @@
 # Changelog
 
+## FCA collections and visit gallery - 09/12/2026
+
+- Hide Collected during new FCA preparation; expose it through saved-FCA editing,
+  including future plans. Reports still omit collection outcomes before the visit
+  date. Internal comments start collapsed; searched and added clients have phone
+  links. Completed plans retain their edit lock.
+- Use horizontal swap arrows and one photo/document toolbar with swipe navigation,
+  zoom, fit, rotation and applicable retake/remove actions. Navigation remains
+  available while saved documents load or fail. Strengthen the existing shutter
+  haptic request and retain its fallback.
+- Verified with 88 focused browser checks, three native port-8002 journeys and
+  49 FCA/navigation backend passes. Three PostgreSQL checks and physical Android
+  vibration remain unverified. A broader capability-policy assertion also fails
+  on clean main; see the [review and shared-code handoff](docs/ui-standard/reviews/2026-12-09-portal-fca-collections-gallery.md).
+- No schema, configuration, dependency or production-service changes.
+
 ## Order queue performance - 09/12/2026
 
 - Filter and paginate authorized native/legacy order metadata before loading

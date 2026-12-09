@@ -1583,7 +1583,7 @@
       <div class="jbl-media-category-heading">
         <div class="jbl-media-category-copy"><strong>${title}</strong><small class="jbl-media-selection-summary" id="${inputId}-name" aria-live="polite">No document selected</small></div>
         <div class="jbl-media-source-actions">
-          <button type="button" class="jbl-media-icon-button" data-swap-document="${category}" aria-label="Swap ${title} ${category === 'CLIENT_ID' ? 'sides' : 'pages'}" title="Swap page order" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 7 4-4 4 4M7 3v18m6-4 4 4 4-4M17 21V3"/></svg></button>
+          <button type="button" class="jbl-media-icon-button" data-swap-document="${category}" aria-label="Swap ${title} ${category === 'CLIENT_ID' ? 'sides' : 'pages'}" title="Swap page order" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18m-4-4 4 4-4 4M21 17H3m4-4-4 4 4 4"/></svg></button>
           <button type="button" class="jbl-media-icon-button" data-input-id="${inputId}-complete" aria-label="Upload ${title} document" title="Upload document">${pickerIcon()}</button>
           <button type="button" class="jbl-media-icon-button" data-camera-category="${category}" aria-label="Capture ${title} photos" title="Capture photos">${cameraIcon()}</button>
         </div>
@@ -1783,9 +1783,9 @@
     // Telegram Android WebViews and was the reason capture appeared silent.
     let feltShutter = false;
     if (window.MiniAppUtils?.impactWithFallback) {
-      feltShutter = window.MiniAppUtils.impactWithFallback('medium', 35);
+      feltShutter = window.MiniAppUtils.impactWithFallback('heavy', 35);
     } else {
-      feltShutter = Boolean(window.MiniAppUtils?.haptic?.('medium'));
+      feltShutter = Boolean(window.MiniAppUtils?.haptic?.('heavy'));
       if (!feltShutter) {
         try { feltShutter = Boolean(navigator.vibrate?.(35)); } catch (_error) {}
       }
@@ -2063,7 +2063,7 @@
     );
   }
 
-  async function openSelectedJblMediaPreview(itemId) {
+  async function openSelectedJblMediaPreview(itemId, startAtEnd = false) {
     const entries = selectedJblPreviewEntries();
     const index = entries.findIndex(entry => entry.item.id === itemId);
     if (index < 0) return;
@@ -2095,28 +2095,27 @@
       ? `Review ${category === 'CLIENT_ID' ? 'Client ID' : 'LAF'} — ${(item.complete ? 'Complete document' : jblDocumentLabels[category][item.side])}` : 'Review supporting photo';
     if (sub) sub.textContent = `${index + 1} of ${entries.length} · ${item.file.name}`;
     content.classList.add('jbl-selection-preview-active');
-    content.innerHTML = `<div class="jbl-selection-viewer">
-      <div class="jbl-selection-viewer-stage"></div>
-      <div class="jbl-selection-viewer-actions">
-        <button type="button" class="jbl-selection-nav" data-selection-preview-action="previous" aria-label="Previous selected file" title="Previous" ${index === 0 ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span class="sr-only">Previous</span></button>
+    const actions = `<div class="jbl-selection-viewer-actions">
         ${!item.complete && String(item.file.type || '').startsWith('image/') ? `<button type="button" class="jbl-selection-retake" data-selection-preview-action="retake" data-media-category="${category}" data-media-item-id="${item.id}" aria-label="Retake this photo" title="Retake photo"><i data-lucide="camera" aria-hidden="true"></i></button>` : ''}
         <button type="button" class="jbl-selection-delete" data-selection-preview-action="remove" data-media-category="${category}" data-media-item-id="${item.id}" aria-label="Remove this selected file" title="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"/></svg><span class="sr-only">Remove</span></button>
-        <button type="button" class="jbl-selection-nav" data-selection-preview-action="next" aria-label="Next selected file" title="Next" ${index === entries.length - 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span class="sr-only">Next</span></button>
-      </div>
-    </div>`;
+      </div>`;
+    content.innerHTML = '<div class="jbl-selection-viewer"><div class="jbl-selection-viewer-stage"></div></div>';
     const stage = content.querySelector('.jbl-selection-viewer-stage');
     if (window.SecureMediaViewer) {
       URL.revokeObjectURL(nextUrl);
       activeMediaObjectUrl = window.SecureMediaViewer.renderBlob(stage, item.file, {
         rotate: true,
+        startAtEnd,
         name: item.file.name || 'Selected evidence',
         imageClass: 'media-viewer-image jbl-selection-viewer-image',
         onNext: index < entries.length - 1 ? () => navigateSelectedJblPreview(1) : undefined,
         onPrevious: index > 0 ? () => navigateSelectedJblPreview(-1) : undefined,
+        onControlsReady: controls => configureGalleryToolbar(controls, `File ${index + 1} / ${entries.length}`, actions),
       });
     } else {
       const image = new Image(); image.src = nextUrl; image.alt = item.file.name || 'Selected evidence';
       image.className = 'media-viewer-image jbl-selection-viewer-image'; stage.appendChild(image);
+      stage.insertAdjacentHTML('afterend', actions);
     }
     overlay.classList.add('open');
     if (previousUrl) {
@@ -2125,11 +2124,28 @@
     }
   }
 
+  function configureGalleryToolbar(controls, position, actions = '') {
+    controls.classList.add('portal-gallery-toolbar');
+    const footer = document.createElement('div');
+    footer.className = 'portal-gallery-footer';
+    const meta = document.createElement('div');
+    meta.className = 'portal-gallery-meta';
+    const counter = document.createElement('span');
+    counter.className = 'portal-gallery-position';
+    counter.setAttribute('role', 'status');
+    counter.textContent = position;
+    meta.append(counter, controls.querySelector('.secure-media-page-count'));
+    footer.append(meta);
+    footer.insertAdjacentHTML('beforeend', actions);
+    controls.append(footer);
+    window.lucide?.createIcons();
+  }
+
   function navigateSelectedJblPreview(offset) {
     const entries = selectedJblPreviewEntries();
     const currentIndex = entries.findIndex(entry => entry.item.id === activeJblSelectionPreviewId);
     const target = entries[currentIndex + offset];
-    if (target) openSelectedJblMediaPreview(target.item.id);
+    if (target) openSelectedJblMediaPreview(target.item.id, offset < 0);
   }
 
   function removeActiveJblPreview(category, itemId) {
@@ -3309,7 +3325,7 @@
     const content = el('media-viewer-content');
     if (content) {
       content.replaceChildren();
-      content.classList.remove('jbl-selection-preview-active');
+      content.classList.remove('jbl-selection-preview-active', 'portal-gallery-active');
     }
     if (activeMediaObjectUrl) {
       if (window.SecureMediaViewer) window.SecureMediaViewer.revoke(activeMediaObjectUrl);
@@ -3319,7 +3335,6 @@
     activeJblSelectionPreviewId = '';
     clientMediaGallery = [];
     clientMediaIndex = -1;
-    el('client-media-gallery-controls')?.remove();
     if (restoreFocus) {
       if (mediaReturnFocus?.isConnected) mediaReturnFocus.focus({ preventScroll: true });
       mediaReturnFocus = null;
@@ -3334,7 +3349,7 @@
       : { 'X-Request-ID': requestId() };
   }
 
-  async function openClientMediaPreview(item, gallery = [item]) {
+  async function openClientMediaPreview(item, gallery = [item], startAtEnd = false) {
     const overlay = el('media-viewer-overlay');
     const title = el('media-viewer-title');
     const sub = el('media-viewer-sub');
@@ -3350,15 +3365,17 @@
     const previewSequence = jblPreviewSequence;
     if (title) title.textContent = item.preview_title || (item.category === 'CLIENT_ID' ? 'Client ID' : item.category === 'JBL_VISIT_PHOTO' ? 'Supporting photo' : item.category === 'LAF' ? 'Signed LAF' : 'Document');
     if (sub) sub.textContent = item.name || 'Client media';
-    content.innerHTML = '<div class="media-viewer-loading" role="status"><span class="spinner-inline" aria-hidden="true"></span> Loading secure media…</div>';
+    content.classList.add('portal-gallery-active');
+    content.innerHTML = '<div class="client-media-preview-stage"><div class="media-viewer-loading" role="status"><span class="spinner-inline" aria-hidden="true"></span> Loading secure media…</div></div>';
+    const stage = content.querySelector('.client-media-preview-stage');
+    const pendingControls = document.createElement('div');
+    pendingControls.className = 'secure-media-controls';
+    pendingControls.setAttribute('role', 'toolbar');
+    pendingControls.setAttribute('aria-label', 'Preview controls');
+    pendingControls.innerHTML = `<button type="button" class="miniapp-icon-button secure-media-previous" data-client-media-offset="-1" aria-label="Previous page"${clientMediaIndex === 0 ? ' disabled' : ''}><i data-lucide="chevron-left" aria-hidden="true"></i></button><span class="secure-media-page-count" hidden></span><button type="button" class="miniapp-icon-button secure-media-next" data-client-media-offset="1" aria-label="Next page"${clientMediaIndex === clientMediaGallery.length - 1 ? ' disabled' : ''}><i data-lucide="chevron-right" aria-hidden="true"></i></button>`;
+    configureGalleryToolbar(pendingControls, `Document ${clientMediaIndex + 1} / ${clientMediaGallery.length}`);
+    content.append(pendingControls);
     overlay.classList.add('open');
-    const controls = document.createElement('nav');
-    controls.id = 'client-media-gallery-controls';
-    controls.className = 'client-media-gallery-controls';
-    controls.setAttribute('aria-label', 'Case documents');
-    controls.hidden = clientMediaGallery.length < 2;
-    controls.innerHTML = `<button type="button" class="miniapp-icon-button" data-client-media-offset="-1" aria-label="Previous document" title="Previous document"${clientMediaIndex === 0 ? ' disabled' : ''}><i data-lucide="chevron-left" aria-hidden="true"></i></button><span role="status">Document ${clientMediaIndex + 1} / ${clientMediaGallery.length}</span><button type="button" class="miniapp-icon-button" data-client-media-offset="1" aria-label="Next document" title="Next document"${clientMediaIndex === clientMediaGallery.length - 1 ? ' disabled' : ''}><i data-lucide="chevron-right" aria-hidden="true"></i></button>`;
-    overlay.querySelector('.media-viewer-panel > .sheet-header').append(controls);
     window.lucide?.createIcons();
     el('media-viewer-close')?.focus();
     try {
@@ -3366,24 +3383,28 @@
       if (!viewer) throw new Error('The secure media viewer is unavailable. Refresh the Portal and retry.');
       const blob = await viewer.fetchAuthorizedBlob(item.preview_url, { headers: mediaPreviewHeaders(), signal: mediaPreviewController.signal });
       if (previewSequence !== jblPreviewSequence || !overlay.classList.contains('open')) return;
-      activeMediaObjectUrl = viewer.renderBlob(content, blob, {
+      activeMediaObjectUrl = viewer.renderBlob(stage, blob, {
         rotate: true,
-        pageControlsOnly: true,
+        startAtEnd,
         mimeType: item.mime_type,
         name: item.name || 'Client media',
         onNext: clientMediaIndex < clientMediaGallery.length - 1 ? () => navigateClientMedia(1) : undefined,
         onPrevious: clientMediaIndex > 0 ? () => navigateClientMedia(-1) : undefined,
+        onControlsReady: controls => {
+          configureGalleryToolbar(controls, `Document ${clientMediaIndex + 1} / ${clientMediaGallery.length}`);
+          pendingControls.replaceWith(controls);
+        },
       });
     } catch (error) {
       if (previewSequence !== jblPreviewSequence || !overlay.classList.contains('open')) return;
-      content.innerHTML = `<div class="media-viewer-error"><p>${deps.escapeHtml(error.message || 'Could not open this media.')}</p><button type="button" class="btn btn-secondary" data-client-media-retry>Retry</button></div>`;
+      stage.innerHTML = `<div class="media-viewer-error"><p>${deps.escapeHtml(error.message || 'Could not open this media.')}</p><button type="button" class="btn btn-secondary" data-client-media-retry>Retry</button></div>`;
     }
   }
 
   function navigateClientMedia(offset) {
     const gallery = clientMediaGallery;
     const target = gallery[clientMediaIndex + offset];
-    if (target) openClientMediaPreview(target, gallery);
+    if (target) openClientMediaPreview(target, gallery, offset < 0);
   }
 
   function buildRequisitionBatchNotice() {
@@ -3698,8 +3719,9 @@
       if (!el('media-viewer-overlay')?.classList.contains('open')) return;
       if (event.key === 'Escape') { event.preventDefault(); closeMediaViewer(); return; }
       if (event.target.closest('input,textarea,select,iframe,[contenteditable]')) return;
-      if (['ArrowLeft', 'ArrowRight'].includes(event.key) && clientMediaGallery.length) {
-        event.preventDefault(); navigateClientMedia(event.key === 'ArrowLeft' ? -1 : 1);
+      if (['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+        const button = el('media-viewer-content')?.querySelector(event.key === 'ArrowLeft' ? '.secure-media-previous' : '.secure-media-next');
+        if (button) { event.preventDefault(); button.click(); }
       }
     });
     document.addEventListener('click', event => {
@@ -3730,8 +3752,6 @@
       const selectionAction = event.target.closest('[data-selection-preview-action]');
       if (selectionAction) {
         const action = selectionAction.dataset.selectionPreviewAction;
-        if (action === 'previous') navigateSelectedJblPreview(-1);
-        if (action === 'next') navigateSelectedJblPreview(1);
         if (action === 'retake') {
           const category = selectionAction.dataset.mediaCategory;
           const itemId = selectionAction.dataset.mediaItemId;

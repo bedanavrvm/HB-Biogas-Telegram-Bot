@@ -12,6 +12,7 @@ async function mountCamera(page, newLead = false) {
   await page.goto('http://127.0.0.1:8000/portal/');
   await mountPortalShell(page, sheet);
   await page.addScriptTag({path:asset('utils.js')});
+  await page.addScriptTag({path:asset('secure_media_viewer.js')});
   await page.addScriptTag({path:asset('portal_farmer_sheet.js')});
   await page.evaluate(newLead => {
     window.cameraRequests = 0; window.cameraStops = 0; window.cameraToasts = [];
@@ -36,7 +37,14 @@ async function mountCamera(page, newLead = false) {
       };
       return context;
     };
-    window.MiniAppUtils.impactWithFallback=()=>true;
+    window.shutterFeedback=[];
+    window.Telegram={WebApp:{version:'8.0',isVersionAtLeast:()=>true,HapticFeedback:{
+      impactOccurred(style){window.shutterFeedback.push({type:'impact',style});},
+      notificationOccurred(){},
+    }}};
+    Object.defineProperty(navigator,'vibrate',{configurable:true,value:duration=>{
+      window.shutterFeedback.push({type:'vibrate',duration});return true;
+    }});
     const state = {capabilities:new Set(['portal.case.read','portal.jbl_visit.write','portal.jbl_media.write']),
       metaStatuses:['Visited'],metaCounties:[],jblVisitMediaMaxFiles:6,businessDate:'2026-10-08'};
     window.PortalMiniAppFarmerSheet.init({el:id=>document.getElementById(id),state,
@@ -62,6 +70,26 @@ test('new office lead below threshold hides visit capture until deposit is suffi
   await page.locator('#jbl-new-lead-hb-deposit').fill('5000');
   await expect(page.locator('#btn-submit-jbl')).toHaveText('Log JBL Visit');
   await expect(page.locator('[data-jbl-field="visit_date"]')).toBeVisible();
+});
+
+for(const fallback of [false,true])test(`shutter requests one physical pulse before encoding, fallback=${fallback}`,async({page})=>{
+  await mountCamera(page);
+  await page.evaluate(fallback=>{
+    if(fallback)window.Telegram.WebApp.HapticFeedback.impactOccurred=()=>{throw new Error('Unsupported');};
+    const encode=HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob=function(...args){window.shutterFeedback.push({type:'encode'});return encode.apply(this,args);};
+  },fallback);
+  await page.locator('[data-camera-category="CLIENT_ID"]').click();
+  await page.locator('#jbl-camera-shutter').click();
+  await expect(page.locator('#jbl-live-camera-title')).toContainText('Back');
+  const feedback=await page.evaluate(()=>window.shutterFeedback);
+  expect(feedback[0]).toEqual(fallback?{type:'vibrate',duration:35}:{type:'impact',style:'heavy'});
+  expect(feedback.filter(item=>item.type!=='encode')).toHaveLength(1);
+  expect(feedback.some(item=>item.type==='encode')).toBe(true);
+  await page.locator('#jbl-camera-close').click();
+  const before=await page.evaluate(()=>shutterFeedback.length);
+  await page.locator('#jbl-camera-shutter').dispatchEvent('click');
+  expect(await page.evaluate(()=>shutterFeedback.length)).toBe(before);
 });
 
 for (const newLead of [false, true]) test(`Portal ${newLead ? 'new lead' : 'existing case'} camera icon opens with shared validation active`, async ({page}, info) => {
@@ -254,6 +282,52 @@ test('LAF repayment entry waits for both camera pages and supports page retakes'
   await expect(page.locator('#jbl-live-camera-title')).toContainText('Page 1');
   await page.locator('#jbl-camera-shutter').click();
   await expect(page.locator('#jbl-laf-media-name')).toContainText('Ready');
+});
+
+for(const width of [320,390,768])test(`selected camera gallery has one toolbar and swipes at ${width}`,async({page},info)=>{
+  await page.setViewportSize({width,height:844});await mountCamera(page);
+  if(width===320)await page.evaluate(()=>{
+    const tg=window.Telegram.WebApp;
+    tg.colorScheme='dark';tg.themeParams={bg_color:'#17212b',text_color:'#f5f5f5',secondary_bg_color:'#232e3c',hint_color:'#a4acb5',button_color:'#5288c1',button_text_color:'#ffffff',link_color:'#63a7eb'};
+    for(const [key,value]of Object.entries(tg.themeParams))document.documentElement.style.setProperty('--tg-theme-'+key.replaceAll('_','-'),value);
+    MiniAppUtils.bindMiniAppTheme(tg);
+  });
+  await page.locator('[data-camera-category="LAF"]').click();
+  await page.locator('#jbl-camera-shutter').click();
+  await expect(page.locator('#jbl-live-camera-title')).toContainText('Page 2');
+  await page.locator('#jbl-camera-shutter').click();
+  await page.locator('#jbl-camera-close').click();
+  await page.locator('[data-jbl-field="laf_page_1"] .jbl-document-slot-preview').click();
+  const content=page.locator('#media-viewer-content'),stage=content.locator('.secure-media-stage');
+  if(width===320)await expect(page.locator('.media-viewer-panel')).not.toHaveCSS('background-color','rgb(255, 255, 255)');
+  await expect(content.getByRole('toolbar')).toHaveCount(1);
+  await expect(content.locator('.portal-gallery-position')).toHaveText('File 1 / 2');
+  await expect(content.getByRole('button',{name:'Previous page',exact:true})).toBeDisabled();
+  await expect(content.locator('[data-selection-preview-action="retake"]')).toBeInViewport({ratio:1});
+  await expect(content.locator('[data-selection-preview-action="remove"]')).toBeInViewport({ratio:1});
+  const bar=await content.getByRole('toolbar').boundingBox(),area=await stage.boundingBox();
+  expect(bar.height).toBeLessThanOrEqual(112);
+  expect(area.height).toBeGreaterThan(400);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await stage.dispatchEvent('pointerdown',{pointerId:11,clientX:230,clientY:200});
+  await stage.dispatchEvent('pointerup',{pointerId:11,clientX:100,clientY:200});
+  await expect(content.locator('.portal-gallery-position')).toHaveText('File 2 / 2');
+  await expect(content.getByRole('button',{name:'Next page',exact:true})).toBeDisabled();
+  await content.getByRole('button',{name:'Zoom in',exact:true}).click();
+  await stage.dispatchEvent('pointerdown',{pointerId:12,clientX:100,clientY:200});
+  await stage.dispatchEvent('pointermove',{pointerId:12,clientX:230,clientY:200});
+  await stage.dispatchEvent('pointerup',{pointerId:12,clientX:230,clientY:200});
+  await expect(content.locator('.portal-gallery-position')).toHaveText('File 2 / 2');
+  await content.getByRole('button',{name:'Reset zoom',exact:true}).click();
+  await stage.dispatchEvent('pointerdown',{pointerId:13,clientX:100,clientY:200});
+  await stage.dispatchEvent('pointerup',{pointerId:13,clientX:230,clientY:200});
+  await expect(content.locator('.portal-gallery-position')).toHaveText('File 1 / 2');
+  await page.screenshot({path:info.outputPath(`selected-gallery-${width}.png`),animations:'disabled'});
+  await content.locator('[data-selection-preview-action="remove"]').click();
+  await expect(content.locator('.portal-gallery-position')).toHaveText('File 1 / 1');
+  await expect(content.getByRole('button',{name:'Next page',exact:true})).toBeHidden();
+  await content.locator('[data-selection-preview-action="retake"]').click();
+  await expect(page.locator('#jbl-camera-overlay')).toHaveClass(/open/);
 });
 
 test('One captured LAF page shows a visible Page 2 warning on save',async({page},info)=>{

@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Portal [FCA collections and visit gallery](reviews/2026-12-09-portal-fca-collections-gallery.md)
+reuse collapsed comments, telephone links and one swipe-enabled media toolbar.
+
 Portal [order-queue performance](reviews/2026-12-09-portal-order-performance.md)
 retains the existing cards and fallback while bounding page hydration and cancelling stale reads.
 
