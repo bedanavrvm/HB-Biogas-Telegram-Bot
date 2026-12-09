@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal Case History uses [compact summary and workflow cards](reviews/2026-12-09-portal-case-history.md),
+retaining its shell, detail tabs, scoped actions and shared form feedback.
+
 Portal reuses upload icon controls and its form adapter for [document warnings,
 repayment bounds and named FCA downloads](reviews/2026-12-09-portal-visit-validation-downloads.md).
 

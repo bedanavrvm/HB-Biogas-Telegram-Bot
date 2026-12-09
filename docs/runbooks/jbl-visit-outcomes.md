@@ -54,6 +54,11 @@ historical date is guessed. Deploy migration 0215 before using the updated app.
 
 ## Repayment terms on the LAF
 
+Enter only day digits. Summaries, new saved text, Sheet projections and new
+payment workbooks show normal lowercase ordinals (1st, 2nd, 3rd, 5th, 11th,
+21st). The numeric repayment_day remains available for validation and editing;
+historical records, audit entries and retained document bytes are not rewritten.
+
 Repayment day (1-31) and Period (1-24 months) are entered by the JBL officer
 below the media section. A complete selected LAF (PDF/image or both captures)
 or an already stored LAF reveals the fields. A partial capture does not.
@@ -80,6 +85,12 @@ here. No case is backfilled or given invented terms. Existing Sheet, order and
 payment columns continue to use the same case fields. No migration is required.
 
 ## Uploading evidence
+
+Client ID/LAF image previews fill the card without cropping or stretching.
+Captured sides retain their individual page labels and review/retake actions;
+uploaded complete images keep their file name, preview and remove controls below.
+PDF files retain the existing placeholder and viewer. Successful GPS recapture
+clears the previous location warning immediately, without clearing other errors.
 
 The evidence section always stays visible. Optional evidence appears below
 Comment with its heading above the upload card. Forwarding outcomes label the

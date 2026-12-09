@@ -616,7 +616,7 @@ def jbl_visit_requirements(visit_status, visit_occurred=True):
 
 def jbl_repayment_terms(farmer, *, repayment_date=None, repayment_tenor=None):
     """Validate entered whole numbers while retaining readable historical terms."""
-    from core.services.jawabu_validation import parse_repayment_day, parse_tenor_months
+    from core.services.jawabu_validation import format_repayment_day, parse_repayment_day, parse_tenor_months
     if repayment_date is None:
         day = farmer.repayment_day or parse_repayment_day(farmer.repayment_date)
     else:
@@ -631,7 +631,7 @@ def jbl_repayment_terms(farmer, *, repayment_date=None, repayment_tenor=None):
         return {}, 'Enter the LAF repayment day as a whole number from 1 to 31 before forwarding.'
     if months is None or not 1 <= months <= 24:
         return {}, 'Enter the LAF repayment period as whole months from 1 to 24 before forwarding.'
-    return {'repayment_date': str(day), 'repayment_day': day,
+    return {'repayment_date': format_repayment_day(day).lower(), 'repayment_day': day,
             'repayment_tenor': str(months), 'repayment_tenor_months': months}, ''
 
 
@@ -1514,7 +1514,7 @@ def set_final_decision(
     except JawabuApprovalError as exc:
         return False, str(exc)
 
-    from core.services.jawabu_validation import parse_repayment_day, parse_tenor_months
+    from core.services.jawabu_validation import format_repayment_day, parse_repayment_day, parse_tenor_months
     repayment_day = parse_repayment_day(repayment_date) if repayment_date is not None else farmer.repayment_day
     tenor_months = parse_tenor_months(repayment_tenor) if repayment_tenor is not None else farmer.repayment_tenor_months
     if repayment_date and repayment_day is None:
@@ -1559,7 +1559,7 @@ def set_final_decision(
         'product_requirement_evidence', 'product_custom_values',
     ]
     if repayment_date is not None:
-        farmer.repayment_date = str(repayment_date or '').strip()
+        farmer.repayment_date = format_repayment_day(repayment_day).lower()
         farmer.repayment_day = repayment_day
         update_fields.extend(['repayment_date', 'repayment_day'])
     if repayment_tenor is not None:
@@ -2157,7 +2157,7 @@ def assign_order(
     if not order_number:
         return False, 'Order number is required.'
 
-    from core.services.jawabu_validation import parse_business_date, parse_repayment_day, parse_tenor_months
+    from core.services.jawabu_validation import format_repayment_day, parse_business_date, parse_repayment_day, parse_tenor_months
     requested_requisition_date = requisition_date
     if requested_requisition_date is None:
         requested_requisition_date = timezone.localdate()
@@ -2203,7 +2203,7 @@ def assign_order(
         'workflow_state', 'workflow_state_entered_at', 'workflow_revision',
     ]
     if repayment_date is not None:
-        farmer.repayment_date = str(repayment_date or '').strip()
+        farmer.repayment_date = format_repayment_day(repayment_day).lower()
         farmer.repayment_day = repayment_day
         update_fields.extend(['repayment_date', 'repayment_day'])
     if repayment_tenor is not None:
@@ -2251,7 +2251,7 @@ def farmer_to_card(
     metadata only after an officer opens a specific case.
     """
     from core.services.jawabu_case_reference import display_case_reference
-    from core.services.jawabu_validation import normalize_date_text, parse_repayment_day, parse_tenor_months
+    from core.services.jawabu_validation import format_repayment_day, normalize_date_text, parse_repayment_day, parse_tenor_months
     from hb_operations.deposits import deposit_state
 
     hbg_visit_date = farmer.hbg_visit_date
@@ -2317,6 +2317,7 @@ def farmer_to_card(
         'system_deposit_paid_jbl': str(farmer.system_deposit_paid_jbl) if farmer.system_deposit_paid_jbl is not None else None,
         'repayment_date': farmer.repayment_date,
         'repayment_day': farmer.repayment_day or parse_repayment_day(farmer.repayment_date),
+        'repayment_day_label': format_repayment_day(farmer.repayment_day or farmer.repayment_date).lower(),
         'repayment_tenor': farmer.repayment_tenor,
         'repayment_tenor_months': farmer.repayment_tenor_months or parse_tenor_months(farmer.repayment_tenor),
         'payment_product': farmer.payment_product,
@@ -2546,7 +2547,7 @@ def master_projection_fields(farmer):
     """Shared live Master Data field meanings, without provider writes."""
     from core.services.sheet_publication import aliases_for
     from core.services.requisition_partners import master_order_reference
-    from core.services.jawabu_validation import normalize_date_text, parse_business_date
+    from core.services.jawabu_validation import format_repayment_day, normalize_date_text, parse_business_date
     from core.services.portal_sheet_status import sheet_pipeline_status
     hbg_visit_date = farmer.hbg_visit_date or parse_business_date(farmer.sign_date)
     def candidates(field_name, *fallback):
@@ -2597,8 +2598,8 @@ def master_projection_fields(farmer):
         # evidence of a deposit paid to JBL. Leave that Sheet column
         # untouched, including on an existing row.
         'deposit_paid_hbg': (candidates('deposit_paid_hbg'), _master_hbg_deposit_for_sheet(farmer)),
-        'repayment_date': (candidates('repayment_date'), farmer.repayment_date),
-        'repayment_day': (candidates('repayment_day'), farmer.repayment_day),
+        'repayment_date': (candidates('repayment_date'), format_repayment_day(farmer.repayment_day or farmer.repayment_date).lower()),
+        'repayment_day': (candidates('repayment_day'), format_repayment_day(farmer.repayment_day or farmer.repayment_date).lower()),
         'repayment_tenor': (candidates('repayment_tenor'), farmer.repayment_tenor),
         'repayment_tenor_months': (candidates('repayment_tenor_months'), farmer.repayment_tenor_months),
         'payment_product': (candidates('payment_product'), farmer.payment_product),
@@ -3180,6 +3181,7 @@ def _datetime_text(value) -> str:
 
 def internal_order_projection_fields(farmer, *, record_id='', now_text=''):
     """One field plan for internal-order publication and its recovery preview."""
+    from core.services.jawabu_validation import format_repayment_day
     from core.services.sheet_publication import aliases_for
     from core.services.portal_sheet_status import sheet_pipeline_status
     fields = {}
@@ -3225,7 +3227,7 @@ def internal_order_projection_fields(farmer, *, record_id='', now_text=''):
     put(candidates('credit_decision'), _smart_sheet_label(credit_decision_label(farmer)))
     put(candidates('imab_created'), _smart_sheet_label(farmer.imab_created))
     put(candidates('customer_no'), farmer.customer_no)
-    put(candidates('repayment_date'), farmer.repayment_date)
+    put(candidates('repayment_date'), format_repayment_day(farmer.repayment_day or farmer.repayment_date).lower())
     put(candidates('repayment_tenor'), _smart_sheet_label(farmer.repayment_tenor))
     put(candidates('payment_product'), _smart_sheet_label(farmer.payment_product))
     put(candidates('payment_call_up_comment'), _attributed_sheet_comment(farmer.final_decision_comment, farmer.final_decided_at, farmer.final_decided_by, 'Head of Rural'))

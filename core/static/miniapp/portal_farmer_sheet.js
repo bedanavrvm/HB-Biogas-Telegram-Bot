@@ -409,6 +409,8 @@
     const displayed = { ...(section || {}) };
     if (sectionName === 'credit' && displayed.decision_label) displayed.decision = displayed.decision_label;
     delete displayed.decision_label;
+    if (displayed.repayment_day_label) displayed.repayment_day = displayed.repayment_day_label;
+    delete displayed.repayment_day_label;
     if (statusEditor) { delete displayed.status; delete displayed.decision; }
     return `<div class="case360-grid">${statusEditor}${Object.entries(displayed).map(([key, value]) =>
       `<div class="case360-field ${['comment', 'payment_comment', 'gps_link'].includes(key) ? 'wide' : ''} ${value === null || value === '' ? 'empty' : ''}"><span>${deps.escapeHtml(sectionName === 'final_review' && key === 'comment' ? 'Order / requisition comment' : sectionName === 'final_review' && key === 'payment_comment' ? 'Payment comment (COL)' : humanLabel(key))}</span><strong>${renderCaseFieldValue(key, value)}</strong></div>`
@@ -440,9 +442,14 @@
     else if (hb.released_at) current = 5;
     if (current < 0) current = steps.length - 1;
     const displaySteps = stages.length ? stages.map(stage => [stage.label, stage.stage_state === 'completed']) : steps;
-    return `<ol class="case360-flow" aria-label="Case progress">${displaySteps.map(([label, complete], index) => {
-      const status = stages.length ? (complete ? 'complete' : ['in_progress', 'paused', 'timing_unavailable'].includes(stages[index].stage_state) ? 'current' : 'pending')
-        : index < current ? 'complete' : index === current ? 'current' : 'pending';
+    const progress = displaySteps.map(([label, complete], index) => ({label,
+      status: stages.length ? (complete ? 'complete' : ['in_progress', 'paused', 'timing_unavailable'].includes(stages[index].stage_state) ? 'current' : 'pending')
+        : index < current ? 'complete' : index === current ? 'current' : 'pending'}));
+    const activeIndex = progress.findIndex(step => step.status === 'current');
+    const completed = progress.filter(step => step.status === 'complete').length;
+    const position = activeIndex < 0 ? completed : activeIndex + 1;
+    const stageLabel = activeIndex < 0 ? (completed === progress.length ? 'Completed' : 'Awaiting next stage') : progress[activeIndex].label;
+    return `<section class="case360-workflow" aria-label="Workflow timeline"><div class="case360-workflow-heading"><span>Workflow</span><strong>${position} / ${progress.length} &#183; ${deps.escapeHtml(stageLabel)}</strong></div><div class="case360-progress" role="progressbar" aria-label="Completed workflow stages" aria-valuemin="0" aria-valuemax="${progress.length}" aria-valuenow="${completed}"><span style="width:${completed / progress.length * 100}%"></span></div><ol class="case360-flow" aria-label="Case progress">${progress.map(({label, status}) => {
       // A historical value can remain populated after a case is returned to
       // JBL. Render from canonical step status, not the stale value itself.
       const icon = status === 'complete'
@@ -450,8 +457,8 @@
         : status === 'current'
           ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
           : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>';
-      return `<li class="${status}"><span>${icon}</span><small>${deps.escapeHtml(label)}</small></li>`;
-    }).join('')}</ol>`;
+      return `<li class="${status}" aria-label="${deps.escapeHtml(label)}, ${status}"${status === 'current' ? ' aria-current="step"' : ''}><span>${icon}</span><small>${deps.escapeHtml(label)}</small></li>`;
+    }).join('')}</ol></section>`;
   }
 
   function caseHeader(sections, workflowState = '', currentPipelineState = '', canCorrect = false, caseReference = '', pausedStage = '', isLegacy = false, stages = []) {
@@ -464,8 +471,9 @@
       : sections.order?.order_number ? 'Ordered'
       : sections.final_review?.decision || sections.credit?.decision || sections.jbl_visit?.status || 'Intake received');
     return `<header class="case360-hero">
-      <div class="case360-identity"><span class="case360-eyebrow">${deps.escapeHtml(caseReference || 'Customer case')}</span>${isLegacy ? '<span class="case360-legacy-badge" title="Imported historical data">Legacy</span>' : ''}<h2>${deps.escapeHtml(displayName(identity.customer_name || 'Unnamed Customer'))}</h2><div class="case360-bio">${systemName ? `<span>${deps.escapeHtml(systemName)}</span>` : ''}${identity.national_id ? `<span>ID ${deps.escapeHtml(identity.national_id)}</span>` : ''}${identity.primary_phone ? `<a class="portal-phone-link" href="tel:${deps.escapeHtml(String(identity.primary_phone).replace(/[^+0-9]/g, ''))}">${deps.escapeHtml(identity.primary_phone)}</a>` : ''}${intake.branch ? `<span>${deps.escapeHtml(String(intake.branch).toUpperCase())}</span>` : ''}</div></div>
-      <div class="case360-hero-actions"><span class="case360-status">${deps.escapeHtml(status)}</span>${canCorrect ? '<button type="button" class="case360-edit-toggle" aria-label="Edit case fields" title="Edit case fields"><i data-lucide="pencil" aria-hidden="true"></i><span class="sr-only">Edit case fields</span></button>' : ''}</div>
+      <div class="case360-summary-top"><div class="case360-reference"><i data-lucide="folder-open" aria-hidden="true"></i><span>${deps.escapeHtml(caseReference || 'Customer case')}</span>${isLegacy ? '<span class="case360-legacy-badge" title="Imported historical data">Legacy</span>' : ''}</div><span class="case360-status">${deps.escapeHtml(status)}</span></div>
+      <div class="case360-customer"><span class="case360-avatar" aria-hidden="true"><i data-lucide="user"></i></span><div class="case360-identity"><h2>${deps.escapeHtml(displayName(identity.customer_name || 'Unnamed Customer'))}</h2><div class="case360-bio">${identity.national_id ? `<span>ID ${deps.escapeHtml(identity.national_id)}</span>` : ''}${identity.primary_phone ? `<a class="portal-phone-link" href="tel:${deps.escapeHtml(String(identity.primary_phone).replace(/[^+0-9]/g, ''))}"><i data-lucide="phone" aria-hidden="true"></i>${deps.escapeHtml(identity.primary_phone)}</a>` : ''}${intake.branch ? `<span>${deps.escapeHtml(String(intake.branch).toUpperCase())}</span>` : ''}${systemName ? `<span>${deps.escapeHtml(systemName)}</span>` : ''}</div></div></div>
+      <div class="case360-hero-actions">${canCorrect ? '<button type="button" class="case360-edit-toggle" aria-label="Edit case fields" title="Edit case fields"><i data-lucide="pencil" aria-hidden="true"></i><span>Edit</span></button>' : ''}</div>
     </header>${caseStageFlow(sections, workflowState, pausedStage, stages)}`;
   }
 
@@ -762,7 +770,9 @@
     if (window.lucide) window.lucide.createIcons({ attrs: { 'stroke-width': 2 } });
     wireWithdrawal(root, data, true);
     if (data.can_resync) {
-      const button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-secondary'; button.textContent = 'Re-sync to Sheet';
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'case360-resync';
+      button.setAttribute('aria-label', 'Re-sync to Sheet'); button.title = 'Re-sync to Sheet';
+      button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 7a7 7 0 0 1 11.6-2L20 8M4 16l2.3 3A7 7 0 0 0 17.9 17"/></svg>';
       root.querySelector('.case360-hero-actions')?.appendChild(button);
       button.onclick = async () => {
         button.disabled = true;
@@ -856,6 +866,7 @@
       viewContent.hidden = enabled;
       root.classList.toggle('case360-editing', enabled);
       correctionToggle.classList.toggle('active', enabled);
+      correctionToggle.querySelector('span').textContent = enabled ? 'View' : 'Edit';
       correctionToggle.setAttribute('aria-label', enabled ? 'Return to view mode' : 'Edit case fields');
       correctionToggle.title = enabled ? 'Return to view mode' : 'Edit case fields';
       if (enabled) correctionForm.querySelector('input')?.focus();
@@ -1912,10 +1923,10 @@
 
   function canvasThumbnailBlob(bitmap) {
     const canvas = document.createElement('canvas');
-    canvas.width = 160;
-    canvas.height = 160;
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
     const context = canvas.getContext('2d');
-    context.drawImage(bitmap, 0, 0, 160, 160);
+    context.drawImage(bitmap, 0, 0);
     return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.68));
   }
 
@@ -1924,7 +1935,7 @@
     let bitmap;
     try {
       bitmap = await window.createImageBitmap(item.file, {
-        resizeWidth: 160, resizeHeight: 160, resizeQuality: 'low',
+        resizeWidth: jblDocumentSlots[category] ? 640 : 160, resizeQuality: 'low',
       });
       const thumbnailBlob = await canvasThumbnailBlob(bitmap);
       const stillSelected = jblMediaSelections[category]?.some(candidate => candidate.id === item.id);
@@ -2829,6 +2840,12 @@
           el('jbl-lat').value = lat;
           el('jbl-lng').value = lng;
           setGpsUnavailableReasonVisible(false);
+          window.MiniAppUtils?.bindAccessibleForm?.(el('sheet-form'))?.clearField('capture_location');
+          const gpsField = document.querySelector('[data-jbl-field="capture_location"]');
+          gpsField?.classList.remove('invalid');
+          gpsField?.querySelectorAll('[aria-invalid]').forEach(control => control.removeAttribute('aria-invalid'));
+          const gpsError = gpsField?.querySelector('[data-error-message-for="capture_location"]');
+          if (gpsError) gpsError.textContent = '';
           const coords = el('gps-coords');
           coords.textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
           coords.classList.add('gps-captured');
@@ -3116,7 +3133,7 @@
         <div class="form-row"><label>Final Decision <span class="required-marker" aria-hidden="true">*</span><span class="sr-only"> required</span></label><select id="final-decision" aria-required="true"><option value="">- Select -</option>${decisionOptions}</select></div>
         ${decisionReasonMarkup('final', false)}
         <div class="form-row form-row-wide">
-          <details id="final-repayment-editor"><summary title="Edit repayment terms" aria-label="Edit repayment terms"><span class="field-help">Repayment day: <strong>${deps.escapeHtml(farmer.repayment_day || 'Not captured')}</strong> · Period: <strong>${farmer.repayment_tenor_months ? deps.escapeHtml(farmer.repayment_tenor_months) + ' months' : 'Not captured'}</strong></span><span class="final-repayment-toggle"><i data-lucide="pencil" aria-hidden="true"></i></span></summary>
+          <details id="final-repayment-editor"><summary title="Edit repayment terms" aria-label="Edit repayment terms"><span class="field-help">Repayment day: <strong>${deps.escapeHtml(farmer.repayment_day_label || 'Not captured')}</strong> · Period: <strong>${farmer.repayment_tenor_months ? deps.escapeHtml(farmer.repayment_tenor_months) + ' months' : 'Not captured'}</strong></span><span class="final-repayment-toggle"><i data-lucide="pencil" aria-hidden="true"></i></span></summary>
             <div class="form-section form-grid">
               <div class="form-row"><label for="final-repayment-date">Repayment day</label><input type="number" id="final-repayment-date" min="1" max="31" step="1" inputmode="numeric" placeholder="5th or 12th" value="${deps.escapeHtml(farmer.repayment_day || '')}" data-saved-value="${deps.escapeHtml(farmer.repayment_day || '')}" disabled></div>
               <div class="form-row"><label for="final-repayment-tenor">Period (months)</label><input type="number" id="final-repayment-tenor" min="1" max="120" step="1" inputmode="numeric" placeholder="Months" value="${deps.escapeHtml(farmer.repayment_tenor_months || '')}" data-saved-value="${deps.escapeHtml(farmer.repayment_tenor_months || '')}" disabled></div>

@@ -122,7 +122,7 @@ test('Create lead file picker is wired independently from server draft recovery'
   })).toBe(true);
   await expect(page.locator('.jbl-document-slot:visible')).toHaveCount(0);
   await expect(page.locator('#jbl-id-media-complete')).not.toHaveAttribute('multiple');
-  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQZkAAAAASUVORK5CYII=','base64');
+  const png=Buffer.from(await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;canvas.getContext('2d').fillRect(0,0,640,480);return canvas.toDataURL('image/png').split(',')[1];}),'base64');
   const fileChooser = page.waitForEvent('filechooser');
   await page.getByRole('button', {name:'Upload Client ID document', exact:true}).focus();
   await page.keyboard.press('Enter');
@@ -131,6 +131,10 @@ test('Create lead file picker is wired independently from server draft recovery'
   await expect(page.locator('#jbl-id-media-complete')).toHaveValue('');
   await expect(page.locator('#jbl-id-media-name')).toHaveText('Document selected');
   await expect(page.locator('#jbl-id-media-previews')).toContainText('synthetic-combined-id.png');
+  const uploaded=page.locator('#jbl-id-media-previews > .jbl-media-preview-item');
+  const uploadedImage=uploaded.locator('img');
+  await expect(uploadedImage).toHaveCSS('object-fit','contain');
+  expect(Math.abs((await uploadedImage.boundingBox()).width-(await uploaded.boundingBox()).width)).toBeLessThan(2);
   await page.locator('#jbl-id-media-complete').evaluate(input => {
     const files = new DataTransfer();
     for (const name of ['page1.png', 'page2.png']) files.items.add(new File([new Uint8Array(5000)], name, {type:'image/png'}));
@@ -234,6 +238,11 @@ test('LAF repayment entry waits for both camera pages and supports page retakes'
   const front=page.locator('[data-jbl-field="laf_page_1"] .jbl-document-slot-preview');
   const back=page.locator('[data-jbl-field="laf_page_2"] .jbl-document-slot-preview');
   const frontId=await front.getAttribute('data-media-item-id'),backId=await back.getAttribute('data-media-item-id');
+  const imageBox=await front.locator('img').boundingBox();
+  const tileBox=await front.locator('..').boundingBox();
+  expect(Math.abs(imageBox.width-tileBox.width)).toBeLessThan(3);
+  expect(Math.abs(imageBox.width/imageBox.height-640/480)).toBeLessThan(.02);
+  await expect(front.locator('img')).toHaveCSS('object-fit','contain');
   await swap.click();
   await expect(front).toHaveAttribute('data-media-item-id',backId);
   await expect(back).toHaveAttribute('data-media-item-id',frontId);

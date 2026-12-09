@@ -424,7 +424,7 @@ def _row_payload(
         missing.append('Balance Due')
     from core.services.jawabu_validation import format_repayment_day
 
-    repayment_day = format_repayment_day(farmer.repayment_day or farmer.repayment_date)
+    repayment_day = format_repayment_day(farmer.repayment_day or farmer.repayment_date).lower()
     if not repayment_day:
         missing.append('Repayment Dates')
     if not farmer.repayment_tenor:
@@ -599,6 +599,8 @@ def _write_payment_rows(ws, layout: PaymentTemplateLayout, rows: list[dict[str, 
         _set_cell(ws, row, layout.columns.get('no'), index)
         for key, value in payload.items():
             _set_cell(ws, row, layout.columns.get(key), value)
+            if key == 'repayment_dates' and layout.columns.get(key):
+                ws.cell(row=row, column=layout.columns[key]).value = value
             if key in {
                 'hb_invoice_amount', 'expected_invoice_amount', 'discount',
                 'deposit_paid_hbg', 'deposit_paid_jbl', 'loan_amount',

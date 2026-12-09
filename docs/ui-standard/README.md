@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Portal Case History follows the [supplied compact layout](reviews/2026-12-09-portal-case-history.md),
+with scoped icon actions, GPS recovery and proportionate document previews.
+
 Portal visit uploads now have [visible validation and named FCA downloads](reviews/2026-12-09-portal-visit-validation-downloads.md),
 with accessible swap icons and complete-LAF-dependent 1-24-month repayment entry.
 

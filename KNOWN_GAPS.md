@@ -1,5 +1,27 @@
 # Known Gaps and Verified Workarounds
 
+## Case History and visit recovery - 09/12/2026
+
+The compact history screen uses canonical stage facts and existing permissions.
+GPS success clears only its own validation. Document thumbnails now preserve
+aspect ratio and fill their cards; PDF placeholders/viewers remain unchanged.
+Numeric repayment inputs/storage coexist with ordinal text and display labels.
+Historical records and retained workbooks are not rewritten.
+
+Validation: 137 focused backend tests and 112 browser tests pass. Six additional
+checks cover the final Edit/View interaction at mobile/desktop widths in both
+themes. Native port-8002 synthetic journeys verify queue/history/visit return,
+officer versus Operations actions, document previews and both themes. See the
+[source-bound evidence and handoff](docs/ui-standard/reviews/2026-12-09-portal-case-history.md).
+
+The broader 161-test backend selection exposed four unrelated failures, each
+also reproduced with the original HEAD service code: daily TAT snapshots,
+provenance timeline projection and two payment signed-scan tests requiring an
+exact-version proof. These remain open. A prior invoice-cleanup test also failed
+once in the initial run and passed in both subsequent selections. Full-suite,
+physical Telegram/GPS/camera and PostgreSQL checks are not claimed; the dedicated
+local PostgreSQL credentials remain unavailable. Production services were unchanged.
+
 ## JBL visit feedback and FCA downloads - 09/12/2026
 
 Missing ID/LAF feedback now targets visible upload cards, including page-keyed

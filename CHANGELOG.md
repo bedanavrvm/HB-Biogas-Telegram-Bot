@@ -1,5 +1,19 @@
 # Changelog
 
+## 09/12/2026 - Compact Case History and visit recovery
+
+- Follow the supplied compact Case History design: customer summary, separate
+  workflow progress card and wrapping stage chips; keep the existing detail tabs.
+- Make Re-sync to Sheet an accessible icon and retain scoped edit/publication access.
+- Clear location-only validation after successful GPS recapture, preserving other
+  visit errors, entered values and evidence.
+- Fill Client ID/LAF preview cards with complete, proportionate images. Preserve
+  page swap/retake/remove controls and use readable document thumbnail resolution.
+- Keep repayment entry and numeric day fields as digits. Show normal lowercase
+  ordinals in summaries, new text values, publication projections and new payment
+  workbooks; retain existing records, audit history and retained document bytes.
+- No schema, dependency, production provider or deployment changes.
+
 ## 09/12/2026 - Visit upload feedback and named FCA downloads
 
 - Show missing/partial ID and LAF feedback below visible upload headings, with

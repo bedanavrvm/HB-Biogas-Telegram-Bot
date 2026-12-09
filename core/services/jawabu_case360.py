@@ -20,7 +20,7 @@ from core.models import (
     RequisitionBatch,
 )
 from core.services.business_calendar import business_minutes_between, wall_clock_minutes_between
-from core.services.jawabu_validation import parse_business_date, parse_money, validation_warnings
+from core.services.jawabu_validation import format_repayment_day, parse_business_date, parse_money, validation_warnings
 from core.services.workflow_escalations import latest_escalation
 from core.services.workflow_timeline import jawabu_case_timeline
 
@@ -620,7 +620,7 @@ def serialize_case360(farmer: JawabuFarmerMaster) -> dict[str, Any]:
             'intake': {'hbg_visit_date': _case_date(farmer.hbg_visit_date or farmer.sign_date), 'county': farmer.county, 'constituency': farmer.sub_county, 'village': farmer.village, 'branch': farmer.branch, 'lead_source': farmer.lead_source, 'hb_sales_person': farmer.hb_sales_person, 'deposit_paid_hbg': _case_amount(farmer.deposit_paid_hbg if farmer.deposit_paid_hbg is not None else farmer.actual_receipts)},
             'jbl_visit': {'visit_date': _case_date(farmer.jbl_visit_date), 'next_visit_date': _case_date(farmer.jbl_next_visit_date), 'officer': farmer.jbl_officer, 'system_loan_officer': farmer.system_loan_officer or farmer.jbl_officer, 'status': farmer.jbl_visit_status, 'comment': farmer.jbl_visit_comment, 'gps_link': farmer.gps_link},
             'credit': {'decision': farmer.credit_decision, 'decision_label': credit_decision_label(farmer), 'decided_by': farmer.credit_decided_by, 'decided_at': _case_datetime(farmer.credit_decided_at), 'imab_created': farmer.imab_created, 'customer_no': farmer.customer_no},
-            'final_review': {'decision': farmer.final_decision, 'comment': farmer.final_decision_comment, 'payment_comment': payment_comment, 'decided_by': farmer.final_decided_by, 'decided_at': _case_datetime(farmer.final_decided_at), 'repayment_day': farmer.repayment_day, 'tenor_months': farmer.repayment_tenor_months},
+            'final_review': {'decision': farmer.final_decision, 'comment': farmer.final_decision_comment, 'payment_comment': payment_comment, 'decided_by': farmer.final_decided_by, 'decided_at': _case_datetime(farmer.final_decided_at), 'repayment_day': farmer.repayment_day, 'repayment_day_label': format_repayment_day(farmer.repayment_day or farmer.repayment_date).lower(), 'tenor_months': farmer.repayment_tenor_months},
             'order': {'order_number': farmer.order_number, 'requisition_date': _case_date(farmer.requisition_date), 'payment_product': farmer.payment_product},
             'homebiogas': {
                 'released_at': _case_datetime(hb_action.created_at) if hb_action else '',

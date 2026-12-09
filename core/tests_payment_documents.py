@@ -1321,7 +1321,7 @@ class InvoicePoolAndPaymentDocumentTests(TestCase):
         self.assertEqual(ws['O8'].number_format, '#,##0')
         self.assertEqual(ws['P8'].value, 6000)
         self.assertIsNone(ws['R8'].value)
-        self.assertEqual(ws['S8'].value, '10TH')
+        self.assertEqual(ws['S8'].value, '10th')
         self.assertEqual(ws['T8'].value, '6')
         # A known alias is canonicalized when the farmer is saved; document
         # generation must use that saved value, not the original fixture text.
@@ -1341,7 +1341,7 @@ class InvoicePoolAndPaymentDocumentTests(TestCase):
         layout = payment_template_layout(workbook)
         ws = workbook['#107']
 
-        self.assertEqual(ws.cell(layout.data_start_row, layout.columns['repayment_dates']).value, '3RD')
+        self.assertEqual(ws.cell(layout.data_start_row, layout.columns['repayment_dates']).value, '3rd')
         self.assertEqual(parse_repayment_day('2026-07-20'), 20)
         self.assertEqual(format_repayment_day('2026-07-20'), '20TH')
 
