@@ -1,5 +1,17 @@
 # Changelog
 
+## 09/12/2026 - Visit upload feedback and named FCA downloads
+
+- Show missing/partial ID and LAF feedback below visible upload headings, with
+  a warning toast and focus on a visible correction control, including server errors.
+- Use an accessible icon for swapping captured document pages. Keep repayment
+  fields dependent on a complete LAF and explain that dependency before upload.
+- Enforce the approved 1-24-month period in JBL visit inputs and forwarding
+  validation; retain historical values and shared legacy parsing.
+- List exact Excel/PDF names and request/cancellation/browser-opened states in
+  FCA. Report download handoff truthfully, without claiming a device saved a file.
+- No new dependency, schema migration, provider write or production deployment.
+
 ## 08-Dec-2026 - One FCA from planning through completion
 
 - Remove the Planned/After-visit selector. The saved FCA fills from dated native

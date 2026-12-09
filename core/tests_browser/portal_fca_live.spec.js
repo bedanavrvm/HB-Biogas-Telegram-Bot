@@ -169,9 +169,30 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   expect(saved.fca.rows.filter(row=>row.kind==='collection')).toHaveLength(2);
   expect(saved.fca.rows.find(row=>row.name==='Synthetic Collection Customer').collected).toBe('100.25');
   await expect(page.locator('#fca-downloads')).toBeVisible();
+  await expect(page.locator('#fca-file-list')).toContainText(saved.filenames.xlsx);
+  await expect(page.locator('#fca-file-list')).toContainText(saved.filenames.pdf);
+  await expect(page.locator('#fca-file-list li')).toHaveCount(2);
   await expect(page.locator('#fca-review-status')).toBeFocused();
   await page.locator('[data-fca-download="xlsx"]').click();
   await expect.poll(()=>page.evaluate(()=>window.__fcaDownloads?.at(-1)?.file_name)).toBe(saved.filenames.xlsx);
+  await expect(page.locator('#fca-file-list li').first()).toContainText('Download requested');
+  await page.evaluate(()=>{
+    window.__originalFcaDownload=window.Telegram.WebApp.downloadFile;
+    window.Telegram.WebApp.downloadFile=(_options,callback)=>callback(false);
+  });
+  await page.locator('[data-fca-download="pdf"]').click();
+  await expect(page.locator('#fca-file-list li').last()).toContainText('Download cancelled');
+  await page.evaluate(()=>{
+    window.Telegram.WebApp.downloadFile=null;
+    window.Telegram.WebApp.openLink=url=>{window.__browserFcaLink=url;};
+  });
+  await page.locator('[data-fca-download="pdf"]').click();
+  await expect(page.locator('#fca-file-list li').last()).toContainText('Opened in browser');
+  await page.screenshot({path:'test-results/fca-lifecycle/named-downloads-390.png',fullPage:true,animations:'disabled'});
+  await page.evaluate(()=>{window.Telegram.WebApp.downloadFile=(_options,callback)=>{window.__lateFcaDownload=callback;};});
+  await page.locator('[data-fca-download="xlsx"]').click();
+  await expect.poll(()=>page.evaluate(()=>typeof window.__lateFcaDownload)).toBe('function');
+  await page.evaluate(()=>{window.Telegram.WebApp.downloadFile=window.__originalFcaDownload;});
   expect(saved.filenames.xlsx).toMatch(/^JBL_FCA_Form_\d{6}_04-Dec-2026_After_Visit\.xlsx$/);
   await expect(page.locator('#fca-preview')).toContainText('To be visited by:');
   await expect(page.locator('#fca-preview')).toContainText('SYNTHETIC COLLECTION COUNTY');
@@ -196,6 +217,9 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   expect(updated.ok,JSON.stringify(updated)).toBeTruthy();
   expect(updated.fca.revision).toBe(2);
   expect(updated.fca.report.include_outcomes).toBeTruthy();
+  await page.evaluate(()=>window.__lateFcaDownload(true));
+  await expect(page.locator('#fca-file-list')).not.toContainText('Download requested');
+  await expect(page.locator('#fca-file-list')).not.toContainText('Opened in browser');
   expect((await page.request.get(saved.downloads.xlsx)).status()).toBe(404);
   await page.setViewportSize({width:1280,height:900});
   await page.locator('#fca-preview .requisition-print-scroll').evaluateAll(nodes=>nodes.forEach(node=>{node.scrollLeft=node.scrollWidth;}));
@@ -309,6 +333,8 @@ test('Telegram visit action leaves no empty footer over scrolling content', asyn
   const writes=[];page.on('request',r=>{if(r.method()==='POST'&&r.url().includes('/complete-visit/'))writes.push(r.url());});
   await page.evaluate(()=>window.__nativeClick());
   await expect.poll(()=>page.locator('#sheet-overlay .jbl-field-error').count()).toBeGreaterThan(0);
+  await expect(page.locator('.jbl-document-upload[data-media-category="LAF"] > .miniapp-field-error')).toBeVisible();
+  await expect(page.locator('.jbl-document-upload[data-media-category="CLIENT_ID"] > .miniapp-field-error')).toBeVisible();
   expect(writes).toEqual([]);
 });
 

@@ -2,6 +2,7 @@
   'use strict';
   let deps, current = null, rows = [], downloads = {}, reportHash = '', previewBody = '', listPage = 1, dateFilter = '', filterSheet;
   let collectionDraft = null, editingIndex = -1, loadingPlan = false, officerMore = false;
+  let filenames = {}, fileStates = {}, fileVersion = '';
   const selected = new Map();
   const officers = new Map();
   const matches = {appraisal: [], collection: [], officer: []};
@@ -21,6 +22,17 @@
     return `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
   }
   function message(text) { el('fca-message').textContent = text; }
+  function updateFiles(data) {
+    const version = `${data.fca.id}:${data.fca.revision}:${data.report_hash}`;
+    if (version !== fileVersion) fileStates = {};
+    fileVersion = version;
+    filenames = data.filenames;
+  }
+  function renderFiles() {
+    const labels = {requested:'Download requested · Check device downloads',cancelled:'Download cancelled',
+      'browser-opened':'Opened in browser for download',failed:'Download request failed'};
+    el('fca-file-list').innerHTML = ['xlsx','pdf'].map(kind => `<li><strong>${kind==='xlsx'?'Excel':'PDF'}</strong><span>${esc(filenames[kind] || '')}</span><small>${esc(labels[fileStates[kind]] || 'Available to download')}</small></li>`).join('');
+  }
   function dirty() {
     previewBody = '';
     el('fca-generate').disabled = true;
@@ -63,6 +75,8 @@
     el('fca-generate').hidden = generated || current?.can_edit === false;
     el('fca-generate').textContent = current ? 'Save changes' : 'Save FCA';
     el('fca-downloads').hidden = !generated;
+    el('fca-file-details').hidden = !generated;
+    if (generated) renderFiles();
     el('fca-review-status').textContent = generated ? 'Current FCA · Download Excel or PDF to share.' : 'Preview · Check the details, then save your FCA.';
     showLifecycle(generated);
     el('fca-editor').querySelector('.sheet-body').scrollTop = 0;
@@ -199,7 +213,7 @@
     showPlan(); message('Loading FCA…');
     if (id) {
       const data=await request(`/${encodeURIComponent(id)}/`);
-      current=data.fca; downloads=data.downloads; reportHash=data.report_hash; rows=current.rows; showReport(data.html);
+      current=data.fca; downloads=data.downloads; reportHash=data.report_hash; rows=current.rows; updateFiles(data); showReport(data.html);
     }
     el('fca-title').textContent=current ? 'FCA · '+displayDate(current.visit_date) : 'Prepare FCA';
     el('fca-date').value=current ? displayDate(current.visit_date) : today();
@@ -339,7 +353,7 @@
         node.disabled=true;
         try {
           const data=await request(current?`/${current.id}/save/`:'/save/',{...body(),generate:true});
-          current=data.fca;downloads=data.downloads;reportHash=data.report_hash;rows=current.rows;el('fca-title').textContent='FCA · '+displayDate(current.visit_date);showReport(data.html);
+          current=data.fca;downloads=data.downloads;reportHash=data.report_hash;rows=current.rows;updateFiles(data);el('fca-title').textContent='FCA · '+displayDate(current.visit_date);showReport(data.html);
           selected.clear();syncSelection();previewBody='';message('');showReview(true);
         }catch(error){node.disabled=false;throw error;}
       });
@@ -348,7 +362,7 @@
         node.disabled=true;
         try {
           const data=await request(`/${current.id}/save/`,{action:'complete',revision:current.revision,report_hash:reportHash});
-          current=data.fca;downloads=data.downloads;reportHash=data.report_hash;showReport(data.html);showReview(true);message('FCA marked complete. Download the final Excel or PDF.');
+          current=data.fca;downloads=data.downloads;reportHash=data.report_hash;updateFiles(data);showReport(data.html);showReview(true);message('FCA marked complete. Download the final Excel or PDF.');
         }finally{node.disabled=false;}
       });
       if(node.dataset.fcaDownload&&current)run(async()=>{
@@ -356,10 +370,15 @@
         try {
           const latest=await request(`/${current.id}/`);
           if(latest.fca.revision!==current.revision)throw new Error('This FCA changed. Reopen it before downloading.');
-          current=latest.fca;reportHash=latest.report_hash;showReport(latest.html);showReview(true);
+          current=latest.fca;reportHash=latest.report_hash;updateFiles(latest);showReport(latest.html);showReview(true);
           downloads=latest.downloads;
-          deps.downloadPortalFile({url:downloads[node.dataset.fcaDownload],filename:latest.filenames[node.dataset.fcaDownload]});
+          const kind=node.dataset.fcaDownload, version=fileVersion;
+          deps.downloadPortalFile({url:downloads[kind],filename:filenames[kind],onStatus:status=>{
+            if(version!==fileVersion)return;
+            fileStates[kind]=status;renderFiles();
+          }});
         }
+        catch(error){fileStates[node.dataset.fcaDownload]='failed';renderFiles();throw error;}
         finally {node.disabled=false;}
       });
     });

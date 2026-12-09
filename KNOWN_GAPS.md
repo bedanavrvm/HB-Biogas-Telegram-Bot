@@ -1,5 +1,19 @@
 # Known Gaps and Verified Workarounds
 
+## JBL visit feedback and FCA downloads - 09/12/2026
+
+Missing ID/LAF feedback now targets visible upload cards, including page-keyed
+server errors. Native and fallback actions retain validation and draft values.
+The approved 1-24-month limit applies to JBL forwarding; existing historical
+terms and shared parsers remain unchanged. FCA lists file names and request
+status, not a persistent download history or verified device delivery.
+
+Focused browser/real-shell journeys pass. The 106-test backend selection has
+102 passes, three PostgreSQL skips and one existing PDF-rendering check blocked
+by missing `fitz` in this virtual environment. No dependency was added to hide
+that limitation. Physical Telegram camera/keyboard/device-save verification and
+PostgreSQL worker checks remain open; production services were unchanged.
+
 ## FCA lifecycle and Telegram visit footer - 08-Dec-2026
 
 One FCA now fills from native visit logs until explicit officer completion.

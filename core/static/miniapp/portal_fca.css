@@ -100,6 +100,11 @@
 #page-jbl .jbl-queue-card-bottom:has(.fca-case-checkbox) .jbl-queue-card-date {margin-left:auto}
 .fca-lifecycle {display:grid;gap:8px;margin:0 0 12px;padding:12px;border:1px solid var(--border-color);border-radius:8px;background:var(--bg-surface)}
 .fca-lifecycle p {margin:0}
+.fca-lifecycle h3 {margin:0;font-size:14px}
+#fca-file-list {display:grid;gap:10px;list-style:none;margin:0;padding:0}
+#fca-file-list li {display:grid;gap:3px;min-width:0;font-size:12px}
+#fca-file-list span {overflow-wrap:anywhere}
+#fca-file-list small {color:var(--text-muted);font-size:11px}
 .fca-lifecycle .status,.fca-list-card>.badge {width:fit-content;font-size:11px}
 .fca-lifecycle a {font-size:12px;color:var(--brand-primary)}
 #fca-editor #fca-complete {width:auto;justify-self:start;min-height:40px;padding:8px 12px}

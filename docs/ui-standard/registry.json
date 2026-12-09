@@ -1888,6 +1888,48 @@
       "review_reference": "docs/ui-standard/reviews/2026-12-08-portal-fca-lifecycle.md",
       "reason": "User-directed single FCA lifecycle, live visit projection and completion, date statuses, bottom-left selection and native visit-footer correction. Native-shell behaviour/visual evidence; no legacy baseline or Phase 6 change.",
       "sha256": "1ebe67f8be4965ac352edd12158847a58b13eebf25b1f3ce26606399b8da844e"
+    },
+    {
+      "path": "core/static/miniapp/portal.css",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-visit-validation-downloads.md",
+      "reason": "User-approved visible JBL document feedback, accessible page-swap icon, LAF-dependent 1-24-month entry and named FCA file handoff. Native-shell/browser evidence; existing authority, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "d8de04f38ee23ea631bc4932029518cc402863bf18dbcaa264f36041b2d92af3"
+    },
+    {
+      "path": "core/static/miniapp/portal.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-visit-validation-downloads.md",
+      "reason": "User-approved visible JBL document feedback, accessible page-swap icon, LAF-dependent 1-24-month entry and named FCA file handoff. Native-shell/browser evidence; existing authority, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "191b6ba6cb8f5634bf1a6d3a9df72c4d1267c3cc65b55595ed0d102d533521d1"
+    },
+    {
+      "path": "core/static/miniapp/portal_farmer_sheet.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-visit-validation-downloads.md",
+      "reason": "User-approved visible JBL document feedback, accessible page-swap icon, LAF-dependent 1-24-month entry and named FCA file handoff. Native-shell/browser evidence; existing authority, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "85fc728b66e20a154f91221099e4078270c4d9463d86704145d6ea495e5936b3"
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.css",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-visit-validation-downloads.md",
+      "reason": "User-approved visible JBL document feedback, accessible page-swap icon, LAF-dependent 1-24-month entry and named FCA file handoff. Native-shell/browser evidence; existing authority, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "04f74e6fea7ebc1e31f14472860776bf886684d0589f7c8d1d77aa083a012b7d"
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-visit-validation-downloads.md",
+      "reason": "User-approved visible JBL document feedback, accessible page-swap icon, LAF-dependent 1-24-month entry and named FCA file handoff. Native-shell/browser evidence; existing authority, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "6c30056fd2b6f4d24e8b2e18a1b587879923e1e869237534932cbe5ba9a457db"
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-visit-validation-downloads.md",
+      "reason": "User-approved visible JBL document feedback, accessible page-swap icon, LAF-dependent 1-24-month entry and named FCA file handoff. Native-shell/browser evidence; existing authority, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "284ae623869314275bebd55026295d2bd4e1290b08f39adc8b1594c8039ae3de"
+    },
+    {
+      "path": "portal_fca/templates/portal_fca/editor.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-visit-validation-downloads.md",
+      "reason": "User-approved visible JBL document feedback, accessible page-swap icon, LAF-dependent 1-24-month entry and named FCA file handoff. Native-shell/browser evidence; existing authority, legacy baselines and Phase 6 hold preserved.",
+      "sha256": "b84380c84ca527748ff713cf271494b6f11dde20c1f47bbce0acd1b40b82582b"
     }
   ],
   "source_roots": [

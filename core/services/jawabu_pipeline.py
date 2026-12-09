@@ -629,8 +629,8 @@ def jbl_repayment_terms(farmer, *, repayment_date=None, repayment_tenor=None):
         months = int(raw_months) if len(raw_months) <= 3 and raw_months.isascii() and raw_months.isdecimal() else None
     if day is None or not 1 <= day <= 31:
         return {}, 'Enter the LAF repayment day as a whole number from 1 to 31 before forwarding.'
-    if months is None or not 1 <= months <= 120:
-        return {}, 'Enter the LAF repayment period as whole months from 1 to 120 before forwarding.'
+    if months is None or not 1 <= months <= 24:
+        return {}, 'Enter the LAF repayment period as whole months from 1 to 24 before forwarding.'
     return {'repayment_date': str(day), 'repayment_day': day,
             'repayment_tenor': str(months), 'repayment_tenor_months': months}, ''
 

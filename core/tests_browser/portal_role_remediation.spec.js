@@ -35,12 +35,26 @@ async function mountReview(page, mode = 'final_review') {
     window.requests = []; window.toasts = [];
     window.PortalMiniAppFarmerSheet.init({el,state:window.fixtureState,escapeHtml,fmt:value=>value || '-',fmtDate:value=>value || '-',
       locationText:()=> 'Training county',setButtonLoading:()=>{},onClose:()=>{},
+      getCookie:()=>'',portalApi:{postForm:async(url,body)=>{window.requests.push({url,body});return window.visitReply;}},
       apiFetch:async(url,options)=>{window.requests.push({url,body:options?.body}); return {ok:true,data:{ok:true,media:[]}};},
       showToast:message=>window.toasts.push(message),reloadCurrentQueue:async()=>{},loadDashboard:async()=>{},
     });
     window.PortalMiniAppFarmerSheet.openFarmerSheet(window.fixtureCase, mode);
   },mode);
   await page.evaluate(()=>window.lucide.createIcons());
+}
+
+async function fillVisitFacts(page) {
+  await page.selectOption('#jbl-status','Visited, Awaiting Credit Analysis');
+  await page.evaluate(()=>{
+    document.getElementById('jbl-date').value='2026-12-09';
+    document.getElementById('jbl-date-display').value='09/12/2026';
+    document.getElementById('jbl-county').innerHTML='<option value="training" selected>Training county</option>';
+    document.getElementById('jbl-sub-county').innerHTML='<option value="training" selected>Training constituency</option>';
+    document.getElementById('jbl-village').value='Training village';
+    document.getElementById('jbl-location-unavailable').value='Training GPS unavailable';
+    window.fixtureState.selectedFarmer.visit_evidence={JBL_VISIT_PHOTO:1};
+  });
 }
 
 for (const width of [320,360,390,430,768,1280]) for (const theme of ['light','dark']) {
@@ -332,6 +346,7 @@ test('Visit repayment terms follow complete LAF selection and preserve their dra
   await page.locator('#jbl-repayment-section').scrollIntoViewIfNeeded();
   await page.screenshot({path:info.outputPath('repayment-terms-390.png')});
   await expect(page.locator('#jbl-repayment-day')).toHaveAttribute('placeholder','5th or 12th');
+  await expect(page.getByLabel('Period (1–24 months)',{exact:false})).toHaveAttribute('max','24');
   await expect(page.locator('#jbl-repayment-section')).not.toHaveClass(/jbl-support-card/);
   await expect(page.locator('#jbl-repayment-day')).toHaveAttribute('required','');
   await page.fill('#jbl-repayment-day','17');await page.fill('#jbl-repayment-tenor','18');
@@ -351,6 +366,58 @@ test('Visit repayment terms follow complete LAF selection and preserve their dra
   await page.selectOption('#jbl-status','Visited, Awaiting Credit Analysis');
   await expect(page.locator('#jbl-repayment-day')).toBeEnabled();
   await expect(page.locator('#jbl-repayment-day')).toHaveValue('17');
+});
+
+for (const accessible of [false,true]) test(`Missing visit documents focus visible upload cards (${accessible?'shared':'fallback'} errors)`,async({page},info)=>{
+  await mountReview(page,'jbl_visit');
+  if(accessible)await page.addScriptTag({path:asset('utils.js')});
+  await fillVisitFacts(page);
+  await page.locator('#btn-submit-jbl').click();
+  for(const category of ['CLIENT_ID','LAF']) {
+    const card=page.locator(`.jbl-document-upload[data-media-category="${category}"]`);
+    await expect(card.locator('.miniapp-field-error,.jbl-field-error').filter({hasText:/Capture|Upload/}).first()).toBeVisible();
+  }
+  await expect.poll(()=>page.evaluate(()=>window.toasts.join(' '))).toMatch(/Visit not saved/);
+  await expect(page.getByRole('button',{name:'Upload Client ID document',exact:true})).toBeFocused();
+  await expect(page.locator('#jbl-repayment-section')).toBeHidden();
+  await expect(page.locator('#jbl-repayment-upload-hint')).toBeVisible();
+  await expect(page.locator('.jbl-media-source-actions .miniapp-field-error')).toHaveCount(0);
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Upload Client ID document',exact:true}).scrollIntoViewIfNeeded();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  await page.screenshot({path:info.outputPath('missing-documents.png'),animations:'disabled'});
+});
+
+for(const present of ['CLIENT_ID','LAF'])test(`Missing other document remains visible after ${present} upload`,async({page})=>{
+  await mountReview(page,'jbl_visit');
+  await page.addScriptTag({path:asset('utils.js')});
+  await fillVisitFacts(page);
+  const input=present==='LAF'?'#jbl-laf-media-complete':'#jbl-id-media-complete';
+  await page.setInputFiles(input,{name:'synthetic-document.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(5000,65)});
+  await page.locator('#btn-submit-jbl').click();
+  const missing=present==='LAF'?'CLIENT_ID':'LAF';
+  await expect(page.locator(`[data-media-category="${missing}"] > .miniapp-field-error`)).toBeVisible();
+  await expect(page.locator(`[data-media-category="${present}"] > .miniapp-field-error`)).toHaveCount(0);
+  await expect(page.locator('#jbl-repayment-section'))[present==='LAF'?'toBeVisible':'toBeHidden']();
+});
+
+test('Server document page errors stay visible and retain the visit draft',async({page})=>{
+  await mountReview(page,'jbl_visit');
+  await page.addScriptTag({path:asset('utils.js')});
+  await fillVisitFacts(page);
+  for(const input of ['#jbl-laf-media-complete','#jbl-id-media-complete'])
+    await page.setInputFiles(input,{name:'synthetic-document.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(5000,65)});
+  await page.evaluate(()=>{
+    window.visitReply={ok:false,status:400,data:{error:'Missing evidence',field_errors:{client_id_front:'Capture Client ID front.',laf_page_2:'Capture LAF Page 2.'}}};
+  });
+  await page.locator('#jbl-comment').fill('Retain this draft after rejection');
+  await page.locator('#btn-submit-jbl').click();
+  for(const category of ['CLIENT_ID','LAF'])await expect(page.locator(`[data-media-category="${category}"] > .miniapp-field-error`)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Upload Client ID document',exact:true})).toBeFocused();
+  await expect(page.locator('#jbl-comment')).toHaveValue('Retain this draft after rejection');
+  await expect(page.locator('#jbl-repayment-tenor')).toHaveValue('24');
+  expect(await page.evaluate(()=>window.requests.filter(r=>r.url.includes('/complete-visit/')).length)).toBe(1);
+  await expect.poll(()=>page.evaluate(()=>window.toasts.join(' '))).toContain('Visit not saved');
 });
 
 test('An existing stored LAF reveals saved repayment terms without another upload',async({page})=>{

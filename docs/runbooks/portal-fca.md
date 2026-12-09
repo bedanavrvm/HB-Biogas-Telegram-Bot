@@ -103,6 +103,12 @@ Filename suffix follows lifecycle automatically: Planned, Ongoing or After_Visit
 for example `JBL_FCA_Form_000123_25-May-2026_After_Visit.pdf`. Names contain no
 customer/officer identity. API and Telegram native downloads use identical names.
 
+The Files section lists the current Excel and PDF filenames. Download actions
+show request, cancellation, browser-opened or failure status against that file.
+Telegram accepting a request is not proof that the device saved the file. These
+indicators belong to the current open FCA/report, reset when that report changes,
+and are not a persistent download history. Footer download buttons stay compact.
+
 Links expire after ten minutes and bind actor, plan revision and current report
 hash. New native outcomes invalidate older live links; downloads fetch fresh
 links before handing off to Telegram. Access revocation is rechecked on every

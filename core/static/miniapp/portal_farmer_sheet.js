@@ -1482,11 +1482,12 @@
         </div>
         </div>
       </section>
+      <p id="jbl-repayment-upload-hint" class="field-help" hidden>Upload the complete LAF to enter repayment terms.</p>
       <section id="jbl-repayment-section" hidden>
         <p class="jbl-section-label">Repayment Terms</p>
         <div class="form-section form-grid jbl-details-grid">
           <div class="form-row" data-jbl-field="repayment_date"><label for="jbl-repayment-day">Repayment day <span class="required-marker" aria-hidden="true">*</span></label><input type="number" id="jbl-repayment-day" min="1" max="31" step="1" inputmode="numeric" placeholder="5th or 12th" value="${deps.escapeHtml(farmer.repayment_day || '')}" disabled><small class="jbl-field-error" data-error-message-for="repayment_date"></small></div>
-          <div class="form-row" data-jbl-field="repayment_tenor"><label for="jbl-repayment-tenor">Period (months) <span class="required-marker" aria-hidden="true">*</span></label><input type="number" id="jbl-repayment-tenor" min="1" max="120" step="1" inputmode="numeric" placeholder="Months" value="${deps.escapeHtml(farmer.repayment_tenor_months || '')}" disabled><small class="jbl-field-error" data-error-message-for="repayment_tenor"></small></div>
+          <div class="form-row" data-jbl-field="repayment_tenor"><label for="jbl-repayment-tenor">Period (1–24 months) <span class="required-marker" aria-hidden="true">*</span></label><input type="number" id="jbl-repayment-tenor" min="1" max="24" step="1" inputmode="numeric" placeholder="Months" value="${deps.escapeHtml(farmer.repayment_tenor_months || '')}" disabled><small class="jbl-field-error" data-error-message-for="repayment_tenor"></small></div>
         </div>
         <small class="field-help" id="jbl-repayment-help">Enter the agreed terms from the LAF.</small>
       </section>
@@ -1571,6 +1572,7 @@
       <div class="jbl-media-category-heading">
         <div class="jbl-media-category-copy"><strong>${title}</strong><small class="jbl-media-selection-summary" id="${inputId}-name" aria-live="polite">No document selected</small></div>
         <div class="jbl-media-source-actions">
+          <button type="button" class="jbl-media-icon-button" data-swap-document="${category}" aria-label="Swap ${title} ${category === 'CLIENT_ID' ? 'sides' : 'pages'}" title="Swap page order" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 7 4-4 4 4M7 3v18m6-4 4 4 4-4M17 21V3"/></svg></button>
           <button type="button" class="jbl-media-icon-button" data-input-id="${inputId}-complete" aria-label="Upload ${title} document" title="Upload document">${pickerIcon()}</button>
           <button type="button" class="jbl-media-icon-button" data-camera-category="${category}" aria-label="Capture ${title} photos" title="Capture photos">${cameraIcon()}</button>
         </div>
@@ -1578,7 +1580,6 @@
       <input class="sr-only" type="file" id="${inputId}-complete" data-media-category="${category}" accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp">
       <small class="jbl-field-error" data-error-message-for="${category === 'CLIENT_ID' ? 'client_id_files' : 'laf_files'}"></small>
       <div class="jbl-media-preview-list" id="${inputId}-previews"></div>
-      <button type="button" data-swap-document="${category}" hidden>Swap page order</button>
       <div class="jbl-document-slots" hidden>${jblDocumentSlots[category].map((field, side) => `<div class="jbl-document-slot" data-jbl-field="${field}" hidden>
         <span>${jblDocumentLabels[category][side]}</span>
         <button type="button" class="jbl-document-slot-preview" data-media-item-id="" aria-label="Review ${title} ${jblDocumentLabels[category][side]}" hidden></button>
@@ -2379,22 +2380,45 @@
 
   function showJblFieldErrors(errors) {
     clearJblFieldErrors();
-    const controller = window.MiniAppUtils?.bindAccessibleForm?.(el('sheet-form'), {resolveField: field =>
-      document.querySelector(`[data-jbl-field="${field}"]`)?.querySelector('input:not([type="hidden"]),select,textarea,button')});
-    if (controller) return controller.show(errors);
+    const visibleErrors = {};
+    for (const [field, message] of Object.entries(errors || {})) {
+      if (!message) continue;
+      const category = Object.keys(jblDocumentSlots).find(key => jblDocumentSlots[key].includes(field));
+      const target = category ? (category === 'CLIENT_ID' ? 'client_id_files' : 'laf_files') : field;
+      visibleErrors[target] = [visibleErrors[target], message].filter(Boolean).join(' ');
+    }
+    errors = visibleErrors;
+    const messages = Object.values(errors);
+    if (messages.length) {
+      const documents = ['client_id_files','laf_files'].map(key => errors[key]).filter(Boolean);
+      deps.showToast('Visit not saved. ' + (documents.join(' ') || messages[0]), 'error');
+    }
+    const controlFor = field => Array.from(document.querySelector(`[data-jbl-field="${field}"]`)
+      ?.querySelectorAll('input:not([type="hidden"]):not([type="file"]),select,textarea,button') || [])
+      .find(control => !control.disabled && !control.closest('[hidden],.hidden') && control.getClientRects().length);
+    const controller = window.MiniAppUtils?.bindAccessibleForm?.(el('sheet-form'), {resolveField: controlFor});
+    if (controller) {
+      const shown = controller.show(errors);
+      // Evidence feedback belongs below the card heading, outside its action row.
+      document.querySelectorAll('.jbl-document-upload').forEach(card => {
+        card.querySelectorAll('.jbl-media-source-actions .miniapp-field-error').forEach(output =>
+          card.querySelector('.jbl-media-category-heading').insertAdjacentElement('afterend', output));
+      });
+      return shown;
+    }
     const entries = Object.entries(errors || {}).filter(([, message]) => Boolean(message));
     if (!entries.length) return false;
     entries.forEach(([field, message]) => {
       const wrapper = document.querySelector(`[data-jbl-field="${field}"]`);
       wrapper?.classList.add('invalid');
-      const control = wrapper?.querySelector('input:not([type="hidden"]), select, textarea, button');
+      const control = controlFor(field);
       control?.setAttribute('aria-invalid', 'true');
       const detail = document.querySelector(`[data-error-message-for="${field}"]`);
       if (detail) detail.textContent = message;
     });
-    const first = document.querySelector('[data-jbl-field].invalid');
+    const first = entries.map(([field]) => controlFor(field)).find(Boolean);
     first?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
-    window.setTimeout(() => first?.querySelector('input:not([type="hidden"]), select, textarea, button')?.focus(), 180);
+    window.setTimeout(() => first?.focus(), 180);
     return true;
   }
 
@@ -2467,6 +2491,7 @@
     const ready = hasCompleteJblLaf();
     const forward = JBL_FORWARD_VISIT_STATUSES.has(el('jbl-status')?.value || '');
     section.hidden = !ready;
+    el('jbl-repayment-upload-hint').hidden = ready || !forward;
     ['jbl-repayment-day', 'jbl-repayment-tenor'].forEach(id => {
       const input = el(id);
       input.disabled = !ready || !forward;
@@ -2518,7 +2543,7 @@
       const day = el('jbl-repayment-day')?.value.trim() || '';
       const months = el('jbl-repayment-tenor')?.value.trim() || '';
       if (!/^[0-9]{1,2}$/.test(day) || Number(day) < 1 || Number(day) > 31) errors.repayment_date = 'Enter a repayment day from 1 to 31.';
-      if (!/^[0-9]{1,3}$/.test(months) || Number(months) < 1 || Number(months) > 120) errors.repayment_tenor = 'Enter a repayment period from 1 to 120 whole months.';
+      if (!/^[0-9]{1,2}$/.test(months) || Number(months) < 1 || Number(months) > 24) errors.repayment_tenor = 'Enter a repayment period from 1 to 24 whole months.';
     }
     if (JBL_FORWARD_VISIT_STATUSES.has(status)) {
       if (!jblMediaSelections.JBL_VISIT_PHOTO.length && !Number(state().selectedFarmer?.visit_evidence?.JBL_VISIT_PHOTO || 0)) errors.jbl_visit_photo_files = 'Add at least one supporting photo for this outcome.';

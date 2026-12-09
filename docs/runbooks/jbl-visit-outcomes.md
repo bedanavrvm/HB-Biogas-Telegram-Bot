@@ -54,11 +54,16 @@ historical date is guessed. Deploy migration 0215 before using the updated app.
 
 ## Repayment terms on the LAF
 
-Repayment day (1-31) and Period (months, 1-120) are entered by the JBL officer
+Repayment day (1-31) and Period (1-24 months) are entered by the JBL officer
 below the media section. A complete selected LAF (PDF/image or both captures)
 or an already stored LAF reveals the fields. A partial capture does not.
 The officer reads the agreed values from the document; there is no automatic
 extraction. Valid existing values are prefilled.
+
+Before a complete LAF is present, an upload hint explains why terms are hidden.
+The input and JBL forwarding validation both enforce whole months from 1 to 24.
+Historical saved values and shared legacy parsing are not rewritten; a value
+outside this range must be corrected before a new forwarding submission.
 
 Both fields are required before forwarding to credit. The server checks them
 before uploading evidence and saves them atomically with the visit and audit.
@@ -89,6 +94,13 @@ Upload one complete file per Client ID or LAF:
 For separate sides/pages, use Capture photos. The camera guides ID front/back
 and LAF page 1/page 2. Tap a captured preview to review or retake that page.
 The regular upload picker does not ask for separate sides or pages.
+With both captured pages present, the swap icon reverses their order. Its
+accessible label identifies Client ID sides or LAF pages; retakes remain available.
+
+If Save is blocked by missing documents, the app shows a warning toast and
+visible feedback below the ID/LAF heading, then focuses the first visible
+correction control. Partial captures identify the missing page. Server field
+errors use the same visible targets, without discarding form values or files.
 
 Review that both sides/pages are present and readable. The app does not infer
 missing content or split/crop a combined image. File type, decoded image limits,

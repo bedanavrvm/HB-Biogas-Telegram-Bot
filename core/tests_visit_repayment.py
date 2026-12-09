@@ -80,7 +80,7 @@ class VisitRepaymentTests(TestCase):
         self.assertEqual(event.revision_after, self.farmer.workflow_revision)
 
     def test_bounds_and_fractional_terms_are_rejected(self):
-        for day, months in [('', '12'), ('15', ''), ('0', '12'), ('32', '12'), ('15', '0'), ('15', '121'), ('15.5', '12'), ('15', '6.5')]:
+        for day, months in [('', '12'), ('15', ''), ('0', '12'), ('32', '12'), ('15', '0'), ('15', '25'), ('15', '120'), ('15', '121'), ('15.5', '12'), ('15', '6.5')]:
             with self.subTest(day=day, months=months):
                 response = self.visit(repayment_date=day, repayment_tenor=months)
                 self.assertEqual(response.status_code, 400, response.content)
@@ -95,6 +95,23 @@ class VisitRepaymentTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.farmer.refresh_from_db()
         self.assertEqual((self.farmer.repayment_day, self.farmer.repayment_tenor_months), (10, 6))
+
+    def test_visit_limits_leave_historical_terms_and_shared_parser_unchanged(self):
+        from core.services.jawabu_pipeline import jbl_repayment_terms
+        from core.services.jawabu_validation import parse_tenor_months
+        for months in ['1', '24']:
+            terms, error = jbl_repayment_terms(self.farmer, repayment_date='15', repayment_tenor=months)
+            self.assertEqual(error, '')
+            self.assertEqual(terms['repayment_tenor_months'], int(months))
+        self.assertEqual(parse_tenor_months('120 months'), 120)
+        self.farmer.repayment_tenor, self.farmer.repayment_tenor_months = '120 months', 120
+        self.farmer.save()
+        response = self.visit(repayment_date='15', repayment_tenor='120')
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn('1 to 24', json.loads(response.content)['error'])
+        self.farmer.refresh_from_db()
+        self.assertEqual(self.farmer.repayment_tenor_months, 120)
+        self.assertFalse(self.farmer.pipeline_events.exists())
 
     def test_valid_legacy_terms_are_reused_without_reentry(self):
         self.farmer.repayment_date, self.farmer.repayment_tenor = '10TH', '12 MONTHS'

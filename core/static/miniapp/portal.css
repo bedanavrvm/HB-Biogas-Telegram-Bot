@@ -5364,3 +5364,4 @@ body.portal-app .payment-search-results-heading.miniapp-panel-heading{margin:0;p
 .jbl-camera-overlay #jbl-camera-retry[hidden] { display:none !important; }
 .jbl-camera-overlay #jbl-camera-retry { flex:0 0 40px; height:40px; min-height:40px; width:auto; align-self:center; margin:8px 12px; padding:8px 16px; }
 .jbl-document-slots[hidden], .jbl-document-slot[hidden], [data-swap-document][hidden] { display:none !important; }
+#sheet-overlay.jbl-visit-sheet .jbl-document-upload > :is(.jbl-field-error,.miniapp-field-error):not(:empty) {font-size:12px;line-height:1.4;color:var(--status-danger);margin:4px 0}

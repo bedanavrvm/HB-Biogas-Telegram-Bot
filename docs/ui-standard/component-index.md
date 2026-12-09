@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal reuses upload icon controls and its form adapter for [document warnings,
+repayment bounds and named FCA downloads](reviews/2026-12-09-portal-visit-validation-downloads.md).
+
 Portal FCA uses [one plan through completion](reviews/2026-12-08-portal-fca-lifecycle.md),
 date-driven statuses, shared completion confirmation and the native/fallback visit action.
 
