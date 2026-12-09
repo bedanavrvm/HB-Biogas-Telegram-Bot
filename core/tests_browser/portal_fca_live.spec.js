@@ -17,7 +17,7 @@ function signedIdentity(id) {
 
 async function telegram(page, id=980001) {
   await page.route('https://telegram.org/js/telegram-web-app.js', route=>route.fulfill({contentType:'text/javascript',body:
-    `window.Telegram={WebApp:{initData:${JSON.stringify(signedIdentity(id))},ready(){},expand(){},onEvent(event,handler){if(event==='viewportChanged')window.addEventListener('resize',()=>handler({isStateStable:true}));},offEvent(){},enableClosingConfirmation(){},disableClosingConfirmation(){},themeParams:{},colorScheme:'light',version:'8.0',BackButton:{show(){},hide(){},onClick(){},offClick(){}},HapticFeedback:{notificationOccurred(){}},downloadFile(options,callback){window.__fcaDownloads=(window.__fcaDownloads||[]).concat(options);callback(true);},openLink(){}}};`}));
+    `window.Telegram={WebApp:{initData:${JSON.stringify(signedIdentity(id))},ready(){},expand(){},onEvent(event,handler){if(event==='viewportChanged')window.addEventListener('resize',()=>handler({isStateStable:true}));},offEvent(){},enableClosingConfirmation(){},disableClosingConfirmation(){},themeParams:{},colorScheme:'light',version:'8.0',BackButton:{show(){},hide(){},onClick(){},offClick(){}},HapticFeedback:{notificationOccurred(){}},downloadFile(options,callback){window.__fcaDownloads=(window.__fcaDownloads||[]).concat(options);callback(true);},openLink(){}}};if(window.__enableNativeFcaButton)window.Telegram.WebApp.MainButton={setText(text){window.__nativeText=text;},onClick(fn){window.__nativeClick=fn;},offClick(){window.__nativeClick=null;},show(){window.__nativeShown=true;},hide(){window.__nativeShown=false;},enable(){},disable(){},hideProgress(){}};`}));
 }
 
 test('FCA selection, collection entry, native preview, latest copy and scoped Operations read', async ({page, browser}) => {
@@ -29,6 +29,12 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   await page.setViewportSize({width:390,height:844});
   await page.goto('http://127.0.0.1:8002/portal/s/jbl/');
   await expect(page.locator('.fca-case-checkbox')).toHaveCount(10);
+  const selection=await page.locator('.fca-case-checkbox').first().boundingBox();
+  const queueCard=await page.locator('#page-jbl .farmer-card').first().boundingBox();
+  expect(selection.y).toBeGreaterThan(queueCard.y+queueCard.height/2);
+  expect(selection.x-queueCard.x).toBeLessThan(18);
+  fs.mkdirSync('test-results/fca-lifecycle',{recursive:true});
+  await page.screenshot({path:'test-results/fca-lifecycle/queue-selection-390.png',fullPage:true});
   await page.locator('.fca-case-checkbox').first().check();
   await expect(page.locator('#fca-selected-count')).toHaveText('1 selected');
   await expect(page.locator('#sheet-overlay')).not.toHaveClass(/open/);
@@ -44,7 +50,7 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   await expect(page.locator('#fca-appraisal-rows .fca-row')).toHaveCount(2);
   await expect(page.locator('#fca-appraisal-tab')).toHaveAttribute('aria-selected','true');
   await expect(page.locator('#fca-collection-panel')).toBeHidden();
-  await expect(page.getByRole('radio',{name:'Planned visits',exact:true})).toBeChecked();
+  await expect(page.locator('[name="fca-report-type"]')).toHaveCount(0);
   await expect(page.locator('#fca-appraisal-matches')).toBeHidden();
   await expect(page.locator('#fca-collection-matches')).toBeHidden();
   const today = await page.evaluate(()=>new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Nairobi',day:'2-digit',month:'short',year:'numeric'}).format(new Date()).replaceAll(' ','-'));
@@ -92,7 +98,7 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   await page.locator('#fca-collection-matches').getByRole('button',{name:'Add',exact:true}).click();
   await expect(page.locator('#fca-collection-editor')).toBeVisible();
   await expect(page.locator('#fca-collection-identity')).toBeHidden();
-  await expect(page.locator('#fca-collection-outcomes')).toBeHidden();
+  await expect(page.locator('#fca-collection-outcomes')).toBeVisible();
   await page.locator('#fca-collection-save').click();
   await expect(page.locator('#fca-collection-editor')).toBeHidden();
   await expect(page.locator('#fca-collection-count')).toHaveText('1');
@@ -112,14 +118,17 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   const manual=page.locator('#fca-collection-rows .fca-row').last();
   await page.locator('[data-fca-collection-field="balance"]').fill('1200.50');
   await page.locator('[data-fca-collection-field="target"]').fill('500');
-  await expect(page.locator('[data-fca-collection-field="collected"]')).toBeHidden();
+  await expect(page.locator('[data-fca-collection-field="collected"]')).toBeVisible();
   await page.screenshot({path:path.join(ux,'collection-add-390.png'),fullPage:true,animations:'disabled'});
-  await page.getByRole('radio',{name:'After-visit report',exact:true}).check();
   await expect(page.locator('#fca-collection-outcomes')).toBeVisible();
   await page.locator('[data-fca-collection-field="collected"]').fill('100.25');
   await page.locator('[data-fca-collection-field="comments"]').fill('Part paid; follow up 08-Dec-2026.');
   await page.locator('#fca-collection-save').click();
   await expect(page.locator('#fca-collection-editor')).toBeHidden();
+  await expect(manual).toContainText('Collected: KES 100.25');
+  await page.locator('#fca-native-date').evaluate(input=>{input.value='2099-05-25';input.dispatchEvent(new Event('change',{bubbles:true}));});
+  await expect(manual).not.toContainText('Collected');
+  await page.locator('#fca-native-date').evaluate(input=>{input.value='2026-12-04';input.dispatchEvent(new Event('change',{bubbles:true}));});
   await expect(manual).toContainText('Collected: KES 100.25');
   await expect(manual.locator('input,textarea')).toHaveCount(0);
   await manual.getByRole('button',{name:'Edit Synthetic Collection Customer',exact:true}).click();
@@ -128,8 +137,7 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   await page.locator('#fca-collection-cancel').click();
   await expect(manual).toContainText('Target: KES 500');
   await expect(manual.getByRole('button',{name:'Edit Synthetic Collection Customer',exact:true})).toBeFocused();
-  await page.getByRole('radio',{name:'Planned visits',exact:true}).check();
-  await expect(manual).not.toContainText('Collected');
+  await expect(manual).toContainText('Collected: KES 100.25');
   await page.locator('#fca-appraisal-tab').click();
   await expect(page.locator('#fca-appraisal-count')).toHaveText('2');
   await page.locator('#fca-collection-tab').click();
@@ -156,7 +164,7 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   await page.locator('#fca-generate').click();
   const saved=await (await saveResponse).json();
   expect(saved.ok).toBeTruthy();
-  expect(saved.fca.report.include_outcomes).toBeFalsy();
+  expect(saved.fca.report.include_outcomes).toBeTruthy();
   expect(saved.fca.rows.filter(row=>row.kind==='appraisal')).toHaveLength(2);
   expect(saved.fca.rows.filter(row=>row.kind==='collection')).toHaveLength(2);
   expect(saved.fca.rows.find(row=>row.name==='Synthetic Collection Customer').collected).toBe('100.25');
@@ -164,7 +172,7 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   await expect(page.locator('#fca-review-status')).toBeFocused();
   await page.locator('[data-fca-download="xlsx"]').click();
   await expect.poll(()=>page.evaluate(()=>window.__fcaDownloads?.at(-1)?.file_name)).toBe(saved.filenames.xlsx);
-  expect(saved.filenames.xlsx).toMatch(/^JBL_FCA_Form_\d{6}_04-Dec-2026_Planned\.xlsx$/);
+  expect(saved.filenames.xlsx).toMatch(/^JBL_FCA_Form_\d{6}_04-Dec-2026_After_Visit\.xlsx$/);
   await expect(page.locator('#fca-preview')).toContainText('To be visited by:');
   await expect(page.locator('#fca-preview')).toContainText('SYNTHETIC COLLECTION COUNTY');
   for(const [kind,url] of Object.entries(saved.downloads)){
@@ -175,8 +183,7 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   await page.locator('#fca-edit').click();
   await expect(page.locator('#fca-fields')).toBeVisible();
   await expect(page.locator('#fca-date')).toBeFocused();
-  await page.getByRole('radio',{name:'After-visit report',exact:true}).check();
-  await expect(page.locator('#fca-report-help')).toContainText('logged for this date');
+  await expect(page.locator('[name="fca-report-type"]')).toHaveCount(0);
   await page.locator('#fca-preview-button').click();
   await expect(page.locator('#fca-generate')).toBeEnabled();
   await expect(page.locator('#fca-preview')).toContainText('No visit logged');
@@ -232,7 +239,7 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   await page.screenshot({path:path.join(evidence,'mobile-dark-320.png'),fullPage:true,animations:'disabled'});
   await expect(page.locator('#fca-edit')).toBeInViewport();
   await page.locator('#fca-edit').click();
-  await expect(page.getByRole('radio',{name:'After-visit report',exact:true})).toBeChecked();
+  await expect(page.locator('[name="fca-report-type"]')).toHaveCount(0);
   await page.locator('#fca-collection-tab').click();
   await page.locator('#fca-collection-rows').scrollIntoViewIfNeeded();
   await page.screenshot({path:path.join(ux,'collections-dark-320.png'),fullPage:true,animations:'disabled'});
@@ -249,8 +256,60 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
   await expect(reader.locator('#fca-fields')).toBeHidden();
   await expect(reader.locator('#fca-generate')).toBeHidden();
   await expect(reader.locator('#fca-downloads')).toBeVisible();
+  await expect(reader.locator('#fca-complete')).toBeHidden();
   await operations.close();
+  await page.locator('#fca-close').click();
+  await page.locator(`[data-fca-open="${saved.fca.id}"]`).click();
+  await expect(page.locator('#fca-complete')).toBeVisible();
+  await expect(page.locator('#fca-fields')).toBeHidden();
+  await expect(page.locator('#fca-status')).toHaveText('Closed');
+  await expect(page.locator('#fca-lifecycle-detail')).toContainText('Late updates are allowed');
+  await page.screenshot({path:'test-results/fca-lifecycle/closed-awaiting-completion.png',fullPage:true,animations:'disabled'});
+  await page.locator('#fca-complete').click();
+  await page.locator('[data-confirm-cancel]').click();
+  await expect(page.locator('#fca-complete')).toBeVisible();
+  await page.locator('#fca-complete').click();
+  const completedResponse=page.waitForResponse(r=>r.url().includes(`/${saved.fca.id}/save/`));
+  await page.locator('[data-confirm-yes]').click();
+  const completed=await(await completedResponse).json();
+  expect(completed.ok,JSON.stringify(completed)).toBeTruthy();
+  expect(completed.fca.id).toBe(saved.fca.id);
+  expect(completed.fca.reference).toBe(saved.fca.reference);
+  expect(completed.fca.completed_at).toBeTruthy();
+  await expect(page.locator('#fca-edit')).toBeHidden();
+  await expect(page.locator('#fca-complete')).toBeHidden();
+  await expect(page.locator('#fca-lifecycle-detail')).toContainText('read-only');
+  await page.screenshot({path:'test-results/fca-lifecycle/completed-320.png',fullPage:true,animations:'disabled'});
+  expect((await page.request.get(completed.downloads.pdf)).status()).toBe(200);
   expect(failures).toEqual([]);
+});
+
+test('Telegram visit action leaves no empty footer over scrolling content', async ({page}) => {
+  await page.addInitScript(()=>{window.__enableNativeFcaButton=true;});
+  await telegram(page);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('http://127.0.0.1:8002/portal/s/jbl/');
+  await page.locator('#page-jbl .fc-name').first().click();
+  await expect(page.locator('#btn-submit-jbl')).toHaveClass(/miniapp-native-action/);
+  await page.locator('#jbl-status').selectOption('Visited, Awaiting Credit Analysis');
+  await expect.poll(()=>page.evaluate(()=>window.__nativeText)).toBe('Save visit outcome');
+  for(const width of [390,320,1280]){
+    await page.setViewportSize({width,height:844});
+    for(const fraction of [0.25,0.5,1]){
+      await page.locator('#sheet-overlay .sheet-body').evaluate((body,value)=>{body.scrollTop=body.scrollHeight*value;},fraction);
+      const footer=await page.locator('#sheet-footer').boundingBox();
+      const body=await page.locator('#sheet-overlay .sheet-body').boundingBox();
+      expect(footer.height).toBe(0);
+      expect(Math.abs(body.y+body.height-footer.y)).toBeLessThan(1);
+      expect(await page.evaluate(()=>window.__nativeShown)).toBeTruthy();
+    }
+    fs.mkdirSync('test-results/fca-lifecycle',{recursive:true});
+    await page.screenshot({path:`test-results/fca-lifecycle/native-visit-footer-${width}.png`,animations:'disabled'});
+  }
+  const writes=[];page.on('request',r=>{if(r.method()==='POST'&&r.url().includes('/complete-visit/'))writes.push(r.url());});
+  await page.evaluate(()=>window.__nativeClick());
+  await expect.poll(()=>page.locator('#sheet-overlay .jbl-field-error').count()).toBeGreaterThan(0);
+  expect(writes).toEqual([]);
 });
 
 test('FCA history starts unfiltered, New FCA stays right aligned and compact plans retain Nairobi today', async ({page}) => {
@@ -307,11 +366,7 @@ test('FCA history starts unfiltered, New FCA stays right aligned and compact pla
   await expect(page.locator('#fca-date')).toHaveValue('08-Dec-2026');
   await expect(page.locator('#fca-native-date')).toHaveValue('2026-12-08');
   await expect(page.locator('#fca-preview-button')).toBeEnabled();
-  await page.getByRole('radio',{name:'Planned visits',exact:true}).focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('radio',{name:'After-visit report',exact:true})).toBeChecked();
-  await page.keyboard.press('ArrowLeft');
-  await expect(page.getByRole('radio',{name:'Planned visits',exact:true})).toBeChecked();
+  await expect(page.locator('[name="fca-report-type"]')).toHaveCount(0);
   await page.locator('#fca-appraisal-tab').focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#fca-collection-tab')).toBeFocused();

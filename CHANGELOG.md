@@ -1,5 +1,21 @@
 # Changelog
 
+## 08-Dec-2026 - One FCA from planning through completion
+
+- Remove the Planned/After-visit selector. The saved FCA fills from dated native
+  visit logs when opened or downloaded, keeping its number and selected cases.
+- Show Planned, Ongoing or Closed from the Nairobi visit date. Day-end closure
+  permits late logs and case additions until the officer marks the FCA complete.
+- Completion captures the reviewed final report and actor/time and locks FCA
+  edits. Missing visits remain explicit; case workflows and ledgers are unchanged.
+- Keep collection results as officer-entered FCA facts. Share fresh download
+  links bound to the current report hash as well as the plan revision.
+- Move JBL queue checkboxes to the card's bottom-left footer. Remove the empty
+  visit footer when Telegram's native Save visit outcome button is active.
+- Add migration 0005. Back up completion metadata before reversal with
+  `.venv/Scripts/python.exe manage.py migrate portal_fca 0004`.
+  No production migration, provider write or deployment occurred.
+
 ## 08-Dec-2026 - Redesigned FCA documents and short references
 
 - Use the supplied Appraisal/Collections workbook layout for Excel, PDF and

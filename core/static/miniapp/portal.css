@@ -3560,6 +3560,8 @@ body.portal-report-editor-active #bottom-tabs { display: none; }
 .jbl-visit-sheet [data-jbl-field].invalid { outline:0; box-shadow:inset 3px 0 0 var(--status-danger); }
 .jbl-visit-sheet .sheet-footer { padding:9px 12px calc(9px + env(safe-area-inset-bottom)); border-top:1px solid var(--border-color); background:var(--bg-surface); box-shadow:0 -4px 12px rgba(15, 23, 42, .06); }
 .jbl-visit-sheet .sheet-footer button { height:42px; border-radius:10px; font-size:13px; font-weight:750; letter-spacing:0; text-transform:none; }
+/* Telegram owns the action bar when its native button replaces this button. */
+#sheet-overlay.jbl-visit-sheet #sheet-footer:has(> .miniapp-native-action:only-child) {flex:0 0 0;height:0;min-height:0;padding:0;border:0;box-shadow:none;overflow:hidden}
 
 .workflow-standard.portal-app .media-viewer-overlay .sheet-close-button {
   display:inline-grid;

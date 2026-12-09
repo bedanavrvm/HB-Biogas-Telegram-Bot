@@ -21,7 +21,6 @@
     >
   {% endif %}
   {% if queue_key == "jbl" or queue_key == "my_visits" %}
-  {% if queue_key == 'jbl' and can_fca_write %}<input type="checkbox" class="fca-case-checkbox" data-id="{{ farmer.id }}" aria-label="Select {{ farmer.customer_name }} for FCA" {% if farmer.deposit.deposit_hold %}disabled{% endif %}>{% endif %}
   <div class="jbl-queue-card-content">
     <div class="jbl-queue-card-heading">
       <div class="jbl-queue-card-identity">
@@ -46,6 +45,7 @@
     </div>
     {% if queue_key == 'jbl' and farmer.deposit.deposit_hold %}<p class="field-help">Paid: {% if farmer.deposit.recorded_amount %}KES {{ farmer.deposit.recorded_amount }}{% else %}Not recorded{% endif %} · Required: KES 5,000.00 · Outstanding: KES {{ farmer.deposit.shortfall }}.</p>{% endif %}
     <div class="jbl-queue-card-bottom">
+      {% if queue_key == 'jbl' and can_fca_write %}<input type="checkbox" class="fca-case-checkbox" data-id="{{ farmer.id }}" aria-label="Select {{ farmer.customer_name }} for FCA" {% if farmer.deposit.deposit_hold %}disabled{% endif %}>{% endif %}
       <span class="badge badge-grey">Unit {{ farmer.unit_number|default:"not provided" }}</span>
       <span class="jbl-queue-card-date">
         <i data-lucide="calendar-days" aria-hidden="true"></i>

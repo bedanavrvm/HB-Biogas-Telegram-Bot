@@ -1,5 +1,5 @@
 """FCA facts and authorization. Nothing here advances a Portal case."""
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from types import SimpleNamespace
 import hashlib
@@ -9,9 +9,10 @@ import uuid
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Prefetch
 from django.utils import timezone
 
-from core.models import ComplianceAuditEvent, GroupSheetConfiguration, JawabuFarmerMaster
+from core.models import ComplianceAuditEvent, GroupSheetConfiguration, JawabuFarmerMaster, JawabuPipelineEvent
 from core.services.compliance_audit import record_event
 from core.services.portal_permissions import portal_access_decision, scope_portal_case_queryset
 from core.services.telegram_identity import user_access
@@ -88,14 +89,18 @@ def can_open(fca, user, access, *, write=False):
 
 def visit_result(farmer, day):
     # Audit dates, not today's case status, bind a late-entered visit to its day.
-    for event in farmer.pipeline_events.filter(action__in=['jbl_visit_completed', 'jbl_outcome_recorded']).order_by('-occurred_at', '-created_at'):
+    events = getattr(farmer, 'fca_visit_events', None)
+    if events is None:
+        events = farmer.pipeline_events.filter(action__in=['jbl_visit_completed', 'jbl_outcome_recorded']).order_by('-occurred_at', '-created_at')
+    for event in events:
         facts = event.new_values or {}
         physical = event.action == 'jbl_visit_completed' and facts.get('visit_occurred', True)
         effective_day = facts.get('visit_date') if physical else timezone.localtime(event.occurred_at).date().isoformat()
         if effective_day == day.isoformat():
             return dict(status=facts.get('status', ''), comments=facts.get('comment', ''),
                         actual_date=facts.get('visit_date', '') if physical else '',
-                        actual_officer=facts.get('officer') or event.actor or '', event_id=str(event.pk))
+                        actual_officer=facts.get('officer') or event.actor or '', event_id=str(event.pk),
+                        recorded_at=event.occurred_at.isoformat())
     return dict(status='No visit logged' if day < timezone.localdate() else '', comments='', actual_date='', actual_officer='', event_id='')
 
 
@@ -215,11 +220,17 @@ def clean_plan(user, access, body, previous=None):
 
 def project(day, officers, rows, *, include_outcomes=True, prepared_by=''):
     result = []
+    cases = {}
+    if include_outcomes:
+        events = JawabuPipelineEvent.objects.filter(action__in=['jbl_visit_completed', 'jbl_outcome_recorded']).order_by('-occurred_at', '-created_at')
+        cases = {str(f.pk): f for f in JawabuFarmerMaster.objects.filter(pk__in=[row['case_id'] for row in rows if row['kind'] == 'appraisal'])
+                 .prefetch_related(Prefetch('pipeline_events', queryset=events, to_attr='fca_visit_events'))}
     for source in rows:
         row = dict(source)
         if row['kind'] == 'appraisal':
-            farmer = JawabuFarmerMaster.objects.get(pk=row['case_id'])
-            row.update(visit_result(farmer, day) if include_outcomes else dict(status='', comments='', actual_date='', actual_officer='', event_id=''))
+            if include_outcomes and row['case_id'] not in cases:
+                raise PermissionDenied
+            row.update(visit_result(cases[row['case_id']], day) if include_outcomes else dict(status='', comments='', actual_date='', actual_officer='', event_id=''))
             if include_outcomes and not row['event_id'] and day <= timezone.localdate():
                 row['status'] = 'No visit logged'
         elif not include_outcomes:
@@ -227,8 +238,26 @@ def project(day, officers, rows, *, include_outcomes=True, prepared_by=''):
         result.append(row)
     now = timezone.localtime()
     return dict(visit_date=day.isoformat(), officers=[o.get_full_name() or o.username for o in officers],
-                prepared_by=prepared_by, layout_version=2,
+                prepared_by=prepared_by, layout_version=3,
                 generated_at=f'{display_date(now.date())} {now:%H:%M}', include_outcomes=include_outcomes, rows=result)
+
+
+def report_hash(report):
+    return hashlib.sha256(json.dumps(report, sort_keys=True).encode()).hexdigest()
+
+
+def current_report(fca):
+    if fca.completed_at:
+        return fca.report
+    report = project(fca.visit_date, fca.participants.all(), fca.rows,
+                     include_outcomes=fca.visit_date <= timezone.localdate(),
+                     prepared_by=fca.report.get('prepared_by') or fca.creator.get_full_name() or fca.creator.username)
+    report['officers'] = fca.report.get('officers', report['officers'])
+    report['lifecycle_status'] = fca.status
+    updated = max([fca.updated_at] + [datetime.fromisoformat(row['recorded_at']) for row in report['rows'] if row.get('recorded_at')])
+    updated = timezone.localtime(updated)
+    report['generated_at'] = f'{display_date(updated.date())} {updated:%H:%M}'
+    return report
 
 
 def duplicate_warnings(day, rows, user, access, exclude=None):
@@ -243,10 +272,14 @@ def duplicate_warnings(day, rows, user, access, exclude=None):
     return warnings
 
 
-def serialize(fca, user, access):
+def serialize(fca, user, access, report=None):
+    writable = can_open(fca, user, access, write=True) and not fca.completed_at
     return dict(id=str(fca.pk), reference=fca.reference, visit_date=fca.visit_date.isoformat(), revision=fca.revision,
                 participant_ids=list(fca.officer_memberships.values_list('officer_id', flat=True)),
-                rows=fca.rows, report=fca.report, can_edit=can_open(fca, user, access, write=True))
+                rows=fca.rows, report=report if report is not None else current_report(fca), can_edit=bool(writable),
+                status=fca.status, can_complete=bool(writable and fca.visit_date <= timezone.localdate()),
+                completed_at=fca.completed_at.isoformat() if fca.completed_at else '',
+                completed_by=(fca.completed_by.get_full_name() or fca.completed_by.username) if fca.completed_by_id else '')
 
 
 @transaction.atomic
@@ -271,9 +304,33 @@ def save_plan(user, access, body, key, fca_id=None):
         raise PermissionDenied
     if fca and body.get('revision') != fca.revision:
         raise FcaError('This FCA changed. Reopen it before saving again.')
+    if fca and fca.completed_at:
+        raise FcaError('This FCA is complete and cannot be changed.')
+    if body.get('action') == 'complete':
+        if not fca or fca.visit_date > timezone.localdate():
+            raise FcaError('An FCA can be completed on or after its visit date.')
+        ids = sorted({row['case_id'] for row in fca.rows if row.get('case_id')})
+        list(JawabuFarmerMaster.objects.select_for_update(no_key=True).filter(pk__in=ids).order_by('pk'))
+        if not can_open(fca, user, access, write=True):
+            raise PermissionDenied
+        report = current_report(fca)
+        if body.get('report_hash') != report_hash(report):
+            raise FcaError('Visit results changed. Reopen this FCA and review them before completing it.')
+        fca.completed_at, fca.completed_by = timezone.now(), user
+        now = timezone.localtime(fca.completed_at)
+        report['generated_at'] = f'{display_date(now.date())} {now:%H:%M}'
+        report['lifecycle_status'] = 'closed'
+        fca.report = report
+        fca.revision += 1
+        fca.save()
+        record_event(workflow='jawabu_portal', action='fca_completed', subject_type='portal_fca', subject_id=str(fca.pk),
+                     actor=user, deduplication_key=receipt_key, request_id=key, sensitive=True,
+                     after_values={'completed_at': fca.completed_at.isoformat(), 'completed_by': user.pk},
+                     metadata={'payload_hash': digest, 'revision': fca.revision, 'reference': fca.reference, 'report_hash': report_hash(report)})
+        return fca
     day, officers, rows = clean_plan(user, access, body, fca)
-    report = project(day, officers, rows, include_outcomes=bool(body.get('include_outcomes')),
-                     prepared_by=user.get_full_name() or user.username) if body.get('generate') else {}
+    report = project(day, officers, rows, include_outcomes=day <= timezone.localdate(),
+                     prepared_by=user.get_full_name() or user.username)
     before = dict(rows=fca.rows, visit_date=fca.visit_date.isoformat()) if fca else {}
     if fca:
         fca.visit_date, fca.rows, fca.report = day, rows, report

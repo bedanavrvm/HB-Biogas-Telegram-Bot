@@ -67,7 +67,36 @@ can assign different display numbers after intervening plan deletion.
 
 ## Consequences
 
-Regeneration is explicit. Earlier offline copies cannot be recalled. Existing
+### One plan through completion - 08-Dec-2026
+
+The user clarified that planning and after-visit reporting are one FCA, never
+an officer-selected copy mode. Its Nairobi visit date derives Planned (future),
+Ongoing (today) or Closed (past); explicit completion also closes it. Day-end
+does not assert that every client was visited. The user explicitly allows late
+logs and additions to a date-closed FCA until it is marked complete.
+
+Before completion, opening/downloading projects current dated native visit
+events onto the same captured plan. No case workflow write or provider call is
+added. Existing JBL lead creation/first-visit logging remains the authoritative
+entry route; its resulting case can be added to this FCA. Collection results
+remain officer-entered FCA facts, never inferred payments or ledger changes.
+
+Completion is an authenticated, scoped, revision- and report-hash-bound action
+through the existing idempotent save boundary. Lock the FCA and its cases,
+capture the reviewed final report and record completing actor/time. Completed
+plans cannot be edited; native case workflows remain independent. Missing visit
+logs stay explicitly missing. Downloads bind both plan revision and current
+report hash, so a newly logged outcome invalidates an older live-report link.
+Read-time projections never write, allocate numbers, schedule closure or rewrite
+completed reports. Existing plans are not retrospectively marked complete.
+
+Migration 0005 adds nullable completion actor/time to the existing bounded-domain
+model. Reversal after backing up completed-report metadata:
+`.venv/Scripts/python.exe manage.py migrate portal_fca 0004`.
+This removes completion metadata and its edit lock; plans, UUIDs, short numbers,
+native visits and audit survive. No configuration/dependency or production change.
+
+Live projection stops at explicit completion. Earlier offline copies cannot be recalled. Existing
 legacy FCA import commands are separate and are not used by this workspace.
 Rows are bounded validated JSON snapshots, as in existing Portal document
 workspaces; participants have explicit protected relationships. No automatic

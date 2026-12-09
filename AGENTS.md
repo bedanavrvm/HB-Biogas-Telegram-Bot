@@ -28,7 +28,10 @@ Changes can affect operational data, customer records, approvals, financial valu
 
 For Portal FCA planning, collections or daily exports, read ADR 0085 and
 `docs/runbooks/portal-fca.md`. FCA generation never records visits or infers
-decisions from comments. Only the latest generated copy is downloadable;
+decisions from comments. One plan fills from native visit logs until explicit
+officer completion freezes it. Date-based Closed still permits late updates
+until completion. No Planned/After-visit copy selector is used. Downloads recheck
+the current report hash and revision;
 participant membership never grants case access.
 
 For Portal Biogas form filling or shared signing changes, read ADR 0084 and

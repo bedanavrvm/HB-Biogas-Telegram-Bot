@@ -1846,6 +1846,48 @@
       "sha256": "b808f222bbd47ebb2b2eb2fe0a0f4fd12e9e19d2bd4435fa242d9a7284443d17",
       "review_reference": "docs/ui-standard/reviews/2026-12-07-portal-fca.md#supplied-form-and-short-references",
       "reason": "User-supplied workbook layout, officer/County headers and cards, stable short references, consistent filenames and explicit FCA month-name dates. Native Playwright, Excel-print and PDF evidence; no other workflow dates, legacy baselines or Phase 6 change."
+    },
+    {
+      "path": "core/static/miniapp/portal.css",
+      "review_reference": "docs/ui-standard/reviews/2026-12-08-portal-fca-lifecycle.md",
+      "reason": "User-directed single FCA lifecycle, live visit projection and completion, date statuses, bottom-left selection and native visit-footer correction. Native-shell behaviour/visual evidence; no legacy baseline or Phase 6 change.",
+      "sha256": "b6ba337600f9f5677e8f6c2ed619cfc7fb30adee5cc8a004f019cca5869e2ed8"
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.css",
+      "review_reference": "docs/ui-standard/reviews/2026-12-08-portal-fca-lifecycle.md",
+      "reason": "User-directed single FCA lifecycle, live visit projection and completion, date statuses, bottom-left selection and native visit-footer correction. Native-shell behaviour/visual evidence; no legacy baseline or Phase 6 change.",
+      "sha256": "785ef72664451be0a03b1fdb54dd8d6ca8b21e9190550972dbffdad6c30f5ac4"
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-08-portal-fca-lifecycle.md",
+      "reason": "User-directed single FCA lifecycle, live visit projection and completion, date statuses, bottom-left selection and native visit-footer correction. Native-shell behaviour/visual evidence; no legacy baseline or Phase 6 change.",
+      "sha256": "08573994bd18642e5ff966ffe2cfe18390f54a82494f7c0cfb2b4caa9aaccc4f"
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-08-portal-fca-lifecycle.md",
+      "reason": "User-directed single FCA lifecycle, live visit projection and completion, date statuses, bottom-left selection and native visit-footer correction. Native-shell behaviour/visual evidence; no legacy baseline or Phase 6 change.",
+      "sha256": "5a9741d403b1f9b8c0dde6fac16e1799faf2003d5df65c19340fa18509fc2ddc"
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-08-portal-fca-lifecycle.md",
+      "reason": "User-directed single FCA lifecycle, live visit projection and completion, date statuses, bottom-left selection and native visit-footer correction. Native-shell behaviour/visual evidence; no legacy baseline or Phase 6 change.",
+      "sha256": "a9f89d56113245f37251314500c94516d2b22fc75cb47b7240167bdd09f2f90a"
+    },
+    {
+      "path": "core/templates/portal/partials/farmer_card.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-08-portal-fca-lifecycle.md",
+      "reason": "User-directed single FCA lifecycle, live visit projection and completion, date statuses, bottom-left selection and native visit-footer correction. Native-shell behaviour/visual evidence; no legacy baseline or Phase 6 change.",
+      "sha256": "3a217307099b5ee8538f2698b83e15bdafd61e5a21b194cf67c627ee4d886fb6"
+    },
+    {
+      "path": "portal_fca/templates/portal_fca/editor.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-08-portal-fca-lifecycle.md",
+      "reason": "User-directed single FCA lifecycle, live visit projection and completion, date statuses, bottom-left selection and native visit-footer correction. Native-shell behaviour/visual evidence; no legacy baseline or Phase 6 change.",
+      "sha256": "1ebe67f8be4965ac352edd12158847a58b13eebf25b1f3ce26606399b8da844e"
     }
   ],
   "source_roots": [

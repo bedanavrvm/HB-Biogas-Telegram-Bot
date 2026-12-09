@@ -3,7 +3,9 @@
 **Portal FCA**: Field Control Visit Approval Form for one date and one or several
 officers. Appraisal results project explicitly logged date-specific visit events;
 collection-only facts remain report data. Generation never advances a case or
-records financial transactions. Only the latest generated copy is downloadable.
+records financial transactions. One plan fills from logs until officer completion
+freezes the reviewed report. Planned/Ongoing/Closed follow its Nairobi date;
+date-closed plans accept late updates until completion.
 Its short `FCA-000123` reference is independent of its canonical UUID and finance
 numbering. Hub means the selected cases' County; To be visited by names the selected officers.
 

@@ -1,185 +1,146 @@
-# Portal FCA plans and daily reports
+# Portal FCA: planning, visits and completion
 
-## Prepare and share
+## Prepare once
 
-The FCA page starts with all accessible visit dates and no date filter selected.
-Open Filters to choose a visit date, then Apply. Clear, or remove the date chip,
-to return to all dates. The date field and calendar stay inside the filter sheet.
-New FCA stays at the right of the page heading. Cards lead with FCA - selected
-officers - Hub, followed by the short reference, visit date, section counts and
-generation time. Opening one goes directly to its latest preview and downloads.
-FCA dates use the explicit user-selected `25-May-2026` format; timestamps append
-Nairobi `HH:mm`. Native calendar/storage/API values remain ISO.
-Choose Edit plan to change it or include newly recorded visit outcomes.
+The FCA page starts with all accessible dates and no date filter. Filters contains
+one date control; Apply selects a date and Clear/removing its chip returns to all
+dates. New FCA remains right aligned. Cards lead with FCA - selected officers -
+Hub, followed by status, short reference, date and section counts.
+FCA dates use `25-May-2026`; timestamps append Nairobi `HH:mm`. API/storage and
+hidden native calendar values remain ISO.
 
-In JBL Visit Queue, select eligible cards, including across pages, then choose
-Generate FCA. Deposit-pending cases remain unselectable. Alternatively open FCA
-and choose New FCA. Choose one planned date and one or several officers visiting
-together. The new plan's date defaults to today in Africa/Nairobi, independently
-of the list filter. Visit date and the Planned/After-visit copy switch share the
-compact Visit setup card. All officers must already have Portal FCA authority for every row.
-Search officers by name and Add them to the selected team; X removes a selection.
-The roster is never expanded in full: searches return at most 20 matches, and
-one FCA supports up to ten officers. Selected chips and the officer search share
-one wrapping control. Narrow the name when more matches exist.
+In JBL Visit Queue, use the bottom-left card checkbox, including across pages,
+then Prepare FCA. Deposit-pending cases remain disabled. Alternatively choose
+New FCA. Its visit date defaults to Nairobi today. Select one to ten officers
+through searchable chips; searches show at most 20 matches and never the full
+roster. Every officer must already have complete Portal FCA scope for every row.
 
-Search and add appraisal cases or collection cases. An appraisal can also be
-added after its visit has been logged for the selected date. A duplicate case
-on another FCA for that date produces a warning; it does not block generation.
-Another team's private reference and roster are not disclosed.
+Appraisal and Collections have separate search and added-case lists. Type at least
+two characters of a name, ID or phone; X clears search without removing added
+cases. Row X removes a case. Duplicate cases on another FCA for the date produce
+a warning without disclosing private teams or references. Preview, review and
+Save FCA. There is no copy-mode selector or second after-visit form to prepare.
 
-Appraisal and Collections are tabs within one Cases card, each with its own
-search and selected-case list/count. Switching tabs preserves entered values and selections;
-both sections are included in the combined FCA.
-Type at least two characters of a name, ID Number or phone to see matches;
-the search's X clears the query and hides results without removing added cases.
-Search results and Added cases/customers have separate headings and actions.
-Opening an FCA never lists every available case.
-Add customer in Collections is the manual fallback for someone absent from
-Portal. Review the selected rows, then choose Preview FCA. The preview replaces
-the editing form; Edit plan returns to it without losing the entries. Downloads
-appear after generation. Preview uses the Orders paper/table pattern on mobile
-and desktop; scroll within each table to inspect every column. Excel/PDF use
-the same captured report data.
+## Planned, Ongoing and Closed
 
-Choose the FCA copy: Planned visits leaves appraisal visit status and comments
-blank. The supplied form keeps a Collected column blank for field completion;
-saved collected values never appear in a planned copy. Internal collection
-comments are saved in the FCA but have no column in the supplied form.
-After-visit report includes what officers logged for the selected date and
-reveals the manually entered collection results/comments. Switching copies
-retains saved collection values; planned copies never include them. This choice
-never records a visit or advances a workflow.
+Status is derived at read time in Africa/Nairobi, without a scheduler or state
+mutation:
 
-Preview FCA, review the report, then Generate FCA. Download Excel or PDF
-and share through the existing external staff process. Both downloads use the
-same captured data. The footer is for external approval/signature only; there
-is no Portal FCA approval step and generation never records a visit.
+- Planned: the specified visit date is in the future.
+- Ongoing: it is the specified visit date.
+- Closed: that day has ended, or an officer explicitly marked the FCA complete.
 
-## After visits
+Closed by date does not assert that visits happened. Late logs, collection
+results and additional cases remain allowed until explicit completion. The
+workspace distinguishes day-ended/awaiting completion from a finalized report.
 
-Continue to log visits through the existing JBL visit form. Open the saved FCA,
-choose Edit plan, select After-visit report, then preview and generate again. Comments
-are free text: even “approved” never becomes credit or final approval.
+## During visits and late entry
 
-Physical visit results use the actual visit date in their audit event, not the
-submission date or the current pipeline stage. Late entry therefore belongs to
-the day the visit happened. An explicitly recorded Rescheduled outcome appears
-on its Nairobi action date; a physical unsuccessful visit uses its actual date.
-For today's/past reports with outcomes included, an unlogged row says No visit
-logged. Future plans and planned-only copies leave status and visit comments
-blank. There is no separate planning-notes field.
+Log visits through the existing JBL Visit Queue form. The same FCA reads those
+dated native events when opened or downloaded; no regeneration or copy switch
+is needed. Its UUID, short number and selected cases remain the same.
+A physical visit belongs to its actual date, including late entry. Outcome-only
+records such as Rescheduled belong to the Nairobi action date. Missing logs say
+No visit logged. Comments never become approval, credit decisions or visits.
 
-FCA lists plans by date, with a date filter and paging. The creator and current
-participating officers edit. Operations reads/downloads within existing scope.
-The existing scoped Portal IT and active Superuser technical override remains.
-Membership never supplies access to a case. Captured and current scopes are
-checked, so a case moved outside your scope can make the entire FCA unavailable;
-request a scoped administrator's review rather than omitting hidden rows.
+Edit FCA adds cases or changes collection facts without re-entering the plan.
+For a JBL lead not yet shared by HB, use the existing New JBL lead/first-visit
+flow. Search for and add its resulting case to this same FCA. A logged case can
+be added for that date after leaving the visit queue. This creates no alternative
+intake route or deposit bypass for unlogged cases.
 
-Only the latest generated copy remains downloadable. Changes require a new
-preview/generation. Previously shared offline copies cannot be recalled.
+Before completion, appraisal outcomes are projected live onto captured customer,
+County and team data. Current case scope is still checked. Completed reports
+are frozen; later native case corrections retain their own history and never
+silently rewrite the finalized FCA.
+
+## Mark complete
+
+Open the FCA, review its current report and select Mark FCA complete. The
+confirmation explains that further FCA edits will be locked. Clients without
+visit logs remain explicitly unlogged; completion never fabricates a visit or
+advances case workflow. Completion is allowed on or after the visit date.
+
+The server checks officer authority, complete case scope, plan revision and the
+reviewed report hash, then locks the FCA/cases, captures the report and records
+completing actor/time. A changed visit result requires reopening and review.
+Retries cannot complete twice. The final Excel/PDF downloads use this retained
+report and the same FCA number. No Portal FCA approval or new workflow grant.
+
+The creator and selected officers may edit/complete within their independent
+Portal authority. Scoped Operations reads/downloads. Existing scoped Portal IT
+and active Superuser technical overrides remain. Membership never grants case
+access. Both captured and current scope are checked, including final downloads.
 
 ## Collections
 
-Select an existing Portal case first. For a customer absent from Portal, Add
-customer records name, ID Number, contact and location. Portal resolves its scope
-from the current plan/cases or one unambiguous scope shared by the actor and
-visiting team; no branch/group question is shown. If several scopes remain,
-add an accessible existing case first to establish context. Captured scope and
-current case/team access are still checked. The entry belongs only to this FCA and creates no customer or
-intake case. Missing source identifiers remain blank; no identity is invented.
+Choose an existing Portal case, or Add customer for someone absent from Portal.
+Manual entries capture name, optional ID/phone/location/County and FCA-only
+amounts. Missing identity is not invented. Scope comes from authorized cases or
+one unambiguous scope shared by the team; no branch/group selector is shown.
+When ambiguous, add an accessible existing case first.
 
-Balance, amount targeted and reported amount collected are optional, non-negative
-KES values with at most two decimal places. Comments combine outcome, remarks
-and next follow-up commitments. Officers edit these collection facts directly.
-They never update a loan balance, payment, disbursement or other financial ledger.
-Save the entry to collapse it into a compact customer/amount row. Its pencil
-reopens the populated form; Save changes applies edits and Cancel keeps the
-previous row. Save or cancel an open entry before previewing. X removes a row.
-Collection customers, balances and targets remain in both copies. Collected
-amounts appear only in the after-visit copy; internal collection comments remain
-available in the FCA editor. County may be supplied for a manual customer; Hub
-is never guessed from its free-text address.
+Balance, Targeted and Collected accept optional non-negative Decimal KES amounts
+with at most two decimal places. Collection outcome inputs appear on/after the
+visit date. Use the pencil to record collected amounts/internal comments and
+save the row; Cancel retains prior values. Fields collapse after saving.
+These facts never create a customer case or update balances, payments or ledgers.
+Collection comments remain internal; the supplied form has no comments column.
 
-## Form, references and filenames
+## Form and downloads
 
-The user-supplied [blank form](../../portal_fca/assets/README.md) governs the
-Excel sheets, PDF and preview: logo, grouped headings, borders, totals and blank
-approval fields. Five numbered entry slots remain available; larger selections
-expand the form and repeat its two table-header rows across printed pages.
-Each PDF section starts on a new landscape page. Prepared by captures the
-preparing actor; To be visited by lists selected officers; Hub lists the selected
-rows' counties. Appraisal outcomes still come only from dated native visit events.
+The [sanitized supplied workbook](../../portal_fca/assets/README.md) governs
+Excel, PDF and preview. Prepared by captures the preparing actor; To be visited
+by contains selected officers; Hub lists case counties. Manual County is explicit,
+never guessed from an address. Approved by stays blank for external use.
+Five entry slots expand for larger selections; grouped table headings repeat on
+printed pages. Long appraisal comments continue without repeating amounts.
+Future plans leave outcomes/Collected blank. Outcomes then fill automatically.
 
-Short references such as `FCA-000123` are permanent database-assigned numbers.
-Existing plans receive numbers in creation/UUID order. The UUID remains canonical
-for authorization, links and audit. Retries and regeneration keep the same number;
-there is no finance-number allocation, manual reset or automatic recycling.
+References such as FCA-000123 are permanent native database number claims,
+independent of finance. UUIDs remain canonical for access, links and audit.
+Filename suffix follows lifecycle automatically: Planned, Ongoing or After_Visit,
+for example `JBL_FCA_Form_000123_25-May-2026_After_Visit.pdf`. Names contain no
+customer/officer identity. API and Telegram native downloads use identical names.
 
-Both download paths use the same filename, for example
-`JBL_FCA_Form_000123_25-May-2026_Planned.xlsx` and
-`JBL_FCA_Form_000123_25-May-2026_After_Visit.pdf`. No customer or officer identity
-is placed in the filename. A regenerated copy invalidates earlier download links.
-
-Older report snapshots have no captured County/preparer fields; regenerate to
-populate them. For older list cards only, Hub may use the currently accessible
-cases' counties after a fresh scope check. Saved documents never backfill those
-header fields from live case data during download. To be visited by still uses
-the officers already captured in the report.
+Links expire after ten minutes and bind actor, plan revision and current report
+hash. New native outcomes invalidate older live links; downloads fetch fresh
+links before handing off to Telegram. Access revocation is rechecked on every
+request. Completed reports stay frozen. Offline copies cannot be recalled.
+Application and ingress logs must mask `/api/portal/fca-download/<proof>/` paths.
 
 ## Local verification and release
 
-Use `.venv/Scripts/python.exe`, this Portal worktree and port 8002. Focused tests:
-`.venv/Scripts/python.exe manage.py test portal_fca core.tests_portal_navigation`.
-For the synthetic SQLite browser journey, use
-`.venv/Scripts/python.exe manage.py runserver 127.0.0.1:8002 --noreload --nothreading`
-to avoid concurrent diagnostic writes contending with FCA saves. Do not treat
-this local server setting as concurrency verification.
-PostgreSQL worker tests require `TEST_DATABASE_URL` targeting loopback
-`jbl_portal_test`; run `scripts/test_postgres.ps1 portal_fca` when configured.
-SQLite does not verify PostgreSQL locking. The optional native Playwright test
-`core/tests_browser/portal_fca_live.spec.js` requires `PORTAL_FCA_LIVE=true` and
-the synthetic local officer/customer fixtures described in that test's evidence
-record; never point it at production.
-The source and interaction record is
-`docs/ui-standard/reviews/2026-12-07-portal-fca.md`. The shared UI registry adds
-the FCA template directory and source hashes without changing legacy baselines.
+Use `.venv/Scripts/python.exe`, port 8002 and this Portal worktree. Native local
+Playwright journeys require synthetic identities/fixtures and PORTAL_FCA_LIVE;
+never point them at production. The local SQLite server uses `--noreload
+--nothreading` to avoid diagnostic write contention. SQLite cannot establish
+PostgreSQL locking. Worker tests require loopback `jbl_portal_test` through
+`scripts/test_postgres.ps1 portal_fca`; credentials remain unavailable locally.
 
-The 08-Dec-2026 local run selected 93 tests across FCA, Portal navigation,
-workflow capabilities and channel context: 90 passed, two PostgreSQL worker tests
-were skipped, and the unchanged shared policy test failed on a legacy Origination
-key. Both native Playwright journeys passed, including template fields, SDK
-filename handoff, officer/Hub-led cards, 25-May-2026 and 01-Jun-2026 date round trips,
-planned/after-visit projection, regeneration, scope checks and mobile/dark preview.
-Synthetic Excel was opened read-only and printed through local Excel for visual
-comparison with the supplied form; WeasyPrint PDF and large-form pagination were
-checked separately. Screenshots, source customer examples and generated documents
-stay out of Git; only the reviewed sanitized blank template is retained.
-The full suite and Ruff remain unrun. Existing repository-wide limitations are in
-`KNOWN_GAPS.md`; SQLite/browser checks do not establish PostgreSQL concurrency.
+Focused checks cover date boundaries, live projection, missing visits, late leads,
+scoped completion/retry, changed-report rejection, frozen final downloads and
+existing money/privacy protections. Browser evidence includes native/fallback
+visit buttons, footer bounds while scrolling, bottom-left selection, state and
+completion controls, both themes, preserved forms and download filenames.
+[Source and verification record](../ui-standard/reviews/2026-12-08-portal-fca-lifecycle.md).
+Physical Telegram keyboard/camera/download and PostgreSQL acceptance remain open;
+full-suite/Ruff evidence is not claimed. The existing legacy shared policy test
+failure remains documented in KNOWN_GAPS.
 
-No new dependency, environment flag, Drive folder, Sheet projection or scheduler
-is required. In a separately approved release, apply `portal_fca` migrations
-0001-0004. Migration 0004 creates/backfills short-number claims and must precede
-the new code. Pause FCA writes until migration and worker code cutover finish:
-old workers do not create claims. This release requires a coordinated cutover,
-not a mixed-version rolling write window. The focused reversal is
-`.venv/Scripts/python.exe manage.py migrate portal_fca 0003`; back up the mapping
-first. UUID plans/audit survive reversal. Reapplying after plan deletion can
-assign different short numbers. The capability migration adds officer view/write and Operations view,
-audits the additions and increments the access-policy version for open clients.
-No existing visit, credit, order or payment grant changes.
+Apply Portal FCA migrations 0001-0005 during a separately approved release.
+Pause FCA writes through migration and worker cutover: old code neither creates
+short-number claims nor enforces completion locks. No mixed-version write window.
+No new configuration, dependency, scheduler or external provider is required.
+Old reports/plans are never retrospectively marked complete. Older captured
+County/preparer gaps need an explicit plan edit/save before completion.
 
-Downloads use a ten-minute exact-copy link because Telegram's native downloader
-cannot attach initData. Each request rechecks active identity, team membership,
-scope and report revision. Regeneration invalidates earlier links. The FCA
-logging filter masks proof in application/Django logs; deployment-owned ingress
-logging must also mask `/api/portal/fca-download/<proof>/` paths.
-
-Prefer application rollback while preserving records. Destructive local reversal
-after an authorized export/backup is:
-`.venv/Scripts/python.exe manage.py migrate portal_fca zero`.
-This removes plans/memberships and reverses the added capability grants; case,
-visit and compliance history survive. Production migration, merge, push and
-deployment require their separate authorization.
+Back up completion metadata before reversal:
+`.venv/Scripts/python.exe manage.py migrate portal_fca 0004`.
+This removes completion actor/time and its edit lock, preserving plans, number
+claims, native visits and audit. To reverse short-number allocation separately,
+back up the mapping then migrate portal_fca 0003. UUID plans/audit survive; number
+backfill after deletions may assign different short references. Destructive
+`migrate portal_fca zero` requires its own reviewed export/backup and removes
+plans/memberships/capability additions, not canonical cases/visits/audit.
+No production mutation, merge, main push or deployment is authorized here.

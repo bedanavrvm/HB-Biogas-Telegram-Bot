@@ -3,6 +3,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class Fca(models.Model):
@@ -15,6 +16,8 @@ class Fca(models.Model):
     rows = models.JSONField(default=list, db_comment='Validated appraisal references and collection-only facts with captured group, branch and product scope.')
     report = models.JSONField(default=dict, db_comment='Only the latest generated report payload; derived visit results never own workflow state.')
     revision = models.PositiveIntegerField(default=1, db_comment='Optimistic edit revision, including report regeneration.')
+    completed_at = models.DateTimeField(null=True, blank=True, db_comment='Explicit officer completion time; date-based closure alone never fills this field.')
+    completed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='completed_portal_fcas', db_comment='Authenticated officer who finalized this FCA; no case visit or approval is implied.')
     created_at = models.DateTimeField(auto_now_add=True, db_comment='Plan creation time in UTC.')
     updated_at = models.DateTimeField(auto_now=True, db_comment='Latest plan/report change time in UTC.')
 
@@ -26,6 +29,13 @@ class Fca(models.Model):
     @property
     def reference(self):
         return f'FCA-{self.number_record.number:06d}'
+
+    @property
+    def status(self):
+        today = timezone.localdate()
+        if self.completed_at or self.visit_date < today:
+            return 'closed'
+        return 'ongoing' if self.visit_date == today else 'planned'
 
 
 class FcaNumber(models.Model):
