@@ -21,10 +21,13 @@ const {chromium} = require('playwright');
       window.Telegram={WebApp:{initData,colorScheme:'light',themeParams:{},ready(){},expand(){},onEvent(){},offEvent(){},
         BackButton:{show(){},hide(){},onClick(){},offClick(){}},MainButton:{hide(){},offClick(){},onClick(){}}}};
     },config.initData);
+    let listJsonRequests=0;
+    page.on('request',r=>{if(new URL(r.url()).pathname === '/api/portal/requisition-batches/') listJsonRequests++;});
     const go=p=>page.goto(config.origin+p);
     await go('/portal/s/batches/');
     await page.locator('.htmx-batch-card').first().waitFor();
     assert.match(await page.locator('#page-batches').innerText(),/Signed copy received/);
+    assert.equal(listJsonRequests,0,'Normal loading must not fetch JSON before the HTML fragment');
     await page.getByRole('searchbox',{name:'Search orders'}).fill('Alpha Customer');
     await page.waitForFunction(()=>document.querySelectorAll('.htmx-batch-card').length===1);
     await page.screenshot({path:path.join(config.artifacts,'search-390.png'),fullPage:true});

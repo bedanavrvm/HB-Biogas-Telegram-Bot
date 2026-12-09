@@ -1,5 +1,16 @@
 # Changelog
 
+## Order queue performance - 09/12/2026
+
+- Filter and paginate authorized native/legacy order metadata before loading
+  workbooks, case details and full card summaries. Preserve membership, filters,
+  ordering and permission checks, including changes during the read.
+- Load the order queue through one HTML request, retaining JSON fallback.
+  Cancel superseded queue reads and share concurrent metadata requests.
+- The populated synthetic benchmark drops from 808 queries/61 serialized orders
+  to 30 queries/one serialized order. This is local evidence, not production timing.
+- No schema, permission, dependency, provider or production-service changes.
+
 ## Portal Order Details - 09/12/2026
 
 - Rename Order Archive to Order Details, with server-side client/order search,

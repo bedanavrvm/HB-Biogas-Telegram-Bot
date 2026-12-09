@@ -1,5 +1,26 @@
 # Known Gaps and Verified Workarounds
 
+## Order queue performance - 09/12/2026
+
+Authorized metadata is filtered and paginated before full order/case loading.
+Normal HTML queue loading makes one request, with JSON fallback on failure;
+superseded reads are aborted and in-flight metadata reads are shared. Existing
+scopes, retained membership, customer/order searches and cancellation remain.
+
+The populated local benchmark is 808 queries/61 serializations before versus
+30 queries/one serialization after. Sixty additional off-page orders no longer
+increase query/serialization counts. Permission and membership changes during a
+read are checked before disclosure; such a concurrent change may leave a shorter
+page until refresh. Metadata scanning remains proportional to candidate records.
+
+All 62 Portal navigation browser checks pass. A fresh synthetic SQLite seed is
+required for the backend/native journey: a reused live-server database had lost
+its audit singleton after flush, causing two unrelated cancellation-test errors.
+The fresh-seed runs pass. SQLite comment warnings are silenced only in the local
+runner. Physical Telegram, production-volume timing and dedicated PostgreSQL
+worker verification remain open. No production services changed.
+See [measurements, validation and shared-code handoff](docs/ui-standard/reviews/2026-12-09-portal-order-performance.md).
+
 
 ## Order Details verification - 09/12/2026
 

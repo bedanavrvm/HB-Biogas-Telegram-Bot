@@ -1,6 +1,7 @@
 """Order discovery and cancellation through signed Portal routes."""
 import json
 import os
+from time import perf_counter
 from unittest import skipUnless
 from django.db import connection, connections, transaction
 from django.test import TransactionTestCase
@@ -8,6 +9,7 @@ from datetime import date
 from hashlib import sha256
 from unittest.mock import patch
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from core.models import JawabuFarmerMaster, RequisitionBatch, DocumentPhysicalSignoff
 from core.tests_telegram_authentication import BOT_TOKEN
@@ -165,6 +167,123 @@ class OrderArchiveTests(LegacyHTTPMixin, TestCase):
         result=self.get('portal_requisition_batches', search='Customer Alpha').json()
         self.assertEqual(len(result['batches']),1)
         self.assertEqual(result['batches'][0]['id'],str(batch.pk))
+
+    def test_order_location_filters_can_match_different_members(self):
+        batch = self.order()
+        first = self.attach(batch, county='Meru', branch='Embu')
+        second = self.case(order_number=batch.order_number, requisition_batch=batch,
+            county='Nakuru', branch='Nairobi', national_id='70000002')
+        batch.farmer_ids = [str(first.pk), str(second.pk)]
+        batch.save(update_fields=['farmer_ids'])
+        result = self.get('portal_requisition_batches', county='Meru', branch='Nairobi').json()
+        self.assertEqual([row['id'] for row in result['batches']], [str(batch.pk)])
+
+    def test_one_inaccessible_member_hides_the_entire_order(self):
+        batch = self.order()
+        first = self.attach(batch)
+        hidden = self.case(order_number=batch.order_number, requisition_batch=batch,
+            branch='Nakuru', national_id='70000002')
+        batch.farmer_ids = [str(first.pk), str(hidden.pk)]
+        batch.save(update_fields=['farmer_ids'])
+        self.case(order_number='229', national_id='70000003')
+        self.case(order_number='229', branch='Nakuru', national_id='70000004')
+        self.staff('IT', branch='Embu')
+        for term in ('', batch.order_number, first.customer_name, '229'):
+            result = self.get('portal_requisition_batches', search=term).json()
+            self.assertEqual(result['batches'], [])
+            self.assertEqual(result['pagination']['total'], 0)
+
+    def test_only_the_requested_page_is_serialized_in_the_original_order(self):
+        from core.api import portal_views
+        batches = RequisitionBatch.objects.bulk_create([
+            RequisitionBatch(group_configuration=self.group, order_number=f'HB-SYNTHETIC-{n}',
+                requisition_date=date(2026, 12, 1), file_content=b'synthetic-workbook') for n in range(31)])
+        expected = [str(batch.pk) for batch in sorted(batches,
+            key=lambda batch: (batch.requisition_date, batch.updated_at, batch.order_number), reverse=True)]
+        for page, ids in [(1, expected[:30]), (2, expected[30:])]:
+            with patch.object(portal_views, '_serialize_batch', wraps=portal_views._serialize_batch) as serialize:
+                response = self.get('portal_requisition_batches', page=page).json()
+            self.assertEqual([row['id'] for row in response['batches']], ids)
+            self.assertEqual(response['pagination']['total'], 31)
+            self.assertEqual(serialize.call_count, len(ids))
+
+    def test_scope_is_rechecked_after_page_cases_are_loaded(self):
+        from core.api import portal_views
+        batch = self.order()
+        farmer = self.attach(batch)
+        self.staff('IT', branch='Embu')
+        paginate = portal_views._paginate_list
+
+        def move_scope(*args, **kwargs):
+            page = paginate(*args, **kwargs)
+            JawabuFarmerMaster.objects.filter(pk=farmer.pk).update(branch='Nakuru')
+            return page
+
+        with patch.object(portal_views, '_paginate_list', side_effect=move_scope):
+            response = self.get('portal_requisition_batches')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['batches'], [])
+
+    def test_membership_changes_during_the_list_read_cannot_expose_a_new_case(self):
+        from core.api import portal_views
+        batch = self.order()
+        farmer = self.attach(batch)
+        hidden = self.case(branch='Nakuru', national_id='70000002')
+        self.staff('IT', branch='Embu')
+        paginate = portal_views._paginate_list
+
+        def change_membership(*args, **kwargs):
+            page = paginate(*args, **kwargs)
+            RequisitionBatch.objects.filter(pk=batch.pk).update(farmer_ids=[str(farmer.pk), str(hidden.pk)])
+            return page
+
+        with patch.object(portal_views, '_paginate_list', side_effect=change_membership):
+            response = self.get('portal_requisition_batches')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['batches'], [])
+
+    def test_preview_membership_and_missing_case_ids_preserve_list_membership(self):
+        from uuid import uuid4
+        legacy = self.case(order_number='229')
+        RequisitionBatch.objects.create(group_configuration=self.group, order_number='229',
+            farmer_ids=[str(legacy.pk)], status='preview')
+        self.assertEqual(self.get('portal_requisition_batches').json()['batches'], [])
+        batch = self.order()
+        farmer = self.attach(batch)
+        batch.farmer_ids.append(str(uuid4()))
+        batch.save(update_fields=['farmer_ids'])
+        result = self.get('portal_requisition_batches').json()['batches']
+        self.assertEqual([row['id'] for row in result], [str(batch.pk)])
+        self.assertEqual([row['id'] for row in result[0]['farmers']], [str(farmer.pk)])
+
+    def test_page_work_does_not_grow_with_off_page_orders(self):
+        from core.api import portal_views
+        batch = self.order()
+        self.attach(batch)
+
+        def measure():
+            times, counts, serialized = [], [], []
+            for _ in range(3):
+                with patch.object(portal_views, '_serialize_batch', wraps=portal_views._serialize_batch) as serialize:
+                    with CaptureQueriesContext(connection) as queries:
+                        start = perf_counter()
+                        response = self.get('portal_requisition_batches', search='Alpha')
+                        times.append(round((perf_counter() - start) * 1000, 2))
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual([row['id'] for row in response.json()['batches']], [str(batch.pk)])
+                counts.append(len(queries))
+                serialized.append(serialize.call_count)
+            return {'ms': times, 'queries': counts, 'serialized': serialized}
+
+        small = measure()
+        for number in range(60):
+            other = RequisitionBatch.objects.create(group_configuration=self.group,
+                order_number=f'HB-SYNTHETIC-{number}', file_content=b'synthetic-workbook' * 512)
+            self.attach(other, customer_name=f'Synthetic Other {number}', national_id=str(71000000 + number))
+        large = measure()
+        print('ORDER_LIST_MEASUREMENT ' + json.dumps({'small': small, 'large': large}))
+        self.assertLessEqual(max(large['queries']), max(small['queries']) + 4)
+        self.assertEqual(large['serialized'], [1, 1, 1])
 
     def test_inactive_actor_cannot_reopen_saved_details(self):
         batch=self.order()

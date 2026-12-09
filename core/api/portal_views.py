@@ -1485,42 +1485,78 @@ def _portal_order_payload(request, reference):
 
 
 def _portal_requisition_batches_payload(request) -> tuple[list[dict], dict]:
-    from core.models import RequisitionBatch
+    from collections import defaultdict
+    from types import SimpleNamespace
+    from core.models import JawabuFarmerMaster, RequisitionBatch
+    from core.services.portal_permissions import scope_portal_case_queryset
     from core.services.portal_search import case_search
-    from core.services.requisition_partners import master_order_reference
+    from core.services.requisition_partners import fulfillment_partner_for_farmer, master_order_reference
     search = str(request.GET.get('search') or '').strip()
-    matching_ids = set()
+    scoped = scope_portal_case_queryset(JawabuFarmerMaster.objects.all(), request.portal_user,
+        'portal.batches.view', access=request.portal_access)
+    authorized = {str(pk) for pk in scoped.values_list('pk', flat=True)}
+    matching = set()
     if search:
-        from core.models import JawabuFarmerMaster
-        matching_ids = set(JawabuFarmerMaster.objects.filter(case_search(search, fields=(
-            'national_id', 'primary_phone', 'secondary_phone', 'customer_no',))).values_list('pk', flat=True))
-    def matches(payload, farmers):
-        for field in ('county', 'branch'):
-            value = str(request.GET.get(field) or '').strip().casefold()
-            if value and not any(str(getattr(f, field) or '').casefold() == value for f in farmers):
-                return False
-        return (not search or search.casefold() in payload['order_number'].casefold()
-                or search.casefold() == master_order_reference(payload['order_number']).casefold()
-                or any(f.pk in matching_ids for f in farmers))
+        matching = {str(pk) for pk in scoped.filter(case_search(search, fields=(
+            'national_id', 'primary_phone', 'secondary_phone', 'customer_no'))).values_list('pk', flat=True)}
+    allowed = _portal_import_group_ids(request)
+    batches = RequisitionBatch.objects.exclude(status='preview')
+    if allowed is not None:
+        batches = batches.filter(group_configuration__group_id__in=allowed)
+    candidates = []
+    represented = set()
+    county = str(request.GET.get('county') or '').strip().casefold()
+    branch = str(request.GET.get('branch') or '').strip().casefold()
+    location_ids = []
+    for field, value in [('county', county), ('branch', branch)]:
+        if value:
+            location_ids.append({str(pk) for pk in scoped.filter(**{field+'__iexact': value}).values_list('pk', flat=True)})
+    def matches(number, ids):
+        if any(not ids.intersection(locations) for locations in location_ids): return False
+        return (not search or search.casefold() in number.casefold()
+                or search.casefold() == master_order_reference(number).casefold()
+                or bool(ids.intersection(matching)))
+    # Read metadata only. Workbook bytes, financial summaries and case details belong to the visible page.
+    for row in RequisitionBatch.objects.exclude(status='cancelled').values('order_number','farmer_ids'):
+        represented.update((str(pk), row['order_number']) for pk in (row['farmer_ids'] or []))
+    native = list(batches.values('id','order_number','farmer_ids','requisition_date','updated_at'))
+    member_ids = {pk for row in native for pk in (row['farmer_ids'] or [])}
+    existing_ids = {str(pk) for pk in JawabuFarmerMaster.objects.filter(pk__in=member_ids).values_list('pk', flat=True)}
+    for row in native:
+        ids = {str(pk) for pk in (row['farmer_ids'] or [])} & existing_ids
+        if not ids.issubset(authorized) or not matches(row['order_number'], ids): continue
+        candidates.append({'batch_id':row['id'], 'ids':ids, 'number':row['order_number'],
+            'retained_ids':{str(pk) for pk in (row['farmer_ids'] or [])},
+            'date':row['requisition_date'], 'updated':row['updated_at']})
+    legacy = defaultdict(list)
+    fields = ('id','group_configuration_id','order_number','requisition_date','county','branch',
+              'hb_sales_person','legacy_fulfillment_partner')
+    for row in JawabuFarmerMaster.objects.filter(requisition_batch__isnull=True).exclude(order_number='').values(*fields):
+        if (str(row['id']),row['order_number']) in represented: continue
+        partner = fulfillment_partner_for_farmer(SimpleNamespace(**row))
+        legacy[(row['group_configuration_id'],partner,row['order_number'])].append(row)
+    for (_, partner, number), rows in legacy.items():
+        ids = {str(row['id']) for row in rows}
+        if not ids.issubset(authorized) or not matches(number, ids): continue
+        candidates.append({'batch_id':None, 'ids':ids, 'number':number, 'partner':partner,
+            'date':max((row['requisition_date'] for row in rows if row['requisition_date']),default=None), 'updated':None})
+    candidates.sort(key=lambda row:(str(row['date'] or ''),row['updated'].isoformat() if row['updated'] else '',row['number']),reverse=True)
+    page, pagination = _paginate_list(candidates,request)
+    page_ids = set().union(*(row['ids'] for row in page)) if page else set()
+    farmers = {str(f.pk):f for f in JawabuFarmerMaster.objects.filter(pk__in=page_ids).select_related('product','group_configuration')}
+    stored = RequisitionBatch.objects.select_related('group_configuration','finalized_by','requisition_template').in_bulk(
+        row['batch_id'] for row in page if row['batch_id'])
     result = []
-    for batch in RequisitionBatch.objects.exclude(status='preview').order_by('-requisition_date', '-updated_at'):
-        farmers = _farmers_for_batch(batch.order_number, batch.farmer_ids)
-        if _portal_farmers_scope_error(request, farmers, capability='portal.batches.view') is not None:
+    for row in page:
+        batch = stored.get(row['batch_id'])
+        if row['batch_id'] and (batch is None or {str(pk) for pk in batch.farmer_ids} != row['retained_ids']):
             continue
-        allowed = _portal_import_group_ids(request)
-        if allowed is not None and (not batch.group_configuration_id or str(batch.group_configuration.group_id) not in allowed):
+        members = sorted((farmers[pk] for pk in row['ids'] if pk in farmers),key=lambda f:(f.customer_name,str(f.pk)))
+        if _portal_farmers_scope_error(request, members, capability='portal.batches.view') is not None:
             continue
-        payload = _serialize_batch(batch, farmers, request)
-        if matches(payload, farmers):
-            result.append(payload)
-    for (_, partner, _), farmers in _legacy_order_groups().items():
-        if _portal_farmers_scope_error(request, farmers, capability='portal.batches.view') is not None:
-            continue
-        payload = _legacy_order_payload(farmers, request, partner)
-        if matches(payload, farmers):
-            result.append(payload)
-    result.sort(key=lambda row: (row.get('requisition_date') or '', row.get('updated_at') or '', row['order_number']), reverse=True)
-    return _paginate_list(result, request)
+        result.append(_serialize_batch(batch,members,request) if batch
+                      else _legacy_order_payload(members,request,row['partner']))
+    return result,pagination
 
 
 @require_http_methods(['GET', 'HEAD'])

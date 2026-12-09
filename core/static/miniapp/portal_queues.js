@@ -71,7 +71,7 @@
     try {
       const path = fragmentPath(queueKey, page, deps.state || {});
       const html = deps.portalApi && deps.portalApi.fetchHtml
-        ? await deps.portalApi.fetchHtml(path, {}, deps.tg)
+        ? await deps.portalApi.fetchHtml(path, {signal: deps.signal}, deps.tg)
         : await deps.fetchHtml(path);
       // A search, filter change, or route change may have started a newer
       // request while this one was in transit. Do not let an old response

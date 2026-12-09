@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal [order-queue loading](reviews/2026-12-09-portal-order-performance.md)
+reuses existing fragments, card hydration, JSON fallback and retry controls.
+
 Portal [Order Details](reviews/2026-12-09-portal-order-details.md) reuses clearable search,
 semantic badges, signed-scan controls and linked Case History in one order workspace.
 

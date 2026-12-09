@@ -2032,6 +2032,24 @@
       "sha256": "b4bc91ccafb7495fa07a220c1dab5faf4ffd1569f0805fb757f6dbbb78d996fa",
       "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-details.md",
       "reason": "Owner-requested Order Details search, scoped legacy membership, status badges and centralized signed-copy/cancellation controls. Native shell evidence uses existing patterns; no baseline or Phase 6 change."
+    },
+    {
+      "path": "core/static/miniapp/portal.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-performance.md",
+      "reason": "Authorized nonvisual order-queue performance: direct HTML loading with JSON fallback, scoped page hydration, optional abort signals and shared in-flight metadata reads. Existing real-shell behavior verified; no design baseline or Phase 6 change.",
+      "sha256": "b35d7b79966ab2f1d20d00cdf02d5ca2647412989f5e2acffc9cb589f6677d95"
+    },
+    {
+      "path": "core/static/miniapp/portal_queues.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-performance.md",
+      "reason": "Authorized nonvisual order-queue performance: direct HTML loading with JSON fallback, scoped page hydration, optional abort signals and shared in-flight metadata reads. Existing real-shell behavior verified; no design baseline or Phase 6 change.",
+      "sha256": "61a1096aa166f589f65fc91758193d6289e757be1c98f9be3d09bed561e17ba4"
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-performance.md",
+      "reason": "Authorized nonvisual order-queue performance: direct HTML loading with JSON fallback, scoped page hydration, optional abort signals and shared in-flight metadata reads. Existing real-shell behavior verified; no design baseline or Phase 6 change.",
+      "sha256": "51c4c7b24aee08972d1d3dbbd453a433405f37558212916514b3d5ddb2fa61a3"
     }
   ],
   "source_roots": [

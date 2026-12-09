@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Portal [order-queue performance](reviews/2026-12-09-portal-order-performance.md)
+retains the existing cards and fallback while bounding page hydration and cancelling stale reads.
+
 Portal [Order Details](reviews/2026-12-09-portal-order-details.md) reuses clearable search,
 semantic badges, signed-scan controls and linked Case History in one order workspace.
 

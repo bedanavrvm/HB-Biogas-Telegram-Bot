@@ -7,7 +7,7 @@ const asset = name => path.resolve(__dirname, '../static/miniapp', name);
 const portalTemplate = fs.readFileSync(path.resolve(__dirname, '../templates/portal/portal.html'), 'utf8');
 const orderPanel = portalTemplate.slice(portalTemplate.indexOf('    <div id="requisition-batch-panel"'), portalTemplate.indexOf('    <div id="req-list"'));
 const partnerTabs = portalTemplate.match(/<nav class="portal-segmented-tabs" id="requisition-partner-tabs"[\s\S]*?<\/nav>/)[0];
-const queueIds = { jbl: 'jbl-list', credit: 'credit-list', final: 'final-list', requisition: 'req-list', deferred: 'deferred-list', my_visits: 'my-visits-list', all: 'all-list' };
+const queueIds = { jbl: 'jbl-list', credit: 'credit-list', final: 'final-list', requisition: 'req-list', deferred: 'deferred-list', my_visits: 'my-visits-list', all: 'all-list', batches: 'batches-list' };
 
 async function boot(page, queue, serverCards = false, capabilities = null, options = {}) {
   await page.setViewportSize({ width: 390, height: 740 });
@@ -21,7 +21,7 @@ async function boot(page, queue, serverCards = false, capabilities = null, optio
   const focusQuery = options.notificationFocus ? '?focus=case-1&attention=1' : '';
   await page.goto(`http://miniapp.test/portal/s/${queue}/${focusQuery}`);
   await page.setContent(`<main id="content" style="height:600px;overflow:auto"><div id="portal-screen" data-screen="${queue}" data-top-level="true"><section id="page-${queue}" class="page active">
-    <input data-portal-queue-search value=""><button type="button" data-queue-refresh="${queue}">Refresh</button><div id="requisition-batch-panel"><span id="batch-selected-count"></span><input type="date" id="batch-req-date"><button id="btn-generate-requisition">Prepare selected batch</button><button id="batch-clear-selection">Clear selection</button></div>
+    <div data-portal-queue-tools="${queue}"><input data-portal-queue-search value=""></div><button type="button" data-queue-refresh="${queue}">Refresh</button><div id="requisition-batch-panel"><span id="batch-selected-count"></span><input type="date" id="batch-req-date"><button id="btn-generate-requisition">Prepare selected batch</button><button id="batch-clear-selection">Clear selection</button></div>
     <div style="height:450px"></div><div id="${queueIds[queue]}"></div><div style="height:700px"></div></section></div>
     <div class="sheet-overlay" id="sheet-overlay"><div id="sheet-navigation"><button id="sheet-back"><span></span></button></div><div id="sheet-avatar"></div><div id="sheet-header-state"></div><div id="sheet-header-status"></div><button id="sheet-close" class="sheet-close-button"></button><h2 id="sheet-name"></h2><p id="sheet-sub"></p><ul id="sheet-info"></ul><div class="sheet-quick-actions"><section id="sheet-client-media"></section><a id="case360-toggle"></a></div><div id="sheet-gate-warning"></div><div id="sheet-form"></div><div id="sheet-footer"></div></div>
     <div class="sheet-overlay" id="media-viewer-overlay"><button class="sheet-close-button" id="media-viewer-close">Close media</button></div></main><div id="toast"></div>`);
@@ -35,6 +35,7 @@ async function boot(page, queue, serverCards = false, capabilities = null, optio
     window.__revision = 7;
     window.__backHandler = null;
     window.__fragmentLoads = 0;
+    window.__metaCalls = 0; window.__batchJsonCalls = 0; window.__pendingFragments = []; window.__abortedFragments = 0;
     window.__notificationScrolls = 0;
     Element.prototype.scrollIntoView = function () { window.__notificationScrolls += 1; };
     window.Telegram = { WebApp: { ready() {}, expand() {}, onEvent() {}, BackButton: {
@@ -47,17 +48,28 @@ async function boot(page, queue, serverCards = false, capabilities = null, optio
       initDataHeader: () => ({}),
       apiFetch: async url => {
         if (url === '/meta/') {
-          const response = { ok: true, data: { ok: true, capabilities: capabilities || ['portal.case.read', 'portal.requisition.write', 'portal.requisition.finalize', 'portal.requisition.view', 'portal.jbl_queue.view', 'portal.jbl_followup.view', 'portal.credit_queue.view', 'portal.final_review.view', 'portal.deferred.view', 'portal.jbl_visit.write', 'portal.credit.write', 'portal.final_review.write'], access_policy_version: 1 } };
+          window.__metaCalls++;
+          const response = { ok: true, data: { ok: true, capabilities: capabilities || ['portal.case.read', 'portal.batches.view', 'portal.requisition.write', 'portal.requisition.finalize', 'portal.requisition.view', 'portal.jbl_queue.view', 'portal.jbl_followup.view', 'portal.credit_queue.view', 'portal.final_review.view', 'portal.deferred.view', 'portal.jbl_visit.write', 'portal.credit.write', 'portal.final_review.write'], access_policy_version: 1 } };
           if (!delayMeta) return response;
           return new Promise(resolve => { window.__resolvePortalMeta = () => resolve(response); });
         }
         if (url === '/settings/') return { ok: true, data: { ok: true, data: {} } };
+        if(url.startsWith('/requisition-batches/')){window.__batchJsonCalls++;return {ok:true,data:{ok:true,batches:[{order_number:'HB-101',detail_url:'/portal/orders/synthetic/',status_colour:'grey',status_label:'Awaiting signed copy',farmer_count:1}],pagination:{page:1,pages:1}}};}
         if (url.startsWith('/requisition-queue/options/')) return { ok: true, data: { ok: true, order_number: url.includes('ECOCONSERVE') ? 'ECO-24' : 'HB-104' } };
         if (url.startsWith('/farmers/case-1/')) return { ok: true, data: { ok: true, farmer: {...farmer(), ...(detailHeld ? {deposit:{deposit_hold:true}} : {})}, case360: { identity: { customer_name: 'Synthetic farmer' }, intake: {}, stages: {}, timeline: [], documents: {} } } };
         return { ok: true, data: { ok: true, farmers: [farmer()], pagination: { page: 1, pages: 1 } } };
       },
-      fetchHtml: async url => {
+      fetchHtml: async (url, options={}) => {
         window.__fragmentLoads += 1;
+        if(url.startsWith('/requisition-batches/fragment/')){
+          if(window.__fragmentError)throw new Error('Synthetic fragment failure');
+          const html=`<article class="batch-card htmx-batch-card">Synthetic order ${window.__fragmentLoads}</article>`;
+          if(window.__deferBatchFragments)return new Promise((resolve,reject)=>{
+            window.__pendingFragments.push(()=>resolve(html));
+            options.signal?.addEventListener('abort',()=>{window.__abortedFragments++;reject(new DOMException('Aborted','AbortError'));},{once:true});
+          });
+          return html;
+        }
         const key = url.match(/\/queues\/(\w+)\//)[1];
         return `<div class="farmer-card htmx-farmer-card" data-farmer-id="case-1" data-deposit-hold="${Boolean(depositHeld)}" data-qkey="${key}">${key === 'requisition' ? `<input type="checkbox" class="farmer-card-checkbox" data-id="case-1" data-revision="${window.__revision}">` : ''}Synthetic farmer</div>`;
       },
@@ -73,8 +85,35 @@ async function boot(page, queue, serverCards = false, capabilities = null, optio
     await page.evaluate(() => window.__resolvePortalMeta());
   }
   await page.addScriptTag({ path: asset('miniapp-nav.js') });
-  await expect(page.locator('.farmer-card')).toHaveCount(1);
+  await expect(page.locator(queue==='batches'?'.batch-card':'.farmer-card')).toHaveCount(1);
 }
+
+test('Order queue requests a single fragment and keeps JSON fallback available',async({page})=>{
+  await boot(page,'batches',true);
+  expect(await page.evaluate(()=>__fragmentLoads)).toBe(1);
+  expect(await page.evaluate(()=>__batchJsonCalls)).toBe(0);
+  await page.evaluate(()=>window.__fragmentError=true);
+  await page.locator('[data-queue-refresh="batches"]').click();
+  await expect(page.locator('.batch-card')).toContainText('Order HB-101');
+  expect(await page.evaluate(()=>__batchJsonCalls)).toBe(1);
+});
+
+test('Newer order reads cancel the previous fragment and concurrent metadata reads coalesce',async({page})=>{
+  await boot(page,'batches',true,null,{delayMeta:true,activateDuringMeta:true});
+  expect(await page.evaluate(()=>__metaCalls)).toBe(1);
+  const initial=await page.evaluate(()=>__fragmentLoads);
+  await page.evaluate(()=>window.__deferBatchFragments=true);
+  await page.locator('[data-queue-refresh="batches"]').click();
+  await expect.poll(()=>page.evaluate(()=>__pendingFragments.length)).toBe(1);
+  await page.locator('[data-portal-queue-search]').fill('Latest');
+  await expect.poll(()=>page.evaluate(()=>__pendingFragments.length)).toBe(2);
+  expect(await page.evaluate(()=>__abortedFragments)).toBe(1);
+  await page.evaluate(()=>__pendingFragments[1]());
+  await expect(page.locator('.batch-card')).toContainText(`Synthetic order ${initial+2}`);
+  expect(await page.evaluate(()=>__batchJsonCalls)).toBe(0);
+  await page.evaluate(()=>__pendingFragments[0]());
+  await expect(page.locator('.batch-card')).toContainText(`Synthetic order ${initial+2}`);
+});
 
 for (const serverCards of [false,true]) {
   test(`deposit-held JBL card cannot open the visit sheet (${serverCards?'server':'client'})`, async ({page}) => {

@@ -77,6 +77,8 @@
   let lastShellScreen = null;
   const queueLoadVersions = new Map();
   const queueLoadsActive = new Map();
+  const queueReadControllers = new Map();
+  let metaReadPromise = null;
   let dashboardLoadVersion = 0;
   let dashboardLoading = false;
   let dashboardFetchPromise = null;
@@ -988,6 +990,9 @@
     const savedScrollY = preserveView ? el('content')?.scrollTop || 0 : 0;
     if (preserveView) listEl.style.minHeight = `${listEl.offsetHeight}px`;
     const loadVersion = beginQueueLoad(qKey);
+    queueReadControllers.get(qKey)?.abort();
+    const controller = new AbortController();
+    queueReadControllers.set(qKey, controller);
     listEl.innerHTML = '<div class="mini-skeleton-list" role="status" aria-label="Loading queue">'
       + (utils.skeletonCards ? utils.skeletonCards(3) : '<div class="empty-state"><div class="spinner-inline"></div></div>')
       + '</div>';
@@ -999,7 +1004,7 @@
       // authoritative fragment instead; a failed/timed-out request now lands
       // on the normal retry state.
       if (qKey === 'jbl' && cfg.fragmentEndpoint && window.htmx) {
-        const rendered = await renderQueueFragment(qKey, page, loadVersion);
+        const rendered = await renderQueueFragment(qKey, page, loadVersion, controller.signal);
         if (!isCurrentQueueLoad(qKey, loadVersion)) return;
         if (!rendered) {
           renderQueueFailure(listEl, qKey, page, 'The JBL visit queue could not be loaded. Please try again.');
@@ -1013,8 +1018,17 @@
         focusRequestedQueueCard(qKey, listEl);
         return;
       }
+      if (qKey === 'batches' && window.htmx && cfg.fragmentEndpoint) {
+        const rendered = await renderQueueFragment(qKey, page, loadVersion, controller.signal);
+        if (!isCurrentQueueLoad(qKey, loadVersion)) return;
+        if (rendered) {
+          if (el('pg-batches')) el('pg-batches').innerHTML = '';
+          markPortalFresh(listEl.querySelector('[data-calculated-at]')?.dataset.calculatedAt);
+          return;
+        }
+      }
       const url = portalQueues.queueUrl ? portalQueues.queueUrl(qKey, page, state) : cfg.endpoint + '?page=' + page;
-      const { ok, data, requestId } = await apiFetch(url);
+      const { ok, data, requestId } = await apiFetch(url, {signal: controller.signal});
       if (!isCurrentQueueLoad(qKey, loadVersion)) return;
       if (!ok) {
         renderQueueFailure(listEl, qKey, page, data?.error, requestId);
@@ -1026,21 +1040,9 @@
         state.queues[qKey] = batches;
         state.pagination[qKey] = data.pagination || {};
         state.pages[qKey] = page;
-        if (window.htmx) {
-          const rendered = await renderQueueFragment(qKey, page, loadVersion);
-          if (!isCurrentQueueLoad(qKey, loadVersion)) return;
-          if (rendered) {
-            const pgEl = el('pg-batches');
-            if (pgEl) pgEl.innerHTML = '';
-          } else {
-            renderBatchesList(listEl, batches, cfg);
-            renderPagination(qKey, data.pagination);
-          }
-        } else {
-          renderBatchesList(listEl, batches, cfg);
-          renderPagination(qKey, data.pagination);
-        }
-        markPortalFresh(data.calculated_at || listEl.querySelector('[data-calculated-at]')?.dataset.calculatedAt);
+        renderBatchesList(listEl, batches, cfg);
+        renderPagination(qKey, data.pagination);
+        markPortalFresh(data.calculated_at);
         return;
       }
 
@@ -1063,7 +1065,7 @@
       // Apply filtering
       if (cfg.fragmentEndpoint && window.htmx) {
         updateFilterOptions(farmers);
-        const rendered = await renderQueueFragment(qKey, page, loadVersion);
+        const rendered = await renderQueueFragment(qKey, page, loadVersion, controller.signal);
         if (!isCurrentQueueLoad(qKey, loadVersion)) return;
         if (rendered) {
           const pgEl = el('pg-' + qKey);
@@ -1102,12 +1104,12 @@
     }
   }
 
-  async function renderQueueFragment(qKey, page = 1, loadVersion = null) {
+  async function renderQueueFragment(qKey, page = 1, loadVersion = null, signal) {
     if (portalQueues.renderFragment) {
       return portalQueues.renderFragment(qKey, page, {
         el,
         fetchHtml: async (path) => {
-          const response = await fetch(apiBase() + path, { headers: initDataHeader(), cache: 'no-store' });
+          const response = await fetch(apiBase() + path, { headers: initDataHeader(), cache: 'no-store', signal });
           const text = await response.text();
           if (!response.ok) throw new Error(text || 'Could not load queue.');
           return text;
@@ -1117,6 +1119,7 @@
         portalApi,
         state,
         tg,
+        signal,
         isCurrent: () => loadVersion === null || isCurrentQueueLoad(qKey, loadVersion),
       });
     }
@@ -1134,14 +1137,15 @@
     try {
       const fragmentPath = cfg.fragmentEndpoint + '?' + params.toString();
       const html = portalApi.fetchHtml
-        ? await portalApi.fetchHtml(fragmentPath, {}, tg)
+        ? await portalApi.fetchHtml(fragmentPath, {signal}, tg)
         : utils.fetchHtml
-          ? await utils.fetchHtml(apiBase() + fragmentPath, { headers: initDataHeader() })
-        : await fetch(apiBase() + cfg.fragmentEndpoint + '?' + params.toString(), { headers: initDataHeader() }).then(async (response) => {
+          ? await utils.fetchHtml(apiBase() + fragmentPath, { headers: initDataHeader(), signal })
+        : await fetch(apiBase() + cfg.fragmentEndpoint + '?' + params.toString(), { headers: initDataHeader(), signal }).then(async (response) => {
           const text = await response.text();
           if (!response.ok) throw new Error(text || 'Could not load queue.');
           return text;
         });
+      if (loadVersion !== null && !isCurrentQueueLoad(qKey, loadVersion)) return false;
       list.innerHTML = html;
       const count = list.querySelector('[data-portal-result-count]');
       if (count) portalFilters.updateResultCount?.(qKey, count.dataset.total);
@@ -1569,7 +1573,12 @@
     openBatchDetail(orderNumber);
   }
   // Meta (dropdown values)
-  async function loadMeta() {
+  function loadMeta() {
+    if (!metaReadPromise) metaReadPromise = readMeta().finally(() => { metaReadPromise = null; });
+    return metaReadPromise;
+  }
+
+  async function readMeta() {
     const { ok, data } = await apiFetch('/meta/');
     if (!ok || !data || data.ok === false) return false;
     state.metaStatuses = data.jbl_visit_statuses || [];
