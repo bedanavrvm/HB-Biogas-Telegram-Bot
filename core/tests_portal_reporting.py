@@ -96,7 +96,7 @@ class PortalReportingTests(TestCase):
             access={'roles': ['IT'], 'branches': ['EMBU']},
         )
         self.assertEqual(result['total_rows'], 1)
-        self.assertEqual(result['rows'][0]['customer_name'], self.emb_u_case.customer_name)
+        self.assertEqual(result['rows'][0]['customer_name'], self.emb_u_case.customer_name.upper())
         self.assertEqual(result['charts'][0]['labels'], ['EMBU'])
         self.assertEqual(result['charts'][0]['values'], [1.0])
 
@@ -139,7 +139,7 @@ class PortalReportingTests(TestCase):
 
         self.assertEqual(result['total_rows'], 1)
         self.assertEqual(result['summary']['Awaiting visit'], 1)
-        self.assertEqual(result['rows'][0]['customer_name'], self.emb_u_case.customer_name)
+        self.assertEqual(result['rows'][0]['customer_name'], self.emb_u_case.customer_name.upper())
         self.assertEqual(result['rows'][0]['case_id'], display_case_reference(self.emb_u_case.id))
         self.assertNotIn('comments', {column['key'] for column in result['columns']})
 
@@ -272,7 +272,7 @@ class PortalReportingTests(TestCase):
             access={'roles': ['IT'], 'branches': ['EMBU']},
         )))
         self.assertEqual(workbook['Data']['A1'].value, 'Customer name')
-        self.assertEqual(workbook['Data']['A2'].value, self.emb_u_case.customer_name)
+        self.assertEqual(workbook['Data']['A2'].value, self.emb_u_case.customer_name.upper())
         self.assertEqual(workbook['Data'].max_row, 2)
 
     def test_live_date_filter_and_numeric_ordering_use_the_current_case_rows(self):
@@ -307,7 +307,7 @@ class PortalReportingTests(TestCase):
         self.assertEqual(result['total_rows'], 2)
         self.assertEqual(
             [row['customer_name'] for row in result['rows']],
-            [self.emb_u_case.customer_name, lower_deposit.customer_name],
+            [self.emb_u_case.customer_name.upper(), lower_deposit.customer_name.upper()],
         )
 
     def test_one_invalid_historical_chart_does_not_block_rows_or_other_charts(self):

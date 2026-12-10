@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from core.services.presentation import display_money
+
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 import re
@@ -76,7 +78,7 @@ def deposit_state(farmer) -> dict:
         'deposit_hold': held, 'deposit_sufficient': shortfall == 0,
         'visit_recorded': visited,
         'deposit_date': farmer.hb_deposit_date.isoformat() if farmer.hb_deposit_date else None,
-        'reason': f'Awaiting HB deposit: KES {shortfall:,.2f} outstanding.' if held else '',
+        'reason': f'Awaiting HB deposit: KES {display_money(shortfall)} outstanding.' if held else '',
     }
 
 

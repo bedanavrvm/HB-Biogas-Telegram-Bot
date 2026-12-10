@@ -1,5 +1,21 @@
 # Known Gaps and Verified Workarounds
 
+## Shared staff presentation - 09/12/2026
+
+Name/money formatting uses shared helpers and preserves source/audit values and
+retained documents; see the [contract](docs/runbooks/staff-presentation.md).
+The existing Origination optional-ID photo fixture fails with the unchanged
+HEAD client as well as the candidate (missing `data-id-status`); no identity
+policy change is included. Older report HTTP fixtures omit signed Telegram
+authentication, and the broad payment fixture expects a missing seeded Biogas
+product. Their full suites are not certified by this formatting release.
+The dependency-parity checker also reports the existing unmapped local `scripts`
+import. Main's existing CI failures and scoped passing checks are linked in the
+[review record](docs/ui-standard/reviews/2026-12-09-staff-presentation.md).
+Local native Portal review uses a serial SQLite server. Dedicated PostgreSQL
+credentials, independent-worker checks, physical Telegram and production-volume
+latency remain unverified. No production deployment is part of this work.
+
 ## Order queue performance - 09/12/2026
 
 Authorized metadata is filtered and paginated before full order/case loading.

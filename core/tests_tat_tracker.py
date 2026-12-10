@@ -3090,8 +3090,8 @@ class TatTrackerWorkflowTest(TestCase):
         data = bootstrap(self.config, {'id': 111, 'username': 'bro_user'})
 
         self.assertEqual(data['branches'], ['Nakuru'])
-        self.assertEqual(data['bro_names'], ['BRO User'])
-        self.assertEqual(data['bro_names'], ['BRO User'])
+        self.assertEqual(data['bro_names'], ['BRO USER'])
+        self.assertEqual(data['bro_names'], ['BRO USER'])
 
     def test_bootstrap_exposes_users_tagged_with_bro_role(self):
         data = bootstrap(self.config, {'id': 111, 'username': 'bro_user'})
@@ -3101,7 +3101,7 @@ class TatTrackerWorkflowTest(TestCase):
             data['bro_users'],
             [{
                 'id': self.bro_user.pk,
-                'name': 'BRO User',
+                'name': 'BRO USER',
                 'username': 'bro-user',
                 'telegram_username': 'bro_user',
             }],
@@ -3520,6 +3520,14 @@ class TatTrackerWorkflowTest(TestCase):
         with patch('core.services.tat_tracker.get_sheets_service', return_value=service_for(sheet)):
             sync_case_to_sheet(self.config, case)
 
+        self.assertEqual(sheet.value(5, 'Client Name'), 'TEST CLIENT')
+        self.assertEqual(sheet.value(5, 'BRO Name'), 'BRO USER')
+        from core.services.tat_tracker import serialize_case_summary
+        summary = serialize_case_summary(case)
+        self.assertEqual(summary['client_name'], 'TEST CLIENT')
+        self.assertEqual(summary['bro_name'], 'BRO USER')
+        case.refresh_from_db()
+        self.assertEqual(case.client_name, 'Test Client')
         self.assertEqual(sheet.value(5, 'ID NUMBER'), '12345678')
         self.assertEqual(sheet.value(5, 'PHONE NUMBER'), '254712345678')
         self.assertEqual(sheet.value(5, 'TAT Hours'), 30.0)

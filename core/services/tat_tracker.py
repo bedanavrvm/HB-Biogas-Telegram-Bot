@@ -2,6 +2,8 @@
 """TAT Tracker Mini App workflow."""
 from __future__ import annotations
 
+from core.services.presentation import display_name
+
 import base64
 import binascii
 import csv
@@ -547,10 +549,10 @@ def configured_bro_users(
     users = {}
     for grant in grants.select_related('user', 'user__staff_profile'):
         user = grant.user
-        display_name = user.get_full_name() or user.get_username()
+        name = user.get_full_name() or user.get_username()
         users[user.pk] = {
             'id': user.pk,
-            'name': display_name,
+            'name': name,
             'username': user.get_username(),
             'telegram_username': getattr(getattr(user, 'staff_profile', None), 'telegram_username', '') or '',
         }
@@ -584,8 +586,8 @@ def bootstrap(group_config, user_payload: dict) -> dict:
         'branches': _allowed_branches(workflow, user),
         # ``bro_names`` remains for older clients; new clients should use the
         # role-tagged ``bro_users`` records so duplicate names are unambiguous.
-        'bro_names': [item['name'] for item in bro_users],
-        'bro_users': bro_users,
+        'bro_names': [display_name(item['name']) for item in bro_users],
+        'bro_users': [{**item, 'name': display_name(item['name'])} for item in bro_users],
         'default_bro_user_id': default_bro_user_id,
         'statuses': STATUS_VALUES,
         # Bootstrap is the Mini App's first queue response. Keep its contract
@@ -1295,7 +1297,7 @@ def tat_case_identity_context(
         'matches': [
             {
                 'case_id': case.case_id,
-                'client_name': case.client_name,
+                'client_name': display_name(case.client_name),
                 'product': case.product_label or case.product_key,
                 'status': tat_reporting_status(case, workflow=getattr(group_config, 'workflow', None) or {}),
                 'current_stage': case.current_stage,
@@ -2500,8 +2502,8 @@ def sync_case_index(group_config, case: TatTrackerCase) -> None:
     target = matches[0] if matches else max(len(rows) + 1, 2)
     values = {
         'Case ID': case.case_id, 'Tracker Sheet': case.sheet_name, 'Row Number': case.row_number or '',
-        'Client Name': case.client_name, 'ID NUMBER': case.national_id,
-        'PHONE NUMBER': case.primary_phone, 'Branch': case.branch, 'BRO Name': case.bro_name,
+        'Client Name': display_name(case.client_name), 'ID NUMBER': case.national_id,
+        'PHONE NUMBER': case.primary_phone, 'Branch': case.branch, 'BRO Name': display_name(case.bro_name),
         'Status': case.status, 'Created At': sheet_datetime(case.stage_values.get('created')),
         'Last Updated At': timezone.localtime(timezone.now()).strftime('%d-%b-%Y %H:%M'),
     }
@@ -2547,7 +2549,7 @@ def sync_audit_log(group_config, case: TatTrackerCase) -> None:
     rows = [{
         'Event ID': str(event.pk),
         'Timestamp': timezone.localtime(event.created_at).strftime('%d-%b-%Y %H:%M'),
-        'Actor': event.actor_name, 'Tracker Sheet': case.sheet_name, 'Case ID': case.case_id,
+        'Actor': display_name(event.actor_name), 'Tracker Sheet': case.sheet_name, 'Case ID': case.case_id,
         'Row Number': case.row_number or '', 'Stage': event.stage_label or event.stage_key,
         'New Value': event.new_value, 'Old Value': event.old_value, 'Source': event.source.upper(),
     } for event in unsynced if str(event.pk) not in already_present]
@@ -3587,7 +3589,7 @@ def serialize_case_summary(
     total_target = total_target_minutes_for_case(case, workflow, product)
     certificates = {certificate.stage_key: certificate.status for certificate in case.approval_certificates.all()}
     read_only = unresolved or not is_record_operational(case)
-    payload = {'case_id': case.case_id, 'product': case.product_label or product.label, 'product_key': case.product_key, 'client_name': case.client_name, 'national_id': case.national_id, 'primary_phone': case.primary_phone, 'branch': case.branch, 'bro_name': case.bro_name, 'amount': str(case.amount or ''), 'requested_amount': str(case.amount or ''), 'final_loan_amount': str(case.final_loan_amount or ''), 'workflow_path': product.workflow_path, 'status': tat_reporting_status(case, workflow=workflow, now=calculated_at), 'current_stage': case.current_stage, 'workflow_revision': int(case.workflow_revision or 1), 'next_stage': next_stage.label if next_stage and not read_only else '', 'next_stage_key': next_stage.key if next_stage and not read_only else '', 'next_stage_role': next_stage.role if next_stage and not read_only else '', 'tat_minutes': str(tat_minutes) if tat_minutes is not None else '', 'wall_clock_minutes': str(tat_minutes) if tat_minutes is not None else '', 'elapsed_seconds': tat_seconds, 'calculated_at': calculated_at.isoformat(), 'server_now': calculated_at.isoformat(), 'running': overall_tat_running(case), 'target_seconds': int(total_target * 60) if total_target is not None else None, 'sla_minutes': str(tat_minutes) if tat_minutes is not None else '', 'tat_hours': str(tat_hours) if tat_hours is not None else '', 'tat_days': str(tat_days) if tat_days is not None else '', 'target_minutes': str(total_target) if total_target is not None else '', 'sla_status': sla_status(tat_minutes, total_target), 'certificate_statuses': certificates, 'updated_at': format_datetime(case.updated_at), 'created_at': format_datetime(case.created_at), 'updated_at_local': format_local_datetime(case.updated_at), 'created_at_local': format_local_datetime(case.created_at), 'updated_at_iso': case.updated_at.isoformat(), 'created_at_iso': case.created_at.isoformat(), 'data_mode': case.data_mode, 'is_pilot': case.data_mode == 'pilot', 'read_only': read_only, 'configuration_binding_status': case.configuration_binding_status, 'configuration_blocker': 'Resolve the legacy product version in TAT Control Center before editing this case.' if unresolved else '', 'pilot_cycle_id': str(case.pilot_cycle_id or '')}
+    payload = {'case_id': case.case_id, 'product': case.product_label or product.label, 'product_key': case.product_key, 'client_name': display_name(case.client_name), 'national_id': case.national_id, 'primary_phone': case.primary_phone, 'branch': case.branch, 'bro_name': display_name(case.bro_name), 'amount': str(case.amount or ''), 'requested_amount': str(case.amount or ''), 'final_loan_amount': str(case.final_loan_amount or ''), 'workflow_path': product.workflow_path, 'status': tat_reporting_status(case, workflow=workflow, now=calculated_at), 'current_stage': case.current_stage, 'workflow_revision': int(case.workflow_revision or 1), 'next_stage': next_stage.label if next_stage and not read_only else '', 'next_stage_key': next_stage.key if next_stage and not read_only else '', 'next_stage_role': next_stage.role if next_stage and not read_only else '', 'tat_minutes': str(tat_minutes) if tat_minutes is not None else '', 'wall_clock_minutes': str(tat_minutes) if tat_minutes is not None else '', 'elapsed_seconds': tat_seconds, 'calculated_at': calculated_at.isoformat(), 'server_now': calculated_at.isoformat(), 'running': overall_tat_running(case), 'target_seconds': int(total_target * 60) if total_target is not None else None, 'sla_minutes': str(tat_minutes) if tat_minutes is not None else '', 'tat_hours': str(tat_hours) if tat_hours is not None else '', 'tat_days': str(tat_days) if tat_days is not None else '', 'target_minutes': str(total_target) if total_target is not None else '', 'sla_status': sla_status(tat_minutes, total_target), 'certificate_statuses': certificates, 'updated_at': format_datetime(case.updated_at), 'created_at': format_datetime(case.created_at), 'updated_at_local': format_local_datetime(case.updated_at), 'created_at_local': format_local_datetime(case.created_at), 'updated_at_iso': case.updated_at.isoformat(), 'created_at_iso': case.created_at.isoformat(), 'data_mode': case.data_mode, 'is_pilot': case.data_mode == 'pilot', 'read_only': read_only, 'configuration_binding_status': case.configuration_binding_status, 'configuration_blocker': 'Resolve the legacy product version in TAT Control Center before editing this case.' if unresolved else '', 'pilot_cycle_id': str(case.pilot_cycle_id or '')}
     if include_business_time:
         payload['business_minutes'] = str(business_minutes) if business_minutes is not None else ''
     return payload
@@ -3641,7 +3643,7 @@ def serialize_case_detail(
     legacy_events = [
         {
             'at': format_datetime(event.created_at),
-            'actor': event.actor_name,
+            'actor': display_name(event.actor_name),
             'stage': event.stage_label,
             'value': event.new_value,
             'source': event.source,

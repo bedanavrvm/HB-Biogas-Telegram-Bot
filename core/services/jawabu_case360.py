@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from core.services.presentation import display_name
+
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -614,13 +616,13 @@ def serialize_case360(farmer: JawabuFarmerMaster) -> dict[str, Any]:
         'withdrawn_stage': farmer.withdrawn_stage,
         'current_pipeline_state': current_pipeline_state_label(farmer),
         'sections': {
-            'identity': {'customer_name': farmer.customer_name, 'system_name': farmer.imab_customer_name, 'national_id': farmer.national_id, 'primary_phone': farmer.primary_phone, 'secondary_phone': farmer.secondary_phone, 'customer_no': farmer.customer_no, 'unit_number': farmer.unit_number, 'lead_name': farmer.lead_name, 'lead_national_id': farmer.lead_national_id, 'lead_primary_phone': farmer.lead_primary_phone},
+            'identity': {'customer_name': display_name(farmer.customer_name), 'system_name': display_name(farmer.imab_customer_name), 'national_id': farmer.national_id, 'primary_phone': farmer.primary_phone, 'secondary_phone': farmer.secondary_phone, 'customer_no': farmer.customer_no, 'unit_number': farmer.unit_number, 'lead_name': display_name(farmer.lead_name), 'lead_national_id': farmer.lead_national_id, 'lead_primary_phone': farmer.lead_primary_phone},
             # Ward is retained for source/import compatibility, but is not a
             # captured or used field in the staff-facing case history.
-            'intake': {'hbg_visit_date': _case_date(farmer.hbg_visit_date or farmer.sign_date), 'county': farmer.county, 'constituency': farmer.sub_county, 'village': farmer.village, 'branch': farmer.branch, 'lead_source': farmer.lead_source, 'hb_sales_person': farmer.hb_sales_person, 'deposit_paid_hbg': _case_amount(farmer.deposit_paid_hbg if farmer.deposit_paid_hbg is not None else farmer.actual_receipts)},
-            'jbl_visit': {'visit_date': _case_date(farmer.jbl_visit_date), 'next_visit_date': _case_date(farmer.jbl_next_visit_date), 'officer': farmer.jbl_officer, 'system_loan_officer': farmer.system_loan_officer or farmer.jbl_officer, 'status': farmer.jbl_visit_status, 'comment': farmer.jbl_visit_comment, 'gps_link': farmer.gps_link},
-            'credit': {'decision': farmer.credit_decision, 'decision_label': credit_decision_label(farmer), 'decided_by': farmer.credit_decided_by, 'decided_at': _case_datetime(farmer.credit_decided_at), 'imab_created': farmer.imab_created, 'customer_no': farmer.customer_no},
-            'final_review': {'decision': farmer.final_decision, 'comment': farmer.final_decision_comment, 'payment_comment': payment_comment, 'decided_by': farmer.final_decided_by, 'decided_at': _case_datetime(farmer.final_decided_at), 'repayment_day': farmer.repayment_day, 'repayment_day_label': format_repayment_day(farmer.repayment_day or farmer.repayment_date).lower(), 'tenor_months': farmer.repayment_tenor_months},
+            'intake': {'hbg_visit_date': _case_date(farmer.hbg_visit_date or farmer.sign_date), 'county': farmer.county, 'constituency': farmer.sub_county, 'village': farmer.village, 'branch': farmer.branch, 'lead_source': farmer.lead_source, 'hb_sales_person': display_name(farmer.hb_sales_person), 'deposit_paid_hbg': _case_amount(farmer.deposit_paid_hbg if farmer.deposit_paid_hbg is not None else farmer.actual_receipts)},
+            'jbl_visit': {'visit_date': _case_date(farmer.jbl_visit_date), 'next_visit_date': _case_date(farmer.jbl_next_visit_date), 'officer': display_name(farmer.jbl_officer), 'system_loan_officer': display_name(farmer.system_loan_officer or farmer.jbl_officer), 'status': farmer.jbl_visit_status, 'comment': farmer.jbl_visit_comment, 'gps_link': farmer.gps_link},
+            'credit': {'decision': farmer.credit_decision, 'decision_label': credit_decision_label(farmer), 'decided_by': display_name(farmer.credit_decided_by), 'decided_at': _case_datetime(farmer.credit_decided_at), 'imab_created': farmer.imab_created, 'customer_no': farmer.customer_no},
+            'final_review': {'decision': farmer.final_decision, 'comment': farmer.final_decision_comment, 'payment_comment': payment_comment, 'decided_by': display_name(farmer.final_decided_by), 'decided_at': _case_datetime(farmer.final_decided_at), 'repayment_day': farmer.repayment_day, 'repayment_day_label': format_repayment_day(farmer.repayment_day or farmer.repayment_date).lower(), 'tenor_months': farmer.repayment_tenor_months},
             'order': {'order_number': farmer.order_number, 'requisition_date': _case_date(farmer.requisition_date), 'payment_product': farmer.payment_product},
             'homebiogas': {
                 'released_at': _case_datetime(hb_action.created_at) if hb_action else '',

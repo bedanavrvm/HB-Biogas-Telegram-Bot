@@ -45,7 +45,7 @@
     }catch(_){try{sessionStorage.removeItem('portal-report-session');}catch(_){} }
     return sameContext;
   }
-  function fmt(v,type){if(v===null||v===undefined||v==='')return '—';if(type==='number')return new Intl.NumberFormat('en-KE',{maximumFractionDigits:2}).format(v);if(type==='date'){const d=new Date(v);return isNaN(d)?esc(v):d.toLocaleDateString('en-GB',{timeZone:'Africa/Nairobi',day:'2-digit',month:'short',year:'numeric'});}return esc(type==='choice'?stages[v]||v:v);}
+  function fmt(v,type){if(v===null||v===undefined||v==='')return '—';if(type==='number')return esc(window.MiniAppUtils.formatMoney(v));if(type==='date'){const d=new Date(v);return isNaN(d)?esc(v):d.toLocaleDateString('en-GB',{timeZone:'Africa/Nairobi',day:'2-digit',month:'short',year:'numeric'});}return esc(type==='choice'?stages[v]||v:v);}
   function destroy(includeGrid=true){s.charts.forEach(c=>c.destroy());s.charts=[];s.observer?.disconnect();s.observer=null;if(includeGrid){s.grid?.destroy();s.grid=null;}}
   function month(){const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit'}).formatToParts(new Date());return `${p.find(x=>x.type==='year').value}-${p.find(x=>x.type==='month').value}`;}
   function chartLabel(chart,index){const key=chart.bucket_keys[index];const date=window.MiniAppReportControls.formatChartDate(key);return chart.type==='line'&&date!==key?date:chart.labels[index];}

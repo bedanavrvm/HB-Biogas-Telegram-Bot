@@ -49,14 +49,14 @@
     const status = current.completed_at ? 'Completed' : current.status[0].toUpperCase()+current.status.slice(1);
     const icon = current.completed_at ? 'circle-check' : current.status==='closed' ? 'moon' : current.status==='planned' ? 'calendar-clock' : 'clock-3';
     el('fca-status').innerHTML = `<i data-lucide="${icon}" aria-hidden="true"></i><span>${esc(status)}</span>`;
-    el('fca-lifecycle-reference').textContent = [current.reference,current.report.prepared_by].filter(Boolean).join(' \u00b7 ');
+    el('fca-lifecycle-reference').textContent = [current.reference,window.MiniAppUtils.displayName(current.report.prepared_by)].filter(Boolean).join(' \u00b7 ');
     el('fca-status').dataset.fcaStatus = current.status;
     const missing=current.report.rows.filter(row=>row.kind==='appraisal'&&!row.event_id).length;
     el('fca-log-visits').hidden = Boolean(current.completed_at) || current.can_edit===false;
     el('fca-lifecycle-actions').hidden = el('fca-log-visits').hidden && el('fca-complete').hidden;
     el('fca-status').dataset.fcaComplete=String(Boolean(current.completed_at));
     const details=current.completed_at
-      ? [`Completed by ${current.completed_by}`]
+      ? [`Completed by ${window.MiniAppUtils.displayName(current.completed_by)}`]
       : [current.status==='closed'?'Day ended. Late updates allowed.':'', current.status!=='planned'&&missing?`${missing} visit${missing===1?'':'s'} not logged`:''];
     el('fca-lifecycle-detail').textContent=details.filter(Boolean).join(' ');
     el('fca-lifecycle-detail').hidden=!el('fca-lifecycle-detail').textContent;
@@ -135,7 +135,7 @@
     el(`fca-${kind}-matches`).innerHTML = '<h4>Search results</h4>'+ (matches[kind].map((row,index) => {
       const added = rows.some(r => r.case_id === row.id && r.kind === kind);
       const held = kind === 'appraisal' && row.deposit_hold && !row.logged;
-      return `<div class="fca-match"><div><strong>${esc(row.name)}</strong><small>${esc([row.national_id,row.location].filter(Boolean).join(' · '))}</small>${phoneLink(row.phone)}</div><button type="button" class="btn btn-secondary" data-fca-add="${index}" data-kind="${kind}" ${added||held||collectionDraft?'disabled':''}>${added?'Added':held?'Deposit pending':'Add'}</button></div>`;
+      return `<div class="fca-match"><div><strong>${esc(window.MiniAppUtils.displayName(row.name))}</strong><small>${esc([row.national_id,row.location].filter(Boolean).join(' · '))}</small>${phoneLink(row.phone)}</div><button type="button" class="btn btn-secondary" data-fca-add="${index}" data-kind="${kind}" ${added||held||collectionDraft?'disabled':''}>${added?'Added':held?'Deposit pending':'Add'}</button></div>`;
     }).join('') || '<p class="meta">No matching cases.</p>');
     icons();
   }
@@ -145,13 +145,13 @@
   }
   function renderOfficerMatches() {
     el('fca-officer-matches').innerHTML='<h4>Search results</h4>'+(matches.officer.map((person,index)=>
-      `<div class="fca-match"><strong>${esc(person.name)}</strong><button type="button" class="btn btn-secondary" data-fca-officer-add="${index}" ${officers.has(person.id)||officers.size>=10?'disabled':''}>${officers.has(person.id)?'Added':'Add'}</button></div>`
+      `<div class="fca-match"><strong>${esc(window.MiniAppUtils.displayName(person.name))}</strong><button type="button" class="btn btn-secondary" data-fca-officer-add="${index}" ${officers.has(person.id)||officers.size>=10?'disabled':''}>${officers.has(person.id)?'Added':'Add'}</button></div>`
     ).join('')||'<p class="meta">No matching officers.</p>')+(officerMore?'<p class="meta">20 matches. Refine your search.</p>':'');
   }
   function renderOfficers() {
     el('fca-officer-count').textContent=`${officers.size} / 10`;
     el('fca-selected-officers').innerHTML=[...officers].map(([id,name])=>
-      `<button type="button" class="miniapp-filter-chip" data-fca-officer-remove="${id}" aria-label="Remove ${esc(name)} from visiting officers">${esc(name)} <i data-lucide="x" aria-hidden="true"></i></button>`
+      `<button type="button" class="miniapp-filter-chip" data-fca-officer-remove="${id}" aria-label="Remove ${esc(window.MiniAppUtils.displayName(name))} from visiting officers">${esc(window.MiniAppUtils.displayName(name))} <i data-lucide="x" aria-hidden="true"></i></button>`
     ).join('')||'';
     if(!el('fca-officer-matches').hidden)renderOfficerMatches();
     icons();
@@ -160,7 +160,7 @@
     const rendered = rows.map((r,i) => {
       const facts = [['balance','Balance'],['target','Target']];
       if(canEnterCollected())facts.push(['collected','Collected']);
-      return `<article class="fca-row"><div class="fca-row-heading"><div><strong>${esc(r.name)}</strong><small>${esc([r.national_id,r.location].filter(Boolean).join(' · '))}</small>${phoneLink(r.phone)}</div><div class="fca-row-actions">${r.kind==='collection'?`<button type="button" class="miniapp-icon-button" data-fca-edit="${i}" aria-label="Edit ${esc(r.name)}"><i data-lucide="pencil" aria-hidden="true"></i></button>`:''}<button type="button" class="miniapp-icon-button" data-fca-remove="${i}" aria-label="Remove ${esc(r.name)}"><i data-lucide="x" aria-hidden="true"></i></button></div></div>${r.kind==='collection'?`<p class="fca-row-facts">${facts.filter(([key])=>r[key]!==undefined&&r[key]!=='').map(([key,label])=>`${label}: KES ${esc(r[key])}`).join(' · ')||'No amounts entered'}</p>`:''}</article>`;
+      return `<article class="fca-row"><div class="fca-row-heading"><div><strong>${esc(window.MiniAppUtils.displayName(r.name))}</strong><small>${esc([r.national_id,r.location].filter(Boolean).join(' · '))}</small>${phoneLink(r.phone)}</div><div class="fca-row-actions">${r.kind==='collection'?`<button type="button" class="miniapp-icon-button" data-fca-edit="${i}" aria-label="Edit ${esc(window.MiniAppUtils.displayName(r.name))}"><i data-lucide="pencil" aria-hidden="true"></i></button>`:''}<button type="button" class="miniapp-icon-button" data-fca-remove="${i}" aria-label="Remove ${esc(window.MiniAppUtils.displayName(r.name))}"><i data-lucide="x" aria-hidden="true"></i></button></div></div>${r.kind==='collection'?`<p class="fca-row-facts">${facts.filter(([key])=>r[key]!==undefined&&r[key]!=='').map(([key,label])=>`${label}: KES ${esc(window.MiniAppUtils.formatMoney(r[key]))}`).join(' · ')||'No amounts entered'}</p>`:''}</article>`;
     });
     for (const kind of ['appraisal','collection']) {
       const count = rows.filter(row => row.kind === kind).length;
@@ -179,7 +179,7 @@
   }
   function editCollection(row={}, index=-1) {
     collectionDraft={...row,kind:'collection',case_id:row.case_id||''};editingIndex=index;
-    el('fca-collection-editor-title').textContent=index<0?'Add collection customer':`Edit ${row.name}`;
+    el('fca-collection-editor-title').textContent=index<0?'Add collection customer':`Edit ${window.MiniAppUtils.displayName(row.name)}`;
     el('fca-collection-save').textContent=index<0?'Add customer':'Save changes';
     el('fca-collection-editor-message').textContent='';
     el('fca-collection-identity').hidden=Boolean(row.case_id);
@@ -280,7 +280,7 @@
     el('fca-all-count').textContent=`(${data.total})`;
     el('fca-list').innerHTML=data.items.map(f=>`<article class="fca-list-card" data-status="${esc(f.status)}">
       <div class="fca-card-top"><div class="fca-card-details"><span class="fca-card-reference">${esc(f.reference)}</span> <span class="fca-card-date"><i data-lucide="calendar-days" aria-hidden="true"></i>${esc(displayDate(f.visit_date))}</span></div><span class="badge" data-fca-status="${esc(f.status)}" data-fca-complete="${Boolean(f.completed)}"><i data-lucide="${f.completed?'circle-check':f.status==='closed'?'moon':f.status==='planned'?'calendar-clock':'clock-3'}" aria-hidden="true"></i>${esc(f.status[0].toUpperCase()+f.status.slice(1))}${f.completed?' &#183; Complete':''}</span></div>
-      <h3>${esc(`FCA - ${f.officers.join(', ') || 'Officers not recorded'} - ${f.hub || 'Hub not recorded'}`)}</h3>
+      <h3>${esc(`FCA - ${f.officers.map(window.MiniAppUtils.displayName).join(', ') || 'Officers not recorded'} - ${f.hub || 'Hub not recorded'}`)}</h3>
       <div class="fca-card-footer"><div class="fca-card-facts"><div class="fca-card-counts"><span class="${f.appraisal_count?'':'fca-zero-count'}"><i data-lucide="clipboard-list" aria-hidden="true"></i>${f.appraisal_count} appraisal</span><span class="${f.collection_count?'':'fca-zero-count'}"><i data-lucide="banknote" aria-hidden="true"></i>${f.collection_count} collection</span></div><p class="meta">${esc(f.generated_at ? 'Generated '+f.generated_at.replace(/ (\d{2}:\d{2})$/,' \u00b7 $1') : 'Not generated')}</p></div><button type="button" class="btn btn-secondary" data-fca-open="${esc(f.id)}" aria-label="Open ${esc(f.reference)}">Open <i data-lucide="arrow-up-right" aria-hidden="true"></i></button></div>
     </article>`).join('') || `<div class="empty-state"><p>${statusFilter!=='all'?`No ${statusFilter} FCAs${dateFilter?' for this date':''}.`:dateFilter?'No FCAs for this date.':'No FCAs yet.'}</p></div>`;
     el('fca-pages').innerHTML=`<button type="button" class="btn btn-secondary" id="fca-prev" ${page<=1?'disabled':''}>Previous</button><span>Page ${page}</span><button type="button" class="btn btn-secondary" id="fca-next" ${!data.more?'disabled':''}>Next</button>`;

@@ -1471,11 +1471,7 @@
   }
   function normalizeCustomerNameInput(input) {
     if (!input) return;
-    input.value = String(input.value || '').trim().replace(/\s+/g, ' ').split(/(\s+|[-'’])/).map(part => {
-      if (!part || /^(\s+|[-'’])$/.test(part)) return part;
-      const upper = part.toLocaleUpperCase(); const lower = part.toLocaleLowerCase();
-      return part === upper || part === lower ? upper.charAt(0) + lower.slice(1) : part;
-    }).join('');
+    input.value = window.MiniAppUtils.displayName(input.value);
   }
   function setLocationCaptureState(kind, buttonLabel, detail) {
     const button = $('captureLocationBtn'); const status = $('captureState');

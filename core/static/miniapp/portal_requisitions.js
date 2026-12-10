@@ -151,9 +151,7 @@
 
   function paymentAmount(value) {
     if (value === null || value === undefined || value === '') return '';
-    const number = Number(String(value).replace(/,/g, ''));
-    if (!Number.isFinite(number)) return deps.escapeHtml(value);
-    return deps.escapeHtml(Math.round(number).toLocaleString('en-US', { maximumFractionDigits: 0 }));
+    return deps.escapeHtml(window.MiniAppUtils.formatMoney(value));
   }
 
   function requestedPaymentNumber() {

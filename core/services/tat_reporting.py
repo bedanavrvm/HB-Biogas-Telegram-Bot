@@ -13,6 +13,8 @@ and counts one or many correction events for that action once in its numerator.
 
 from __future__ import annotations
 
+from core.services.presentation import display_name
+
 from collections import Counter, defaultdict
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal, ROUND_CEILING
@@ -497,7 +499,7 @@ def _case_row(case, *, include_people=False, now=None, context=None):
     if report_status == 'Active' and sla_state == 'overdue':
         report_status = 'Stalled'
     row = {
-        'case_id': case.case_id, 'client_name': case.client_name,
+        'case_id': case.case_id, 'client_name': display_name(case.client_name),
         'group': (config.display_name if config else '') or 'TAT Tracker',
         'branch': case.branch or '', 'product_label': case.product_label or case.product_key,
         'status': report_status, 'current_stage': stage_label, 'responsible_role': role,
@@ -765,7 +767,7 @@ def _case_progression_chart(cases, filters, *, context):
             'selection_message': '',
             'matched_case_count': 1,
             'case_id': case.case_id,
-            'client_name': case.client_name,
+            'client_name': display_name(case.client_name),
             'axis_title': 'Time in stage',
             'stage_states': [item.get('sla_state') or 'target_unavailable' for item in ordered_details],
             'stage_statuses': [

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from core.services.presentation import display_name
+
 import hashlib
 import json
 import re
@@ -2780,9 +2782,9 @@ def serialize_application(
         'revision': application.revision, 'updated_at': application.updated_at.isoformat(),
         'supersedes_application_id': str(application.supersedes_application_id or ''),
         'officer_id': application.officer_id,
-        'officer_name': application.officer.get_full_name() or application.officer.get_username(),
+        'officer_name': display_name(application.officer.get_full_name() or application.officer.get_username()),
         'recheck_assigned_to_id': application.recheck_assigned_to_id,
-        'recheck_assigned_to_name': (
+        'recheck_assigned_to_name': display_name(
             application.recheck_assigned_to.get_full_name()
             or application.recheck_assigned_to.get_username()
             if application.recheck_assigned_to_id else ''
@@ -2856,7 +2858,7 @@ def serialize_application(
         signer_rules=application.signer_rules_snapshot,
     )
     payload['applicant_summary'] = {
-        'name': str(identity.get('name') or '').strip(),
+        'name': display_name(identity.get('name')),
         'national_id': (_mask_queue_identifier(identity.get('national_id')) if presentation == 'masked'
                         else str(identity.get('national_id') or '').strip()),
         'phone': (_mask_queue_identifier(identity.get('phone')) if presentation == 'masked'

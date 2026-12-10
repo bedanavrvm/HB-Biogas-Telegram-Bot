@@ -1305,7 +1305,7 @@
         <div class="batch-client-row">
           <div class="name">${escapeHtml(f.customer_name || 'Unnamed client')}</div>
           <div class="meta">ID ${escapeHtml(f.national_id || '-')} | ${window.PortalMiniAppHelpers.phoneLink(f.primary_phone)} | ${escapeHtml(f.county || '-')}</div>
-          <div class="meta">${escapeHtml(invoice)}${f.invoice_amount ? ' | KES ' + escapeHtml(f.invoice_amount) : ''}</div>
+          <div class="meta">${escapeHtml(invoice)}${f.invoice_amount ? ' | KES ' + escapeHtml(window.MiniAppUtils.formatMoney(f.invoice_amount)) : ''}</div>
           ${missing.length ? `<div class="batch-warning" style="margin-top:8px;">Missing: ${missing.map(escapeHtml).join(', ')}</div>` : ''}
         </div>
       `;
@@ -1388,7 +1388,7 @@
           <span class="jbl-queue-card-meta"><i data-lucide="map-pin" aria-hidden="true"></i><span>${location}</span></span>
           <span class="jbl-queue-card-meta jbl-queue-card-phone"><i data-lucide="phone" aria-hidden="true"></i>${isJblQueue && f.deposit?.deposit_hold ? escapeHtml(f.primary_phone || 'Phone not provided') : window.PortalMiniAppHelpers.phoneLink(f.primary_phone)}</span>
         </div>
-        ${isJblQueue && f.deposit?.deposit_hold ? `<p class="field-help">Paid: ${f.deposit.recorded_amount === null ? 'Not recorded' : `KES ${escapeHtml(f.deposit.recorded_amount)}`} · Required: KES 5,000.00 · Outstanding: KES ${escapeHtml(f.deposit.shortfall)}</p>` : ''}
+        ${isJblQueue && f.deposit?.deposit_hold ? `<p class="field-help">Paid: ${f.deposit.recorded_amount === null ? 'Not recorded' : `KES ${escapeHtml(window.MiniAppUtils.formatMoney(f.deposit.recorded_amount))}`} · Required: KES 5,000 · Outstanding: KES ${escapeHtml(window.MiniAppUtils.formatMoney(f.deposit.shortfall))}</p>` : ''}
         ${isJblQueue && f.jbl_visit_status === 'Rescheduled' ? `<p class="field-help">Next visit: ${escapeHtml(f.next_visit_date ? fmtDate(f.next_visit_date) : 'Date not set')}</p>` : ''}
         <div class="jbl-queue-card-bottom">
           <span class="badge badge-grey">Unit ${unit}</span>

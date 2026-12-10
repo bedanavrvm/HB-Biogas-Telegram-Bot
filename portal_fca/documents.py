@@ -12,6 +12,7 @@ from django.template.loader import render_to_string
 from openpyxl import load_workbook
 from openpyxl.styles import Alignment
 from openpyxl.utils import get_column_letter
+from core.services.presentation import display_name, display_money, money_number_format
 
 from .formatting import display_date
 
@@ -63,6 +64,8 @@ def _comment_parts(value):
 
 
 def report_context(report, reference='Preview'):
+    report = {**report, 'prepared_by': display_name(report.get('prepared_by')),
+              'officers': [display_name(name) for name in report.get('officers', [])]}
     sections = []
     for kind, label, columns, widths in [
         ('appraisal', 'Appraisal visits', APPRAISAL, [7, 30, 14, 16, 19.855, 24, 15, 18, 20, 16, 38]),
@@ -83,13 +86,15 @@ def report_context(report, reference='Preview'):
                 if key in MONEY and value not in ('', None):
                     totals[key] += Decimal(str(value))
                     present.add(key)
-                    value = f'{Decimal(str(value)):,.2f}'
+                    value = display_money(value)
+                if key in {'name', 'hb_staff', 'actual_officer'}:
+                    value = display_name(value)
                 values.append(value or '')
             parts = _comment_parts(values[-1]) if kind == 'appraisal' else ['']
             for index, part in enumerate(parts):
                 cells = list(values) if index == 0 else [''] * len(columns)
                 if index:
-                    cells[0] = f'{source.get("name", "")} (continued)'
+                    cells[0] = f'{display_name(source.get("name"))} (continued)'
                 if kind == 'appraisal':
                     cells[-1] = part
                 rows.append(dict(number=number if index == 0 else '', values=cells, continued_note=len(parts) > 1))
@@ -102,7 +107,7 @@ def report_context(report, reference='Preview'):
             hub=hub(sources), leading=columns[:leading], grouped=columns[leading:],
             group_label='Visit outcome (to be completed by field officer)' if kind == 'appraisal' else 'Amounts (KES)',
             widths=[100 * width / sum(widths) for width in widths],
-            totals=[f'{totals[key]:,.2f}' if key in present else '' for key, _ in columns if key in MONEY]))
+            totals=[display_money(totals[key]) if key in present else '' for key, _ in columns if key in MONEY]))
     return dict(report=report, reference=reference, visit_date=display_date(date.fromisoformat(report['visit_date'])),
                 generated_at=timestamp(report.get('generated_at', '')), logo=logo(), sections=sections)
 
@@ -149,7 +154,7 @@ def excel(report, reference):
                 cell = sheet.cell(index, column)
                 if key in MONEY:
                     cell.value = Decimal(value.replace(',', '')) if value else None
-                    cell.number_format = '#,##0.00'
+                    cell.number_format = money_number_format(cell.value) if cell.value is not None else '#,##0'
                 else:
                     _text(cell, value)
                 width = sheet.column_dimensions[get_column_letter(column)].width - 2
@@ -163,9 +168,10 @@ def excel(report, reference):
             if key in MONEY:
                 letter = get_column_letter(column)
                 sheet.cell(total, column, f'=IF(COUNT({letter}14:{letter}{end})=0,"",SUM({letter}14:{letter}{end}))')
-                sheet.cell(total, column).number_format = '#,##0.00'
+                shown_total = section['totals'][[k for k, _ in section['columns'] if k in MONEY].index(key)]
+                sheet.cell(total, column).number_format = money_number_format(shown_total.replace(',', '') or 0)
         _text(sheet['E8'], reference)
-        _text(sheet['E9'], report.get('prepared_by', ''))
+        _text(sheet['E9'], context['report']['prepared_by'])
         _text(sheet['M8' if section['kind'] == 'appraisal' else 'I8'], context['visit_date'])
         _text(sheet['M9' if section['kind'] == 'appraisal' else 'I9'], section['hub'])
         hub_cell = sheet['M9' if section['kind'] == 'appraisal' else 'I9']
@@ -175,7 +181,7 @@ def excel(report, reference):
         sheet.unmerge_cells(f'E{officer_row}:F{officer_row}')
         last = 'M' if section['kind'] == 'appraisal' else 'J'
         sheet.merge_cells(f'E{officer_row}:{last}{officer_row}')
-        names = ', '.join(report.get('officers', []))
+        names = ', '.join(context['report']['officers'])
         _text(sheet.cell(officer_row, 5), names)
         sheet.cell(officer_row, 5).alignment = Alignment(horizontal='left', vertical='center', wrap_text=True)
         sheet.row_dimensions[officer_row].height = max(26, math.ceil(len(names) / 110) * 15)

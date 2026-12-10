@@ -1,6 +1,8 @@
 """Organization-wide, read-only Complaint Cases register and XLSX export."""
 from __future__ import annotations
 
+from core.services.presentation import display_name
+
 import re
 from collections import Counter
 from datetime import datetime, time, timedelta
@@ -254,7 +256,7 @@ def serialize_report_case(case: ParsedMessage) -> dict[str, Any]:
         'date_reported': _report_datetime(case.complaint_timing['reported_at']),
         'status': status,
         'needs_details': needs_details,
-        'customer_name': case.customer_name,
+        'customer_name': display_name(case.customer_name),
         'customer_id': case.customer_id,
         'phone_number': case.customer_phone,
         'secondary_phone_number': case.secondary_phone,
@@ -589,7 +591,7 @@ def serialize_register_case(case: ParsedMessage, groups: dict[str, GroupSheetCon
         'reference_number': control.reference_number,
         'addressed_to': control.addressed_to, 'addressed_to_label': control.get_addressed_to_display(),
         'group_id': str(case.group_id), 'group_label': _group_label(case.group_id, groups),
-        'customer_name': case.customer_name, 'customer_phone': case.customer_phone,
+        'customer_name': display_name(case.customer_name), 'customer_phone': case.customer_phone,
         'customer_id': case.customer_id, 'branch': case.branch_region,
         'category': control.category.label if control.category_id else case.complaint_category,
         'description': case.complaint_description,
@@ -597,7 +599,7 @@ def serialize_register_case(case: ParsedMessage, groups: dict[str, GroupSheetCon
         'stored_status': case.complaint_status or 'Open',
         'needs_details': case.complaint_status == 'Review Needed',
         'priority': control.priority,
-        'assigned_to': assigned_label, 'reported_by': case.sender,
+        'assigned_to': display_name(assigned_label), 'reported_by': display_name(case.sender),
         'reported_at': format_datetime(case.timestamp), 'recorded_at': format_datetime(case.created_at),
         'resolved_at': format_datetime(case.date_resolved), 'days_open': _days_open(case),
         'resolution_details': case.resolution_details, 'customer_match_status': control.customer_match_status,

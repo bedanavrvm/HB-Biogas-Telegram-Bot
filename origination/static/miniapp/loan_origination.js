@@ -157,10 +157,7 @@
   }
 
   function formatWholeKes(value) {
-    const amount = Number(String(value ?? '').replaceAll(',', ''));
-    return Number.isFinite(amount)
-      ? amount.toLocaleString('en-KE', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
-      : String(value ?? '');
+    return window.MiniAppUtils.formatMoney(value);
   }
 
   function normalizeNumericText(value) {
@@ -1659,7 +1656,9 @@
   }
 
   function ruleAttributes(field) {
-    return ` data-rule-field="${escapeHtml(JSON.stringify({type: field.type, validation: field.validation || {}, options: field.options || []}))}"`;
+    const nameStyle = field.type === 'text' && (field.key === 'name' || /_(name|surname)$/.test(field.key))
+      ? ' style="text-transform:uppercase"' : '';
+    return ` data-rule-field="${escapeHtml(JSON.stringify({type: field.type, validation: field.validation || {}, options: field.options || []}))}"${nameStyle}`;
   }
 
   function fieldInput(field, value, disabled, documentContext = null, readOnly = false) {
@@ -1755,12 +1754,14 @@
   }
 
   function readOnlyFieldValue(field, value) {
+    if (field.key === 'name' || /_(name|surname)$/.test(field.key)) return window.MiniAppUtils.displayName(value);
     const empty = value === '' || value == null;
     let display = empty ? '' : value;
     if (field.type === 'choice') {
       const option = (field.options || []).find(item => String(item?.code ?? item) === String(value));
       display = option?.label || option?.code || display;
     } else if (field.type === 'boolean' && !empty) display = value === true || value === 'true' ? 'Yes' : 'No';
+    else if (field.type === 'money' && !empty) display = window.MiniAppUtils.formatMoney(value);
     else if (field.type === 'date' && !empty) display = formatKenyanDate(value);
     else if (field.type === 'datetime' && !empty) display = new Date(value).toLocaleString('en-KE', {timeZone:'Africa/Nairobi'});
     return display;

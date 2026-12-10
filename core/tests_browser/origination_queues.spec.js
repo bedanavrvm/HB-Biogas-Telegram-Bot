@@ -142,6 +142,7 @@ for(const dark of [false,true]) test(`Manage documents works with one Main LAF a
   expect(body.revision).toBe(1);
   expect(body).not.toHaveProperty('selected_keys');
   await expect(page.locator('[data-field=applicant_full_name]')).toHaveValue('Synthetic Applicant');
+  await expect(page.locator('[data-field=applicant_full_name]')).toHaveCSS('text-transform','uppercase');
 });
 
 test('Main LAF change cancels once before sending and starts a blank replacement',async({page},info)=>{

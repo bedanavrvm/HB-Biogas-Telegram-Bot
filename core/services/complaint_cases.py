@@ -1,6 +1,8 @@
 """Complaint case Mini App services: authorization, case updates, map data, and evidence."""
 from __future__ import annotations
 
+from core.services.presentation import display_name
+
 import hashlib
 import json
 import logging
@@ -1217,16 +1219,7 @@ def limited_case_text(value: Any, label: str) -> str:
 
 
 def normalize_customer_name(value: Any) -> str:
-    """Cap ordinary all-lower/all-upper name parts while preserving intentional mixed case."""
-    text = ' '.join(required_case_text(value, 'Customer name').split())
-
-    def capitalize_part(match):
-        part = match.group(0)
-        if part.islower() or part.isupper():
-            return part[:1].upper() + part[1:].lower()
-        return part
-
-    return re.sub(r'[^\W\d_]+', capitalize_part, text, flags=re.UNICODE)
+    return display_name(required_case_text(value, 'Customer name'))
 
 
 def numeric_customer_id(value: Any) -> str:
@@ -2182,7 +2175,7 @@ def serialize_case(case: ParsedMessage) -> dict[str, Any]:
         source = {
             'type': 'batch',
             'label': 'Imported complaint',
-            'actor': batch.actor_label or 'Uploader unavailable',
+            'actor': display_name(batch.actor_label) or 'Uploader unavailable',
             'created_at': format_datetime(batch.created_at),
         }
     elif case.source == 'whatsapp_export':
@@ -2205,7 +2198,7 @@ def serialize_case(case: ParsedMessage) -> dict[str, Any]:
         'reference_number': control.reference_number,
         'addressed_to': control.addressed_to,
         'addressed_to_label': 'JBL' if control.addressed_to == 'JBL' else 'HomeBiogas',
-        'customer_name': case.customer_name,
+        'customer_name': display_name(case.customer_name),
         'customer_phone': case.customer_phone,
         'secondary_phone': case.secondary_phone,
         'customer_id': case.customer_id,
@@ -2244,7 +2237,7 @@ def serialize_update(update: CaseUpdate) -> dict[str, Any]:
         'old_status': update.old_status,
         'status': update.new_status,
         'note': update.resolution_text,
-        'updated_by': update.updated_by,
+        'updated_by': display_name(update.updated_by),
         'created_at': format_datetime(update.created_at),
         'gps_link': update.gps_link,
         'action': ('verification_commented' if update.source == 'mini_app_verification_comment' else 'commented' if update.source == 'mini_app_comment' else
@@ -2357,7 +2350,7 @@ def complaint_history(case: ParsedMessage, updates=None, *, include_legacy_resol
                      imported.values.get('resolution_details', '')]
             notes.extend(historical_notes(case, field) for field in ('resolution_comments', 'jbl_verification_comments', 'resolution_history'))
             rows.append({'id': f'legacy-import:{case.pk}', 'action': 'legacy_imported', 'status': imported.proposal['fields']['status'],
-                         'note': '\n\n'.join(filter(None, notes)), 'updated_by': event.actor_label if event else '',
+                         'note': '\n\n'.join(filter(None, notes)), 'updated_by': display_name(event.actor_label) if event else '',
                          'created_at': format_datetime(imported.committed_at), 'actor_affiliation': ''})
     elif include_legacy_resolution and case.resolution_details and not any(update.new_status == 'Closed' and update.source not in ('mini_app_comment', 'mini_app_verification_comment', 'browser_staff_comment', 'mini_app_correction') for update in updates):
         # Some imported complaints predate CaseUpdate; do not lose their note.

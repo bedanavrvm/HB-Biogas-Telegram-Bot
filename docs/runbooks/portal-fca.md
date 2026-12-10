@@ -1,5 +1,8 @@
 # Portal FCA: planning, visits and completion
 
+Names and monetary values follow the shared
+[staff presentation contract](staff-presentation.md) in preview and new exports.
+
 ## Prepare once
 
 The FCA page starts with all accessible dates and no date filter. Filters contains

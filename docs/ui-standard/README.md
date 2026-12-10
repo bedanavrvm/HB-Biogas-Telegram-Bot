@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Shared [uppercase names and money display](reviews/2026-12-09-staff-presentation.md)
+reuse identity fields, inputs and numeric report cells across the four Mini Apps.
+
 FCA [detail actions and queue typography](reviews/2026-12-09-portal-fca-detail-actions.md)
 follow the supplied compact card and reuse Portal controls and semantic badges.
 
