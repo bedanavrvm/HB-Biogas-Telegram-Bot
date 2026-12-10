@@ -1,11 +1,11 @@
-<article class="farmer-card batch-card htmx-batch-card">
+<a class="farmer-card batch-card htmx-batch-card" href="{{ batch.detail_url }}" aria-label="View order {{ batch.order_number }}">
   <div class="batch-card-heading">
-    <div><a class="fc-name" href="{{ batch.detail_url }}">Order {{ batch.order_number }}</a>
+    <div><strong class="fc-name">Order {{ batch.order_number }}</strong>
       <div class="fc-sub">{{ batch.requisition_date_display|default:"No date" }} &middot; {{ batch.farmer_count }} clients</div>
       <span class="badge badge-{{ batch.status_colour }}">{{ batch.status_label }}</span>
       {% if batch.is_legacy %}<span class="badge badge-grey">Legacy</span>{% endif %}
     </div>
-    <a class="btn btn-secondary" href="{{ batch.detail_url }}" aria-label="View order {{ batch.order_number }}">View</a>
+    <span class="btn btn-secondary" aria-hidden="true">View</span>
   </div>
   <div class="batch-card-meta-row">{% for farmer in batch.farmers|slice:":8" %}<span class="fc-sub">{{ farmer.customer_name|default:"Unnamed" }}{% if not forloop.last %} &middot; {% endif %}</span>{% endfor %}{% if batch.farmer_count > 8 %}<span class="fc-sub">and more</span>{% endif %}</div>
-</article>
+</a>

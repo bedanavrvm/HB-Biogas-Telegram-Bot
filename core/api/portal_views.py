@@ -835,6 +835,20 @@ def _payment_workbook_download_url(request, batch) -> str:
     )
 
 
+def _payment_document_download_url(request, document) -> str:
+    content = bytes(document.file_content or b'')
+    if not content:
+        return ''
+    token = TimestampSigner(salt='portal-payment-workbook-download').sign(json.dumps({
+        'document_id': str(document.pk), 'version': document.version,
+        'checksum': hashlib.sha256(content).hexdigest(),
+        'user_id': str(getattr(getattr(request, 'portal_user', None), 'pk', '') or ''),
+    }, separators=(',', ':')))
+    return request.build_absolute_uri(
+        f'/api/portal/payment-workbook-download/{quote(token, safe="")}/'
+    )
+
+
 def _invoice_name_change_preview_url(request, artifact_id: str) -> str:
     token = TimestampSigner(salt='portal-invoice-name-change-preview').sign(json.dumps({
         'artifact_id': str(artifact_id),
@@ -6368,7 +6382,11 @@ def portal_payment_workbook_download(request, token: str):
     """Serve one short-lived, user-bound workbook to Telegram's downloader."""
     try:
         payload = json.loads(TimestampSigner(salt='portal-payment-workbook-download').unsign(token, max_age=900))
-        batch_id = str(payload['batch_id'])
+        batch_id = payload.get('batch_id')
+        document_id = payload.get('document_id')
+        if bool(batch_id) == bool(document_id):
+            raise ValueError('Choose one retained workbook.')
+        workbook_id = uuid.UUID(str(document_id)) if document_id else str(batch_id)
         actor_id = str(payload['user_id'])
     except (BadSignature, KeyError, TypeError, ValueError):
         return JsonResponse({'ok': False, 'error': 'Download link expired. Reopen this payment and try again.'}, status=404)
@@ -6380,9 +6398,27 @@ def portal_payment_workbook_download(request, token: str):
         return JsonResponse({'ok': False, 'error': 'This download link is no longer authorized.'}, status=403)
     request.portal_user = actor
     request.portal_access = user_access(actor, 'jawabu_portal')
+    if document_id:
+        from core.models import PaymentDocument
+        from core.services.compliance_audit import record_sensitive_access
+        if _portal_capability_error(request, 'portal.documents.view'):
+            return JsonResponse({'ok': False, 'error': 'You no longer have access to this payment workbook.'}, status=403)
+        document = PaymentDocument.objects.filter(pk=workbook_id).first()
+        if not document or not _portal_saved_document_in_scope(
+            request, document.order_number, document.farmer_ids, capability='portal.documents.view',
+        ):
+            return JsonResponse({'ok': False, 'error': 'The payment workbook was not found in your scope.'}, status=404)
+        data = bytes(document.file_content or b'')
+        if document.version != payload.get('version') or hashlib.sha256(data).hexdigest() != payload.get('checksum'):
+            return JsonResponse({'ok': False, 'error': 'This workbook has changed. Reopen Document History and download again.'}, status=409)
+        record_sensitive_access(workflow='portal', action='portal.payment_document.download',
+            subject_type='payment_document', subject_id=str(document.pk), actor=actor,
+            actor_label=_portal_sender_from_request(request), request_id=_portal_request_id(request))
+        return _portal_download_response(request, data, content_type=document.content_type,
+            filename=str(document.filename or '').strip() or f'Payment-{document.payment_number}.xlsx')
     if _portal_capability_error(request, 'portal.payment.view'):
         return JsonResponse({'ok': False, 'error': 'You no longer have access to this payment workbook.'}, status=403)
-    batch = _portal_payment_batch_queryset(request).filter(pk=batch_id).select_related('current_document').first()
+    batch = _portal_payment_batch_queryset(request).filter(pk=workbook_id).select_related('current_document').first()
     if not batch or not batch.current_document_id:
         return JsonResponse({'ok': False, 'error': 'The current payment workbook was not found.'}, status=404)
     data = bytes(batch.current_document.file_content or b'')
@@ -10253,6 +10289,7 @@ def portal_document_history(request):
                 'version': doc.version,
                 'filename': doc.filename,
                 'payment_number': doc.payment_number, 'row_count': doc.row_count,
+                'download_url': _payment_document_download_url(request, doc),
                 'generated_by': doc.finalized_by or doc.generated_by,
                 # For a final document, finalized_at is set after the final
                 # workbook upload. A review's updated_at is set after its

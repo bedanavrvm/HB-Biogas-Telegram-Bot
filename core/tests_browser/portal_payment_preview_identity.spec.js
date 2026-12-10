@@ -25,6 +25,7 @@ for (const width of [320, 1280]) for (const partner of ['HB', 'ECOCONSERVE']) fo
         document.body.appendChild(source.content.querySelector('#' + id).cloneNode(true));
       }
     }, template);
+    await page.addScriptTag({path: asset('utils.js')});
     await page.addScriptTag({path: asset('portal_helpers.js')});
     await page.addScriptTag({path: asset('portal_requisitions.js')});
     await page.addScriptTag({path: asset('portal_payments.js')});

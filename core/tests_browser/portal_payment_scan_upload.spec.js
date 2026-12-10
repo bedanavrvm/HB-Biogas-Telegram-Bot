@@ -5,7 +5,7 @@ const {mountPortalShell} = require('./fixtures/portal_shell');
 const asset = name => path.resolve(__dirname, '../static/miniapp', name);
 
 async function mount(page, {response = 'accepted', confirm = true, sharedDialog = false,
-  filename = 'Training signed payment 89.pdf', mimeType = 'application/pdf'} = {}) {
+  filename = 'Training signed payment 89.pdf', mimeType = 'application/pdf', canUpload = true} = {}) {
   await mountPortalShell(page, `<div id="portal-screen" data-screen="payments" data-payment-batch-id="training-batch">
     <section id="payments-detail"><header class="payment-detail-header"><button id="payments-detail-back">Back</button>
       <div class="payment-detail-heading"><h2 id="payments-detail-title"></h2><p id="payments-detail-meta"></p></div><strong id="payments-detail-total"></strong></header>
@@ -14,14 +14,15 @@ async function mount(page, {response = 'accepted', confirm = true, sharedDialog 
       <section id="payments-held-section"><div id="payments-held-items"></div></section><div id="payments-activity"></div><div id="payments-primary-action"></div>
     </section><div id="test-feedback" role="status"></div></div>`);
   await page.evaluate(() => document.body.classList.add('portal-app', 'workflow-standard'));
+  await page.addScriptTag({path: asset('utils.js')});
   await page.addScriptTag({path: asset('portal_helpers.js')});
   if (sharedDialog) await page.addScriptTag({path: asset('portal_dialogs.js')});
   await page.addScriptTag({path: asset('portal_payments.js')});
-  await page.evaluate(async ({response, confirm}) => {
+  await page.evaluate(async ({response, confirm, canUpload}) => {
     window.uploads = []; window.confirmations = [];
     window.confirm = message => { confirmations.push(message); return confirm; };
     let completed = false;
-    const batch = () => ({id: 'training-batch', payment_number: 89, current_document_id: 'training-document-v2',
+    const batch = () => ({id: 'training-batch', payment_number: 89, current_document_id: 'training-document-v2', can_upload_signed_scan: canUpload,
       status: completed ? 'completed' : 'awaiting_scan', status_label: completed ? 'Completed' : 'Awaiting signed scan',
       counts: {total: 1, approved: 1, pending: 0, returned: 0}, cases: [], activity: [], held_items: [], total_amount: '1000'});
     PortalMiniAppPayments.init({
@@ -42,10 +43,17 @@ async function mount(page, {response = 'accepted', confirm = true, sharedDialog 
       }},
     });
     await PortalMiniAppPayments.load();
-  }, {response, confirm});
-  await page.locator('#payments-scan-file').setInputFiles({name: filename,
+  }, {response, confirm, canUpload});
+  if (canUpload) await page.locator('#payments-scan-file').setInputFiles({name: filename,
     mimeType, buffer: Buffer.from('synthetic-signed-payment')});
 }
+
+test('a capability without configured sign-off authority does not expose upload', async ({page}) => {
+  await mount(page, {canUpload: false});
+  await expect(page.locator('#payments-scan-file, #payments-upload-scan')).toHaveCount(0);
+  await expect(page.locator('#payments-primary-action')).toContainText('configured document sign-off approver');
+  expect(await page.evaluate(() => uploads.length)).toBe(0);
+});
 
 test('payment upload sends the explicit attestation required by the endpoint', async ({page}, info) => {
   await page.setViewportSize({width: 320, height: 844});

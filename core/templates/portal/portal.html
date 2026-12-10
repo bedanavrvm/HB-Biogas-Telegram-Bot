@@ -819,7 +819,6 @@
 
 <!-- Batch detail overlay -->
 <div class="{% if order_reference %}order-detail-page{% else %}sheet-overlay{% endif %}" id="batch-detail-overlay" {% if not order_reference %}role="dialog" aria-modal="true"{% endif %}>
-  {% if order_reference %}<a class="btn btn-secondary" href="/portal/s/batches/?search={{ order_back_search|urlencode }}">Back to Order Details</a>{% endif %}
   <div class="sheet-panel">
     <div class="sheet-handle"></div>
     <div class="sheet-header">
@@ -828,7 +827,7 @@
           <h2 id="batch-detail-title">Order details</h2>
           <p class="sheet-sub" id="batch-detail-sub">Generated output details</p>
         </div>
-        {% if not order_reference %}<button type="button" id="batch-detail-close" class="sheet-close-button miniapp-icon-button" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>{% endif %}
+        {% if order_reference %}<a id="batch-detail-return" class="miniapp-icon-button" href="/portal/s/batches/?search={{ order_back_search|urlencode }}" aria-label="Back to Order Details"><i data-lucide="x" aria-hidden="true"></i></a>{% else %}<button type="button" id="batch-detail-close" class="sheet-close-button miniapp-icon-button" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>{% endif %}
       </div>
     </div>
     <div class="sheet-body">
