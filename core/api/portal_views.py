@@ -1204,7 +1204,7 @@ def _serialize_batch(batch, farmers, request, include_farmers: bool = True) -> d
         status_label, status_colour = 'Awaiting signed copy', 'grey'
     reference = f'legacy:{farmers[0].pk}' if legacy and farmers else str(batch.pk)
     from urllib.parse import urlencode
-    back_query = urlencode({'search': request.GET.get('search', '')})
+    back_query = urlencode({key: request.GET.get(key, '') for key in ('search', 'status') if request.GET.get(key)})
     detail_url = '/portal/orders/' + reference + '/?' + back_query
     summary = _invoice_summary_for_batch(farmers, batch.invoice_summary)
     farmers_payload = []
@@ -1517,6 +1517,13 @@ def _portal_requisition_batches_payload(request) -> tuple[list[dict], dict]:
             'national_id', 'primary_phone', 'secondary_phone', 'customer_no'))).values_list('pk', flat=True)}
     allowed = _portal_import_group_ids(request)
     batches = RequisitionBatch.objects.exclude(status='preview')
+    status = request.GET.get('status', 'all')
+    if status == 'active':
+        batches = batches.exclude(status='cancelled').exclude(file_content=b'')
+    elif status == 'cancelled':
+        batches = batches.filter(status='cancelled')
+    elif status == 'legacy':
+        batches = batches.filter(file_content=b'')
     if allowed is not None:
         batches = batches.filter(group_configuration__group_id__in=allowed)
     candidates = []
@@ -1547,7 +1554,10 @@ def _portal_requisition_batches_payload(request) -> tuple[list[dict], dict]:
     legacy = defaultdict(list)
     fields = ('id','group_configuration_id','order_number','requisition_date','county','branch',
               'hb_sales_person','legacy_fulfillment_partner')
-    for row in JawabuFarmerMaster.objects.filter(requisition_batch__isnull=True).exclude(order_number='').values(*fields):
+    historical = JawabuFarmerMaster.objects.filter(requisition_batch__isnull=True).exclude(order_number='')
+    if status in {'active', 'cancelled'}:
+        historical = historical.none()
+    for row in historical.values(*fields):
         if (str(row['id']),row['order_number']) in represented: continue
         partner = fulfillment_partner_for_farmer(SimpleNamespace(**row))
         legacy[(row['group_configuration_id'],partner,row['order_number'])].append(row)
@@ -1578,7 +1588,8 @@ def _portal_requisition_batches_payload(request) -> tuple[list[dict], dict]:
 @require_http_methods(['GET', 'HEAD'])
 def portal_order_detail_screen(request, reference):
     context = _portal_screen_context('batches', order_reference=reference,
-        order_back_search=str(request.GET.get('search') or '')[:120])
+        order_back_search=str(request.GET.get('search') or '')[:120],
+        order_back_status=str(request.GET.get('status') or '')[:20])
     return render(request, 'portal/portal_screen_full.html', context)
 
 
@@ -7074,6 +7085,7 @@ def portal_requisition_batches_fragment(request):
         'branch': request.GET.get('branch', '').strip(),
         'search': request.GET.get('search', '').strip(),
         'empty_title': 'No orders found',
+        'status': request.GET.get('status', '').strip(),
         'empty_sub': 'No requisition batches match the current filters.',
         'calculated_at': timezone.now().isoformat(),
     })

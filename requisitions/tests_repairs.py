@@ -20,7 +20,7 @@ from django.utils import timezone
 from openpyxl import Workbook
 from pypdf import PdfWriter
 
-from core.models import AccessGrant, DocumentPhysicalSignoff, DocumentSignoffPolicy, PaymentDocument
+from core.models import AccessGrant, DocumentPhysicalSignoff, DocumentSignoffPolicy, PaymentDocument, RequisitionBatch
 from core.services.access_grant_governance import governed_access_grant_mutation
 from core.tests_telegram_authentication import BOT_TOKEN
 from portal_legacy.tests import LegacyHTTPMixin
@@ -134,6 +134,13 @@ class OrderRepairBrowserTests(LegacyHTTPMixin, StaticLiveServerTestCase):
                 content_checksum=sha256(workbook).hexdigest(), farmer_ids=[], requisition_date=date(2026, 11, 23))
             claim_number(self.sequence, batch, actor=self.actor, request_id='native-repair-order')
         farmer = self.attach(batch)
+        additional = [self.case(national_id=str(70000010+i), customer_name=f'Synthetic Field Customer {i}',
+            order_number=batch.order_number, requisition_batch=batch, county='Meru', sub_county='Training Area',
+            village='Synthetic village') for i in range(3)]
+        batch.farmer_ids += [str(item.pk) for item in additional]
+        batch.save(update_fields=['farmer_ids'])
+        RequisitionBatch.objects.create(group_configuration=self.group, order_number='HB-CANCELLED',
+            status='cancelled', file_content=b'synthetic', requisition_date=date(2026, 12, 1))
         self.case(order_number='229', national_id='70000002', customer_name='Historical Beta Customer', requisition_date=date(2026, 12, 1))
         PaymentDocument.objects.create(order_number=batch.order_number, payment_number='89', status='final',
             filename='Synthetic payment 89.xlsx', file_content=workbook, farmer_ids=[str(farmer.pk)])

@@ -1,5 +1,15 @@
 # Known Gaps and Verified Workarounds
 
+## Compact Order Details verification - 10/12/2026
+
+The supplied queue/detail designs have synthetic native-shell evidence on port
+8002, including collapsed filters, light/dark mobile captures, real retained
+download bytes and signed-scan storage failure/retry. Sixty focused tests and
+81 browser checks pass; one existing PostgreSQL concurrency check is skipped.
+Dedicated PostgreSQL credentials, physical Telegram/live Drive checks and full
+CI acceptance remain open. See the [review and shared-code handoff](docs/ui-standard/reviews/2026-12-10-portal-order-compact.md).
+No deployment or production data change is included.
+
 ## Order Details repair verification - 10/12/2026
 
 The interrupted detail/card/download/upload repair now has real-shell synthetic

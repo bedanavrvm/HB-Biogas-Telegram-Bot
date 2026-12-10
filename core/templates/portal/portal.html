@@ -537,14 +537,15 @@
   {% endif %}
 
   <!-- Batches -->
-  {% if active_screen == 'batches' %}
+  {% if active_screen == 'batches' and not order_reference %}
   <section id="page-batches" class="page{% if active_screen == 'batches' %} active{% endif %}">
-    {% if not order_reference %}
-    <header class="portal-queue-header">
+    <div class="order-queue-tools">
+    <header class="portal-queue-header order-queue-header">
       <div><h1>Order Details</h1><p class="meta">Find and manage orders</p></div>
-      <button type="button" class="queue-refresh-button" data-queue-refresh="batches" aria-label="Refresh order batches" title="Refresh"><i data-lucide="refresh-cw" aria-hidden="true"></i></button>
+      <div class="order-queue-actions"><button type="button" id="order-filter-trigger" class="miniapp-filter-trigger" aria-label="Filter orders" aria-haspopup="dialog" aria-controls="order-filter-sheet"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span id="order-filter-label">Filters</span></button><button type="button" class="queue-refresh-button" data-queue-refresh="batches" aria-label="Refresh orders" title="Refresh orders"><i data-lucide="refresh-cw" aria-hidden="true"></i></button></div>
     </header>
     <label class="portal-queue-search" for="order-search"><i data-lucide="search" aria-hidden="true"></i><input type="search" id="order-search" placeholder="Search order, client, ID or phone" aria-label="Search orders" autocomplete="off" enterkeyhint="search"><button type="button" id="order-search-clear" aria-label="Clear order search" hidden><i data-lucide="x" aria-hidden="true"></i></button></label>
+    </div>
     <div id="batches-list" class="farmer-list">
       <div class="empty-state">
         <div class="spinner-inline"></div>
@@ -552,7 +553,12 @@
       </div>
     </div>
     <div class="pagination" id="pg-batches"></div>
-    {% endif %}
+    <div id="order-filter-overlay" class="miniapp-sheet-overlay" hidden aria-hidden="true">
+      <aside id="order-filter-sheet" class="miniapp-sheet" role="dialog" aria-modal="true" aria-labelledby="order-filter-title">
+        <header class="miniapp-sheet-header miniapp-panel-heading"><h2 id="order-filter-title">Filter orders</h2><button type="button" class="miniapp-icon-button" data-miniapp-sheet-close aria-label="Close order filters"><i data-lucide="x" aria-hidden="true"></i></button></header>
+        <form id="order-filter-form"><div class="miniapp-sheet-body"><label for="order-status">Status</label><select id="order-status" name="status"><option value="all">All orders</option><option value="active">Active</option><option value="cancelled">Cancelled</option><option value="legacy">Legacy</option></select></div><footer class="miniapp-sheet-actions"><button type="button" id="order-filter-clear" class="btn btn-secondary">Clear</button><button type="submit" class="btn btn-primary">Apply filters</button></footer></form>
+      </aside>
+    </div>
   </section>
   {% endif %}
 
@@ -824,19 +830,16 @@
     <div class="sheet-header">
       <div class="sheet-heading-row">
         <div>
-          <h2 id="batch-detail-title">Order details</h2>
+          <div class="order-detail-title-row"><h2 id="batch-detail-title">Order details</h2><span id="batch-detail-version" class="order-version" hidden></span></div>
           <p class="sheet-sub" id="batch-detail-sub">Generated output details</p>
         </div>
-        {% if order_reference %}<a id="batch-detail-return" class="miniapp-icon-button" href="/portal/s/batches/?search={{ order_back_search|urlencode }}" aria-label="Back to Order Details"><i data-lucide="x" aria-hidden="true"></i></a>{% else %}<button type="button" id="batch-detail-close" class="sheet-close-button miniapp-icon-button" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>{% endif %}
+        {% if order_reference %}<a id="batch-detail-return" class="miniapp-icon-button" href="/portal/s/batches/?search={{ order_back_search|urlencode }}{% if order_back_status and order_back_status != 'all' %}&amp;status={{ order_back_status|urlencode }}{% endif %}" aria-label="Back to Order Details" title="Close order"><i data-lucide="x" aria-hidden="true"></i></a>{% else %}<button type="button" id="batch-detail-close" class="sheet-close-button miniapp-icon-button" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>{% endif %}
       </div>
     </div>
     <div class="sheet-body">
-      <div id="batch-detail-summary" class="batch-summary-grid"></div>
-      <div id="batch-detail-actions" class="batch-action-row"></div>
-      <div id="batch-detail-invoice-result"></div>
-      <section id="batch-detail-signoff" class="history-document-card"></section>
-      <h3>Clients</h3>
-      <div id="batch-detail-clients" class="batch-client-list"></div>
+      <section class="order-detail-overview" aria-label="Order summary and actions"><div id="batch-detail-summary" class="batch-summary-grid"></div><div id="batch-detail-actions" class="batch-action-row"></div><p id="batch-detail-storage" class="order-storage-note" hidden></p><section id="batch-detail-signoff" class="history-document-card"></section></section>
+      <header class="order-clients-heading miniapp-panel-heading"><div><h3>Clients</h3><div id="batch-detail-invoice-result"></div></div><span id="batch-detail-client-count"></span></header>
+      <div id="batch-detail-clients" class="batch-client-list" aria-label="Clients list"></div>
     </div>
   </div>
 </div>

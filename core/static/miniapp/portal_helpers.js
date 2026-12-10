@@ -120,6 +120,15 @@
     return farmers.map(function (farmer) {
       const missing = blocked[farmer.id] || [];
       const invoice = farmer.invoice_number ? `Invoice ${escapeHtml(farmer.invoice_number)}` : 'No invoice';
+      if (historyLinks) {
+        const hasAmount = farmer.invoice_amount !== null && farmer.invoice_amount !== undefined && farmer.invoice_amount !== '';
+        const invoiceLabel = farmer.invoice_number ? (hasAmount ? 'KES ' + utils.formatMoney(farmer.invoice_amount) : 'Invoice ' + farmer.invoice_number) : 'No invoice';
+        return `<article class="batch-client-row order-client-card">
+          <div class="order-client-heading"><div class="name"><a href="/portal/cases/${encodeURIComponent(farmer.id)}/?from=batches&amp;order=${encodeURIComponent(historyLinks)}">${escapeHtml(farmer.customer_name || 'Unnamed client')}</a></div><span class="order-client-invoice" title="${invoice}"><i data-lucide="receipt-text" aria-hidden="true"></i>${escapeHtml(invoiceLabel)}</span></div>
+          <div class="order-client-identifiers"><span><i data-lucide="badge" aria-hidden="true"></i><span class="sr-only">ID </span>${escapeHtml(farmer.national_id || 'Not recorded')}</span><span><i data-lucide="phone" aria-hidden="true"></i>${phoneLink(farmer.primary_phone)}</span></div>
+          <div class="order-client-location"><i data-lucide="map-pin" aria-hidden="true"></i><span>${escapeHtml(locationText(farmer))}</span></div>
+        </article>`;
+      }
       return `
         <div class="batch-client-row">
           <div class="name">${historyLinks ? `<a href="/portal/cases/${encodeURIComponent(farmer.id)}/?from=batches&amp;order=${encodeURIComponent(historyLinks)}">${escapeHtml(farmer.customer_name || 'Unnamed client')}</a>` : escapeHtml(farmer.customer_name || 'Unnamed client')}</div>

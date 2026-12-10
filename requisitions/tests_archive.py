@@ -87,6 +87,33 @@ class OrderArchiveTests(LegacyHTTPMixin, TestCase):
         farmer.save(update_fields=['order_number', 'requisition_batch'])
         self.assertEqual(self.get('portal_requisition_batch_detail', [str(batch.pk)]).json()['batch']['farmers'][0]['id'], str(farmer.pk))
 
+    def test_status_filter_is_applied_before_pagination_and_matches_fragment(self):
+        active = self.order()
+        self.attach(active)
+        historical = self.case(order_number='229', national_id='70000002')
+        for number in range(31):
+            RequisitionBatch.objects.create(group_configuration=self.group, order_number=f'HB-CANCEL-{number}',
+                status='cancelled', file_content=b'synthetic', requisition_date=date(2026, 12, 1))
+        for status, expected in [('active', 1), ('legacy', 1), ('cancelled', 31), ('all', 33)]:
+            with self.subTest(status=status):
+                data = self.get('portal_requisition_batches', status=status).json()
+                self.assertEqual(data['pagination']['total'], expected)
+                fragment = self.get('portal_requisition_batches_fragment', status=status)
+                if status == 'active':
+                    self.assertEqual(data['batches'][0]['id'], str(active.pk))
+                    self.assertContains(fragment, 'Order HB-10')
+                elif status == 'legacy':
+                    self.assertEqual(data['batches'][0]['reference'], f'legacy:{historical.pk}')
+                    self.assertContains(fragment, 'Historical &middot; Legacy')
+                elif status == 'cancelled':
+                    self.assertContains(fragment, 'status=cancelled')
+                    self.assertEqual(len(self.get('portal_requisition_batches', status=status, page=2).json()['batches']), 1)
+        searched = self.get('portal_requisition_batches', status='active', search='Alpha').json()['batches']
+        self.assertEqual([row['id'] for row in searched], [str(active.pk)])
+        self.assertIn('status=active', searched[0]['detail_url'])
+        self.staff('IT', branch='Nakuru')
+        self.assertEqual(self.get('portal_requisition_batches', status='active').json()['batches'], [])
+
     def test_scan_retention_blocks_cancel_even_before_acceptance(self):
         from requisitions.services import cancel_order
         for state in ('upload_pending', 'upload_failed', 'signed_approved', 'rejected'):

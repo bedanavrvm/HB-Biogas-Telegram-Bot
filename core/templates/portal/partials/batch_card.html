@@ -1,11 +1,8 @@
 <a class="farmer-card batch-card htmx-batch-card" href="{{ batch.detail_url }}" aria-label="View order {{ batch.order_number }}">
   <div class="batch-card-heading">
-    <div><strong class="fc-name">Order {{ batch.order_number }}</strong>
-      <div class="fc-sub">{{ batch.requisition_date_display|default:"No date" }} &middot; {{ batch.farmer_count }} clients</div>
-      <span class="badge badge-{{ batch.status_colour }}">{{ batch.status_label }}</span>
-      {% if batch.is_legacy %}<span class="badge badge-grey">Legacy</span>{% endif %}
-    </div>
-    <span class="btn btn-secondary" aria-hidden="true">View</span>
+    <strong class="fc-name">Order {{ batch.order_number }}</strong>
+    <span class="order-status badge-{{ batch.status_colour }}"><i data-lucide="{% if batch.status == 'cancelled' %}circle-x{% elif batch.is_legacy %}history{% elif batch.status_colour == 'green' %}circle-check{% else %}clock-3{% endif %}" aria-hidden="true"></i><span>{% if batch.status_label == 'Historical order' %}Historical &middot; Legacy{% else %}{{ batch.status_label }}{% if batch.is_legacy %} &middot; Legacy{% endif %}{% endif %}</span></span>
   </div>
-  <div class="batch-card-meta-row">{% for farmer in batch.farmers|slice:":8" %}<span class="fc-sub">{{ farmer.customer_name|default:"Unnamed" }}{% if not forloop.last %} &middot; {% endif %}</span>{% endfor %}{% if batch.farmer_count > 8 %}<span class="fc-sub">and more</span>{% endif %}</div>
+  <div class="order-card-facts"><span><i data-lucide="calendar-days" aria-hidden="true"></i>{{ batch.requisition_date_display|default:"No date" }}</span><span><i data-lucide="users" aria-hidden="true"></i>{{ batch.farmer_count }} client{{ batch.farmer_count|pluralize }}</span><span class="order-card-view" aria-hidden="true">View<i data-lucide="chevron-right"></i></span></div>
+  <div class="batch-card-meta-row"><i data-lucide="user-round" aria-hidden="true"></i><span>{% for farmer in batch.farmers|slice:":3" %}{{ farmer.customer_name|default:"Unnamed" }}{% if not forloop.last %}, {% endif %}{% empty %}No clients recorded{% endfor %}{% if batch.farmer_count > 3 %} +{{ batch.farmer_count|add:"-3" }}{% endif %}</span></div>
 </a>

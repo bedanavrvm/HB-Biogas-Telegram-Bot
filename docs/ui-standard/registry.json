@@ -1129,9 +1129,9 @@
     },
     {
       "path": "core/static/miniapp/portal_helpers.js",
-      "sha256": "8a86d52c45b7ba5d52c4126f691778063552fab31f33908b3dbbafc000354bd7",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
-      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
+      "sha256": "dd2a2458b3fa69aeaa280f1db19120c07dd0a3617c3cc263d85c0dce5d45bead",
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-compact.md",
+      "reason": "User-supplied compact order queue/detail guide with collapsed status filters, three-row linked cards, compact metrics and icon actions. Native shell and responsive light/dark interactions verified; no baseline or Phase 6 change."
     },
     {
       "path": "core/static/miniapp/portal_requisitions.js",
@@ -1507,9 +1507,9 @@
     },
     {
       "path": "core/static/miniapp/portal_requisitions.js",
-      "sha256": "df9986799c11ad781fe0dc626d4c45fb595312750ca3d3b3eb0218f8352ba647",
-      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-repairs.md",
-      "reason": "User-requested Order Details repair: existing full-card links, icon close, full-width page, retained downloads and signed-scan refresh. Native shell evidence recorded; no baseline or Phase 6 change."
+      "sha256": "173a500bb8d106a4919834cd8a61be49c508aea6462c28f1567d3bc8a43f6419",
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-compact.md",
+      "reason": "User-supplied compact order queue/detail guide with collapsed status filters, three-row linked cards, compact metrics and icon actions. Native shell and responsive light/dark interactions verified; no baseline or Phase 6 change."
     },
     {
       "path": "core/static/miniapp/portal.css",
@@ -2017,33 +2017,33 @@
     },
     {
       "path": "core/templates/portal/portal.html",
-      "sha256": "3ce52cf3b674eb4d2bbe18eb37593e03bb164a60bb42eab9c63cb9b01d33de03",
-      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-repairs.md",
-      "reason": "User-requested Order Details repair: existing full-card links, icon close, full-width page, retained downloads and signed-scan refresh. Native shell evidence recorded; no baseline or Phase 6 change."
+      "sha256": "f9781398900d749cc1c267b6e16dee09851da877c331cad7669603e84c21c1a4",
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-compact.md",
+      "reason": "User-supplied compact order queue/detail guide with collapsed status filters, three-row linked cards, compact metrics and icon actions. Native shell and responsive light/dark interactions verified; no baseline or Phase 6 change."
     },
     {
       "path": "core/templates/portal/partials/batch_card.html",
-      "sha256": "de363b6a205dbd48ca4f0dc6f3dc10468e89aefc1f369378aef013035efaa1a3",
-      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-repairs.md",
-      "reason": "User-requested Order Details repair: existing full-card links, icon close, full-width page, retained downloads and signed-scan refresh. Native shell evidence recorded; no baseline or Phase 6 change."
+      "sha256": "cecce7e02867e5c8fb32202e7a43399adb1559b2c311756a36564311a1e12369",
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-compact.md",
+      "reason": "User-supplied compact order queue/detail guide with collapsed status filters, three-row linked cards, compact metrics and icon actions. Native shell and responsive light/dark interactions verified; no baseline or Phase 6 change."
     },
     {
       "path": "core/templates/portal/partials/batch_list.html",
-      "sha256": "b4bc91ccafb7495fa07a220c1dab5faf4ffd1569f0805fb757f6dbbb78d996fa",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-details.md",
-      "reason": "Owner-requested Order Details search, scoped legacy membership, status badges and centralized signed-copy/cancellation controls. Native shell evidence uses existing patterns; no baseline or Phase 6 change."
+      "sha256": "828852155f7d4b75373a9a236fa53e825546e911858f1acdf0d40d0c0db2173e",
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-compact.md",
+      "reason": "User-supplied compact order queue/detail guide with collapsed status filters, three-row linked cards, compact metrics and icon actions. Native shell and responsive light/dark interactions verified; no baseline or Phase 6 change."
     },
     {
       "path": "core/static/miniapp/portal.js",
-      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-repairs.md",
-      "reason": "User-requested Order Details repair: existing full-card links, icon close, full-width page, retained downloads and signed-scan refresh. Native shell evidence recorded; no baseline or Phase 6 change.",
-      "sha256": "d663d7c74a292896db338e8bb05753704668028d7d53cab194c3955ab4ba9a3b"
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-compact.md",
+      "reason": "User-supplied compact order queue/detail guide with collapsed status filters, three-row linked cards, compact metrics and icon actions. Native shell and responsive light/dark interactions verified; no baseline or Phase 6 change.",
+      "sha256": "ead032ccdf7b6bc2921f34cd18131c60e4a620380a3eac2823e0a3fa6fa3c193"
     },
     {
       "path": "core/static/miniapp/portal_queues.js",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-performance.md",
-      "reason": "Authorized nonvisual order-queue performance: direct HTML loading with JSON fallback, scoped page hydration, optional abort signals and shared in-flight metadata reads. Existing real-shell behavior verified; no design baseline or Phase 6 change.",
-      "sha256": "61a1096aa166f589f65fc91758193d6289e757be1c98f9be3d09bed561e17ba4"
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-compact.md",
+      "reason": "User-supplied compact order queue/detail guide with collapsed status filters, three-row linked cards, compact metrics and icon actions. Native shell and responsive light/dark interactions verified; no baseline or Phase 6 change.",
+      "sha256": "592e99a2f59a31c031b904d08f3d4bb309ede5862274db306bd0f95ecd849372"
     },
     {
       "path": "core/templates/base_shell.html",
@@ -2053,9 +2053,9 @@
     },
     {
       "path": "core/static/miniapp/portal.css",
-      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-repairs.md",
-      "reason": "User-requested Order Details repair: existing full-card links, icon close, full-width page, retained downloads and signed-scan refresh. Native shell evidence recorded; no baseline or Phase 6 change.",
-      "sha256": "554f93bc3acb157a977e18c64b1bd0767965e984cdcdbd6a56f023f5df604a9c"
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-compact.md",
+      "reason": "User-supplied compact order queue/detail guide with collapsed status filters, three-row linked cards, compact metrics and icon actions. Native shell and responsive light/dark interactions verified; no baseline or Phase 6 change.",
+      "sha256": "f1c7c3251183ffccce679fa0f22d5282a7505ca195cbd949e268db6b473a5c45"
     },
     {
       "path": "core/static/miniapp/portal_farmer_sheet.js",
@@ -2119,9 +2119,9 @@
     },
     {
       "path": "core/templates/base_shell.html",
-      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-repairs.md",
-      "reason": "User-requested Order Details repair: existing full-card links, icon close, full-width page, retained downloads and signed-scan refresh. Native shell evidence recorded; no baseline or Phase 6 change.",
-      "sha256": "e72a359dfb74ac08829b9af3697daf2fb3b11a9636a8f5e56f33adfd394f776f"
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-compact.md",
+      "reason": "User-supplied compact order queue/detail guide with collapsed status filters, three-row linked cards, compact metrics and icon actions. Native shell and responsive light/dark interactions verified; no baseline or Phase 6 change.",
+      "sha256": "1672f374b249b7cddcf148a780498bce6116c06ab6307a4f82b11ecdd2267ec0"
     },
     {
       "path": "portal_fca/templates/portal_fca/editor.html",

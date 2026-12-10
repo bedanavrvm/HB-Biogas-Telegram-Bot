@@ -49,7 +49,7 @@
     appendSearch(params, state, queueKey);
     if (queueKey === 'requisition') params.set('partner', state.requisitionPartner || 'HB');
     if (queueKey === 'requisition') params.set('partner', state.requisitionPartner || 'HB');
-    if (queueKey !== 'batches') appendCommonFilters(params, state, queueKey);
+    appendCommonFilters(params, state, queueKey);
     return cfg.endpoint + '?' + params.toString();
   }
 
