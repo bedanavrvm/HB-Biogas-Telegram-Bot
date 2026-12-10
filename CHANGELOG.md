@@ -2,6 +2,9 @@
 
 ## Order shared controls correction - 10/12/2026
 
+- Remove the Order-specific Inter override so queue/detail text inherits the
+  shared Portal font. Verify computed font families across routes and retain
+  the sliding navigation transition.
 - Remove duplicated Order search/filter styling and reuse the Visit/Credit queue
   toolbar, including its clear control and applied-filter badge.
 - Reuse compact signed-copy icons with 44px touch targets and balanced clearance

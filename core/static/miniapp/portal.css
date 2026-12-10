@@ -5423,7 +5423,6 @@ body.portal-app .payment-search-results-heading.miniapp-panel-heading{margin:0;p
 .batch-card:focus-visible { outline:2px solid var(--brand-primary); outline-offset:2px; }
 
 /* Supplied compact Order Details guide, within the native Portal shell. */
-#page-batches, .order-detail-page { font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
 #page-batches h1, .order-detail-page :is(h2,h3,summary strong) { font-family:inherit; font-weight:600; }
 .portal-app #content:has(#page-batches) { padding:0; }
 #page-batches { padding:10px 16px; }

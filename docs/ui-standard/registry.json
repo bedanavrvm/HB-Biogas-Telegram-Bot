@@ -2054,8 +2054,8 @@
     {
       "path": "core/static/miniapp/portal.css",
       "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-shared-controls.md",
-      "reason": "Restore existing Visit/Credit queue search and filter markup; reuse shared compact signed-copy icons with symmetric row spacing. Native cross-page geometry and browser evidence recorded; no baseline or Phase 6 change.",
-      "sha256": "52828acfb9ddb15eea98e1e5d21f2d477a0b2d6bae1566703c8107eb2555e7f8"
+      "reason": "Remove the Order-only Inter override and inherit the shared Portal font; preserve compact layout and sliding navigation. Computed-font regression and native route evidence; no baseline or Phase 6 change.",
+      "sha256": "7513773399a69de439fff9bcb216bd1b8c5ff77555a841f1b885a144201c21a3"
     },
     {
       "path": "core/static/miniapp/portal_farmer_sheet.js",
@@ -2120,8 +2120,8 @@
     {
       "path": "core/templates/base_shell.html",
       "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-shared-controls.md",
-      "reason": "Restore existing Visit/Credit queue search and filter markup; reuse shared compact signed-copy icons with symmetric row spacing. Native cross-page geometry and browser evidence recorded; no baseline or Phase 6 change.",
-      "sha256": "8b67c966c8fb1871cfb27a51dbe45832424dd96258bd3994bcd8c6d30effdeb6"
+      "reason": "Remove the Order-only Inter override and inherit the shared Portal font; preserve compact layout and sliding navigation. Computed-font regression and native route evidence; no baseline or Phase 6 change.",
+      "sha256": "95167566b05f02f20f8ad2716253c02bba1c3e19412c6ceb46cf60fd835b7995"
     },
     {
       "path": "portal_fca/templates/portal_fca/editor.html",

@@ -34,6 +34,14 @@ const {chromium} = require('playwright');
     },dark);
     await go('/portal/s/batches/');
     await page.locator('.batch-card').first().waitFor();
+    const typography=[];
+    const checkFont=async selector=>{
+      const actual=await page.locator(selector).evaluateAll(nodes=>({shared:getComputedStyle(document.body).fontFamily,
+        elements:nodes.map(node=>({tag:node.tagName,font:getComputedStyle(node).fontFamily}))}));
+      typography.push({selector,...actual});
+      check(actual.elements.length>0&&actual.elements.every(node=>node.font===actual.shared),`Order typography differs from Portal: ${JSON.stringify(actual)}`);
+    };
+    await checkFont('#page-batches,#page-batches h1,#order-search,.batch-card .fc-name');
     await page.getByRole('button',{name:'Filter orders',exact:true}).click();
     await page.getByLabel('Status',{exact:true}).selectOption('cancelled');
     await page.keyboard.press('Escape');
@@ -65,6 +73,7 @@ const {chromium} = require('playwright');
     await page.waitForFunction(()=>document.querySelectorAll('.batch-card').length===3);
     for(const width of [320,390,1280]) {
       await page.setViewportSize({width,height:844});
+      await checkFont('#page-batches,#page-batches h1,#order-search,.batch-card .fc-name');
       await page.screenshot({path:path.join(config.artifacts,`queue-${width}.png`),fullPage:true,animations:'disabled'});
       check(await page.locator('#page-batches [role="tablist"]').count()===0,'Queue keeps status tabs outside filters');
       check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`Order queue overflows at ${width}px`);
@@ -89,6 +98,7 @@ const {chromium} = require('playwright');
     await page.locator('#batch-detail-clients .name a').first().waitFor();
     for(const width of [320,390,1280]) {
       await page.setViewportSize({width,height:844});
+      await checkFont('.order-detail-page,#batch-detail-title,.order-client-card .name a');
       const sizes=await page.evaluate(()=>({content:document.getElementById('content').getBoundingClientRect().width,
         panel:document.querySelector('.order-detail-page>.sheet-panel').getBoundingClientRect().width,
         border:getComputedStyle(document.querySelector('.order-detail-page>.sheet-panel')).borderTopWidth,
@@ -208,6 +218,7 @@ const {chromium} = require('playwright');
     }
     fs.writeFileSync(path.join(config.artifacts,'shared-shell.json'),JSON.stringify(geometry,null,2));
     fs.writeFileSync(path.join(config.artifacts,'shared-controls.json'),JSON.stringify(controls,null,2));
+    fs.writeFileSync(path.join(config.artifacts,'typography.json'),JSON.stringify(typography,null,2));
     check(controls.batches.glyph===controls.credit.glyph&&controls.batches.inputHeight===controls.credit.inputHeight&&controls.batches.filterHeight===controls.credit.filterHeight,'Orders search/filter geometry differs from Credit');
     await page.route('**/vendor-htmx-*.js*',r=>r.abort());
     await go('/portal/s/batches/?status=legacy');

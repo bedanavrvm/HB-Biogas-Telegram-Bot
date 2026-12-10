@@ -53,6 +53,21 @@ Current native screenshots and measured control geometry were inspected again.
 
 ## Handoff and limits
 
+### Font consistency follow-up
+
+The Order-specific `font-family: Inter` rule was still overriding the Portal
+theme's Plus Jakarta Sans stack on both the queue and detail page. That one
+override is removed; the existing shared font and fallback policy now applies
+to order headings, search input, cards and client names. No font dependency or
+navigation/transition rule changes. The CSS cache version is refreshed.
+
+Three focused Playwright checks first failed with Inter versus Plus Jakarta
+Sans, then passed at 320/390/1280px in both theme states. The native authenticated
+order journey additionally checks computed font inheritance on the actual queue
+and detail route, retaining the existing functional and responsive checks.
+Its `typography.json` and refreshed screenshots are under the same ignored
+`test-results/order-repairs-native/` artifact directory.
+
 Shared changes are Portal template markup, signed-copy renderer/CSS, cache
 versions and the UI review registry. No new component, dependency, database,
 permission, workflow or financial behavior is introduced. Phase 6 and approved
