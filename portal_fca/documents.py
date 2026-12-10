@@ -5,10 +5,12 @@ from decimal import Decimal
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
+from zoneinfo import ZoneInfo
 import base64
 import math
 
 from django.template.loader import render_to_string
+from django.utils import timezone
 from openpyxl import load_workbook
 from openpyxl.styles import Alignment
 from openpyxl.utils import get_column_letter
@@ -43,6 +45,17 @@ def timestamp(value):
         parsed = datetime.strptime(value, '%d/%m/%Y %H:%M')
         return f'{display_date(parsed.date())} {parsed:%H:%M}'
     return value
+
+
+def _visit_date(value, recorded_at):
+    day = date.fromisoformat(value)
+    text = display_date(day)
+    try:
+        captured = timezone.localtime(datetime.fromisoformat(recorded_at or ''), ZoneInfo('Africa/Nairobi'))
+    except (ValueError, TypeError, OverflowError):
+        return text
+    stamp = f'{captured:%H:%M}' if captured.date() == day else f'{display_date(captured.date())} {captured:%H:%M}'
+    return f'{text}\nLogged: {stamp}'
 
 
 def _comment_parts(value):
@@ -82,7 +95,7 @@ def report_context(report, reference='Preview'):
                 if report.get('include_outcomes') is False and key in {'actual_date', 'actual_officer', 'status', 'comments', 'collected'}:
                     value = ''
                 if key == 'actual_date' and value:
-                    value = display_date(date.fromisoformat(value))
+                    value = _visit_date(value, source.get('recorded_at'))
                 if key in MONEY and value not in ('', None):
                     totals[key] += Decimal(str(value))
                     present.add(key)

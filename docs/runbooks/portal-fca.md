@@ -49,6 +49,13 @@ is needed. Its UUID, short number and selected cases remain the same.
 A physical visit belongs to its actual date, including late entry. Outcome-only
 records such as Rescheduled belong to the Nairobi action date. Missing logs say
 No visit logged. Comments never become approval, credit decisions or visits.
+The Actual visit date cell also shows `Logged: HH:mm` from the captured visit
+event, in Africa/Nairobi. If entry occurred on another day, it shows the full
+log date, for example `31-May-2026` followed by `Logged: 01-Jun-2026 00:10`.
+This is the recording time; the actual visit date stays intact. Preview, Excel
+and PDF use the same wrapped cell. Planned, unlogged and outcome-only rows have
+no visit timestamp. Historical rows without a reliable captured timestamp retain
+their date alone; completed reports use their frozen values.
 For Rescheduled outcomes with a valid next visit date, the report appends
 `Rescheduled: 25-May-2027` after the saved visit comment. The date belongs to that
 event, not a later case edit, and appears in preview, Excel and PDF. Missing or

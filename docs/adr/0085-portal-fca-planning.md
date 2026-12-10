@@ -102,6 +102,21 @@ Rows are bounded validated JSON snapshots, as in existing Portal document
 workspaces; participants have explicit protected relationships. No automatic
 retention purge is introduced; administrative deletion requires separate review.
 
+### Visit-log timestamp presentation - 10/12/2026
+
+The existing `recorded_at` value captures the native visit event's occurrence
+time. Render it beside the actual visit date as an explicitly labelled Logged
+time in Africa/Nairobi; include its full date for a late entry on a different
+day. The visit day still governs FCA membership. A visit clock time is not
+inferred from the recording time. Planned, unlogged and nonphysical outcomes
+remain blank in that cell. Missing, naive or invalid historical timestamp values
+leave the actual date alone. Completed reports use only their captured values.
+
+This is shared HTML/Excel/PDF presentation over existing report data, with no
+new field, migration, backfill, workflow action or provider write. Report hashes
+and revisions retain their existing meaning. Code rollback restores the earlier
+date-only display while preserving plans, visit events and completed reports.
+
 ## Alternatives considered
 
 Reusing order models would couple visit plans to finance numbering/sign-off.
