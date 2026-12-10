@@ -1,5 +1,16 @@
 # Changelog
 
+## Compact Order Details - 10/12/2026
+
+- Follow the supplied queue/detail guides with compact cards, a sticky search
+  header and one collapsed status filter instead of tabs. Apply status before
+  pagination in both HTML and JSON; preserve it with search and return links.
+- Combine detail metrics, named icon actions and signed-scan disclosure, with
+  compact linked client cards. Preserve permissions, real document actions,
+  invoice-zero accuracy, cancellation, history links and document chronology.
+- No schema, workflow, provider or dependency changes. See the
+  [native-shell design and verification record](docs/ui-standard/reviews/2026-12-10-portal-order-compact.md).
+
 ## Order Details repairs - 10/12/2026
 
 - Make the full order card open its detail page, with keyboard access. Fill the

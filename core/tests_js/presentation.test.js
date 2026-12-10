@@ -13,3 +13,19 @@ for (const [value, expected] of [
   ['NaN', ''], ['not recorded', 'not recorded'],
 ]) assert.equal(formatMoney(value), expected);
 console.log('Shared name and exact money presentation checks passed.');
+
+global.document.addEventListener = () => {};
+require('../static/miniapp/portal_helpers.js');
+for (const [amount, expected] of [['0.00', 'KES 0'], ['1000.50', 'KES 1,000.5']]) {
+  const html = window.PortalMiniAppHelpers.batchClientRows([{id:'synthetic-client', customer_name:'SYNTHETIC <CLIENT>',
+    national_id:'70000001', invoice_number:'INV<&', invoice_amount:amount}], {}, 'synthetic-order');
+  assert.ok(html.includes(expected));
+  assert.ok(html.includes('SYNTHETIC &lt;CLIENT&gt;'));
+  assert.ok(html.includes('title="Invoice INV&lt;&amp;"'));
+  assert.ok(html.includes('/portal/cases/synthetic-client/'));
+}
+const noInvoice = window.PortalMiniAppHelpers.batchClientRows([{id:'synthetic-client', customer_name:'SYNTHETIC CLIENT',
+  invoice_number:'', invoice_amount:null}], {}, 'synthetic-order');
+assert.ok(noInvoice.includes('No invoice'));
+assert.ok(!noInvoice.includes('KES 0'));
+console.log('Compact order client identity, invoice-zero and exact money checks passed.');

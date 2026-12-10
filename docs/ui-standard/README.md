@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Portal [compact order queue and detail](reviews/2026-12-10-portal-order-compact.md)
+follow the supplied guides with collapsed status filters and icon-led actions.
+
 Portal [Order Details repairs](reviews/2026-12-10-portal-order-repairs.md) reuse
 whole-card links, full-width detail controls, retained downloads and signed-scan refresh.
 

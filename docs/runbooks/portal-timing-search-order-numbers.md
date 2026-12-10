@@ -120,3 +120,20 @@ reopen Document History and download again.
 After signed-copy upload or storage retry, the open order refreshes its signoff
 and status. A retained scan locks additions and cancellation while storage is
 pending, as before. Existing attestation and exact-source checks still apply.
+
+### Compact queue and detail - 10/12/2026
+
+Use Filters to choose All orders, Active, Cancelled or Legacy. Active contains
+uncancelled native orders with a retained workbook. Legacy retains the existing
+historical/missing-workbook classification; a cancelled order missing its file
+can also match Legacy. Apply changes the queue, Clear restores all statuses,
+and closing without applying preserves the current choice. Search and paging
+apply to the filtered, authorized dataset. Closing an order retains that filter.
+
+Each card shows the date, client count and a short name summary. The entire
+card opens its detail. Detail actions use labelled icons; hover/assistive labels
+identify preview, download, additions, cancellation, invoice upload and Drive
+actions whenever current access and order state permit them. The signed-scan
+row expands to the existing upload/attestation flow. Client names and phone
+links remain operational. A recorded invoice amount of zero displays KES 0;
+an absent invoice displays No invoice.

@@ -1250,7 +1250,13 @@
 
   function renderBatchesList(listEl, batches, cfg) {
     if (!batches.length) { listEl.innerHTML = '<div class="empty-state"><div class="es-title">No orders found</div></div>'; return; }
-    listEl.innerHTML = batches.map(b => `<a class="farmer-card batch-card" href="${escapeHtml(b.detail_url)}" aria-label="View order ${escapeHtml(b.order_number)}"><strong class="fc-name">Order ${escapeHtml(b.order_number)}</strong><div class="fc-sub">${escapeHtml(b.requisition_date ? fmtDate(b.requisition_date) : 'No date')} | ${b.farmer_count} clients</div><span class="badge badge-${escapeHtml(b.status_colour)}">${escapeHtml(b.status_label)}</span>${b.is_legacy ? '<span class="badge badge-grey">Legacy</span>' : ''}<span class="btn btn-secondary" aria-hidden="true">View</span></a>`).join('');
+    listEl.innerHTML = batches.map(b => {
+      const status = b.status_label === 'Historical order' ? 'Historical · Legacy' : b.status_label + (b.is_legacy ? ' · Legacy' : '');
+      const icon = b.status === 'cancelled' ? 'circle-x' : b.is_legacy ? 'history' : b.status_colour === 'green' ? 'circle-check' : 'clock-3';
+      const names = (b.farmers || []).slice(0, 3).map(f => f.customer_name || 'Unnamed').join(', ') || 'No clients recorded';
+      return `<a class="farmer-card batch-card" href="${escapeHtml(b.detail_url)}" aria-label="View order ${escapeHtml(b.order_number)}"><div class="batch-card-heading"><strong class="fc-name">Order ${escapeHtml(b.order_number)}</strong><span class="order-status badge-${escapeHtml(b.status_colour)}"><i data-lucide="${icon}" aria-hidden="true"></i><span>${escapeHtml(status)}</span></span></div><div class="order-card-facts"><span><i data-lucide="calendar-days" aria-hidden="true"></i>${escapeHtml(b.requisition_date ? fmtDate(b.requisition_date) : 'No date')}</span><span><i data-lucide="users" aria-hidden="true"></i>${b.farmer_count} client${b.farmer_count === 1 ? '' : 's'}</span><span class="order-card-view" aria-hidden="true">View<i data-lucide="chevron-right"></i></span></div><div class="batch-card-meta-row"><i data-lucide="user-round" aria-hidden="true"></i><span>${escapeHtml(names)}${b.farmer_count > 3 ? ' +' + (b.farmer_count - 3) : ''}</span></div></a>`;
+    }).join('');
+    window.lucide?.createIcons();
   }
 
   function openPortalLink(url) {
@@ -2971,17 +2977,40 @@
   }
   const orderSearch = el('order-search');
   if (orderSearch) {
-    orderSearch.value = new URLSearchParams(window.location.search).get('search') || '';
+    const params = new URLSearchParams(window.location.search);
+    orderSearch.value = params.get('search') || '';
+    const statuses = {all: 'Filters', active: 'Active', cancelled: 'Cancelled', legacy: 'Legacy'};
+    state.filtersByQueue.batches = {status: Object.hasOwn(statuses, params.get('status')) ? params.get('status') : 'all'};
     state.searches.batches = orderSearch.value;
     const clear = el('order-search-clear');
     let timer;
+    const syncOrderFilters = () => {
+      const status = state.filtersByQueue.batches.status;
+      el('order-filter-label').textContent = statuses[status];
+      el('order-filter-trigger').classList.toggle('active', status !== 'all');
+      const query = new URLSearchParams({search: orderSearch.value});
+      if (status !== 'all') query.set('status', status);
+      window.history.replaceState(null, '', window.location.pathname + '?' + query);
+    };
     const searchOrders = () => {
       state.searches.batches = orderSearch.value;
       clear.hidden = !orderSearch.value;
-      const query = new URLSearchParams({search: orderSearch.value});
-      window.history.replaceState(null, '', window.location.pathname + '?' + query);
+      syncOrderFilters();
       clearTimeout(timer); timer = setTimeout(() => loadQueue('batches', 1), 250);
     };
+    const applyOrderStatus = status => {
+      clearTimeout(timer);
+      state.filtersByQueue.batches.status = status;
+      syncOrderFilters();
+      loadQueue('batches', 1);
+    };
+    el('order-filter-trigger').addEventListener('click', () => { el('order-status').value = state.filtersByQueue.batches.status; });
+    const orderFilters = window.MiniAppComponents.bindFilterSheet({
+      trigger: el('order-filter-trigger'), overlay: el('order-filter-overlay'), sheet: el('order-filter-sheet'),
+      form: el('order-filter-form'), onApply: data => applyOrderStatus(data.get('status')),
+    });
+    el('order-filter-clear').addEventListener('click', () => { el('order-status').value = 'all'; applyOrderStatus('all'); orderFilters.close(); });
+    syncOrderFilters();
     clear.hidden = !orderSearch.value;
     orderSearch.addEventListener('input', searchOrders);
     clear.addEventListener('click', () => { orderSearch.value = ''; searchOrders(); orderSearch.focus(); });

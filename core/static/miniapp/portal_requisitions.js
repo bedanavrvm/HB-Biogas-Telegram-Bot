@@ -813,31 +813,34 @@
     title.textContent = `Order ${batch.order_number}`;
     activeBatch = batch;
     const inv = batch.invoice_summary || {};
-    sub.textContent = `${batch.requisition_date ? deps.fmtDate(batch.requisition_date) : 'No date'}${batch.is_legacy ? '' : ' | v' + batch.version}`;
-    summary.innerHTML = deps.summaryGrid([
-      { label: 'Clients', value: String(batch.farmer_count || 0) },
-      { label: 'Invoiced', value: String(inv.invoiced_count || 0) },
-      { label: 'Pending invoices', value: String(inv.pending_invoice_count ?? 0) },
-    ]);
+    sub.textContent = `${batch.requisition_date ? deps.fmtDate(batch.requisition_date) : 'No date'} · ${batch.status_label}${batch.is_legacy ? ' · Legacy' : ''}`;
+    const version = el('batch-detail-version');
+    if (version) { version.hidden = batch.is_legacy; version.textContent = 'v' + batch.version; }
+    const count = el('batch-detail-client-count');
+    if (count) count.textContent = `${batch.farmer_count || 0} total`;
+    summary.innerHTML = [
+      { label: 'Clients', icon: 'users', value: batch.farmer_count || 0 },
+      { label: 'Invoiced', icon: 'receipt-text', value: inv.invoiced_count || 0 },
+      { label: 'Pending', icon: 'clock-3', value: inv.pending_invoice_count ?? 0 },
+    ].map(item => `<div class="order-metric"><i data-lucide="${item.icon}" aria-hidden="true"></i><strong>${deps.escapeHtml(item.value)}</strong><span>${item.label}</span></div>`).join('');
     const hasRequisitionOutput = Boolean(batch.drive_url);
     const legacyRecord = !batch.id;
     const drivePending = batch.status !== 'cancelled' && batch.drive_sync_status === 'pending';
     const driveRetryNeeded = batch.status !== 'cancelled' && batch.drive_sync_status === 'retryable_failure';
-    actions.innerHTML = `<span class="badge badge-${deps.escapeHtml(batch.status_colour)}">${deps.escapeHtml(batch.status_label)}</span>${batch.is_legacy ? '<span class="badge badge-grey">Legacy</span>' : ''}
+    actions.innerHTML = `
       ${hasRequisitionOutput
         ? '<button class="btn btn-primary" id="batch-detail-download" aria-label="Open in Drive" title="Open in Drive"><i data-lucide="external-link" aria-hidden="true"></i></button>'
         : drivePending
-          ? '<button class="btn btn-primary" disabled>Saving to Drive…</button>'
+          ? '<button class="btn btn-primary" disabled aria-label="Saving to Drive" title="Saving to Drive"><i data-lucide="cloud-upload" aria-hidden="true"></i></button>'
           : driveRetryNeeded
-            ? '<button class="btn btn-secondary" id="batch-detail-retry-sync">Retry Drive storage</button>'
-            : '<span class="badge badge-grey">No stored Drive copy</span>'}
+            ? '<button class="btn btn-secondary" id="batch-detail-retry-sync" aria-label="Retry Drive storage" title="Retry Drive storage"><i data-lucide="cloud-upload" aria-hidden="true"></i></button>'
+            : ''}
       ${batch.has_requisition_file && batch.status !== 'cancelled' ? '<button class="btn btn-secondary" id="batch-detail-preview" aria-label="Preview order" title="Preview order"><i data-lucide="eye" aria-hidden="true"></i></button>' : ''}
-      ${batch.download_url ? '<button type="button" class="btn btn-secondary" data-order-workbook="true">Download workbook</button>' : ''}
+      ${batch.download_url ? '<button type="button" class="btn btn-secondary" data-order-workbook="true" aria-label="Download workbook" title="Download workbook"><i data-lucide="download" aria-hidden="true"></i></button>' : ''}
       ${batch.status !== 'cancelled' && batch.finalized && state().capabilities?.has('portal.invoice.write') ? '<button class="btn btn-secondary" id="batch-detail-upload" aria-label="Upload invoices" title="Upload invoices"><i data-lucide="upload" aria-hidden="true"></i></button>' : ''}
-      ${batch.can_cancel && state().capabilities?.has('portal.requisition.write') ? `<a class="btn btn-secondary" href="/portal/s/requisition/?partner=${encodeURIComponent(batch.fulfillment_partner)}&date=${encodeURIComponent(batch.requisition_date)}&append_order=${encodeURIComponent(batch.id)}">Add clients</a>` : ''}
-      ${batch.can_cancel && state().capabilities?.has('portal.requisition.finalize') ? '<button class="btn btn-secondary" id="batch-detail-cancel" aria-label="Cancel order" title="Cancel order">Cancel order</button>' : ''}
+      ${batch.can_cancel && state().capabilities?.has('portal.requisition.write') ? `<a class="btn btn-secondary" aria-label="Add clients" title="Add clients" href="/portal/s/requisition/?partner=${encodeURIComponent(batch.fulfillment_partner)}&date=${encodeURIComponent(batch.requisition_date)}&append_order=${encodeURIComponent(batch.id)}"><i data-lucide="user-round-plus" aria-hidden="true"></i></a>` : ''}
+      ${batch.can_cancel && state().capabilities?.has('portal.requisition.finalize') ? '<button class="btn btn-secondary" id="batch-detail-cancel" aria-label="Cancel order" title="Cancel order"><i data-lucide="circle-x" aria-hidden="true"></i></button>' : ''}
     `;
-    window.lucide?.createIcons();
     if (inv.last_invoice_upload_status) {
       const cls = inv.last_invoice_upload_status === 'success' ? 'badge-green' : inv.last_invoice_upload_status === 'partial' ? 'badge-orange' : 'badge-red';
       invoiceResult.innerHTML = `<span class="badge ${cls}">Last invoice upload: ${deps.escapeHtml(inv.last_invoice_upload_status)}</span>${inv.last_invoice_upload_error ? `<div class="batch-warning" style="margin-top:8px;">${deps.escapeHtml(inv.last_invoice_upload_error)}</div>` : ''}`;
@@ -846,21 +849,25 @@
         ? `<span class="badge badge-green">${inv.invoiced_count} invoiced</span>`
         : '<span class="badge badge-grey">Awaiting invoices</span>';
     }
+    const storage = el('batch-detail-storage');
+    if (storage) {
+      storage.hidden = batch.status === 'cancelled' || !['pending', 'retryable_failure'].includes(batch.drive_sync_status);
+      storage.textContent = batch.drive_sync_status === 'pending' ? 'Drive storage pending' : 'Drive storage needs retry';
+    }
     if (batch.status !== 'cancelled' && batch.drive_sync_status === 'pending') {
-      invoiceResult.insertAdjacentHTML('beforeend', ' <span class="badge badge-orange">Drive storage pending</span>');
       scheduleRequisitionDriveSync(batch).then((updated) => {
         if (updated?.drive_sync_status === 'succeeded' && activeBatch?.id === batch.id) {
           openBatchDetail(batch.id);
         }
       });
     } else if (batch.status !== 'cancelled' && batch.drive_sync_status === 'retryable_failure') {
-      invoiceResult.insertAdjacentHTML('beforeend', ' <span class="badge badge-red">Drive storage needs retry</span>');
       scheduleRequisitionDriveSync(batch);
     }
     if (batch.status === 'cancelled') invoiceResult.innerHTML = `<a class="btn btn-primary" href="/portal/s/requisition/?partner=${encodeURIComponent(batch.fulfillment_partner)}">View released cases</a>`;
     else if (batch.is_legacy) invoiceResult.innerHTML = '';
     el('batch-detail-signoff').innerHTML = batch.status === 'cancelled' ? '<p>Cancelled order retained for history.</p>' : legacyRecord ? '<p>Historical record. No retained document is available for signed-copy upload.</p>' : deps.renderOrderSignoff(batch);
     clients.innerHTML = deps.portalHelpers.batchClientRows(batch.farmers || [], {}, batch.reference);
+    window.lucide?.createIcons();
   }
 
   async function requestRequisitionPreview(appendBatchId = null) {

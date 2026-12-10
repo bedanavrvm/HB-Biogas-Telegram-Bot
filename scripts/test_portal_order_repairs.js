@@ -19,19 +19,69 @@ const {chromium} = require('playwright');
     page.on('pageerror',e=>failures.push('Browser exception: '+e.message));
     await page.route('**/*',r=>new URL(r.request().url()).origin===config.origin?r.continue():r.abort());
     await page.addInitScript(initData=>{
-      window.__downloads=[];
-      window.Telegram={WebApp:{initData,version:'8.0',colorScheme:'light',themeParams:{},ready(){},expand(){},onEvent(){},offEvent(){},
+      window.__downloads=[]; window.__themeHandlers=[];
+      window.Telegram={WebApp:{initData,version:'8.0',colorScheme:'light',themeParams:{},ready(){},expand(){},onEvent(name,handler){if(name==='themeChanged')window.__themeHandlers.push(handler);},offEvent(){},
         enableClosingConfirmation(){},disableClosingConfirmation(){},BackButton:{show(){},hide(){},onClick(){},offClick(){}},
         MainButton:{hide(){},offClick(){},onClick(){}},downloadFile(options,callback){window.__downloads.push(options);callback(true);}}};
     },config.initData);
     const go=async url=>{await page.setExtraHTTPHeaders({'X-Telegram-Init-Data':config.initData});await page.goto(config.origin+url);};
     fs.mkdirSync(config.artifacts,{recursive:true});
+    const theme=async dark=>page.evaluate(dark=>{
+      const app=window.Telegram.WebApp;
+      app.colorScheme=dark?'dark':'light';
+      app.themeParams=dark?{bg_color:'#17171e',secondary_bg_color:'#20202c',text_color:'#ffffff',hint_color:'#a8a8b3',link_color:'#72bdff',button_color:'#2481cc',button_text_color:'#ffffff'}:{};
+      for(const handler of window.__themeHandlers)handler();
+    },dark);
+    await go('/portal/s/batches/');
+    await page.locator('.batch-card').first().waitFor();
+    await page.getByRole('button',{name:'Filter orders',exact:true}).click();
+    await page.getByLabel('Status',{exact:true}).selectOption('cancelled');
+    await page.keyboard.press('Escape');
+    check(await page.locator('#order-filter-label').innerText()==='Filters','Dismissed filter applies an unconfirmed choice');
+    check(await page.getByRole('button',{name:'Filter orders',exact:true}).evaluate(e=>e===document.activeElement),'Filter dismissal loses focus');
+    const filter = async status => {
+      await page.locator('.batch-card').first().waitFor();
+      await page.getByRole('button',{name:'Filter orders',exact:true}).click();
+      await page.getByLabel('Status',{exact:true}).selectOption(status);
+      const request=page.waitForResponse(r=>r.url().includes('/requisition-batches/fragment/')&&new URL(r.url()).searchParams.get('status')===status);
+      await page.getByRole('button',{name:'Apply filters',exact:true}).click();
+      await request;
+      await page.waitForFunction(()=>!document.querySelector('#batches-list .mini-skeleton-list'));
+    };
+    await filter('legacy');
+    check(await page.locator('.batch-card').count()===1,'Legacy filter does not cover the server queue');
+    check((await page.locator('#batches-list').innerText()).includes('229'),'Legacy order missing');
+    await page.getByRole('link',{name:'View order 229',exact:true}).click();
+    await page.locator('#batch-detail-clients .name a').first().waitFor();
+    await page.locator('#batch-detail-return').click();
+    check(new URL(page.url()).searchParams.get('status')==='legacy','Close loses order status filter');
+    await filter('cancelled');
+    check((await page.locator('#batches-list').innerText()).includes('HB-CANCELLED'),'Cancelled filter lost its order');
+    await filter('active');
+    check(await page.locator('.batch-card').count()===1,'Active filter includes historical/cancelled records');
+    await page.getByRole('button',{name:'Filter orders',exact:true}).click();
+    await page.getByRole('button',{name:'Clear',exact:true}).click();
+    await page.locator('#order-filter-overlay').waitFor({state:'hidden'});
+    await page.waitForFunction(()=>document.querySelectorAll('.batch-card').length===3);
+    for(const width of [320,390,1280]) {
+      await page.setViewportSize({width,height:844});
+      await page.screenshot({path:path.join(config.artifacts,`queue-${width}.png`),fullPage:true,animations:'disabled'});
+      check(await page.locator('#page-batches [role="tablist"]').count()===0,'Queue keeps status tabs outside filters');
+      check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`Order queue overflows at ${width}px`);
+      check(await page.locator('.batch-card').evaluateAll(cards=>cards.every(card=>card.getBoundingClientRect().right<=innerWidth)),`Order cards are clipped at ${width}px`);
+    }
+    await page.setViewportSize({width:390,height:844});
+    await theme(true);
+    await page.screenshot({path:path.join(config.artifacts,'queue-dark-390.png'),fullPage:true,animations:'disabled'});
+    await page.getByRole('button',{name:'Filter orders',exact:true}).click();
+    await page.screenshot({path:path.join(config.artifacts,'filter-dark-390.png'),fullPage:true,animations:'disabled'});
+    await page.keyboard.press('Escape');
     await go('/portal/s/batches/?search=Alpha');
     await page.locator('.batch-card-meta-row').first().waitFor();
     await page.locator('.batch-card-meta-row').first().click();
     try {await page.waitForURL('**/portal/orders/**',{timeout:1200});}
-    catch {failures.push('Whole order card does not open Order Details');await page.locator('.batch-card a.fc-name').first().click();}
-    await page.locator('#batch-detail-clients .name a').waitFor();
+    catch {failures.push('Whole order card does not open Order Details');await page.locator('.batch-card').first().click();}
+    await page.locator('#batch-detail-clients .name a').first().waitFor();
     for(const width of [320,390,1280]) {
       await page.setViewportSize({width,height:844});
       const sizes=await page.evaluate(()=>({content:document.getElementById('content').getBoundingClientRect().width,
@@ -45,14 +95,19 @@ const {chromium} = require('playwright');
       check(sizes.panel>=sizes.content-2,`Order detail is not full width at ${width}px: ${JSON.stringify(sizes)}`);
       check(sizes.close>=40,`Order detail lacks a stable close control at ${width}px`);
       check(!sizes.overflow,`Order detail overflows at ${width}px`);
+      check(await page.locator('.order-client-card').evaluateAll(cards=>cards.every(card=>card.getBoundingClientRect().right<=innerWidth)),`Client cards are clipped at ${width}px`);
+      check(await page.locator('#batch-detail-actions .btn').evaluateAll(buttons=>buttons.every(button=>button.getBoundingClientRect().width>=44)),`Order actions are too small at ${width}px`);
       check(sizes.panelHeight<=sizes.childrenHeight+4,`Order panel creates blank space below its content at ${width}px`);
       await page.screenshot({path:path.join(config.artifacts,`order-${width}.png`),fullPage:true,animations:'disabled'});
     }
+    await page.setViewportSize({width:390,height:844});
+    await theme(true);
+    await page.screenshot({path:path.join(config.artifacts,'order-dark-390.png'),fullPage:true,animations:'disabled'});
     await page.locator('#batch-detail-return').click();
     await page.waitForURL('**/portal/s/batches/?search=Alpha');
     await page.getByRole('link',{name:'View order HB-10',exact:true}).focus();
     await page.keyboard.press('Enter');
-    await page.locator('#batch-detail-clients .name a').waitFor();
+    await page.locator('#batch-detail-clients .name a').first().waitFor();
     await page.locator('#batch-detail-preview').click();
     await page.locator('#requisition-preview-overlay.open').waitFor();
     check((await page.locator('#requisition-preview-list').innerText()).includes('SYNTHETIC ALPHA CUSTOMER'),'Order preview lost retained clients');
@@ -86,7 +141,7 @@ const {chromium} = require('playwright');
     catch {failures.push('Signed-scan retry does not refresh Order Details');await go(`/portal/orders/${config.order_id}/`);}
     await page.locator('#batch-detail-signoff .physical-signoff-approved').waitFor();
     check(historyRequests===historyBefore,'Order retry refresh loads off-screen Document History');
-    check((await page.locator('#batch-detail-actions').innerText()).includes('Signed copy received'),'Order status does not refresh after signature');
+    check((await page.locator('#batch-detail-sub').innerText()).includes('Signed copy received'),'Order status does not refresh after signature');
     await page.screenshot({path:path.join(config.artifacts,'signed-order-1280.png'),fullPage:true});
     await go('/portal/s/history/');
     await page.locator('.history-kind[data-kind="payments"]').click();
@@ -124,6 +179,12 @@ const {chromium} = require('playwright');
         `Shared ${screen} page adds blank scrolling space below its content`);
     }
     fs.writeFileSync(path.join(config.artifacts,'shared-shell.json'),JSON.stringify(geometry,null,2));
+    await page.route('**/vendor-htmx-*.js*',r=>r.abort());
+    await go('/portal/s/batches/?status=legacy');
+    await page.locator('#batches-list .batch-card').first().waitFor();
+    check(await page.locator('#batches-list .batch-card').count()===1,'JSON fallback drops the selected status');
+    check((await page.locator('#batches-list').innerText()).includes('Historical · Legacy'),'JSON fallback drops the compact legacy status');
+    await page.waitForLoadState('networkidle');
     assert.deepEqual(failures,[]);
     console.log('Order page/card, signed scan failure/retry and actual order/payment downloads passed.');
   } finally {await browser.close();}

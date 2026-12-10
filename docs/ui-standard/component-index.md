@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal [compact order queue and detail](reviews/2026-12-10-portal-order-compact.md)
+reuse the filter sheet, semantic status colours, linked cards and named icon actions.
+
 Portal [Order Details repairs](reviews/2026-12-10-portal-order-repairs.md) reuse
 whole-card links, icon close controls, named downloads and signed-scan disclosures.
 
