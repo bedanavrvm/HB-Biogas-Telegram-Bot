@@ -1,5 +1,6 @@
 """Synthetic FCA projection, transport, disclosure and retry contracts."""
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from io import BytesIO
@@ -8,12 +9,14 @@ import hmac
 import importlib
 import json
 import logging
+import os
 import time
 from urllib.parse import urlencode, urlsplit
 from unittest import skipUnless
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.apps import apps
 from django.core.exceptions import PermissionDenied
 from django.db import connection, close_old_connections
@@ -61,11 +64,12 @@ class Fixtures:
         user = user or self.officer
         return svc.save_plan(user, self.access(user), body or self.body(), key, fca.pk if fca else None)
 
-    def event(self, day=None, action='jbl_visit_completed', **extra):
+    def event(self, day=None, action='jbl_visit_completed', logged_at=None, **extra):
         values = dict(visit_date=(day or self.day).isoformat(), status='Visited, Awaiting Credit Analysis',
                       officer='Synthetic Officer', comment='approved is free text, not a credit decision', visit_occurred=True)
         values.update(extra)
-        return JawabuPipelineEvent.objects.create(farmer=self.farmer, action=action, stage_key='jbl_visit', actor='Synthetic Officer', new_values=values)
+        return JawabuPipelineEvent.objects.create(farmer=self.farmer, action=action, stage_key='jbl_visit', actor='Synthetic Officer',
+                                                  new_values=values, occurred_at=logged_at or timezone.now())
 
 
 class FcaServiceTests(Fixtures, TestCase):
@@ -306,13 +310,13 @@ class FcaServiceTests(Fixtures, TestCase):
     def test_excel_pdf_identity_dates_and_formula_safety(self):
         self.farmer.customer_name = '=1+1'
         self.farmer.save(update_fields=['customer_name'])
-        self.event()
+        self.event(logged_at=datetime.fromisoformat('2026-12-04T06:15:00+00:00'))
         fca = self.save(self.body(include_outcomes=True))
         workbook = load_workbook(BytesIO(documents.excel(fca.report, fca.reference)))
         ws = workbook['Appraisal visits']
         self.assertEqual(ws['D14'].data_type, 's')
         self.assertEqual(ws['E14'].value, '00012345')
-        self.assertEqual(ws['J14'].value, '04-Dec-2026')
+        self.assertEqual(ws['J14'].value, '04-Dec-2026\nLogged: 09:15')
         self.assertEqual(ws.print_title_rows, '$12:$13')
         rendered = documents.html(fca.report, fca.reference)
         self.assertIn('ID No.', rendered)
@@ -419,6 +423,72 @@ class FcaServiceTests(Fixtures, TestCase):
         text = '\n'.join(page.extract_text() for page in pdf.pages)
         self.assertIn('Synthetic visit note 099', text)
         self.assertIn('(continued)', text)
+
+
+class FcaVisitTimestampTests(Fixtures, TestCase):
+    def assert_report_stamp(self, report, expected):
+        original = deepcopy(report)
+        self.assertIn(expected, documents.html(report, 'FCA-TEST'))
+        sheet = load_workbook(BytesIO(documents.excel(report, 'FCA-TEST')))['Appraisal visits']
+        self.assertEqual(sheet['J14'].value, expected)
+        self.assertTrue(sheet['J14'].alignment.wrap_text)
+        text = ' '.join(' '.join(page.extract_text().split()) for page in PdfReader(BytesIO(documents.pdf(report, 'FCA-TEST'))).pages)
+        self.assertIn(''.join(expected.split()), ''.join(text.split()))
+        self.assertEqual(report, original)
+
+    def test_same_day_log_time_is_nairobi_even_with_another_active_timezone(self):
+        event = self.event(logged_at=datetime.fromisoformat('2026-12-04T06:15:35+00:00'))
+        fca = self.save()
+        report = svc.current_report(fca)
+        self.assertEqual(report['rows'][0]['actual_date'], '2026-12-04')
+        self.assertEqual(report['rows'][0]['recorded_at'], event.occurred_at.isoformat())
+        with timezone.override('America/New_York'):
+            self.assert_report_stamp(report, '04-Dec-2026\nLogged: 09:15')
+
+    def test_late_entry_across_nairobi_midnight_and_month_boundary_keeps_actual_day(self):
+        self.day = date(2026, 5, 31)
+        self.event(logged_at=datetime.fromisoformat('2026-05-31T21:10:00+00:00'))
+        report = self.save().report
+        self.assert_report_stamp(report, '31-May-2026\nLogged: 01-Jun-2026 00:10')
+        self.assertEqual(svc.visit_result(self.farmer, date(2026, 6, 1))['status'], 'No visit logged')
+
+    def test_missing_or_unreliable_historical_timestamp_leaves_the_actual_date(self):
+        self.event()
+        report = self.save().report
+        for value in [None, '', 'not-a-timestamp', 123, '2026-12-04T09:15:00', '9999-12-31T23:30:00+00:00']:
+            with self.subTest(value=value):
+                report['rows'][0]['recorded_at'] = value
+                context = documents.report_context(report)
+                self.assertEqual(context['sections'][0]['rows'][0]['values'][6], '04-Dec-2026')
+        report['rows'][0].pop('recorded_at')
+        self.assert_report_stamp(report, '04-Dec-2026')
+
+    def test_planned_unlogged_and_outcome_only_rows_never_gain_a_visit_timestamp(self):
+        self.event(action='jbl_outcome_recorded', visit_occurred=False, visit_date=None,
+                   status='Rescheduled', logged_at=datetime.fromisoformat('2026-12-04T06:15:00+00:00'))
+        report = self.save().report
+        self.assertEqual(report['rows'][0]['status'], 'Rescheduled')
+        self.assertEqual(documents.report_context(report)['sections'][0]['rows'][0]['values'][6], '')
+        self.assertNotIn('Logged:', documents.html(report))
+        self.day -= timedelta(days=1)
+        unlogged = svc.current_report(self.save(key='unlogged-timestamp'))
+        self.assertEqual(unlogged['rows'][0]['status'], 'No visit logged')
+        self.assertNotIn('Logged:', documents.html(unlogged))
+        self.event()
+        with patch.object(timezone, 'localdate', return_value=self.day - timedelta(days=1)):
+            planned = svc.current_report(self.save(key='planned-timestamp'))
+        self.assertEqual(planned['rows'][0]['actual_date'], '')
+        self.assertNotIn('Logged:', documents.html(planned))
+
+    def test_completed_report_keeps_its_captured_time_after_later_visit_logs(self):
+        self.event(logged_at=datetime.fromisoformat('2026-12-04T06:15:00+00:00'))
+        fca = self.save()
+        body = dict(action='complete', revision=fca.revision, report_hash=svc.report_hash(svc.current_report(fca)))
+        completed = self.save(body, key='complete-timestamp', fca=fca)
+        frozen = deepcopy(completed.report)
+        self.event(logged_at=datetime.fromisoformat('2026-12-05T07:00:00+00:00'), comment='Later correction')
+        self.assertEqual(svc.current_report(completed), frozen)
+        self.assert_report_stamp(completed.report, '04-Dec-2026\nLogged: 09:15')
 
 
 class FcaLifecycleTests(Fixtures, TestCase):
@@ -746,3 +816,35 @@ class FcaConcurrentTests(Fixtures, TransactionTestCase):
             ids = list(workers.map(worker, range(2)))
         self.assertEqual(ids[0], ids[1])
         self.assertEqual(Fca.objects.count(), 1)
+
+
+@skipUnless(os.environ.get('RUN_FCA_TIMESTAMP_BROWSER') == '1', 'Opt-in native FCA timestamp check')
+@override_settings(TELEGRAM_BOT_TOKEN='synthetic-fca-token', PORTAL_WEBAPP_REQUIRE_TELEGRAM_AUTH=True, SECURE_SSL_REDIRECT=False)
+class FcaVisitTimestampBrowserTests(Fixtures, StaticLiveServerTestCase):
+    from requisitions.tests_archive import SerialPortalServer
+    server_thread_class = SerialPortalServer
+    host = '127.0.0.1'
+    port = 8002
+    signed = FcaApiTests.signed
+
+    def test_native_preview_dates_and_authenticated_downloads(self):
+        import subprocess
+        from pathlib import Path
+        from django.conf import settings
+        plans = []
+        self.group.workflow = {'type': 'jawabu_homebiogas'}
+        self.group.save(update_fields=['workflow'])
+        for label, day, logged, stamp in [
+            ('same-day', date(2026, 12, 4), '2026-12-04T06:15:00+00:00', '04-Dec-2026\nLogged: 09:15'),
+            ('late-entry', date(2026, 5, 31), '2026-05-31T21:10:00+00:00', '31-May-2026\nLogged: 01-Jun-2026 00:10'),
+        ]:
+            self.day = day
+            self.event(logged_at=datetime.fromisoformat(logged))
+            fca = self.save(key='native-timestamp-' + label)
+            plans.append(dict(id=str(fca.pk), label=label, stamp=stamp, hash=svc.report_hash(svc.current_report(fca))))
+        root = Path(settings.BASE_DIR)
+        result = subprocess.run(['node', str(root / 'scripts/test_fca_timestamps.js')],
+                                input=json.dumps(dict(origin=self.live_server_url, initData=self.signed(), plans=plans,
+                                                      artifacts=str(root / 'test-results/fca-timestamps-native'))),
+                                capture_output=True, text=True, timeout=120, cwd=root)
+        self.assertEqual(result.returncode, 0, result.stdout + '\n' + result.stderr)

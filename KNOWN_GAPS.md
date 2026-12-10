@@ -1,5 +1,14 @@
 # Known Gaps and Verified Workarounds
 
+## FCA visit-log timestamps - 10/12/2026
+
+The resumed timestamp work uses the existing captured event time, explicitly
+labelled Logged; actual visit dates retain FCA membership. Preview, Excel and
+PDF agree. Rows without a reliable historical timestamp remain date-only.
+See the [timestamp review](docs/ui-standard/reviews/2026-12-10-portal-fca-visit-timestamps.md)
+for local verification and rollback. Local PostgreSQL credentials and physical
+Telegram checks remain unavailable; no production deployment is included.
+
 ## Shared staff presentation - 09/12/2026
 
 Name/money formatting uses shared helpers and preserves source/audit values and

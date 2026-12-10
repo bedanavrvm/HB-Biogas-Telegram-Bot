@@ -1,5 +1,15 @@
 # Changelog
 
+## FCA visit-log timestamps - 10/12/2026
+
+- Add the captured visit-log time to the existing Actual visit date cell in FCA
+  preview, Excel and PDF, using explicit Nairobi time and a Logged label.
+- Show the log date for late entries while retaining the actual visit day.
+  Planned/unlogged/nonphysical rows stay blank; historical rows without a valid
+  timestamp retain their date. Completed reports use their frozen facts.
+- Reuse existing report data with no schema, workflow, financial or provider
+  change. See the [source-bound review](docs/ui-standard/reviews/2026-12-10-portal-fca-visit-timestamps.md).
+
 ## Staff names and monetary display - 09/12/2026
 
 - Display customer/staff names in uppercase across Portal, Complaints, TAT,

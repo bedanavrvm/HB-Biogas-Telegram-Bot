@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+FCA [visit-log timestamps](reviews/2026-12-10-portal-fca-visit-timestamps.md)
+reuse the wrapped date cell across preview, Excel and PDF.
+
 Shared [uppercase names and money display](reviews/2026-12-09-staff-presentation.md)
 reuse identity fields, inputs and numeric report cells across the four Mini Apps.
 
