@@ -32,6 +32,8 @@ from .formatting import display_date
 
 class Fixtures:
     def setUp(self):
+        from core.services.access_grant_governance import governed_access_grant_mutation
+        self.enterContext(governed_access_grant_mutation('Synthetic FCA regression fixtures'))
         ComplianceAuditChainState.objects.get_or_create(singleton=1)
         self.group = GroupSheetConfiguration.objects.create(group_id='synthetic-fca-group', display_name='Synthetic FCA')
         self.officer = get_user_model().objects.create_user(username='fca-officer', first_name='Synthetic Officer')
@@ -222,7 +224,7 @@ class FcaServiceTests(Fixtures, TestCase):
         self.assertEqual(workbook['Collections']['J13'].value, 'COLLECTED')
         self.assertIsNone(workbook['Collections']['J14'].value)
         self.assertEqual(workbook['Collections']['J14'].data_type, 'n')
-        self.assertEqual(workbook['Collections']['J14'].number_format, '#,##0.00')
+        self.assertEqual(workbook['Collections']['J14'].number_format, '#,##0')
         pdf_text = ''.join(page.extract_text() for page in PdfReader(BytesIO(documents.pdf(fca.report, fca.reference))).pages)
         self.assertNotIn('Reported collected', pdf_text)
         self.assertNotIn('Synthetic after-visit note', pdf_text)
@@ -348,11 +350,11 @@ class FcaServiceTests(Fixtures, TestCase):
         self.assertEqual(fca.report['prepared_by'], 'Synthetic Officer')
         book = load_workbook(BytesIO(documents.excel(fca.report, fca.reference)))
         self.assertEqual(book['Appraisal visits']['E8'].value, fca.reference)
-        self.assertEqual(book['Appraisal visits']['E9'].value, 'Synthetic Officer')
+        self.assertEqual(book['Appraisal visits']['E9'].value, 'SYNTHETIC OFFICER')
         self.assertEqual(book['Appraisal visits']['M8'].value, '04-Dec-2026')
         self.assertEqual(book['Appraisal visits']['M9'].value, 'SYNTHETIC COUNTY')
         self.assertEqual(book['Collections']['I9'].value, 'SYNTHETIC COLLECTION COUNTY')
-        self.assertEqual(book['Collections']['E21'].value, ', '.join(fca.report['officers']))
+        self.assertEqual(book['Collections']['E21'].value, ', '.join(fca.report['officers']).upper())
         self.assertIsNone(book['Collections']['E23'].value)
         self.assertIn('SUM(H14:H18)', book['Collections']['H19'].value)
         self.assertEqual(book['Collections']['J14'].value, 100.25)
@@ -386,20 +388,20 @@ class FcaServiceTests(Fixtures, TestCase):
         report['rows'] += [dict(kind='collection', name=f'Synthetic Collection {i:03}', national_id='00012345', phone='0700000001', location='Synthetic Village', county='Synthetic County', balance='1200.50', target='500', collected='100.25') for i in range(1, 51)]
         book = load_workbook(BytesIO(documents.excel(report, fca.reference)))
         for sheet, name in [('Appraisal visits', 'Synthetic Appraisal 050'), ('Collections', 'Synthetic Collection 050')]:
-            self.assertEqual(book[sheet]['D63'].value, name)
+            self.assertEqual(book[sheet]['D63'].value, name.upper())
             self.assertEqual(book[sheet]['C64'].value, 'TOTAL')
             self.assertEqual(book[sheet]['C66'].value, 'To be visited by:')
-            self.assertEqual(book[sheet]['E66'].value, ', '.join(report['officers']))
+            self.assertEqual(book[sheet]['E66'].value, ', '.join(report['officers']).upper())
             self.assertIn('C64:', str(book[sheet].merged_cells))
         self.assertIn('H14:H63', book['Collections']['H64'].value)
         pdf = PdfReader(BytesIO(documents.pdf(report, fca.reference)))
         self.assertGreater(len(pdf.pages), 2)
         content = '\n'.join(page.extract_text() for page in pdf.pages)
-        self.assertIn('Synthetic Appraisal 050', content)
-        self.assertIn('Synthetic Collection 050', content)
-        self.assertIn('250,012.50', content)
-        self.assertIn('60,025.00', content)
-        self.assertIn('5,012.50', content)
+        self.assertIn('SYNTHETIC APPRAISAL 050', content)
+        self.assertIn('SYNTHETIC COLLECTION 050', content)
+        self.assertIn('250,012.5', content)
+        self.assertIn('60,025', content)
+        self.assertIn('5,012.5', content)
 
     def test_long_visit_comments_continue_without_losing_text_or_repeating_amounts(self):
         fca = self.save(self.body(include_outcomes=True))
@@ -532,7 +534,7 @@ class FcaApiTests(Fixtures, TestCase):
         self.assertNotEqual(data['report_hash'], live['report_hash'])
         self.assertEqual(live['fca']['revision'], 1)
         self.assertIn('free text', live['html'])
-        for value in ['04-Dec-2026', 'Synthetic Officer', 'Rejected by JBL', 'Visit logger free text']:
+        for value in ['04-Dec-2026', 'SYNTHETIC OFFICER', 'Rejected by JBL', 'Visit logger free text']:
             self.assertIn(value, live['html'])
         preview = self.post('/api/portal/fca/preview/', self.body(id=data['fca']['id']), key='preview-logged-visit')
         self.assertEqual(preview.status_code, 200, preview.content)

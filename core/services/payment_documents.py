@@ -1,6 +1,8 @@
 """Payment document generation using the HB payment workbook template."""
 from __future__ import annotations
 
+from core.services.presentation import money_number_format
+
 import io
 import json
 import logging
@@ -605,7 +607,7 @@ def _write_payment_rows(ws, layout: PaymentTemplateLayout, rows: list[dict[str, 
                 'hb_invoice_amount', 'expected_invoice_amount', 'discount',
                 'deposit_paid_hbg', 'deposit_paid_jbl', 'loan_amount',
             } and layout.columns.get(key):
-                ws.cell(row=row, column=layout.columns[key]).number_format = '#,##0'
+                ws.cell(row=row, column=layout.columns[key]).number_format = money_number_format(value or 0)
         fit_wrapped_row_height(ws, row, (layout.columns[key] for key in (
             'name_imab', 'name', 'branch', 'loan_officer', 'product', 'call_up_comments', 'payment_mode',
         ) if key in layout.columns))
@@ -621,7 +623,8 @@ def _write_payment_rows(ws, layout: PaymentTemplateLayout, rows: list[dict[str, 
             ws.cell(row=totals_row, column=col, value=f'=SUM({letter}{first_data_row}:{letter}{first_data_row + count - 1})')
         else:
             ws.cell(row=totals_row, column=col, value=0)
-        ws.cell(row=totals_row, column=col).number_format = '#,##0'
+        total = sum((Decimal(str(ws.cell(row=r, column=col).value or 0)) for r in range(first_data_row, first_data_row + count)), Decimal('0'))
+        ws.cell(row=totals_row, column=col).number_format = money_number_format(total)
     return totals_row
 
 

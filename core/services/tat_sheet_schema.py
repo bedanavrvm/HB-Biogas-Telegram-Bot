@@ -1,4 +1,5 @@
 """Named bindings for current and historical TAT register projections."""
+from core.services.presentation import display_name, display_money
 from core.services.sheet_columns import NamedColumns
 
 REMARK_HEADERS = ('Remarks / Delays', 'Remarks')
@@ -83,12 +84,12 @@ def case_row(case, product, headers, existing_values=None):
             row[column - 1] = value if value is not None else ''
 
     put(case.case_id, 'Case ID')
-    put(case.client_name, 'Client Name', 'Customer Name')
+    put(display_name(case.client_name), 'Client Name', 'Customer Name')
     put(case.national_id, 'ID NUMBER', 'National ID')
     put(case.primary_phone, 'PHONE NUMBER', 'Primary Phone')
     put(case.branch, 'Branch')
-    put(case.bro_name, 'BRO Name')
-    put(str(case.amount) if case.amount is not None else '', 'Requested Amount', 'Amount')
+    put(display_name(case.bro_name), 'BRO Name')
+    put(display_money(case.amount, grouping=False), 'Requested Amount', 'Amount')
     put(sheet_datetime((case.stage_values or {}).get('created')), 'Case Created', 'Created')
     for stage in product.stages:
         row[stage_binding(columns, stage) - 1] = sheet_value_for_stage(stage, (case.stage_values or {}).get(stage.key, ''))
@@ -119,9 +120,9 @@ def case_row(case, product, headers, existing_values=None):
     put(case.product_label or product.label, 'Product', 'Product Name', required=False)
     put(case.product_key or product.key, 'Product Key', required=False)
     put(product.workflow_path, 'Loan Cycle Path', 'Workflow Path', required=False)
-    put(str(case.final_loan_amount) if case.final_loan_amount is not None else '', 'Final Loan Amount', required=False)
+    put(display_money(case.final_loan_amount, grouping=False), 'Final Loan Amount', required=False)
     put(case.current_stage, 'Current Stage', required=False)
     put(sheet_datetime(case.created_at), 'Created At', required=False)
     put(sheet_datetime(case.updated_at), 'Last Updated At', required=False)
-    put(case.last_updated_by, 'Last Updated By', required=False)
+    put(display_name(case.last_updated_by), 'Last Updated By', required=False)
     return row

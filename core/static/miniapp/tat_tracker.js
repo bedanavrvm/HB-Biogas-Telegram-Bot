@@ -411,12 +411,7 @@
   }
 
   function formatMoney(value) {
-    const raw = String(value || '').replace(/,/g, '').trim();
-    const number = Number(raw);
-    if (!Number.isFinite(number)) return value || '';
-    return tatFormatters.formatLocalizedNumber
-      ? tatFormatters.formatLocalizedNumber(number, { maximumFractionDigits: 0 })
-      : number.toLocaleString('en-KE', { maximumFractionDigits: 0 });
+    return window.MiniAppUtils.formatMoney(value);
   }
 
   function formatLocalizedNumber(value, options) {

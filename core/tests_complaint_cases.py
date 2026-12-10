@@ -1243,7 +1243,7 @@ class ComplaintCaseServiceTests(TestCase):
         case = ParsedMessage.objects.get(message_id=first['case']['case_id'])
         self.assertEqual(first['case']['case_id'], second['case']['case_id'])
         self.assertRegex(first['case']['reference_number'], r'^CMP-[1-9]\d*$')
-        self.assertEqual(case.customer_name, "New O'Neil Client")
+        self.assertEqual(case.customer_name, "NEW O'NEIL CLIENT")
         self.assertRegex(first['case']['case_id'], r'^CMP-\d{4}-001$')
         sequence = ComplaintCaseSequence.objects.get(group_id=self.config.group_id)
         self.assertEqual(sequence.next_number, 2)

@@ -1,3 +1,4 @@
+from core.services.presentation import money_number_format
 import re
 import copy
 import io
@@ -346,8 +347,8 @@ def generate_requisition_excel(
         hbg_deposit, jbl_deposit = requisition_order_deposit_values(farmer)
         _write_system_value(ws, r, col_hbg, hbg_deposit if hbg_deposit is not None else "")  # HBG
         _write_system_value(ws, r, col_jbl, jbl_deposit if jbl_deposit is not None else "")  # JBL
-        ws.cell(row=r, column=col_hbg).number_format = '#,##0'
-        ws.cell(row=r, column=col_jbl).number_format = '#,##0'
+        ws.cell(row=r, column=col_hbg).number_format = money_number_format(hbg_deposit or 0)
+        ws.cell(row=r, column=col_jbl).number_format = money_number_format(jbl_deposit or 0)
             
         _write_system_value(ws, r, col_sales, str(farmer.hb_sales_person or '').upper(), wrap=True)  # HB SALES PERSON
 

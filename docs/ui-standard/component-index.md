@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Shared [uppercase names and money display](reviews/2026-12-09-staff-presentation.md)
+reuse identity fields, inputs and numeric report cells across the four Mini Apps.
+
 FCA [detail actions and queue typography](reviews/2026-12-09-portal-fca-detail-actions.md)
 reuse status pills, paired actions and Portal card text styles.
 

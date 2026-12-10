@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from io import BytesIO
 from datetime import date
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any
 
 from pypdf import PdfReader, PdfWriter
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfgen import canvas
+from core.services.presentation import display_money, display_name, is_name_field
 
 
 class PartnershipLafPreviewError(RuntimeError):
@@ -49,10 +49,7 @@ def _formatted_value(value: Any, spec: dict[str, Any]) -> str:
         except ValueError as exc:
             raise PartnershipLafPreviewError(str(exc)) from exc
     if value_format == 'money':
-        try:
-            return f'{Decimal(text).quantize(Decimal("1"), rounding=ROUND_HALF_UP):,.0f}'
-        except (InvalidOperation, ValueError):
-            return text
+        return display_money(text)
     if value_format in {'date_dmy', 'date_dmy_short', 'date_long'}:
         try:
             parsed = date.fromisoformat(text)
@@ -60,7 +57,8 @@ def _formatted_value(value: Any, spec: dict[str, Any]) -> str:
             return parsed.strftime(formats[value_format])
         except ValueError:
             return text
-    return text
+    key = str(spec.get('key') or '')
+    return display_name(text) if is_name_field(key) else text
 
 
 def _draw_cell(pdf, value: Any, box: dict[str, float], spec: dict[str, Any], defaults: dict) -> None:

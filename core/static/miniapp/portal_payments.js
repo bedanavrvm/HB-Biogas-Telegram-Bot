@@ -45,8 +45,8 @@
   function inboxUrl() { return `${inboxPath()}?${listParams()}`; }
   function detailUrl(id) { return `${inboxPath()}${encodeURIComponent(id)}/?${listParams()}`; }
   function money(value) {
-    const number = Number(String(value ?? '').replace(/,/g, ''));
-    return Number.isFinite(number) ? `KES ${number.toLocaleString('en-KE', {maximumFractionDigits: 2})}` : 'KES 0';
+    const display = window.MiniAppUtils.formatMoney(value);
+    return display === '' ? '-' : `KES ${deps.escapeHtml(display)}`;
   }
   function request(path, method, body) {
     return deps.apiFetch(path, {method, body: JSON.stringify(body || {})});

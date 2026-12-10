@@ -1,5 +1,17 @@
 # Changelog
 
+## Staff names and monetary display - 09/12/2026
+
+- Display customer/staff names in uppercase across Portal, Complaints, TAT,
+  Origination, new documents and normal Sheet projections, including apostrophes.
+- Trim trailing fractional zeros in monetary displays without changing Decimal
+  calculations. New Excel money cells retain numeric values and show fractions
+  when present; FCA preview, Excel and PDF use the same presentation context.
+- Preserve original imports, audit snapshots, signing payloads and retained
+  documents. Refresh consuming asset versions; no schema or service change.
+- See the [formatting contract](docs/runbooks/staff-presentation.md) and
+  [source-bound evidence](docs/ui-standard/reviews/2026-12-09-staff-presentation.md).
+
 ## FCA detail actions and rescheduled dates - 09/12/2026
 
 - Follow the supplied detail guide with a compact status/reference/preparer row

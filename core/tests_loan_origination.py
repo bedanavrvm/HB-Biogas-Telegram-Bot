@@ -598,7 +598,7 @@ class LoanOriginationServiceTests(TestCase):
 
         summary = serialize_application(application, include_payload=False)['applicant_summary']
 
-        self.assertEqual(summary['name'], 'Synthetic Applicant')
+        self.assertEqual(summary['name'], 'SYNTHETIC APPLICANT')
         self.assertEqual(summary['national_id'], '12345678')
         self.assertEqual(summary['phone'], '0712345678')
         restricted = serialize_application(application, include_payload=False, presentation='masked')['applicant_summary']

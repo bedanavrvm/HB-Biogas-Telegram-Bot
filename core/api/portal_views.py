@@ -10,6 +10,8 @@ branch, product, and group grants.
 """
 from __future__ import annotations
 
+from core.services.presentation import display_name
+
 from core.services.portal_search import case_search
 
 import json
@@ -1196,18 +1198,18 @@ def _serialize_batch(batch, farmers, request, include_farmers: bool = True) -> d
         for farmer in farmers:
             farmers_payload.append({
                 'id': str(farmer.id),
-                'customer_name': farmer.customer_name,
+                'customer_name': display_name(farmer.customer_name),
                 'national_id': farmer.national_id,
                 'primary_phone': farmer.primary_phone,
                 'county': farmer.county,
                 'sub_county': farmer.sub_county,
                 'village': farmer.village,
                 'branch': farmer.branch,
-                'hb_sales_person': farmer.hb_sales_person,
+                'hb_sales_person': display_name(farmer.hb_sales_person),
                 'credit_decision': farmer.credit_decision,
                 'final_decision_comment': farmer.final_decision_comment,
                 'customer_no': farmer.customer_no,
-                'imab_customer_name': farmer.imab_customer_name,
+                'imab_customer_name': display_name(farmer.imab_customer_name),
                 'lead_source': farmer.lead_source,
                 'actual_receipts': str(farmer.actual_receipts) if farmer.actual_receipts is not None else '',
                 'deposit_paid_hbg': str(farmer.deposit_paid_hbg) if farmer.deposit_paid_hbg is not None else '',
@@ -8502,7 +8504,7 @@ def portal_invoice_farmer_candidates(request):
         eligibility = official_requisition_eligibility(farmer)
         candidate_rows.append({
                 'id': str(farmer.id),
-                'customer_name': farmer.customer_name,
+                'customer_name': display_name(farmer.customer_name),
                 'national_id': farmer.national_id,
                 'primary_phone': farmer.primary_phone,
                 'order_number': farmer.order_number,
@@ -10185,7 +10187,7 @@ def portal_document_order_preview(request, document_id):
         'requisition_date': batch.requisition_date.isoformat() if batch.requisition_date else None,
         'farmer_count': len(farmers),
         'farmers': [{
-            'customer_name': farmer.customer_name,
+            'customer_name': display_name(farmer.customer_name),
             'primary_phone': farmer.primary_phone,
             'national_id': farmer.national_id,
             'credit_decision': farmer.credit_decision,
@@ -10196,7 +10198,7 @@ def portal_document_order_preview(request, document_id):
             'deposit_paid_hbg': str(farmer.deposit_paid_hbg) if farmer.deposit_paid_hbg is not None else '',
             'actual_receipts': str(farmer.actual_receipts) if farmer.actual_receipts is not None else '',
             'lead_source': farmer.lead_source,
-            'hb_sales_person': farmer.hb_sales_person,
+            'hb_sales_person': display_name(farmer.hb_sales_person),
         } for farmer in farmers],
     }})
 

@@ -128,11 +128,7 @@
 
   function money(value) {
     if (value === null || value === undefined || value === '') return '-';
-    const raw = String(value).replace(/,/g, '').trim();
-    const number = Number(raw);
-    const display = Number.isFinite(number)
-      ? number.toLocaleString('en-KE', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
-      : String(value);
+    const display = window.MiniAppUtils.formatMoney(value);
     return 'KES ' + escapeHtml(display);
   }
 

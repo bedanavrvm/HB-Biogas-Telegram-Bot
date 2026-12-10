@@ -493,9 +493,9 @@
     },
     {
       "path": "origination/static/miniapp/loan_origination.js",
-      "sha256": "a9b38844613ef9542e08ad81e8f0dd4893c939240a3d2acd517bd70d881d79a3",
-      "review_reference": "docs/ui-standard/reviews/2026-10-29-origination-document-selection.md",
-      "reason": "Supporting-document selection follows active placed fields and captured application Loan details; existing option cards show precise field/document conflicts. Manual synthetic Playwright evidence only; no approved baseline or Phase 6 change."
+      "sha256": "5a33403e1a149b2e3832717dbda13bd001c9317bb277643a8bb1be24b0565c4f",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "origination/static/miniapp/origination_compact.css",
@@ -739,21 +739,21 @@
     },
     {
       "path": "core/static/miniapp/portal_curated_reports.js",
-      "sha256": "a42b31ea0b58f9811310824392c08e75a6949dc0c795db67ba586623ff3da3aa",
-      "review_reference": "docs/ui-standard/reviews/2026-11-06-personal-table-layouts-and-publication.md",
-      "reason": "User-authorized personal table layouts, retained report presentation, deposit filters and publication countdown recovery; existing source-bound controls and synthetic browser evidence. No Phase 6 migration or access expansion."
+      "sha256": "b575fff79ea1d619043f424d4c5f71943d1b9563b800af552edec0fa9828bbe5",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "core/static/miniapp/portal_invoices.js",
-      "sha256": "c6b3c9b203de99fa22bc67ca56fe3a884090aea1941c4f5ef4f3ee2bb23dafba",
-      "review_reference": "docs/ui-standard/reviews/2026-10-29-portal-state-recovery.md",
-      "reason": "User-authorized Portal state-recovery correction using existing shell, queues, confirmations, submission sheets, file picker and inline feedback. Manual Playwright with isolated PostgreSQL covers expired-case handoff, uncertain FarmUp saves, invoice correction/follow-up recovery, retained upload errors and configured payment sign-off visibility. No approved baseline, role expansion, candidate tokens or Phase 6 migration."
+      "sha256": "b84c18bc4366ba37520abc5d7b9ca17df91cc9d440a31923852e278db5d90cc9",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "core/static/miniapp/portal_payments.js",
-      "sha256": "5984e0860dc2bc8a1dd5898dda47c22cf8826d92aefbdcc326361f500ddda442",
-      "review_reference": "docs/ui-standard/reviews/2026-10-29-portal-state-recovery.md",
-      "reason": "User-authorized Portal state-recovery correction using existing shell, queues, confirmations, submission sheets, file picker and inline feedback. Manual Playwright with isolated PostgreSQL covers expired-case handoff, uncertain FarmUp saves, invoice correction/follow-up recovery, retained upload errors and configured payment sign-off visibility. No approved baseline, role expansion, candidate tokens or Phase 6 migration."
+      "sha256": "237100eff0de9d7eb8693b6dd18e95beba437abd9dac875dd88c40f93c15855c",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "core/static/miniapp/portal_report_insights.css",
@@ -1129,9 +1129,9 @@
     },
     {
       "path": "core/static/miniapp/portal_helpers.js",
-      "sha256": "e8d415cb465e6ecda1c55e7ed49716b9b463bcf75e23b57d85cc9098b376dc28",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-details.md",
-      "reason": "Owner-requested Order Details search, scoped legacy membership, status badges and centralized signed-copy/cancellation controls. Native shell evidence uses existing patterns; no baseline or Phase 6 change."
+      "sha256": "8a86d52c45b7ba5d52c4126f691778063552fab31f33908b3dbbafc000354bd7",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "core/static/miniapp/portal_requisitions.js",
@@ -1159,9 +1159,9 @@
     },
     {
       "path": "core/static/miniapp/portal_hb_deposits.js",
-      "sha256": "6e74afc33b7841ac025a3b39982bcc417b17d968af8299718ba120c4ed44f72c",
-      "review_reference": "docs/ui-standard/reviews/2026-11-12-jbl-outcome-documents.md",
-      "reason": "Approved outcome-driven visit requirements, complete document uploads, optional evidence recovery and actionable deposit holds. Existing controls and signed synthetic Portal browser evidence; no design migration or permission expansion."
+      "sha256": "52a9733c75c16a8a6f7e388eab949b4d156f9387dac21d64bd9a51ddc3fb4e5d",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "core/templates/portal/partials/farmer_card.html",
@@ -1327,39 +1327,39 @@
     },
     {
       "path": "core/templates/fca_review/review.html",
-      "sha256": "51ff052aff70befe59410c4a86695ad6bf0516790966de8c2b74763ee0101366",
-      "review_reference": "docs/ui-standard/reviews/2026-11-12-date-format.md",
-      "reason": "User-required dd/mm/yyyy presentation: shared formatters, fixed visit input with calendar and cache versions; source-bound Playwright and PostgreSQL verification."
+      "sha256": "0434ce1af1ee3caa1f0aaaf214d9644b0ba4df194ad8cb25f4d403196244c118",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "core/templates/jawabu_farmers/review.html",
-      "sha256": "cdeb846947a4a80095403ba2e7ec941f280aa861a756c4669f9deb929932ecc5",
-      "review_reference": "docs/ui-standard/reviews/2026-11-12-date-format.md",
-      "reason": "User-required dd/mm/yyyy presentation: shared formatters, fixed visit input with calendar and cache versions; source-bound Playwright and PostgreSQL verification."
+      "sha256": "ca664be1998655e8b96984954c7c710e2d1a8e5879a269370170f85fdde0a5f3",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "core/templates/miniapp_launcher.html",
-      "sha256": "b2d1842086274f46fb07fbf93cf4978c406ba58f11aceadd3544fc4661d9ffa2",
-      "review_reference": "docs/ui-standard/reviews/2026-11-12-date-format.md",
-      "reason": "User-required dd/mm/yyyy presentation: shared formatters, fixed visit input with calendar and cache versions; source-bound Playwright and PostgreSQL verification."
+      "sha256": "bd179705dcc4e2e1ee97acb50c6706d983bf8f50dac3efaa0fa05f93b817c103",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "core/templates/order_approval/form.html",
-      "sha256": "a1d606fd6dd842ea646cfa20a8991ba75988a0373772482fbfe83c88a04d7c2f",
-      "review_reference": "docs/ui-standard/reviews/2026-11-12-date-format.md",
-      "reason": "User-required dd/mm/yyyy presentation: shared formatters, fixed visit input with calendar and cache versions; source-bound Playwright and PostgreSQL verification."
+      "sha256": "b3276b6eb17e010c5602412403c94c1ddaf8cbd673e619ac19c512e09041da83",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "core/templates/spin/form.html",
-      "sha256": "c2771bd2a357c72fc725b2bb8bb4851ff9e17d92fa447799c97d553d2c07edae",
-      "review_reference": "docs/ui-standard/reviews/2026-11-12-date-format.md",
-      "reason": "User-required dd/mm/yyyy presentation: shared formatters, fixed visit input with calendar and cache versions; source-bound Playwright and PostgreSQL verification."
+      "sha256": "5cb2fd047bd4c77ecee578750f2e9d1e06b8cbe53224a354169991ed2b374693",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "core/templates/staff_telegram_activation.html",
-      "sha256": "346639e2e2d554659d43eab756fd601b6fdf3bd3d805297ec05ad3b03a633334",
-      "review_reference": "docs/ui-standard/reviews/2026-11-12-date-format.md",
-      "reason": "User-required dd/mm/yyyy presentation: shared formatters, fixed visit input with calendar and cache versions; source-bound Playwright and PostgreSQL verification."
+      "sha256": "da9f738086386dea3af9936cfd3ad6c01e06309716fa2039b630bd1a14e03ca5",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "core/templates/tat_tracker/app.html",
@@ -1387,15 +1387,15 @@
     },
     {
       "path": "origination/templates/loan_origination/app.html",
-      "sha256": "8bcbac2d8af8428c90d71616bdf303429b68acb625932aff82e24ff22998aa23",
-      "review_reference": "docs/ui-standard/reviews/2026-11-16-portal-biogas-laf.md",
-      "reason": "User-approved optional Portal form filling and shared in-app signing; upload remains primary. Source-bound synthetic native Django/PostgreSQL Playwright evidence. Original workflow grants, prior signed bytes and Phase 6 hold preserved."
+      "sha256": "3aaf553085edc37021284448790432683313853b60a63c24f8850d03370f0541",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "origination/templates/loan_origination/sign.html",
-      "sha256": "cc4777a18e386fa546768acbe3dcf2fba2aa28b045f37f68d8ce314435c70283",
-      "review_reference": "docs/ui-standard/reviews/2026-11-16-portal-biogas-laf.md",
-      "reason": "User-approved optional Portal form filling and shared in-app signing; upload remains primary. Source-bound synthetic native Django/PostgreSQL Playwright evidence. Original workflow grants, prior signed bytes and Phase 6 hold preserved."
+      "sha256": "9343f579af4eb675dc67597666d72db9029062acdd479942953bf379354a28ad",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "portal_lafs/static/portal_lafs/form.css",
@@ -1507,9 +1507,9 @@
     },
     {
       "path": "core/static/miniapp/portal_requisitions.js",
-      "sha256": "964dc79ced3fe4dbf877219dfb021446301e34e33f653494a070cdf3a4b69efb",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-details.md",
-      "reason": "Owner-requested Order Details search, scoped legacy membership, status badges and centralized signed-copy/cancellation controls. Native shell evidence uses existing patterns; no baseline or Phase 6 change."
+      "sha256": "9ae71a206ceaa5fdf8d8b203f3db599cee2334c615e1aaa23b3e7c5b0f1127dd",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "core/static/miniapp/portal.css",
@@ -1567,9 +1567,9 @@
     },
     {
       "path": "core/templates/tat_tracker/app.html",
-      "sha256": "73fe16edd238307ac032ab3425e6608b4491f703520b723111d8edd35d9d7770",
-      "review_reference": "docs/ui-standard/reviews/2026-11-17-complaint-cleared-fields.md",
-      "reason": "User-requested location correction dropdowns, explicit removed-value history, Master Data notice and scoped Sheet refresh; native signed Django/PostgreSQL Playwright evidence, existing source patterns and Phase 6 hold retained."
+      "sha256": "2d43bc27f16ddc452ea5dc3b279e765046d084078ed060a1b26b3af4c35854bf",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "core/static/miniapp/complaint_cases.css",
@@ -1609,15 +1609,15 @@
     },
     {
       "path": "core/templates/complaint_cases/app.html",
-      "sha256": "48bdd25c37d96c7430ec07b559cd93c3172c2174b3c80a43ec9ec95332bb991a",
-      "review_reference": "docs/ui-standard/reviews/2026-12-07-complaints-copy.md",
-      "reason": "User-approved Telegram Complaints copy cleanup using existing components; source-bound synthetic Playwright checks retain accessibility, validation, historical timing caveats and recovery state. No design migration or role changes."
+      "sha256": "8559b275c90ebba27df95a2034619a27f5c92e8b9aba90b684162a2a50a40705",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "core/static/miniapp/complaint_cases.js",
-      "sha256": "8b89cb9312162a2cae4178e1110de9b2f391176db7126d45151b9ba9e064e2c2",
-      "review_reference": "docs/ui-standard/reviews/2026-12-07-complaints-copy.md",
-      "reason": "User-approved Telegram Complaints copy cleanup using existing components; source-bound synthetic Playwright checks retain accessibility, validation, historical timing caveats and recovery state. No design migration or role changes."
+      "sha256": "ff61e079edc441d5371a5362aae561cad6462b1c45d62838916dde851cdfb95c",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
     },
     {
       "path": "core/static/miniapp/complaint_report_charts.js",
@@ -1879,9 +1879,9 @@
     },
     {
       "path": "core/templates/portal/partials/farmer_card.html",
-      "review_reference": "docs/ui-standard/reviews/2026-12-08-portal-fca-lifecycle.md",
-      "reason": "User-directed single FCA lifecycle, live visit projection and completion, date statuses, bottom-left selection and native visit-footer correction. Native-shell behaviour/visual evidence; no legacy baseline or Phase 6 change.",
-      "sha256": "3a217307099b5ee8538f2698b83e15bdafd61e5a21b194cf67c627ee4d886fb6"
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration.",
+      "sha256": "a8fe9bec7acceed9ebb1636053eb039d4043424d69c3fd23cbbb26fc01734e30"
     },
     {
       "path": "portal_fca/templates/portal_fca/editor.html",
@@ -1945,9 +1945,9 @@
     },
     {
       "path": "core/static/miniapp/utils.js",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-case-history.md",
-      "reason": "User-supplied compact Case History guide, icon-only scoped re-sync, GPS error recovery and proportionate document previews. Real-shell Playwright evidence; legacy baselines and Phase 6 hold preserved.",
-      "sha256": "350dcf3d756b3f56ff240d11b3ecc957754429c9822f077a8f374673c8b84a48"
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration.",
+      "sha256": "d46868346d133e43cf367efed1b52e50155b4bfaa16c7e17604369b4fae0a7bb"
     },
     {
       "path": "core/templates/base_shell.html",
@@ -2035,9 +2035,9 @@
     },
     {
       "path": "core/static/miniapp/portal.js",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-performance.md",
-      "reason": "Authorized nonvisual order-queue performance: direct HTML loading with JSON fallback, scoped page hydration, optional abort signals and shared in-flight metadata reads. Existing real-shell behavior verified; no design baseline or Phase 6 change.",
-      "sha256": "b35d7b79966ab2f1d20d00cdf02d5ca2647412989f5e2acffc9cb589f6677d95"
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration.",
+      "sha256": "eb52249941173f17ab9d6593a32af540e094153cad5c23ec65a4cf58cced6569"
     },
     {
       "path": "core/static/miniapp/portal_queues.js",
@@ -2113,21 +2113,27 @@
     },
     {
       "path": "core/static/miniapp/portal_fca.js",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-detail-actions.md",
-      "reason": "User-supplied compact FCA detail action card, scoped content-sized status pill and queue typography aligned with Portal cards. Real-shell light/dark and native completion checks; existing authorization/freeze preserved, no baseline or Phase 6 change.",
-      "sha256": "b5f7b2b5d11738d42e1294ce8b0ec75e152e14056f9381f150368f6fd3b3e066"
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration.",
+      "sha256": "b4f218b341c687f969e4ff68d9a920bc04c17e93d45e1869fb42785b4413a648"
     },
     {
       "path": "core/templates/base_shell.html",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-detail-actions.md",
-      "reason": "User-supplied compact FCA detail action card, scoped content-sized status pill and queue typography aligned with Portal cards. Real-shell light/dark and native completion checks; existing authorization/freeze preserved, no baseline or Phase 6 change.",
-      "sha256": "8e5d3dec33311b3b1c662f7ead4dce11563a34263e50ab114c11b2bd88602434"
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration.",
+      "sha256": "a5bf1484f0c1a975339373a084f27196b82f1832ce65e01df616e25b7ddc1b3a"
     },
     {
       "path": "portal_fca/templates/portal_fca/editor.html",
       "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-detail-actions.md",
       "reason": "User-supplied compact FCA detail action card, scoped content-sized status pill and queue typography aligned with Portal cards. Real-shell light/dark and native completion checks; existing authorization/freeze preserved, no baseline or Phase 6 change.",
       "sha256": "e1f58ea8af76714005365adf561d3a14a58b65154922cd3a22bb5933e0f318cf"
+    },
+    {
+      "path": "core/static/miniapp/tat_tracker.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
+      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration.",
+      "sha256": "ad5ed05e210e08af710ffd49c669afcb1fc082d1c02bb148a995df658d47ef7b"
     }
   ],
   "source_roots": [

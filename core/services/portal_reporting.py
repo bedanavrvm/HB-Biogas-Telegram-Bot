@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from core.services.presentation import display_name, money_number_format
 from io import BytesIO
 from typing import Any, Iterable
 
@@ -431,6 +432,8 @@ def _json_value(value: Any) -> Any:
 def _report_value(field: ReportField, value: Any) -> Any:
     if field.key == 'case_id':
         return display_case_reference(value)
+    if field.key == 'customer_name':
+        return display_name(value)
     return _json_value(value)
 
 
@@ -877,13 +880,15 @@ def curated_snapshot_xlsx(snapshot) -> bytes:
     data_sheet.append([field['label'] for field in selected])
     for row in rows:
         values = [row[field['key']] for field in selected]
-        data_sheet.append([value if value is None or isinstance(value, (str, int, float, bool)) else str(value) for value in values])
+        data_sheet.append([Decimal(str(value)) if field.get('type') == 'number' and value not in ('', None)
+                           else value for field, value in zip(selected, values)])
         for cell in data_sheet[data_sheet.max_row]:
             if isinstance(cell.value, str):
                 cell.data_type = 's'
         for index, field in enumerate(selected, start=1):
-            if field.get('number_format') and isinstance(data_sheet.cell(data_sheet.max_row, index).value, (int, float)):
-                data_sheet.cell(data_sheet.max_row, index).number_format = field['number_format']
+            cell = data_sheet.cell(data_sheet.max_row, index)
+            if field.get('type') == 'number' and cell.value is not None:
+                cell.number_format = money_number_format(cell.value)
     for cell in data_sheet[1]:
         cell.font = Font(bold=True)
     output = BytesIO()
@@ -923,7 +928,14 @@ def export_xlsx(*, definition: PortalReportDefinition, user, access: dict | None
     for cell in data_sheet[1]:
         cell.font = Font(bold=True)
     for row in rows:
-        data_sheet.append([_report_value(field, row.get(field.expression)) for field in selected])
+        values = [_report_value(field, row.get(field.expression)) for field in selected]
+        data_sheet.append([Decimal(str(value)) if field.value_type == 'number' and value not in ('', None)
+                           else value for field, value in zip(selected, values)])
+        for cell, field in zip(data_sheet[data_sheet.max_row], selected):
+            if isinstance(cell.value, str):
+                cell.data_type = 's'
+            elif field.value_type == 'number' and cell.value is not None:
+                cell.number_format = money_number_format(cell.value)
     for column in data_sheet.columns:
         letter = column[0].column_letter
         data_sheet.column_dimensions[letter].width = min(36, max(12, max(len(str(cell.value or '')) for cell in column) + 2))

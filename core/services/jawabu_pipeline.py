@@ -14,6 +14,8 @@ Stage overview:
 """
 from __future__ import annotations
 
+from core.services.presentation import display_name
+
 from core.services.portal_search import case_search
 
 import logging
@@ -2281,7 +2283,7 @@ def farmer_to_card(
         'workflow_revision': int(farmer.workflow_revision or 1),
         'customer_id': str(farmer.customer_id or ''),
         'unit_number': farmer.unit_number,
-        'customer_name': farmer.customer_name,
+        'customer_name': display_name(farmer.customer_name),
         'national_id': farmer.national_id,
         'primary_phone': farmer.primary_phone,
         'county': farmer.county,
@@ -2292,7 +2294,7 @@ def farmer_to_card(
         'county_ref_code': farmer.county_ref.code if include_detail_metadata and farmer.county_ref_id else '',
         'sub_county_ref_code': farmer.sub_county_ref.code if include_detail_metadata and farmer.sub_county_ref_id else '',
         'location_label': ' | '.join(location_parts) or '-',
-        'hb_sales_person': farmer.hb_sales_person,
+        'hb_sales_person': display_name(farmer.hb_sales_person),
         'fulfillment_partner': fulfillment_partner_for_farmer(farmer),
         # Keep the legacy text field for compatibility, but never expose a
         # spreadsheet text marker such as ``'15-May-2026`` to the Mini App.
@@ -2303,7 +2305,7 @@ def farmer_to_card(
         'jbl_visit_date': farmer.jbl_visit_date.isoformat() if farmer.jbl_visit_date else None,
         'next_visit_date': farmer.jbl_next_visit_date.isoformat() if farmer.jbl_next_visit_date else None,
         'jbl_visit_date_label': farmer.jbl_visit_date.strftime('%d/%m/%Y') if farmer.jbl_visit_date else None,
-        'jbl_officer': farmer.jbl_officer,
+        'jbl_officer': display_name(farmer.jbl_officer),
         'jbl_visit_status': farmer.jbl_visit_status,
         'jbl_visit_comment': farmer.jbl_visit_comment,
         # Stage 3
@@ -2311,9 +2313,9 @@ def farmer_to_card(
         'credit_decision_label': credit_decision_label(farmer),
         'imab_created': farmer.imab_created,
         'customer_no': farmer.customer_no,
-        'imab_customer_name': farmer.imab_customer_name,
+        'imab_customer_name': display_name(farmer.imab_customer_name),
         'system_branch': farmer.system_branch,
-        'system_loan_officer': farmer.system_loan_officer,
+        'system_loan_officer': display_name(farmer.system_loan_officer),
         'system_deposit_paid_jbl': str(farmer.system_deposit_paid_jbl) if farmer.system_deposit_paid_jbl is not None else None,
         'repayment_date': farmer.repayment_date,
         'repayment_day': farmer.repayment_day or parse_repayment_day(farmer.repayment_date),
@@ -2555,7 +2557,7 @@ def master_projection_fields(farmer):
 
     pipeline_fields = {
         'unit_number': (candidates('unit_number', 'Unit Number'), farmer.unit_number),
-        'customer_name': (candidates('customer_name', 'Customer Name'), farmer.customer_name),
+        'customer_name': (candidates('customer_name', 'Customer Name'), display_name(farmer.customer_name)),
         'national_id': (candidates('national_id', 'National ID'), farmer.national_id),
         'primary_phone': (candidates('primary_phone', 'Primary Phone'), farmer.primary_phone),
         'secondary_phone': (candidates('secondary_phone', 'Secondary Phone'), farmer.secondary_phone),
@@ -2566,7 +2568,7 @@ def master_projection_fields(farmer):
         ),
         'jbl_visit_date': (candidates('jbl_visit_date'), farmer.jbl_visit_date.strftime('%d-%m-%Y') if farmer.jbl_visit_date else ''),
         'hb_deposit_date': (candidates('hb_deposit_date'), _date_text(farmer.hb_deposit_date)),
-        'jbl_officer': (candidates('jbl_officer'), farmer.jbl_officer),
+        'jbl_officer': (candidates('jbl_officer'), display_name(farmer.jbl_officer)),
         'jbl_visit_status': (candidates('jbl_visit_status'), farmer.jbl_visit_status),
         'current_pipeline_state': (candidates('current_pipeline_state'), _smart_sheet_label(sheet_pipeline_status(farmer))),
         'jbl_visit_comment': (candidates('jbl_visit_comment'), _attributed_sheet_comment(farmer.jbl_visit_comment, farmer.jbl_visit_date, farmer.jbl_officer, 'JBL Officer')),
@@ -2581,7 +2583,7 @@ def master_projection_fields(farmer):
         'hbg_contract_name': (candidates('hbg_contract_name'), farmer.hbg_contract_name),
         'contract_type': (candidates('contract_type'), farmer.contract_type),
         'installation_status': (candidates('installation_status'), farmer.installation_status),
-        'hb_sales_person': (candidates('hb_sales_person'), farmer.hb_sales_person),
+        'hb_sales_person': (candidates('hb_sales_person'), display_name(farmer.hb_sales_person)),
         'actual_receipts_currency': (candidates('actual_receipts_currency'), farmer.actual_receipts_currency),
         'credit_decision': (
             candidates('credit_decision'),
@@ -3198,7 +3200,7 @@ def internal_order_projection_fields(farmer, *, record_id='', now_text=''):
     put(candidates('requisition_date'), _date_text(farmer.requisition_date))
     put(candidates('hbg_visit_date'), _date_text(farmer.hbg_visit_date))
     put(candidates('jbl_visit_date'), _date_text(farmer.jbl_visit_date))
-    put(candidates('customer_name'), farmer.customer_name)
+    put(candidates('customer_name'), display_name(farmer.customer_name))
     put(candidates('branch'), _smart_sheet_label(farmer.branch))
     put(candidates('system_branch'), _smart_sheet_label(farmer.system_branch))
     put(candidates('national_id'), farmer.national_id)
@@ -3212,9 +3214,9 @@ def internal_order_projection_fields(farmer, *, record_id='', now_text=''):
     put(candidates('gps_link'), farmer.gps_link)
     put(candidates('latitude'), farmer.latitude)
     put(candidates('longitude'), farmer.longitude)
-    put(candidates('jbl_officer'), farmer.jbl_officer)
+    put(candidates('jbl_officer'), display_name(farmer.jbl_officer))
     put(candidates('system_loan_officer'), _smart_sheet_label(farmer.system_loan_officer))
-    put(candidates('hb_sales_person'), farmer.hb_sales_person)
+    put(candidates('hb_sales_person'), display_name(farmer.hb_sales_person))
     put(
         candidates('deposit_paid_hbg'),
         _canonical_hbg_deposit_for_sheet(farmer),

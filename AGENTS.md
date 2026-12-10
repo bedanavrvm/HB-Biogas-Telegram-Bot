@@ -55,6 +55,8 @@ If you read nothing else, follow these:
 
 **Portal FCA exception (user direction, 08-Dec-2026): display and accept FCA dates as `dd-Mmm-yyyy`, for example `25-May-2026`, across FCA screens, reports and download names. ISO payload/storage values remain unchanged; all other workflows retain the date rule above.**
 
+**Presentation:** Display customer and staff names in UPPERCASE. Use shared name/money formatters; show whole money without decimals and trim fractional trailing zeros. Preserve Decimal arithmetic, original source/audit values and retained signed documents. Read `docs/runbooks/staff-presentation.md` when changing Mini App values, previews, exports or Sheet projections.
+
 1. **Never commit secrets or customer data** — tokens, service-account JSON, phone numbers, IDs, photos, spreadsheets. See [Security and privacy rules](#security-and-privacy-rules).
 2. **Every write path must be idempotent.** Telegram retries webhooks; Mini Apps can double-submit. Check for existing records before creating new ones.
 3. **Telegram authentication ≠ authorization.** A valid `initData` signature only proves Telegram identity — check the actor is an approved staff member for that action, branch, or group.

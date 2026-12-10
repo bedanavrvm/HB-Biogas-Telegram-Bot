@@ -5,6 +5,7 @@ from uuid import UUID
 from django.db.models import Q
 from core.models import JawabuFarmerMaster
 from core.services.identifiers import normalize_kenyan_phone
+from core.services.presentation import display_name
 
 
 def source(key):
@@ -17,7 +18,7 @@ def source(key):
 
 
 def name(record):
-    return record.imab_customer_name or record.customer_name
+    return display_name(record.imab_customer_name or record.customer_name)
 
 
 def phone(record):

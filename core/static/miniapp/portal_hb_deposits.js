@@ -3,7 +3,7 @@
   let deps = {}, detail = null, pending = null, protection = null, loadVersion = 0;
   const el = id => document.getElementById(id);
   const esc = value => deps.escapeHtml(String(value ?? ''));
-  const money = value => value === null || value === undefined ? 'Not recorded' : Number.isFinite(Number(value)) ? `KES ${Number(value).toLocaleString('en-KE', {minimumFractionDigits: 2, maximumFractionDigits: 2})}` : `Unrecognized amount: ${String(value)}`;
+  const money = value => value === null || value === undefined || value === '' ? 'Not recorded' : `KES ${window.MiniAppUtils.formatMoney(value)}`;
   function error(message) {
     const target = el('hb-deposit-error');
     if (target) { target.textContent = message; target.hidden = !message; }

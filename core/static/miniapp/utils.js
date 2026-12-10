@@ -12,6 +12,19 @@
   let approvedDestination = '';
   let approvedAt = 0;
 
+  function displayName(value) { return String(value ?? '').trim().replace(/\s+/g, ' ').toUpperCase(); }
+
+  function formatMoney(value, blank = '') {
+    if (value === null || value === undefined || value === '') return blank;
+    const raw = String(value).replace(/,/g, '').trim();
+    const parts = raw.match(/^([+-]?)(\d+)(?:\.(\d*))?$/);
+    if (!parts) return ['NaN', 'Infinity', '-Infinity'].includes(raw) ? blank : String(value);
+    const whole = parts[2].replace(/^0+(?=\d)/, '');
+    const fraction = (parts[3] || '').replace(/0+$/, '');
+    const sign = parts[1] === '-' && (whole !== '0' || fraction) ? '-' : '';
+    return sign + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (fraction ? '.' + fraction : '');
+  }
+
   // Contact presentation only: never infer a phone from arbitrary numeric text
   // (national IDs and invoice numbers can look identical). Kenya is the local
   // numbering context; other countries must supply an explicit + or 00 prefix.
@@ -1183,7 +1196,7 @@
     const heading = document.createElement('div');
     heading.className = 'miniapp-settings-account-heading';
     const title = document.createElement('strong');
-    title.textContent = data.display_name || 'My account';
+    title.textContent = displayName(data.display_name) || 'My account';
     const subtitle = document.createElement('span');
     subtitle.textContent = data.workflow_label || 'Mini App access';
     heading.append(title, subtitle);
@@ -1220,6 +1233,8 @@
   applyMiniAppTheme(telegramWebApp());
 
   window.MiniAppUtils = {
+    displayName: displayName,
+    formatMoney: formatMoney,
     phoneHref: phoneHref,
     phoneLink: phoneLink,
     phoneNode: phoneNode,
