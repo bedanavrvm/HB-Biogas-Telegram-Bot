@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal [Order Details repairs](reviews/2026-12-10-portal-order-repairs.md) reuse
+whole-card links, icon close controls, named downloads and signed-scan disclosures.
+
 FCA [visit-log timestamps](reviews/2026-12-10-portal-fca-visit-timestamps.md)
 reuse the wrapped date cell across preview, Excel and PDF.
 

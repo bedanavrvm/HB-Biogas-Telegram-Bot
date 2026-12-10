@@ -1507,9 +1507,9 @@
     },
     {
       "path": "core/static/miniapp/portal_requisitions.js",
-      "sha256": "9ae71a206ceaa5fdf8d8b203f3db599cee2334c615e1aaa23b3e7c5b0f1127dd",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
-      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
+      "sha256": "df9986799c11ad781fe0dc626d4c45fb595312750ca3d3b3eb0218f8352ba647",
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-repairs.md",
+      "reason": "User-requested Order Details repair: existing full-card links, icon close, full-width page, retained downloads and signed-scan refresh. Native shell evidence recorded; no baseline or Phase 6 change."
     },
     {
       "path": "core/static/miniapp/portal.css",
@@ -2017,15 +2017,15 @@
     },
     {
       "path": "core/templates/portal/portal.html",
-      "sha256": "14a4f06d24f1724811c6dc68395942e1ad26631d82e4dafe5d8fe3ad9afae7bc",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-details.md",
-      "reason": "Owner-requested Order Details search, scoped legacy membership, status badges and centralized signed-copy/cancellation controls. Native shell evidence uses existing patterns; no baseline or Phase 6 change."
+      "sha256": "3ce52cf3b674eb4d2bbe18eb37593e03bb164a60bb42eab9c63cb9b01d33de03",
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-repairs.md",
+      "reason": "User-requested Order Details repair: existing full-card links, icon close, full-width page, retained downloads and signed-scan refresh. Native shell evidence recorded; no baseline or Phase 6 change."
     },
     {
       "path": "core/templates/portal/partials/batch_card.html",
-      "sha256": "23a3a1901bcd54adccdeacfe6d453f393fea2af8cd87538cc5e9ef137dc9176a",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-order-details.md",
-      "reason": "Owner-requested Order Details search, scoped legacy membership, status badges and centralized signed-copy/cancellation controls. Native shell evidence uses existing patterns; no baseline or Phase 6 change."
+      "sha256": "de363b6a205dbd48ca4f0dc6f3dc10468e89aefc1f369378aef013035efaa1a3",
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-repairs.md",
+      "reason": "User-requested Order Details repair: existing full-card links, icon close, full-width page, retained downloads and signed-scan refresh. Native shell evidence recorded; no baseline or Phase 6 change."
     },
     {
       "path": "core/templates/portal/partials/batch_list.html",
@@ -2035,9 +2035,9 @@
     },
     {
       "path": "core/static/miniapp/portal.js",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
-      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration.",
-      "sha256": "eb52249941173f17ab9d6593a32af540e094153cad5c23ec65a4cf58cced6569"
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-repairs.md",
+      "reason": "User-requested Order Details repair: existing full-card links, icon close, full-width page, retained downloads and signed-scan refresh. Native shell evidence recorded; no baseline or Phase 6 change.",
+      "sha256": "d663d7c74a292896db338e8bb05753704668028d7d53cab194c3955ab4ba9a3b"
     },
     {
       "path": "core/static/miniapp/portal_queues.js",
@@ -2053,9 +2053,9 @@
     },
     {
       "path": "core/static/miniapp/portal.css",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-portal-fca-collections-gallery.md",
-      "reason": "Authorized FCA saved-plan collection editing, collapsed comments and telephone links; one Portal gallery toolbar with existing swipe/zoom gestures, horizontal swap arrows and stronger capture feedback. Source-bound real-shell behavior and native FCA evidence; no baseline or Phase 6 change.",
-      "sha256": "f9c5b68caeeb1d71b0e889b46893b9d0cb67b9c7d1af9d649652fb4c666917a4"
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-repairs.md",
+      "reason": "User-requested Order Details repair: existing full-card links, icon close, full-width page, retained downloads and signed-scan refresh. Native shell evidence recorded; no baseline or Phase 6 change.",
+      "sha256": "554f93bc3acb157a977e18c64b1bd0767965e984cdcdbd6a56f023f5df604a9c"
     },
     {
       "path": "core/static/miniapp/portal_farmer_sheet.js",
@@ -2119,9 +2119,9 @@
     },
     {
       "path": "core/templates/base_shell.html",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
-      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration.",
-      "sha256": "a5bf1484f0c1a975339373a084f27196b82f1832ce65e01df616e25b7ddc1b3a"
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-repairs.md",
+      "reason": "User-requested Order Details repair: existing full-card links, icon close, full-width page, retained downloads and signed-scan refresh. Native shell evidence recorded; no baseline or Phase 6 change.",
+      "sha256": "e72a359dfb74ac08829b9af3697daf2fb3b11a9636a8f5e56f33adfd394f776f"
     },
     {
       "path": "portal_fca/templates/portal_fca/editor.html",

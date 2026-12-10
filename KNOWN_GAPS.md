@@ -1,5 +1,15 @@
 # Known Gaps and Verified Workarounds
 
+## Order Details repair verification - 10/12/2026
+
+The interrupted detail/card/download/upload repair now has real-shell synthetic
+evidence on port 8002, including storage failure/retry and actual retained-byte
+downloads. Shared Orders, Visits, Credit, History and Payments geometry has no
+extra scrolling footer; the order panel's inherited empty height is fixed locally.
+See the [scope, evidence and rollback](docs/ui-standard/reviews/2026-12-10-portal-order-repairs.md).
+Dedicated PostgreSQL credentials, physical Telegram delivery, live Drive and
+production order 229 remain unverified. No deployment is included.
+
 ## FCA visit-log timestamps - 10/12/2026
 
 The resumed timestamp work uses the existing captured event time, explicitly

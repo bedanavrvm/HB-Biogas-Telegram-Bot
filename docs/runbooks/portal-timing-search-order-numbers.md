@@ -103,3 +103,20 @@ No batch, signature, approval or file is fabricated to make a legacy row open.
 Local verification uses synthetic data and port 8002. Production order 229 was
 not present locally; its reported Ready for Order/queue mismatch needs a scoped
 read-only production investigation before any specific data repair is proposed.
+
+### Detail controls and downloads - 10/12/2026
+
+The entire order card opens the detail, including by keyboard. The close icon
+returns to the retained search. The detail fills the available page width and
+does not inherit the modal sheet's otherwise empty viewport height.
+
+Download workbook uses the same named-file downloader as other Portal exports.
+Payment Document History also offers its retained workbook without depending on
+Drive publication. Links expire after 15 minutes; reopen the relevant page to
+renew one. Downloads recheck current access and all retained members. A payment
+history link also binds the exact document version and bytes; if these change,
+reopen Document History and download again.
+
+After signed-copy upload or storage retry, the open order refreshes its signoff
+and status. A retained scan locks additions and cancellation while storage is
+pending, as before. Existing attestation and exact-source checks still apply.

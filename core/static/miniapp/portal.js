@@ -1250,7 +1250,7 @@
 
   function renderBatchesList(listEl, batches, cfg) {
     if (!batches.length) { listEl.innerHTML = '<div class="empty-state"><div class="es-title">No orders found</div></div>'; return; }
-    listEl.innerHTML = batches.map(b => `<article class="farmer-card batch-card"><a class="fc-name" href="${escapeHtml(b.detail_url)}">Order ${escapeHtml(b.order_number)}</a><div class="fc-sub">${escapeHtml(b.requisition_date ? fmtDate(b.requisition_date) : 'No date')} | ${b.farmer_count} clients</div><span class="badge badge-${escapeHtml(b.status_colour)}">${escapeHtml(b.status_label)}</span>${b.is_legacy ? '<span class="badge badge-grey">Legacy</span>' : ''}<a class="btn btn-secondary" href="${escapeHtml(b.detail_url)}">View</a></article>`).join('');
+    listEl.innerHTML = batches.map(b => `<a class="farmer-card batch-card" href="${escapeHtml(b.detail_url)}" aria-label="View order ${escapeHtml(b.order_number)}"><strong class="fc-name">Order ${escapeHtml(b.order_number)}</strong><div class="fc-sub">${escapeHtml(b.requisition_date ? fmtDate(b.requisition_date) : 'No date')} | ${b.farmer_count} clients</div><span class="badge badge-${escapeHtml(b.status_colour)}">${escapeHtml(b.status_label)}</span>${b.is_legacy ? '<span class="badge badge-grey">Legacy</span>' : ''}<span class="btn btn-secondary" aria-hidden="true">View</span></a>`).join('');
   }
 
   function openPortalLink(url) {
@@ -1677,6 +1677,13 @@
     }
     const menu = button.closest('details');
     if (menu) menu.open = false;
+  }
+
+  function refreshSignedDocument(card) {
+    if (card?.id === 'batch-detail-signoff') {
+      return openBatchDetail(el('portal-screen')?.dataset.orderReference);
+    }
+    return loadHistory(historyKind);
   }
 
   function signedScanUploadMarkup(document, type, replaces = '') {
@@ -2676,7 +2683,7 @@
         if (!result.ok && !result.data?.pending_retry) throw new Error(result.data?.error || 'Could not store the signed scan.');
         if (status) status.textContent = result.data?.pending_retry ? 'Signed scan saved. Drive upload needs retry.' : 'Signed scan uploaded.';
         showToast(result.data?.pending_retry ? 'Signed scan retained; its Drive upload needs a retry.' : 'Signed and stamped scan retained.', result.data?.pending_retry ? 'error' : 'success');
-        await loadHistory(historyKind);
+        await refreshSignedDocument(card);
       }).catch(error => { if (status) status.textContent = 'Upload failed. The selected file is still ready to retry.'; showToast(error.message || 'Could not store the signed scan.', 'error'); })
         .finally(() => setButtonLoading(uploadSignedScanButton, false));
       return;
@@ -2692,7 +2699,7 @@
       ).then(async result => {
         if (!result.ok && !result.data?.pending_retry) throw new Error(result.data?.error || 'Could not retry the signed scan upload.');
         showToast(result.data?.pending_retry ? 'Drive still unavailable; the signed scan remains retained for retry.' : 'Signed scan uploaded and approved.', result.data?.pending_retry ? 'error' : 'success');
-        await loadHistory(historyKind);
+        await refreshSignedDocument(retrySignedScanButton.closest('.history-document-card'));
       }).catch(error => showToast(error.message || 'Could not retry the signed scan upload.', 'error'))
         .finally(() => setButtonLoading(retrySignedScanButton, false));
       return;

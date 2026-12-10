@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Portal [Order Details repairs](reviews/2026-12-10-portal-order-repairs.md) reuse
+whole-card links, full-width detail controls, retained downloads and signed-scan refresh.
+
 FCA [visit-log timestamps](reviews/2026-12-10-portal-fca-visit-timestamps.md)
 reuse the wrapped date cell across preview, Excel and PDF.
 

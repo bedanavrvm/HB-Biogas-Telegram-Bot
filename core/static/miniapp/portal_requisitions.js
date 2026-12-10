@@ -832,7 +832,7 @@
             ? '<button class="btn btn-secondary" id="batch-detail-retry-sync">Retry Drive storage</button>'
             : '<span class="badge badge-grey">No stored Drive copy</span>'}
       ${batch.has_requisition_file && batch.status !== 'cancelled' ? '<button class="btn btn-secondary" id="batch-detail-preview" aria-label="Preview order" title="Preview order"><i data-lucide="eye" aria-hidden="true"></i></button>' : ''}
-      ${batch.download_url ? `<a class="btn btn-secondary" href="${deps.escapeHtml(batch.download_url)}" data-order-workbook="true">Download workbook</a>` : ''}
+      ${batch.download_url ? '<button type="button" class="btn btn-secondary" data-order-workbook="true">Download workbook</button>' : ''}
       ${batch.status !== 'cancelled' && batch.finalized && state().capabilities?.has('portal.invoice.write') ? '<button class="btn btn-secondary" id="batch-detail-upload" aria-label="Upload invoices" title="Upload invoices"><i data-lucide="upload" aria-hidden="true"></i></button>' : ''}
       ${batch.can_cancel && state().capabilities?.has('portal.requisition.write') ? `<a class="btn btn-secondary" href="/portal/s/requisition/?partner=${encodeURIComponent(batch.fulfillment_partner)}&date=${encodeURIComponent(batch.requisition_date)}&append_order=${encodeURIComponent(batch.id)}">Add clients</a>` : ''}
       ${batch.can_cancel && state().capabilities?.has('portal.requisition.finalize') ? '<button class="btn btn-secondary" id="batch-detail-cancel" aria-label="Cancel order" title="Cancel order">Cancel order</button>' : ''}
@@ -1236,11 +1236,12 @@
           '#btn-generate-requisition, #requisition-preview-confirm, #batch-detail-cancel, '
           + '#requisition-preview-close, #requisition-preview-cancel, #batch-detail-close, '
           + '#batch-detail-download, #batch-detail-generate, #batch-detail-preview, '
-          + '#batch-detail-upload, #batch-detail-retry-sync, #requisition-sequence-save, #requisition-workbook-download'
+          + '#batch-detail-upload, #batch-detail-retry-sync, #requisition-sequence-save, #requisition-workbook-download, [data-order-workbook]'
         );
         if (action) {
           event.preventDefault();
           if (action.id === 'btn-generate-requisition') requestRequisitionPreview();
+          else if (action.matches('[data-order-workbook]')) deps.downloadPortalFile({url:activeBatch?.download_url, filename:activeBatch?.filename});
           else if (action.id === 'requisition-workbook-download') downloadRequisitionWorkbook(action);
           else if (action.id === 'requisition-sequence-save') saveOrderSequence(action);
           else if (action.id === 'requisition-preview-confirm') generateRequisitionFromPreview();

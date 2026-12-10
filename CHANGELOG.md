@@ -1,5 +1,17 @@
 # Changelog
 
+## Order Details repairs - 10/12/2026
+
+- Make the full order card open its detail page, with keyboard access. Fill the
+  available width, remove inherited empty sheet height and retain a stable close
+  control that returns to the search.
+- Use the shared named-file downloader for order workbooks. Offer retained
+  payment workbooks from Document History even before Drive publication, with
+  actor, capability, complete membership and exact version/content rechecks.
+- Refresh the open order after signed-scan upload and storage retry. Preserve
+  signing locks, Case History links, cancellation and document chronology.
+- See the [native-shell and access evidence](docs/ui-standard/reviews/2026-12-10-portal-order-repairs.md).
+
 ## FCA visit-log timestamps - 10/12/2026
 
 - Add the captured visit-log time to the existing Actual visit date cell in FCA

@@ -5409,7 +5409,13 @@ body.portal-app .payment-search-results-heading.miniapp-panel-heading{margin:0;p
 #sheet-overlay.jbl-visit-sheet .jbl-document-upload > :is(.jbl-field-error,.miniapp-field-error):not(:empty) {font-size:12px;line-height:1.4;color:var(--status-danger);margin:4px 0}
 
 /* Order management uses the existing Portal page and document controls. */
-.order-detail-page { padding: 16px; max-width: 960px; margin: 0 auto; }
-.order-detail-page > .sheet-panel { width: 100%; max-height: none; transform: none; position: static; }
+.portal-app #content:has(.order-detail-page) { padding:0; }
+.order-detail-page { padding:0; max-width:none; margin:0; min-width:0; }
+.order-detail-page > .sheet-panel { width:100%; max-width:none; height:auto; max-height:none; transform:none; position:static; }
 .order-detail-page .sheet-handle { display: none; }
+.order-detail-page .sheet-body { overflow:visible; flex:none; }
+.order-detail-page .sheet-heading-row > div { flex:1; min-width:0; }
+.order-detail-page .sheet-heading-row > .miniapp-icon-button { flex:0 0 44px; width:44px; height:44px; }
 .order-detail-page .batch-action-row { flex-wrap: wrap; }
+.batch-card { color:var(--text-primary); text-decoration:none; }
+.batch-card:focus-visible { outline:2px solid var(--brand-primary); outline-offset:2px; }

@@ -8,6 +8,7 @@ const {addOfflineStyle} = require('./fixtures/portal_shell');
 const asset = name => path.resolve(__dirname, '../static/miniapp', name);
 
 async function loadPortalStyles(page) {
+  await page.addScriptTag({path:asset('utils.js')});
   await page.addScriptTag({path:asset('activity_changes.js')});
   await page.addStyleTag({path:asset('activity_changes.css')});
   await page.addScriptTag({ path: asset('portal_helpers.js') });
