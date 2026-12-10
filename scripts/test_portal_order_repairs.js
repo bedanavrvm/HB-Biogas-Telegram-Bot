@@ -69,6 +69,11 @@ const {chromium} = require('playwright');
       check(await page.locator('#page-batches [role="tablist"]').count()===0,'Queue keeps status tabs outside filters');
       check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`Order queue overflows at ${width}px`);
       check(await page.locator('.batch-card').evaluateAll(cards=>cards.every(card=>card.getBoundingClientRect().right<=innerWidth)),`Order cards are clipped at ${width}px`);
+      const search=await page.locator('#page-batches .portal-queue-search').evaluate(label=>{
+        const icon=label.querySelector(':scope > svg').getBoundingClientRect(), input=label.querySelector('input').getBoundingClientRect();
+        return {iconY:icon.y+icon.height/2,inputY:input.y+input.height/2};
+      });
+      check(Math.abs(search.iconY-search.inputY)<=1,`Search glyph is not vertically centered at ${width}px: ${JSON.stringify(search)}`);
     }
     await page.setViewportSize({width:390,height:844});
     await theme(true);
@@ -142,6 +147,20 @@ const {chromium} = require('playwright');
     await page.locator('#batch-detail-signoff .physical-signoff-approved').waitFor();
     check(historyRequests===historyBefore,'Order retry refresh loads off-screen Document History');
     check((await page.locator('#batch-detail-sub').innerText()).includes('Signed copy received'),'Order status does not refresh after signature');
+    const signedSpacing=await page.locator('#batch-detail-signoff .physical-signoff-approved').evaluate(row=>{
+      const rect=row.getBoundingClientRect();
+      return [...row.querySelectorAll('button')].map(button=>{
+        const box=button.getBoundingClientRect(),glyph=button.querySelector('svg').getBoundingClientRect();
+        return {glyph:glyph.width,top:box.top-rect.top,bottom:rect.bottom-box.bottom,target:box.height};
+      });
+    });
+    fs.writeFileSync(path.join(config.artifacts,'signed-copy-spacing.json'),JSON.stringify(signedSpacing));
+    check(signedSpacing.length>=2&&signedSpacing.every(item=>item.glyph<=18),'Signed copy glyphs exceed the shared compact icon size');
+    check(signedSpacing.every(item=>item.top>=6&&item.bottom>=6),'Signed copy actions touch the row borders');
+    check(signedSpacing.every(item=>Math.abs(item.top-item.bottom)<=1),'Signed copy row spacing is asymmetric');
+    check(signedSpacing.every(item=>item.target>=44),'Signed copy touch targets are too small');
+    await page.setViewportSize({width:390,height:844});
+    await page.screenshot({path:path.join(config.artifacts,'signed-controls-390.png'),fullPage:true,animations:'disabled'});
     await page.screenshot({path:path.join(config.artifacts,'signed-order-1280.png'),fullPage:true});
     await go('/portal/s/history/');
     await page.locator('.history-kind[data-kind="payments"]').click();
@@ -159,13 +178,13 @@ const {chromium} = require('playwright');
       check(response.status()===200,'Payment download requires unavailable Telegram headers');
       if(response.ok())check((await response.body()).equals(Buffer.from(config.workbook,'base64')),'Payment bytes changed');
     }
-    const geometry=[];
+    const geometry=[], controls={};
     for(const screen of ['batches','jbl','credit','history','payments']) {
       await page.setViewportSize({width:390,height:844});
       await go(`/portal/s/${screen}/`);
       await page.locator(`#page-${screen}.active`).waitFor();
       await page.locator('#bottom-tabs .shell-nav-link').first().waitFor();
-      await page.waitForFunction(()=>![...document.querySelectorAll('.page.active .spinner-inline')].some(e=>e.getClientRects().length));
+      await page.waitForFunction(()=>![...document.querySelectorAll('.page.active .spinner-inline,.page.active .mini-skeleton-list')].some(e=>e.getClientRects().length));
       const measure=await page.evaluate(()=>{
         const content=document.getElementById('content'),active=document.querySelector('.page.active');
         const box=active.getBoundingClientRect(),outer=content.getBoundingClientRect();
@@ -174,11 +193,22 @@ const {chromium} = require('playwright');
           paddingBottom:parseFloat(getComputedStyle(content).paddingBottom),overflow:document.documentElement.scrollWidth>innerWidth};
       });
       geometry.push(measure);
+      if(['batches','jbl','credit'].includes(screen)) {
+        controls[screen]=await page.locator(`#page-${screen} .portal-queue-search`).first().evaluate(label=>{
+          const input=label.querySelector('input').getBoundingClientRect(),icon=label.querySelector(':scope > svg').getBoundingClientRect();
+          const filter=label.parentElement.querySelector('.miniapp-filter-trigger').getBoundingClientRect();
+          return {offset:icon.y+icon.height/2-input.y-input.height/2,glyph:icon.width,inputHeight:input.height,filterHeight:filter.height};
+        });
+        await page.screenshot({path:path.join(config.artifacts,`shared-controls-${screen}-390.png`),fullPage:true,animations:'disabled'});
+        check(Math.abs(controls[screen].offset)<=1,`Shared ${screen} search glyph is not centered`);
+      }
       check(!measure.overflow,`Shared ${screen} page overflows`);
       check(measure.scroll<=Math.max(measure.client,measure.activeTop+measure.activeHeight+measure.paddingBottom)+2,
         `Shared ${screen} page adds blank scrolling space below its content`);
     }
     fs.writeFileSync(path.join(config.artifacts,'shared-shell.json'),JSON.stringify(geometry,null,2));
+    fs.writeFileSync(path.join(config.artifacts,'shared-controls.json'),JSON.stringify(controls,null,2));
+    check(controls.batches.glyph===controls.credit.glyph&&controls.batches.inputHeight===controls.credit.inputHeight&&controls.batches.filterHeight===controls.credit.filterHeight,'Orders search/filter geometry differs from Credit');
     await page.route('**/vendor-htmx-*.js*',r=>r.abort());
     await go('/portal/s/batches/?status=legacy');
     await page.locator('#batches-list .batch-card').first().waitFor();

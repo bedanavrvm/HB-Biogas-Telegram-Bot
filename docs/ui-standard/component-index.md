@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal [Order shared controls correction](reviews/2026-12-10-portal-order-shared-controls.md)
+reuses queue-tools search/filter and the existing compact icon control.
+
 Portal [compact order queue and detail](reviews/2026-12-10-portal-order-compact.md)
 reuse the filter sheet, semantic status colours, linked cards and named icon actions.
 

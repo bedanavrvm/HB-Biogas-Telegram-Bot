@@ -1,5 +1,13 @@
 # Changelog
 
+## Order shared controls correction - 10/12/2026
+
+- Remove duplicated Order search/filter styling and reuse the Visit/Credit queue
+  toolbar, including its clear control and applied-filter badge.
+- Reuse compact signed-copy icons with 44px touch targets and balanced clearance
+  from the dividing line. Verify exact geometry in the native Portal shell.
+- See the [source comparison and regression evidence](docs/ui-standard/reviews/2026-12-10-portal-order-shared-controls.md).
+
 ## Compact Order Details - 10/12/2026
 
 - Follow the supplied queue/detail guides with compact cards, a sticky search

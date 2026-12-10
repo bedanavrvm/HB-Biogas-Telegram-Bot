@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Portal [Order shared controls correction](reviews/2026-12-10-portal-order-shared-controls.md)
+restores the existing queue search/filter and compact signed-copy icon components.
+
 Portal [compact order queue and detail](reviews/2026-12-10-portal-order-compact.md)
 follow the supplied guides with collapsed status filters and icon-led actions.
 

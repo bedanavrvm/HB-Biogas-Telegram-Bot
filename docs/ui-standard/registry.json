@@ -2017,9 +2017,9 @@
     },
     {
       "path": "core/templates/portal/portal.html",
-      "sha256": "f9781398900d749cc1c267b6e16dee09851da877c331cad7669603e84c21c1a4",
-      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-compact.md",
-      "reason": "User-supplied compact order queue/detail guide with collapsed status filters, three-row linked cards, compact metrics and icon actions. Native shell and responsive light/dark interactions verified; no baseline or Phase 6 change."
+      "sha256": "0705564602247c92886f919f9b948fb91add76c6ff1d545b471e72140d8858aa",
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-shared-controls.md",
+      "reason": "Restore existing Visit/Credit queue search and filter markup; reuse shared compact signed-copy icons with symmetric row spacing. Native cross-page geometry and browser evidence recorded; no baseline or Phase 6 change."
     },
     {
       "path": "core/templates/portal/partials/batch_card.html",
@@ -2035,9 +2035,9 @@
     },
     {
       "path": "core/static/miniapp/portal.js",
-      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-compact.md",
-      "reason": "User-supplied compact order queue/detail guide with collapsed status filters, three-row linked cards, compact metrics and icon actions. Native shell and responsive light/dark interactions verified; no baseline or Phase 6 change.",
-      "sha256": "ead032ccdf7b6bc2921f34cd18131c60e4a620380a3eac2823e0a3fa6fa3c193"
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-shared-controls.md",
+      "reason": "Restore existing Visit/Credit queue search and filter markup; reuse shared compact signed-copy icons with symmetric row spacing. Native cross-page geometry and browser evidence recorded; no baseline or Phase 6 change.",
+      "sha256": "f3f37259e4241b31ed57fd85caa6b50de70c68853c31348ea58ae1e526840f66"
     },
     {
       "path": "core/static/miniapp/portal_queues.js",
@@ -2053,9 +2053,9 @@
     },
     {
       "path": "core/static/miniapp/portal.css",
-      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-compact.md",
-      "reason": "User-supplied compact order queue/detail guide with collapsed status filters, three-row linked cards, compact metrics and icon actions. Native shell and responsive light/dark interactions verified; no baseline or Phase 6 change.",
-      "sha256": "f1c7c3251183ffccce679fa0f22d5282a7505ca195cbd949e268db6b473a5c45"
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-shared-controls.md",
+      "reason": "Restore existing Visit/Credit queue search and filter markup; reuse shared compact signed-copy icons with symmetric row spacing. Native cross-page geometry and browser evidence recorded; no baseline or Phase 6 change.",
+      "sha256": "52828acfb9ddb15eea98e1e5d21f2d477a0b2d6bae1566703c8107eb2555e7f8"
     },
     {
       "path": "core/static/miniapp/portal_farmer_sheet.js",
@@ -2119,9 +2119,9 @@
     },
     {
       "path": "core/templates/base_shell.html",
-      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-compact.md",
-      "reason": "User-supplied compact order queue/detail guide with collapsed status filters, three-row linked cards, compact metrics and icon actions. Native shell and responsive light/dark interactions verified; no baseline or Phase 6 change.",
-      "sha256": "1672f374b249b7cddcf148a780498bce6116c06ab6307a4f82b11ecdd2267ec0"
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-shared-controls.md",
+      "reason": "Restore existing Visit/Credit queue search and filter markup; reuse shared compact signed-copy icons with symmetric row spacing. Native cross-page geometry and browser evidence recorded; no baseline or Phase 6 change.",
+      "sha256": "8b67c966c8fb1871cfb27a51dbe45832424dd96258bd3994bcd8c6d30effdeb6"
     },
     {
       "path": "portal_fca/templates/portal_fca/editor.html",
