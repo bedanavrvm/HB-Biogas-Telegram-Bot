@@ -41,6 +41,13 @@ class LiveImportedCasesTests(LegacyHTTPMixin, TestCase):
         return self.client.post(reverse(name,kwargs=kwargs),json.dumps(body),content_type='application/json',
             HTTP_X_REQUEST_ID=str(uuid.uuid4()),**self.headers)
 
+    def confirm_row(self, row):
+        response = self.post_case('portal_legacy_confirm', {'state':'jbl_visit',
+            'revision':row.revision, 'request_id':str(uuid.uuid4())}, row_id=row.pk)
+        self.assertEqual(response.status_code, 200, response.content)
+        row.refresh_from_db()
+        row.farmer.refresh_from_db()
+
     def test_reported_rejection_publishes_without_inventing_a_stage_or_finishing_review(self):
         for source in ('Master Data', 'Eco-conserve'):
             with self.subTest(source=source):
@@ -175,6 +182,11 @@ class LiveImportedCasesTests(LegacyHTTPMixin, TestCase):
 
     def test_verified_case_correction_and_publication_during_partial_import(self):
         upload,row=self.partial()
+        response=self.post_case('portal_farmer_case_correction',{'values':{'primary_phone':'254799999998'},
+            'expected_revision':row.farmer.workflow_revision},farmer_id=row.farmer_id)
+        self.assertEqual(response.status_code,409,response.content)
+        self.assertEqual(response.json()['code'],'legacy_confirmation_required')
+        self.confirm_row(row)
         self.assertTrue(upload['frozen']);self.assertEqual(upload['sheet_sync']['not_imported'],1)
         self.assertFalse(blocked_cases(JawabuFarmerMaster.objects.filter(pk=row.farmer_id)).exists())
         self.group.workflow={**self.group.workflow,'master_sync_enabled':True};self.group.save()
@@ -228,6 +240,7 @@ class LiveImportedCasesTests(LegacyHTTPMixin, TestCase):
 
     def test_verified_readiness_does_not_grant_edit_authority_or_bypass_global_holds(self):
         upload,row=self.partial()
+        self.confirm_row(row)
         self.staff(role='JBL_OFFICER')
         response=self.post_case('portal_farmer_case_correction',{'values':{'village':'NOT ALLOWED'},
             'expected_revision':row.farmer.workflow_revision,'reason':'Attempt without IT authority'},farmer_id=row.farmer_id)
@@ -240,6 +253,7 @@ class LiveImportedCasesTests(LegacyHTTPMixin, TestCase):
     def test_saved_stale_import_plan_cannot_restore_pre_correction_phone(self):
         from .projection import checksum,record_values
         upload,row=self.partial()
+        self.confirm_row(row)
         saved=LegacyUpload.objects.get(pk=upload['id'])
         p=saved.state['row_sync'];sheet=self.book.sheets[0]
         old=sheet.row_values(2)
@@ -260,6 +274,11 @@ class LiveImportedCasesTests(LegacyHTTPMixin, TestCase):
         from core.models import RequisitionBatch
         upload,row=self.partial()
         document=RequisitionBatch.objects.create(order_number='HB-REVIEW',farmer_ids=[str(row.farmer_id)])
+        response=self.post_case('portal_document_physical_signoff_upload',{},
+            document_type='requisition',document_id=document.pk)
+        self.assertEqual(response.status_code,409,response.content)
+        self.assertEqual(response.json()['code'],'legacy_confirmation_required')
+        self.confirm_row(row)
         response=self.post_case('portal_document_physical_signoff_upload',{},
             document_type='requisition',document_id=document.pk)
         # Admission succeeds; the document's own attestation guard still applies.

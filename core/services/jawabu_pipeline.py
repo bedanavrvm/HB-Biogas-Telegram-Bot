@@ -330,6 +330,9 @@ def _is_actionable_at_stage(
     the fields being submitted. This prevents a direct API request from
     skipping a team merely by supplying a plausible downstream decision.
     """
+    from portal_legacy.continuation import requires_confirmation
+    if requires_confirmation(farmer):
+        return False
     current_state = current_workflow_state(farmer)
     return current_state == state or (
         current_state == JawabuWorkflowState.DEFERRED
@@ -338,6 +341,9 @@ def _is_actionable_at_stage(
 
 
 def _wrong_stage_message(farmer: JawabuFarmerMaster, expected_state: str) -> str:
+    from portal_legacy.continuation import CONFIRMATION_REQUIRED, requires_confirmation
+    if requires_confirmation(farmer):
+        return CONFIRMATION_REQUIRED
     return (
         f"This case is currently with {current_workflow_state(farmer).replace('_', ' ')}. "
         f"It must be at {expected_state.replace('_', ' ')} before this action can be recorded."

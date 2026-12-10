@@ -1,5 +1,16 @@
 # Changelog
 
+## Legacy confirmation and native progression - 10/12/2026
+
+- Require Operations/IT to explicitly confirm the current stage before the
+  first native action on an imported legacy case. Suggested stages alone do
+  not satisfy this gate. Preserve cases with existing native progress.
+- Keep assigned native orders awaiting their signed copy. Legacy confirmation
+  cannot create a historical HB handover for those orders or reroute active cases.
+- Let Case History follow accepted HB handovers despite older saved continuation
+  values; retain historical evidence and unknown milestone times.
+- See the [stage, native-browser and shared-code evidence](docs/ui-standard/reviews/2026-12-10-portal-legacy-continuation.md).
+
 ## Order signed-copy selection - 10/12/2026
 
 - Keep the selected signed copy and attestation when Order Details refreshes

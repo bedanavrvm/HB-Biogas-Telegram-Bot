@@ -138,13 +138,30 @@ def request_blocked(request, kwargs):
 
 @contextmanager
 def case_write_guard(request, kwargs):
-    """Serialize admission with replacement entry, not with the entire import."""
-    if not LegacyUpload.objects.filter(frozen=True).exists():
+    """Serialize writes with replacement entry and first-stage confirmation."""
+    from .continuation import CONFIRMATION_REQUIRED, unconfirmed_cases
+    route = getattr(getattr(request, 'resolver_match', None), 'url_name', '') or ''
+    stage_action = not route.startswith(('portal_legacy_', 'portal_publication_'))
+    cutover = LegacyUpload.objects.filter(frozen=True).exists()
+    cases = request_cases(request, kwargs)
+    if not cutover and (not stage_action or not unconfirmed_cases(cases).exists()):
         yield False
         return
     with transaction.atomic():
-        from core.services.miniapp_deletion_sheets import lock_sheet_mutations
-        # Same lock order as import projection: Sheet mutex, then canonical cases.
-        lock_sheet_mutations()
-        list(request_cases(request, kwargs).order_by('pk').select_for_update().values_list('pk', flat=True))
+        if cutover:
+            from core.services.miniapp_deletion_sheets import lock_sheet_mutations
+            # Same lock order as import projection: Sheet mutex, then canonical cases.
+            lock_sheet_mutations()
+        list(cases.order_by('pk').select_for_update().values_list('pk', flat=True))
+        pending = unconfirmed_cases(cases) if stage_action else cases.none()
+        if pending.exists():
+            from core.services.workflow_access import scope_workflow_queryset
+            visible = scope_workflow_queryset(cases, getattr(request, 'portal_user', request.user),
+                'jawabu_portal', 'portal.case.read', access=getattr(request, 'portal_access', None),
+                branch_field='branch', product_field='payment_product', group_field='group_configuration__group_id')
+            if not cases.exclude(pk__in=visible.values('pk')).exists():
+                request.portal_cutover_code = 'legacy_confirmation_required'
+                request.portal_cutover_error = CONFIRMATION_REQUIRED
+                yield True
+                return
         yield request_blocked(request, kwargs)

@@ -1,5 +1,17 @@
 # Known Gaps and Verified Workarounds
 
+## Legacy confirmation verification - 10/12/2026
+
+The first-action confirmation gate and native signed-order progression have
+focused database/HTTP and port-8002 Playwright evidence. Existing native progress
+is preserved. See the [stage matrix and shared-code handoff](docs/ui-standard/reviews/2026-12-10-portal-legacy-continuation.md).
+The wider SQLite suite is not certified: reconciliation uses PostgreSQL JSON
+containment, and existing publication, withdrawal-label and serial assertions
+also fail in broader runs. Dedicated local PostgreSQL credentials, independent
+worker locking, physical Telegram and real Drive delivery remain unverified.
+Use the scoped tests for this change and the guarded `jbl_portal_test` profile
+for PostgreSQL acceptance. No production case repair or deployment was performed.
+
 ## Compact Order Details verification - 10/12/2026
 
 The supplied queue/detail designs have synthetic native-shell evidence on port

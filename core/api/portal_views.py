@@ -150,7 +150,10 @@ def portal_auth_required(view_func):
             guard = case_write_guard(request, kwargs) if request.method in {'POST', 'PUT', 'PATCH', 'DELETE'} and not report_read else nullcontext(False)
             with guard as cutover_blocked:
                 if cutover_blocked:
-                    response = JsonResponse({'ok': False, 'code': getattr(request, 'portal_cutover_code', 'legacy_cutover_maintenance'), 'error': 'This selection is not yet available for workflow changes.'}, status=503)
+                    code = getattr(request, 'portal_cutover_code', 'legacy_cutover_maintenance')
+                    response = JsonResponse({'ok': False, 'code': code,
+                        'error': getattr(request, 'portal_cutover_error', 'This selection is not yet available for workflow changes.')},
+                        status=409 if code == 'legacy_confirmation_required' else 503)
                 else:
                     response = view_func(request, *args, **kwargs)
         except Http404:

@@ -132,6 +132,7 @@ def case_payload(farmer):
     receipt = legacy_jbl_receipt(farmer)
     reference = legacy_order_reference(farmer)
     from core.services.identifiers import normalize_kenyan_phone
+    from .continuation import has_native_progress, requires_confirmation
     return {'reported_receipts': {'Legacy deposit received by JBL': receipt['amount']} if receipt['amount'] is not None else {},
             'receipt_issue': receipt['issue'],
             'row_id': str(row.pk), 'source_sheet': row.source_sheet, 'source_row': row.source_row,
@@ -143,8 +144,8 @@ def case_payload(farmer):
             'source_notes': {key.replace('_', ' '): values[key] for key in ('pending_installation_comment', 'pending_commissioning_comment', 'cs_remarks') if values.get(key)},
             'reported_references': {key.replace('_', ' '): values[key] for key in ('order_number', 'invoice_number', 'payment_number') if values.get(key)},
             'missing_fields': [key.replace('_', ' ') for key in ('national_id', 'primary_phone', 'hbg_visit_date', 'invoice_number', 'invoice_date', 'installation_date', 'commissioning_date') if not values.get(key) or values.get(key) == '-'],
-            'continuation_confirmed': row.continuation_confirmed,
-            'needs_hb_handover': bool(farmer.legacy_fulfillment_partner) and farmer.workflow_state == 'ordered' and not hasattr(farmer, 'homebiogas_action'),
+            'continuation_confirmed': not requires_confirmation(farmer),
+            'needs_hb_handover': bool(farmer.legacy_fulfillment_partner) and farmer.workflow_state == 'ordered' and not has_native_progress(farmer) and not hasattr(farmer, 'homebiogas_action'),
             'evidence': row.proposal.get('evidence', []), 'publication_ready': row.publication_ready}
 
 
@@ -367,10 +368,16 @@ def confirm_stage(row_id, *, state, note='', expected_revision, request_key, act
         return row
     if not request_key or len(request_key) > 120: raise ValueError('A valid request key is required.')
     if row.revision != expected_revision: raise ValueError('The legacy record changed. Refresh and review it again.')
-    handover_only = bool(farmer.legacy_fulfillment_partner) and farmer.workflow_state == 'ordered' and not hasattr(farmer, 'homebiogas_action')
-    if farmer.workflow_state != 'legacy_review' and not handover_only: raise ValueError('This case already has a continuation stage. Use its owning workflow action.')
+    native_order = bool(farmer.requisition_batch_id)
+    from .continuation import has_native_progress, requires_confirmation
+    handover_only = bool(farmer.legacy_fulfillment_partner) and farmer.workflow_state == 'ordered' and not has_native_progress(farmer) and not hasattr(farmer, 'homebiogas_action')
+    if not (native_order and farmer.workflow_state == 'legacy_review') and not handover_only and not requires_confirmation(farmer): raise ValueError('This case already has a continuation stage. Use its owning workflow action.')
     if handover_only and state != 'ordered': raise ValueError('Only the outstanding legacy HB handover can be confirmed here.')
     chosen = state
+    if native_order:
+        if chosen not in {'order', 'ordered'}:
+            raise ValueError('This case already belongs to an official order. Continue from Order Details.')
+        state = 'ordered'
     if ':' in str(state):
         state, stage = state.split(':', 1)
         if state not in {'rejected', 'deferred'} or stage not in {'jbl_visit', 'credit', 'final'}: raise ValueError('Invalid historical decision stage.')
@@ -384,14 +391,14 @@ def confirm_stage(row_id, *, state, note='', expected_revision, request_key, act
         else: farmer.final_decision = label
     elif state not in {'jbl_visit', 'credit', 'final_review', 'order', 'ordered', 'withdrawn'}:
         raise ValueError('Choose a supported continuation stage.')
-    if chosen == 'order':
+    if chosen == 'order' and not native_order:
         if row.proposal.get('outcome') != 'APPROVED': raise ValueError('Confirm the historical approval through its owning workflow before creating an order.')
         farmer.final_decision = 'Approved'
     if chosen == 'final_review' and row.proposal.get('outcome') == 'APPROVED': farmer.credit_decision = 'Approved'
     farmer.workflow_state = state; farmer.workflow_revision += 1
     farmer.save(update_fields=['workflow_state', 'workflow_revision', 'updated_at', 'deferred_stage', 'jbl_visit_status', 'credit_decision', 'final_decision'])
     row.continuation_confirmed = True; row.revision += 1; row.save()
-    if state == 'ordered' and not hasattr(farmer, 'homebiogas_action'):
+    if state == 'ordered' and not native_order and not hasattr(farmer, 'homebiogas_action'):
         row.proposal['hb_known'] = True; row.save(update_fields=['proposal'])
         _hb_baseline(row, farmer, actor)
     LegacyEvent.objects.create(row=row, actor=actor, request_key=request_key, action='stage_confirmed', payload=payload)

@@ -59,6 +59,25 @@ class PortalChronologyTests(SimpleTestCase):
         self.assertFalse(tat['running'])
         self.assertEqual(tat['elapsed_seconds'], 9 * 3600)
 
+    def test_signed_handover_takes_precedence_over_saved_order_continuation(self):
+        self.case.workflow_state = 'order'
+        release = SimpleNamespace(event_type='order.released_to_hb',
+            created_at=self.start + timedelta(hours=5), new_values={})
+        tat = self.tat([self.event('application_imported', 0)], [release])
+        self.assertEqual(tat['active_stage_key'], 'hb_order_released_to_installation_completed')
+        self.assertEqual(tat['stages'][4]['stage_state'], 'completed')
+        self.assertEqual(tat['stages'][5]['elapsed_seconds'], 7 * 3600)
+
+    def test_previous_cycle_handover_does_not_release_the_new_cycle(self):
+        self.case.workflow_state = 'order'
+        self.case.homebiogas_action = SimpleNamespace(legacy_origin_id='synthetic-old-origin',
+            installation_status='open', commissioning_status='unknown')
+        release = SimpleNamespace(event_type='order.released_to_hb',
+            created_at=self.start + timedelta(hours=5), new_values={})
+        tat = self.tat([self.event('application_imported', 8)], [release])
+        self.assertEqual(tat['active_stage_key'], 'final_decision_recorded_to_hb_order_released')
+        self.assertEqual(tat['stages'][5]['stage_state'], 'pending')
+
     def test_deferral_freezes_then_resumes_same_stage(self):
         events = [self.event('application_imported', 0), self.event('deferral_started', 2)]
         first = self.tat(events, hours=6)

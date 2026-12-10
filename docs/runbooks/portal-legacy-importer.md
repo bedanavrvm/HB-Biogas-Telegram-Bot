@@ -184,6 +184,30 @@ evidence; no data values change. See the
    worklists against the reviewed source. Review consumed order/payment numbers
    and allocator settings against the paper trail before resuming numbered work.
 
+## Confirm before the first native action
+
+Operations/IT must explicitly confirm an imported legacy case's current stage in
+**Complete Case History → Legacy Continuation · Review Required** before its
+first native workflow action. An automatically inferred stage is a suggestion,
+including older imports whose stored continuation flag was set automatically.
+The server returns `legacy_confirmation_required` for an unconfirmed case;
+opening reports or publishing saved facts remains available.
+
+Once confirmed, use the owning visit, credit, final-review, order or HB action.
+Replaying the same confirmation is safe; a new confirmation cannot reroute
+existing native progress. Cases with existing native visit/outcome, decision,
+order or HB progression evidence remain usable without a new confirmation.
+
+If the case already belongs to an official order, continue from **Order Details**.
+Its signed copy must be accepted before the native HB handover. A retained scan
+whose Drive upload still needs retry does not complete that handover. Confirmation
+does not create a historical HB baseline or a new approval for a native order.
+
+Genuine historical orders retain explicit historical HB handover. Their source
+facts and unknown dates remain unchanged. Case History follows an established
+handover even when an older continuation value remains saved; missing historical
+handover times remain unavailable rather than becoming fabricated elapsed time.
+
 ## Legacy cases awaiting the minimum HB deposit
 
 Accepted operating behaviour (5 November 2026): use the existing **JBL visit**

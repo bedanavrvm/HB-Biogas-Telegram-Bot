@@ -26,6 +26,11 @@ Changes can affect operational data, customer records, approvals, financial valu
 
 ## Quick reference (read this first)
 
+For Portal legacy stage confirmation or signed-order handover, read
+`docs/runbooks/portal-legacy-importer.md#confirm-before-the-first-native-action`.
+Require explicit stage confirmation before a legacy case's first native action;
+preserve existing native progress and the official order's signed-copy gate.
+
 For Portal FCA planning, collections or daily exports, read ADR 0085 and
 `docs/runbooks/portal-fca.md`. FCA generation never records visits or infers
 decisions from comments. One plan fills from native visit logs until explicit

@@ -24,6 +24,7 @@ from core.models import AccessGrant, DocumentPhysicalSignoff, DocumentSignoffPol
 from core.services.access_grant_governance import governed_access_grant_mutation
 from core.tests_telegram_authentication import BOT_TOKEN
 from portal_legacy.tests import LegacyHTTPMixin
+from portal_legacy.models import LegacyBatch, LegacyRow
 from requisitions.models import OrderSequenceState
 from requisitions.services import claim_number, retain_finalized_requisition
 from requisitions import tests_archive as archive
@@ -134,6 +135,20 @@ class OrderRepairBrowserTests(LegacyHTTPMixin, StaticLiveServerTestCase):
                 content_checksum=sha256(workbook).hexdigest(), farmer_ids=[], requisition_date=date(2026, 11, 23))
             claim_number(self.sequence, batch, actor=self.actor, request_id='native-repair-order')
         farmer = self.attach(batch)
+        # Retained facts from the old legacy-continuation handler must not mask the signed handover.
+        farmer.source = 'portal_legacy'
+        farmer.legacy_fulfillment_partner = 'HB'
+        farmer.workflow_state = 'order'
+        farmer.save(update_fields=['source', 'legacy_fulfillment_partner', 'workflow_state'])
+        review_case = self.case(order_number='', national_id='70000100',
+            customer_name='Synthetic stage review client', source='portal_legacy',
+            legacy_fulfillment_partner='HB', workflow_state='jbl_visit')
+        legacy = LegacyBatch.objects.create(group=self.group, namespace='synthetic-stage-review',
+            source_hash='a'*64, created_by=self.actor)
+        LegacyRow.objects.create(batch=legacy, source_sheet='Master Data', source_row=2,
+            source_hash=legacy.source_hash, farmer=review_case, committed_at=timezone.now(),
+            publication_ready=True, continuation_confirmed=True, values={},
+            proposal={'fields':{}, 'state':'jbl_visit', 'outcome':'APPROVED'})
         additional = [self.case(national_id=str(70000010+i), customer_name=f'Synthetic Field Customer {i}',
             order_number=batch.order_number, requisition_batch=batch, county='Meru', sub_county='Training Area',
             village='Synthetic village') for i in range(3)]
@@ -160,7 +175,9 @@ class OrderRepairBrowserTests(LegacyHTTPMixin, StaticLiveServerTestCase):
                 patch('core.services.portal_publication.reserve_farmer_publication'):
             result = subprocess.run(['node', str(Path(settings.BASE_DIR) / 'scripts/test_portal_order_repairs.js')],
                 input=json.dumps(dict(origin=self.live_server_url, initData=self.headers['HTTP_X_TELEGRAM_INIT_DATA'],
-                    order_id=str(batch.pk), filename=batch.filename, payment_filename='Synthetic payment 89.xlsx',
+                    order_id=str(batch.pk), review_case_id=str(review_case.pk),
+                    review_write_url=reverse('portal_complete_jbl_visit', args=[review_case.pk]),
+                    filename=batch.filename, payment_filename='Synthetic payment 89.xlsx',
                     workbook=base64.b64encode(workbook).decode(), scan=base64.b64encode(scan.getvalue()).decode(),
                     artifacts=str(Path(settings.BASE_DIR) / 'test-results/order-repairs-native'))),
                 capture_output=True, text=True, timeout=180, cwd=settings.BASE_DIR)

@@ -343,7 +343,10 @@ def apply_invoice_serial(farmer, invoice, *, clear=False):
 def _locked_action(action_id):
     # Match the invoice path's lock order: case first, then its HB record.
     farmer_id = HomeBiogasAction.objects.values_list('farmer_id', flat=True).get(pk=action_id)
-    JawabuFarmerMaster.objects.select_for_update().get(pk=farmer_id)
+    farmer = JawabuFarmerMaster.objects.select_for_update().get(pk=farmer_id)
+    from portal_legacy.continuation import CONFIRMATION_REQUIRED, requires_confirmation
+    if requires_confirmation(farmer):
+        raise HomeBiogasActionError(CONFIRMATION_REQUIRED)
     return HomeBiogasAction.objects.select_for_update().select_related('farmer').get(pk=action_id)
 
 

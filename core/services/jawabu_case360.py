@@ -456,6 +456,8 @@ def calculate_case_tat(farmer: JawabuFarmerMaster, *, now=None, events=None, hb_
     hb_action = getattr(farmer, 'homebiogas_action', None)
     known_completion = -1
     if hb_action:
+        if getattr(hb_action, 'legacy_origin_id', None) and not cycle_start:
+            known_completion = 4  # Confirmed historical handover, without inventing its time.
         if hb_action.commissioning_status == 'commissioned':
             known_completion = 6
         else:
@@ -468,6 +470,9 @@ def calculate_case_tat(farmer: JawabuFarmerMaster, *, now=None, events=None, hb_
     canonical = {'jbl_visit': 1, 'credit': 2, 'final_review': 3, 'order': 4}.get(state)
     if state == 'deferred':
         canonical = {'jbl_visit': 1, 'credit': 2, 'final': 3}.get(farmer.deferred_stage)
+    hb_handover = 'hb_order_released' in milestones or known_completion >= 4
+    if hb_handover and state in {'order', 'ordered', 'legacy_review'}:
+        canonical = None
     if approvals is None:
         from core.models import JawabuApprovalRecord
         approvals = list(JawabuApprovalRecord.objects.filter(farmer=farmer, payment_document__isnull=True,
@@ -492,7 +497,7 @@ def calculate_case_tat(farmer: JawabuFarmerMaster, *, now=None, events=None, hb_
     active = canonical if canonical is not None else max(1, highest + 1)
     if state == 'ordered':
         active = max(4, highest + 1)
-    if state == 'legacy_review':
+    if state == 'legacy_review' and not hb_handover:
         active = len(actions)
     paused = held or state in {'deferred', 'withdrawn'}
     stopped = terminal_at is not None or state in {'rejected', 'withdrawn'} or highest == 6
