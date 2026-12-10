@@ -1,5 +1,19 @@
 # Portal invoice corrections
 
+## PDF recognition
+
+Canva can retain readable invoice text while placing its headings and values in
+a different order inside the PDF. If ordinary text parsing cannot identify the
+invoice, Portal pairs fields using their printed positions. This fallback requires
+the HomeBiogas issuer, one Bill To block and unambiguous invoice/date/summary
+values; overlapping or conflicting fields are rejected. Scanned image-only PDFs
+still need a readable text PDF; no OCR is performed.
+
+Original PDF bytes are retained unchanged. Existing identity, signed-order,
+matching and payment checks still apply. Select separate PDFs together for a
+delivery; merged invoices are not accepted. See the
+[local verification record](../research/2026-12-10-portal-invoice-layout.md).
+
 ## Staff behaviour
 
 - A flagged invoice corrected to exactly match the applicant national ID requires

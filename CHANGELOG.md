@@ -1,5 +1,14 @@
 # Changelog
 
+## Canva invoice recognition - 10/12/2026
+
+- Read printed label/value positions when a text PDF's content stream separates
+  invoice headings from their values, as in Canva exports. Preserve customer
+  identity, invoice date, serial number and Decimal financial values.
+- Reject ambiguous fields and retain the existing single-invoice, authorization,
+  matching, upload-budget and immutable-source rules. No OCR or new dependency.
+- See the [verification and shared-code scope](docs/research/2026-12-10-portal-invoice-layout.md).
+
 ## Legacy confirmation and native progression - 10/12/2026
 
 - Require Operations/IT to explicitly confirm the current stage before the

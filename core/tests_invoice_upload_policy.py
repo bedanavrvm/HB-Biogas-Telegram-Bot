@@ -40,3 +40,7 @@ class InvoiceFilePolicyTests(SimpleTestCase):
     def test_unidentified_extra_page_is_rejected(self):
         with self.assertRaisesRegex(ValueError, 'one invoice'):
             self.parse([self.text(), 'Unidentified attachment'])
+
+    def test_multiple_invoice_numbers_do_not_identify_one_continuation(self):
+        with self.assertRaisesRegex(ValueError, 'one invoice'):
+            self.parse([self.text(page='1 of 2')+'\nINVOICE 101', 'Page 2 of 2\nINVOICE 100\nContinued'])

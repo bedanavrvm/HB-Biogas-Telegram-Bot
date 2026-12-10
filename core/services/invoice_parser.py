@@ -415,6 +415,7 @@ def _clean_customer_name(value: str, customer_phone: str = '', customer_id: str 
     if customer_phone:
         name = name.replace(customer_phone, ' ')
     if customer_id:
+        name = re.sub(rf'\[\s*{re.escape(customer_id)}\s*\]', ' ', name)
         name = re.sub(rf'\b{re.escape(customer_id)}\b', ' ', name)
     name = re.sub(r'\bKenya\b', ' ', name, flags=re.IGNORECASE)
     name = re.sub(r'\s+', ' ', name).strip(' -,:')
@@ -711,7 +712,7 @@ def parse_invoice_pdf_bytes(pdf_bytes: bytes) -> tuple[list[dict], int]:
     payload = json.loads(result.stdout)
     policy_messages = {'one_invoice_per_file': INVOICE_FILE_POLICY_MESSAGE, 'no_invoice_found': NO_INVOICE_FOUND_MESSAGE}
     if payload.get('error') in policy_messages:
-        raise InvoiceFilePolicyError(policy_messages[payload['error']])
+        raise InvoiceFilePolicyError(policy_messages[payload['error']], code=payload['error'])
     return payload['invoices'], payload['pages']
 
 
@@ -742,16 +743,24 @@ def _parse_invoice_pdf_bytes(pdf_bytes: bytes) -> tuple[list[dict], int]:
         markers = re.findall(r'\bPage\s+(\d+)\s+of\s+(\d+)\b', text, flags=re.IGNORECASE)
         if len(starts) > 1 or len(markers) > 1:
             raise InvoiceFilePolicyError(INVOICE_FILE_POLICY_MESSAGE)
+        parsed = parse_invoice_text(text, page_number)
+        layout_number = ''
+        if parsed is None and len(starts) == 1:
+            from core.services.invoice_pdf_layout import invoice_page_layout_text
+            layout_text = invoice_page_layout_text(pdf_bytes, page_number - 1)
+            if layout_text:
+                parsed = parse_invoice_text(layout_text, page_number)
+                if parsed:
+                    layout_number = str(parsed['invoice_no']).upper()
         if total > 1:
             numbers = re.findall(r'\bINVOICE\s+([A-Z0-9-]+)', text, flags=re.IGNORECASE)
-            number = numbers[0].upper() if len(numbers) == 1 else None
+            number = layout_number or (numbers[0].upper() if len(numbers) == 1 else None)
             if markers != [(str(page_number), str(total))] or not number:
                 raise InvoiceFilePolicyError(INVOICE_FILE_POLICY_MESSAGE)
             if first_number is None:
                 first_number = number
             elif first_number != number:
                 raise InvoiceFilePolicyError(INVOICE_FILE_POLICY_MESSAGE)
-        parsed = parse_invoice_text(text, page_number)
         if parsed:
             if invoices:
                 # Repeated headers are allowed only on numbered continuations;
