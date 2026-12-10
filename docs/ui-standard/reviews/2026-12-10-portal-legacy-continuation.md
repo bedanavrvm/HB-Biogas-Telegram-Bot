@@ -20,7 +20,8 @@ baseline for an unsigned native order, suppressing its later native release.
 - `portal_legacy/services.py` projects that requirement through the existing
   Case History disclosure. First review accepts a suggested stage; subsequent
   native actions own progression. Duplicate confirmation replays preserve later
-  changes. Native orders retain their assigned state and signed-copy gate.
+  changes. Native orders retain their assigned state and signed-copy gate,
+  displaying Awaiting signed order before acceptance.
 - `portal_legacy/fence.py` serializes case write admission before provider calls
   and canonical mutations. Unconfirmed, visible selections receive HTTP 409
   `legacy_confirmation_required`. Owning scopes still decide access; reports,

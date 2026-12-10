@@ -67,6 +67,7 @@ class LegacyOrderHandoverTests(LegacyHTTPMixin, TestCase):
         self.confirm(continuation)
         self.assertEqual(_pipeline_stage(self.farmer), 5, 'An unsigned official order must still await its signed copy')
         self.assertEqual(self.farmer.workflow_state, 'ordered')
+        self.assertEqual(current_pipeline_state_label(self.farmer), 'Awaiting signed order')
         self.assertEqual(self.farmer.final_decision, '', 'Continuation must not invent a new final approval')
         self.assertFalse(HomeBiogasAction.objects.filter(farmer=self.farmer).exists())
         self.assertFalse(case_payload(self.farmer)['needs_hb_handover'])

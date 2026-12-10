@@ -7,6 +7,7 @@
   not satisfy this gate. Preserve cases with existing native progress.
 - Keep assigned native orders awaiting their signed copy. Legacy confirmation
   cannot create a historical HB handover for those orders or reroute active cases.
+  Their status displays Awaiting signed order until acceptance.
 - Let Case History follow accepted HB handovers despite older saved continuation
   values; retain historical evidence and unknown milestone times.
 - See the [stage, native-browser and shared-code evidence](docs/ui-standard/reviews/2026-12-10-portal-legacy-continuation.md).

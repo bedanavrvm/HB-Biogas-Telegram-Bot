@@ -269,6 +269,9 @@ def current_pipeline_state_label(farmer: JawabuFarmerMaster) -> str:
             return 'Installation Closed'
         return 'Installation in Progress'
 
+    if farmer.requisition_batch_id:
+        return 'Awaiting signed order'
+
     if legacy_active_state:
         return {
             JawabuWorkflowState.JBL_VISIT: 'JBL Visit Rescheduled' if visit_status == 'Rescheduled' else 'Awaiting JBL Visit',
