@@ -1507,9 +1507,9 @@
     },
     {
       "path": "core/static/miniapp/portal_requisitions.js",
-      "sha256": "173a500bb8d106a4919834cd8a61be49c508aea6462c28f1567d3bc8a43f6419",
-      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-compact.md",
-      "reason": "User-supplied compact order queue/detail guide with collapsed status filters, three-row linked cards, compact metrics and icon actions. Native shell and responsive light/dark interactions verified; no baseline or Phase 6 change."
+      "sha256": "862d75391592a05ecf6c003cf6afdbc1802c67aedd60c38ab397932f018a04c0",
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-signed-scan-selection.md",
+      "reason": "Nonvisual signed-copy selection repair: preserve the native input and attestation on same-version Order Details refreshes, including automatic Drive storage completion; discard stale inputs on source or authority changes. Native browser regression and existing component evidence; no baseline or Phase 6 change."
     },
     {
       "path": "core/static/miniapp/portal.css",
@@ -2119,9 +2119,9 @@
     },
     {
       "path": "core/templates/base_shell.html",
-      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-shared-controls.md",
-      "reason": "Remove the Order-only Inter override and inherit the shared Portal font; preserve compact layout and sliding navigation. Computed-font regression and native route evidence; no baseline or Phase 6 change.",
-      "sha256": "95167566b05f02f20f8ad2716253c02bba1c3e19412c6ceb46cf60fd835b7995"
+      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-signed-scan-selection.md",
+      "reason": "Nonvisual signed-copy selection repair: preserve the native input and attestation on same-version Order Details refreshes, including automatic Drive storage completion; discard stale inputs on source or authority changes. Native browser regression and existing component evidence; no baseline or Phase 6 change.",
+      "sha256": "9b0b25f113ede32b6f39853c4a825c9ec0c9d735dcc6cdb7eb9ec3e2020e11d1"
     },
     {
       "path": "portal_fca/templates/portal_fca/editor.html",

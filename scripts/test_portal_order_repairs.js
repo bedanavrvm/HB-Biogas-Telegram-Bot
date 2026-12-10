@@ -142,8 +142,52 @@ const {chromium} = require('playwright');
       if(response.ok())check((await response.body()).equals(Buffer.from(config.workbook,'base64')),'Order bytes changed');
     }
     await page.locator('#batch-detail-signoff summary').click();
-    await page.locator('#batch-detail-signoff .history-signed-scan').setInputFiles({name:'Synthetic signed order.pdf',mimeType:'application/pdf',buffer:Buffer.from(config.scan,'base64')});
+    const choosingScan=page.waitForEvent('filechooser');
+    await page.locator('#batch-detail-signoff .invoice-upload-dropzone').click();
+    const scanPicker=await choosingScan;
+    await page.evaluate(id=>PortalMiniAppRequisitions.openBatchDetail(id),config.order_id);
+    await scanPicker.setFiles({name:'Synthetic signed order.pdf',mimeType:'application/pdf',buffer:Buffer.from(config.scan,'base64')});
+    const scanInput=page.locator('#batch-detail-signoff .history-signed-scan');
+    await page.locator('.history-signed-scan-status').filter({hasText:'Synthetic signed order.pdf selected'}).waitFor();
+    await page.evaluate(id=>PortalMiniAppRequisitions.openBatchDetail(id),config.order_id);
+    assert.equal(await scanInput.evaluate(input=>input.files?.[0]?.name),'Synthetic signed order.pdf','Refreshing this order clears the selected signed copy');
+    await page.locator('.history-upload-signed-scan').click();
+    check(await scanInput.evaluate(input=>input.files?.[0]?.name==='Synthetic signed order.pdf'),'Missing attestation clears the selected scan');
     await page.locator('.history-signoff-attest').check();
+    await page.evaluate(id=>PortalMiniAppRequisitions.openBatchDetail(id),config.order_id);
+    check(await scanInput.evaluate(input=>input.files?.[0]?.name==='Synthetic signed order.pdf'),'A repeated order refresh clears the selected scan');
+    check(await page.locator('.history-signoff-attest').isChecked(),'Same-version refresh clears the scan attestation');
+    const detailUrl=`${config.origin}/api/portal/requisition-batches/${config.order_id}/`;
+    const refreshBatch=async change=>{
+      await page.route(detailUrl,async route=>{
+        const response=await route.fetch(),data=await response.json();
+        change(data.batch);
+        await route.fulfill({response,json:data});
+      },{times:1});
+      await page.evaluate(id=>PortalMiniAppRequisitions.openBatchDetail(id),config.order_id);
+    };
+    const reselectScan=async()=>{
+      await page.locator('#batch-detail-signoff summary').click();
+      await scanInput.setInputFiles({name:'Synthetic signed order.pdf',mimeType:'application/pdf',buffer:Buffer.from(config.scan,'base64')});
+      await page.locator('.history-signoff-attest').check();
+    };
+    await page.route(`${detailUrl}retry-sync/`,route=>route.fulfill({json:{ok:true,batch:{id:config.order_id,drive_sync_status:'succeeded'}}}),{times:1});
+    const storageRetry=page.waitForResponse(response=>response.url()===`${detailUrl}retry-sync/`&&response.request().method()==='POST');
+    await refreshBatch(batch=>{batch.drive_sync_status='pending';});
+    await storageRetry;
+    await page.locator('#batch-detail-storage').waitFor({state:'hidden'});
+    check(await scanInput.evaluate(input=>input.files?.[0]?.name==='Synthetic signed order.pdf'),'Background Drive refresh clears the selected scan');
+    check(await page.locator('.history-signoff-attest').isChecked(),'Background Drive refresh clears attestation');
+    await page.screenshot({path:path.join(config.artifacts,'selected-scan-after-refresh-390.png'),fullPage:true,animations:'disabled'});
+    await refreshBatch(batch=>{batch.version+=1;batch.physical_signoff.source_version+=1;batch.physical_signoff.source_checksum='changed-workbook';});
+    check(await scanInput.evaluate(input=>input.files.length===0),'Changed workbook retains a scan selected for the previous version');
+    check(!await page.locator('.history-signoff-attest').isChecked(),'Changed workbook retains the previous attestation');
+    await page.evaluate(id=>PortalMiniAppRequisitions.openBatchDetail(id),config.order_id);
+    await reselectScan();
+    await refreshBatch(batch=>{batch.physical_signoff.can_upload=false;});
+    check(await scanInput.count()===0,'Revoked signing authority retains the upload input');
+    await page.evaluate(id=>PortalMiniAppRequisitions.openBatchDetail(id),config.order_id);
+    await reselectScan();
     const historyBefore=historyRequests;
     await page.locator('.history-upload-signed-scan').click();
     try {await page.locator('#batch-detail-signoff .history-retry-signed-scan').waitFor({timeout:2000});}

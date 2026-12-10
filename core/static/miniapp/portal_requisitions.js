@@ -865,7 +865,19 @@
     }
     if (batch.status === 'cancelled') invoiceResult.innerHTML = `<a class="btn btn-primary" href="/portal/s/requisition/?partner=${encodeURIComponent(batch.fulfillment_partner)}">View released cases</a>`;
     else if (batch.is_legacy) invoiceResult.innerHTML = '';
-    el('batch-detail-signoff').innerHTML = batch.status === 'cancelled' ? '<p>Cancelled order retained for history.</p>' : legacyRecord ? '<p>Historical record. No retained document is available for signed-copy upload.</p>' : deps.renderOrderSignoff(batch);
+    const signoff = el('batch-detail-signoff');
+    const physical = batch.physical_signoff || {};
+    const signoffBinding = JSON.stringify([
+      batch.id, batch.version, batch.status, legacyRecord,
+      physical.source_version, physical.source_checksum, physical.source_available,
+      physical.status, physical.id, physical.can_upload, physical.can_replace,
+      physical.approval_role, physical.pending_replacement?.id,
+    ]);
+    // Keep the native input alive during a picker or same-version storage refresh.
+    if (signoff.dataset.binding !== signoffBinding || !signoff.querySelector('.history-signed-scan')) {
+      signoff.innerHTML = batch.status === 'cancelled' ? '<p>Cancelled order retained for history.</p>' : legacyRecord ? '<p>Historical record. No retained document is available for signed-copy upload.</p>' : deps.renderOrderSignoff(batch);
+      signoff.dataset.binding = signoffBinding;
+    }
     clients.innerHTML = deps.portalHelpers.batchClientRows(batch.farmers || [], {}, batch.reference);
     window.lucide?.createIcons();
   }

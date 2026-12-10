@@ -1,5 +1,13 @@
 # Changelog
 
+## Order signed-copy selection - 10/12/2026
+
+- Keep the selected signed copy and attestation when Order Details refreshes
+  after workbook storage. Preserve the native input while the picker is open.
+- Reset the upload form when the workbook or signing authority changes; retain
+  server validation and signed-scan storage/retry behavior.
+- See the [native browser regression and scope](docs/ui-standard/reviews/2026-12-10-portal-signed-scan-selection.md).
+
 ## Order shared controls correction - 10/12/2026
 
 - Remove the Order-specific Inter override so queue/detail text inherits the

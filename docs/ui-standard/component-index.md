@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal [signed-copy selection](reviews/2026-12-10-portal-signed-scan-selection.md)
+reuses the native signed-scan input and attestation across same-version refreshes.
+
 Portal [Order shared controls correction](reviews/2026-12-10-portal-order-shared-controls.md)
 reuses queue-tools search/filter and the existing compact icon control.
 

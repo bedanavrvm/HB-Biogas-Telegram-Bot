@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Portal [signed-copy selection](reviews/2026-12-10-portal-signed-scan-selection.md)
+preserves the existing upload form during same-version Order Details refreshes.
+
 Portal [Order shared controls correction](reviews/2026-12-10-portal-order-shared-controls.md)
 restores the existing queue search/filter and compact signed-copy icon components.
 
