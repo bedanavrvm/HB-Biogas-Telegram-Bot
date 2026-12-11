@@ -1,5 +1,7 @@
 # Component index and migration hold
 
+Complaints [reliability repairs](reviews/2026-12-11-complaints-reliability.md) reuse the create form, evidence status, retry control and retained drafts.
+
 Portal [invoice warnings and Farmers dates](reviews/2026-12-11-invoice-warnings-farmup-dates.md)
 retain the existing warning row and Farmers review inputs.
 

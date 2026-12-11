@@ -436,7 +436,7 @@ def recovery(request, group, actor):
     from django.db.models import Count
     rows = recovery_cases(group, actor)
     totals = {row['complaint_control__sync_status']: row['count'] for row in
-              rows.values('complaint_control__sync_status').annotate(count=Count('pk', distinct=True))}
+              rows.order_by().values('complaint_control__sync_status').annotate(count=Count('pk', distinct=True))}
     counts = {status: totals.get(status, 0) for status in ('pending', 'failed', 'suspended')}
     counts['total'] = rows.count()
     visible = rows.select_related('complaint_control').order_by(

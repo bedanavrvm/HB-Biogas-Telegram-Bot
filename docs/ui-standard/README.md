@@ -1,5 +1,7 @@
 # Mini App Design Lab
 
+Complaints [reliability repairs](reviews/2026-12-11-complaints-reliability.md) reuse durable evidence, existing forms and publication recovery.
+
 Portal [invoice warnings and Farmers dates](reviews/2026-12-11-invoice-warnings-farmup-dates.md)
 reuse matched-card alerts and date-only review fields with case-specific facts.
 

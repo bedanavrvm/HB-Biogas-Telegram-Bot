@@ -109,7 +109,7 @@ class ComplaintLegacyTests(ImportFixture,TestCase):
         self.assertEqual(data['age_label'],'Closure date unknown');self.assertIsNone(data['days_open'])
         self.assertIsNone(data['sla']['resolution_hours'])
         schema=SheetSchema.from_config({'schema_version':2});row=schema.row_for_message(case)
-        self.assertEqual(row[2],'24-05-25');self.assertEqual(row[3],'CLOSED')
+        self.assertEqual(row[2],'24/05/2025');self.assertEqual(row[3],'CLOSED')
         self.assertEqual(row[19],'');self.assertEqual(row[20],'')
 
     def test_invalid_status_and_reported_dates_are_blocked(self):
@@ -228,8 +228,8 @@ class ComplaintLegacyTests(ImportFixture,TestCase):
         self.assertEqual(response.status_code,200)
         book=load_workbook(BytesIO(response.content));headers=[c.value for c in book['Case Management'][1]]
         self.assertEqual(headers[:4],['#','Complaint ID','Date Reported','Status'])
-        self.assertEqual(headers[17:22],['Resolution Comments','JBL Verification Comments','Date Resolved','Days Open','Resolution History'])
-        self.assertEqual(len(headers),23);self.assertEqual(headers[-1],'Source Row');book.close()
+        self.assertEqual(headers[17:22],['Resolution Comments','Verification Comments','Date Resolved','Days Open','Resolution History'])
+        self.assertEqual(len(headers),24);self.assertEqual(headers[-2:],['Addressed To','Source Row']);book.close()
 
     def test_live_lease_blocks_other_commands_and_expired_lease_recovers(self):
         upload=self.stage()
@@ -282,7 +282,7 @@ class ComplaintLegacyTests(ImportFixture,TestCase):
         self.assertEqual(self.commit(upload)['committed'],1)
         self.assertGreater(len(ParsedMessage.objects.get(source='complaint_legacy').complaint_description),5000)
 
-    def test_normal_publisher_outputs_the_22_column_register_and_replays_by_cmp_id(self):
+    def test_normal_publisher_outputs_the_current_register_and_replays_by_cmp_id(self):
         from complaint_publications.worker import publish
         from core.services.sheet_schema import COMPLAINT_REGISTER_FIELD_HEADERS
         upload=self.commit(self.stage(source([[2,'CLOSED','24-May-2025','HB NOTE','JBL CHECK']],
@@ -300,6 +300,6 @@ class ComplaintLegacyTests(ImportFixture,TestCase):
         with patch('core.services.complaint_cases.get_sheets_service',return_value=sheet),patch('core.services.sheets.get_sheets_service',return_value=sheet):
             publish(job);publish(job)
         job.refresh_from_db();self.assertEqual(job.status,'succeeded');self.assertEqual(len(sheet.rows),1)
-        row=next(iter(sheet.rows.values()));self.assertEqual(len(row),22);self.assertTrue(row[1].startswith('CMP-'))
+        row=next(iter(sheet.rows.values()));self.assertEqual(len(row),23);self.assertTrue(row[1].startswith('CMP-'))
         self.assertEqual(row[2],'24/05/2025');self.assertEqual(row[3],'CLOSED');self.assertEqual(row[19:21],['',''])
         self.assertIn('HB NOTE',row[17]);self.assertNotIn('JBL CHECK',row[17]);self.assertIn('JBL CHECK',row[18])

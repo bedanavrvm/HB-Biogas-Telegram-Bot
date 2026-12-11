@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from django.core.exceptions import PermissionDenied
 from functools import wraps
 
 from django.conf import settings
@@ -67,6 +68,12 @@ def _complaint_error(request, exc: Exception, *, status: int = 400, code: str = 
     )
 
 
+def _unexpected_complaint_error(request, exc):
+    if isinstance(exc, PermissionDenied):
+        return miniapp_error_response(request, 'permission_denied', workflow='complaints', status=403)
+    return unexpected_miniapp_error(request, exc, workflow='complaints')
+
+
 def _bind_miniapp_write_request(request, payload: dict):
     from core.services.miniapp_requests import (
         bind_miniapp_request_identity,
@@ -96,7 +103,7 @@ def miniapp_write_response(view_func):
             try:
                 response = view_func(request, *args, **kwargs)
             except Exception as exc:
-                response = unexpected_miniapp_error(request, exc, workflow="complaints")
+                response = _unexpected_complaint_error(request, exc)
         response = attach_miniapp_request_metadata(request, response)
         return normalize_miniapp_response(request, response, workflow="complaints")
     return wrapped
@@ -674,7 +681,7 @@ def complaint_cases_global_export(request):
             base_queryset=_hb_export_queryset(group_config, actor) if export_scope == 'hb_group' else None,
         )
     except Exception as exc:
-        return unexpected_miniapp_error(request, exc, workflow='complaints')
+        return _unexpected_complaint_error(request, exc)
     response = HttpResponse(
         workbook,
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -731,7 +738,7 @@ def complaint_cases_global_export_download(request, token: str):
                 base_queryset=_hb_export_queryset(group_config, actor) if export_scope == 'hb_group' else None,
             )
         except Exception as exc:
-            return unexpected_miniapp_error(request, exc, workflow='complaints')
+            return _unexpected_complaint_error(request, exc)
     response = HttpResponse(
         workbook,
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -811,16 +818,13 @@ def complaint_cases_create(request):
     if capability_error:
         return capability_error
     try:
-        result = create_complaint_case(
-            group_config,
-            actor,
-            payload,
-            request.FILES.getlist('evidence'),
-        )
+        from complaint_publications.services import browser_write
+        with browser_write(group_config, actor, 'cases/create/', payload, request.FILES.getlist('evidence')) as retained:
+            result = create_complaint_case(group_config, actor, payload, retained['files'])
     except ComplaintCaseError as exc:
         return _complaint_error(request, exc)
     except Exception as exc:
-        return unexpected_miniapp_error(request, exc, workflow='complaints')
+        return _unexpected_complaint_error(request, exc)
     if not actor_can_access_case(group_config, actor, 'complaint.case.source.view', result['case']['case_id']):
         result['case'].pop('raw_message', None)
     message = 'Complaint created.' if result['created'] else 'Existing complaint opened.'
@@ -857,16 +861,19 @@ def complaint_cases_finish_created(request, case_id: str):
     if capability_error:
         return capability_error
     try:
-        detail = finish_created_case(
-            group_config, actor, case_id,
-            creation_request_id=str(payload.get('creation_request_id') or ''),
-            uploaded_files=request.FILES.getlist('evidence'),
-        )
+        from complaint_publications.services import browser_write
+        from core.models import ParsedMessage
+        case = ParsedMessage.objects.filter(message_id=case_id, group_id=group_config.group_id).first()
+        if case is None:
+            raise ComplaintCaseError('Complaint not found in this workspace.')
+        with browser_write(group_config, actor, f'cases/{case.pk}/finish-created/', payload, request.FILES.getlist('evidence')) as retained:
+            detail = finish_created_case(group_config, actor, case_id,
+                creation_request_id=str(payload.get('creation_request_id') or ''), uploaded_files=retained['files'])
     except ComplaintCaseError as exc:
         return _complaint_error(request, exc)
     return JsonResponse({
         'ok': True, 'case': detail,
-        'message': 'Evidence and Complaint Sheet publication completed.',
+        'message': 'Changes saved. Publication is queued.',
     })
 
 
@@ -906,19 +913,20 @@ def complaint_cases_update(request, case_id: str):
     if capability_error:
         return capability_error
     try:
-        result = update_case(
-            group_config,
-            actor,
-            case_id,
-            payload,
-            request.FILES.getlist('evidence'),
-        )
+        from complaint_publications.services import browser_write
+        from core.models import ParsedMessage
+        case = ParsedMessage.objects.filter(message_id=case_id, group_id=group_config.group_id).first()
+        if case is None:
+            raise ComplaintCaseError('Complaint not found in this workspace.')
+        action = 'reopen' if payload.get('status') == 'Reopened' else 'resolve'
+        with browser_write(group_config, actor, f'cases/{case.pk}/{action}/', payload, request.FILES.getlist('evidence')) as retained:
+            result = update_case(group_config, actor, case_id, payload, retained['files'])
     except ComplaintCaseConflict as exc:
         return _conflict_response(group_config, actor, case_id, exc)
     except ComplaintCaseError as exc:
         return _complaint_error(request, exc)
     except Exception as exc:
-        return unexpected_miniapp_error(request, exc, workflow='complaints')
+        return _unexpected_complaint_error(request, exc)
     if not actor_can_access_case(group_config, actor, 'complaint.case.source.view', case_id):
         result.pop('raw_message', None)
     logger.warning(
@@ -951,7 +959,7 @@ def complaint_cases_complete_details(request, case_id: str):
     except ComplaintCaseError as exc:
         return _complaint_error(request, exc)
     except Exception as exc:
-        return unexpected_miniapp_error(request, exc, workflow='complaints')
+        return _unexpected_complaint_error(request, exc)
     return JsonResponse({'ok': True, 'case': result, 'message': 'Required details completed.'})
 
 
@@ -979,7 +987,7 @@ def complaint_cases_correct(request, case_id: str):
     except ComplaintCaseError as exc:
         return _complaint_error(request, exc)
     except Exception as exc:
-        return unexpected_miniapp_error(request, exc, workflow='complaints')
+        return _unexpected_complaint_error(request, exc)
     return JsonResponse({'ok': True, 'case': result, 'message': 'Correction saved.'})
 
 
@@ -1010,13 +1018,22 @@ def complaint_cases_resolve(request, case_id: str):
     if capability_error:
         return capability_error
     try:
-        result = resolve_case(group_config, actor, case_id, payload, request.FILES.getlist('evidence'))
+        from complaint_publications.services import browser_write
+        from core.models import ParsedMessage
+        case = ParsedMessage.objects.filter(message_id=case_id, group_id=group_config.group_id).first()
+        if case is None:
+            raise ComplaintCaseError('Complaint not found in this workspace.')
+        with browser_write(group_config, actor, f'cases/{case.pk}/resolve/', payload, request.FILES.getlist('evidence')) as retained:
+            if retained['attempt'] and retained['attempt'].committed_at:
+                result = case_detail(group_config, case_id, actor)
+            else:
+                result = resolve_case(group_config, actor, case_id, payload, retained['files'])
     except ComplaintCaseConflict as exc:
         return _conflict_response(group_config, actor, case_id, exc)
     except ComplaintCaseError as exc:
         return _complaint_error(request, exc)
     except Exception as exc:
-        return unexpected_miniapp_error(request, exc, workflow='complaints')
+        return _unexpected_complaint_error(request, exc)
     return JsonResponse({'ok': True, 'case': result, 'message': 'Complaint resolved.'})
 
 
@@ -1056,7 +1073,7 @@ def complaint_cases_comment(request, case_id: str):
     except ComplaintCaseError as exc:
         return _complaint_error(request, exc)
     except Exception as exc:
-        return unexpected_miniapp_error(request, exc, workflow='complaints')
+        return _unexpected_complaint_error(request, exc)
     return JsonResponse({'ok': True, 'case': result, 'message': 'Comment saved.'})
 
 
@@ -1092,7 +1109,7 @@ def complaint_cases_reopen(request, case_id: str):
     except ComplaintCaseError as exc:
         return _complaint_error(request, exc)
     except Exception as exc:
-        return unexpected_miniapp_error(request, exc, workflow='complaints')
+        return _unexpected_complaint_error(request, exc)
     return JsonResponse({'ok': True, 'case': result, 'message': 'Complaint reopened.'})
 
 

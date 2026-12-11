@@ -60,14 +60,22 @@ async function main() {
     await snap(hb,'09-hb-optional-locations-desktop-dark');
     await hb.setViewportSize({width:390,height:844});
     await hb.evaluate(() => document.documentElement.dataset.miniappColorScheme='light');
+    await hb.locator('#createEvidenceInput').setInputFiles({name:'synthetic.png',mimeType:'image/png',
+      buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZcAAAAASUVORK5CYII=','base64')});
     await hb.evaluate(() => window.__tgMainClick());
     await hb.locator('#detailView:not([hidden])').waitFor();
+    await hb.locator('#evidenceList').getByText('Saved; upload pending.',{exact:true}).waitFor();
+    const comment = hb.locator('#commentForm [name=comment_text]');
+    await comment.fill('Synthetic retained verification findings.');
+    await hb.waitForLoadState('networkidle');
+    assert.equal(await comment.inputValue(),'Synthetic retained verification findings.');
+    assert.equal((await hb.locator('body').innerText()).includes('evidence uploaded'),false);
     assert.equal(await hb.locator('#detailAddressedTo').innerText(),'To JBL');
     assert.equal(await hb.locator('#resolveTab').isVisible(),false);
     assert.equal(await hb.locator('#commentTab').isVisible(),true);
     await snap(hb,'03-hb-reported-mobile');
     const officer = await open(input.officer);
-    assert.equal(await officer.locator('#createAddressedTo').innerText(),'To HomeBiogas');
+    assert.equal(await officer.locator('#createAddressedTo').innerText(),'To HB');
     assert.equal(await officer.locator('#createBranchField').isVisible(), true);
     for (const name of ['branch_region','sub_county','village']) assert.equal(await officer.locator(`#createCaseForm [name=${name}]`).evaluate(node => node.required), true);
     await officer.locator('#createView [data-back]').click();

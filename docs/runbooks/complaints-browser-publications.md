@@ -1,9 +1,17 @@
-# Complaints browser background publication
+# Complaints background publication
 
-The browser commits the complaint/action, validated original file bytes and
-publication jobs in one Django transaction. A confirmed save lets staff leave
-the page. Google Drive and enabled Google Sheets projections then run through
-the existing integration ledger. Telegram retains its current behavior.
+Browser writes and Telegram creation, resolution, comments, reopening and cached
+creation follow-ups commit the complaint/action, validated original file bytes
+and publication jobs in one Django transaction. A confirmed save lets staff
+leave the page. Google Drive and enabled Google Sheets projections then run
+through the existing integration ledger. Upload permission is checked before
+the transition; a denied file never closes a complaint.
+
+Telegram creation includes selected originals in the first save. It no longer
+starts a second client request that can reset a newly typed verification draft.
+Saved evidence shows publication pending until Drive confirms completion. The
+old `finish-created` endpoint remains available for cached clients and retains
+their originals through the same durable boundary.
 
 ## Deployment requirement
 
@@ -17,13 +25,14 @@ python manage.py drain_complaint_publications --apply --limit 10 --max-seconds 5
 Without `--apply`, the command only counts due work: it makes no provider calls
 and deletes no staged bytes. The worker uses the deployment's existing database,
 Google credentials, Drive folder rules and Sheet projection configuration. No
-new browser credential or storage service is needed. Native comment and reopen
-actions also enqueue through this publisher. Concurrent workers claim
+new browser credential or storage service is needed. Native creation, resolution,
+comment, reopen and cached follow-up actions enqueue through this publisher. Concurrent workers claim
 and fence jobs through PostgreSQL; a live transfer renews its lease. Restarted
 transfers query their retained resumable session and reconcile remote acceptance
 with a stable operation marker before creating a new object.
 
-This schedule has **not** been commissioned by this change. Keep the existing
+This schedule is **not** commissioned by application changes. Check its heartbeat
+before releasing changes that enqueue publications. Keep the existing
 default-off browser release flags and follow the staff browser production
 runbook before release. Building assets alone does not start a publisher.
 
@@ -54,6 +63,16 @@ history, canonical records and evidence identities survive. Do not clear live
 leases, delete retained payloads or ask staff to re-enter a saved complaint.
 No outbound alerts or notification centre is introduced.
 
+Drive retries do not require Sheet projection. A group with Sheets disabled, or
+an HB-to-JBL case that does not use the JBL register, can still retry saved
+evidence. Disabled Sheet jobs stay paused. An explicit request to refresh a
+Sheet snapshot still requires that case's projection to be enabled.
+
+The case detail and recovery entry use the same shared group queue as complaint
+actions. Branch-scoped staff can open and comment on visible group cases;
+evidence viewing/uploading and IT corrections retain their separate capability
+and scope checks. Other groups and other Mini Apps grant no authority.
+
 ## Retention and rollback
 
 Successful temporary bytes become eligible for bounded cleanup **24 hours after
@@ -72,7 +91,9 @@ pass is bounded to 100 abandoned attempts and 100 successful payloads.
 Roll back application code without dropping these tables. Reversing the initial
 migration refuses a populated upload ledger to preserve originals and receipts.
 Removing that guard or deleting the ledger requires a separate reviewed data
-retention decision. Consider Telegram adoption only in a future authorized task.
+retention decision. No schema or permission migration is required for the
+11/12/2026 reliability repair. Roll back code/static assets together, retain the
+publication tables and original bytes, and continue draining already saved jobs.
 
 Design decisions and local verification:
 [Settings recovery and legacy receipt guide](sheet-recovery-and-legacy-receipts.md),

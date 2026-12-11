@@ -95,7 +95,8 @@ class BrowserComplaintOperationsTests(TestCase):
     def test_full_search_projection_and_detail_are_explicit(self):
         self.login()
         data = self.post('cases/', {'q': '999999999999'}).json()
-        self.assertEqual(len(data['items']), 7)
+        self.assertEqual(data['pagination']['total'], 7)
+        self.assertEqual(len(data['items']), 5)
         item = data['items'][0]
         self.assertEqual(item['customer_id'], '999999999999')
         self.assertNotIn('case_id', item)
@@ -117,7 +118,7 @@ class BrowserComplaintOperationsTests(TestCase):
         response = self.post('cases/', {'order': 'oldest', 'selected': selected})
         self.assertEqual(response.status_code, 200, response.content)
         navigation = response.json()['navigation']
-        self.assertEqual(navigation['position'], 10)
+        self.assertEqual(navigation['position'], 5)
         self.assertEqual(navigation['next']['page'], 2)
         self.assertEqual(navigation['previous']['page'], 1)
         newest = self.post('cases/', {'order': 'newest'}).json()
@@ -132,6 +133,8 @@ class BrowserComplaintOperationsTests(TestCase):
         for index in range(55):
             case = reads.synthetic_case(self.group, 1000 + index)
             control = ensure_case_control(case)
+            control.addressed_to = 'HB'
+            control.save(update_fields=['addressed_to'])
             control.sync_status = 'failed' if index < 3 else 'suspended' if index < 5 else 'pending'
             control.save(update_fields=['sync_status'])
         foreign = ensure_case_control(self.other_case)
@@ -243,7 +246,7 @@ class BrowserComplaintOperationsTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.cases[0].refresh_from_db()
         self.assertEqual(self.cases[0].complaint_status, 'Closed')
-        self.assertEqual(response.json()['case']['sync_status'], 'failed')
+        self.assertEqual(response.json()['case']['sync_status'], 'pending')
 
     def test_server_draft_revision_and_no_attachment_storage(self):
         self.login()

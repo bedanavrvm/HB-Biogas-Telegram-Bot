@@ -200,6 +200,10 @@ class ProjectionTests(SimpleTestCase):
 
 class ComplaintScheduleTests(TestCase):
     def setUp(self):
+        from core.services.access_grant_governance import governed_access_grant_mutation
+        from core.models import ComplianceAuditChainState
+        self.enterContext(governed_access_grant_mutation('Synthetic complaint report fixtures'))
+        ComplianceAuditChainState.objects.get_or_create(singleton=1)
         from core.models import AccessGrant, GroupSheetConfiguration
         self.actor = get_user_model().objects.create_user(username='synthetic-complaint-email-it')
         self.denied = get_user_model().objects.create_user(username='synthetic-no-email-access')
@@ -242,7 +246,7 @@ class ComplaintScheduleTests(TestCase):
                 date_resolved=stamp('2026-09-10T09:00') if closed else None)
             ComplaintCaseControl.objects.create(parsed_message=case, reference_number=f'CMP-TEST-{index}',
                                                sla_started_at=case.timestamp)
-        for preset, expected_name in [('cmp_open', 'Synthetic 0'), ('cmp_tat', 'Synthetic 1')]:
+        for preset, expected_name in [('cmp_open', 'SYNTHETIC 0'), ('cmp_tat', 'SYNTHETIC 1')]:
             schedule = save_configuration(self.actor, 'complaint_cases', {
                 'id': str(uuid.uuid4()), 'group_configuration': self.group.pk, 'title': preset,
                 'preset': preset, 'branch': 'Training', 'frequency': 'monthly',
@@ -256,7 +260,7 @@ class ComplaintScheduleTests(TestCase):
         with patch('report_delivery.complaint_reports.timezone.now', return_value=stamp('2027-01-02T12:00')):
             snapshot = capture_workflow_report(schedule, {'period': {'from': '2026-01-01', 'to': '2026-12-31'}})
         self.assertEqual(snapshot['total_rows'], 2)
-        self.assertEqual({row['customer_name'] for row in snapshot['rows']}, {'Synthetic 0', 'Synthetic 1'})
+        self.assertEqual({row['customer_name'] for row in snapshot['rows']}, {'SYNTHETIC 0', 'SYNTHETIC 1'})
         self.assertEqual(snapshot['summary']['Reported'], 2)
         self.assertEqual(len(snapshot['charts'][0]['labels']), 12)
         self.assertEqual(snapshot['applied_filters']['date_mode'], 'year')
