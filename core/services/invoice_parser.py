@@ -821,6 +821,8 @@ def ingest_invoice_upload_batch(
                 raise InvoiceUploadRequestConflictError('This upload request was already used in another invoice group.')
             if str(existing.order_number or '').strip() != str(order_number or '').strip():
                 raise ValueError('This upload request ID was already used for another order.')
+            if (existing.metadata or {}).get('invoice_rows_deleted'):
+                raise InvoiceUploadRequestConflictError('This invoice upload was deleted. Start a new upload instead of retrying the old request.')
             if existing.content_sha256 and existing.content_sha256 != content_sha256:
                 raise InvoiceUploadRequestConflictError('This upload request was already used for a different PDF. Select the intended file and retry.')
             if existing.status not in {'uploaded', 'parse_failed'}:
@@ -829,14 +831,19 @@ def ingest_invoice_upload_batch(
     duplicate = InvoiceUploadBatch.objects.filter(
         group_configuration=group_configuration, content_sha256=content_sha256,
     ).first()
+    if duplicate and (duplicate.metadata or {}).get('invoice_rows_deleted'):
+        with transaction.atomic():
+            duplicate = InvoiceUploadBatch.objects.select_for_update().get(pk=duplicate.pk)
+            if not duplicate.invoices.exists() and not duplicate.payment_receipt_items.exists():
+                duplicate.content_sha256 = ''
+                duplicate.save(update_fields=['content_sha256', 'updated_at'])
+                duplicate = None
     if duplicate and not (client_request_id and duplicate.client_request_id == client_request_id):
         if duplicate.status in {'uploaded', 'parse_failed'} and str(duplicate.order_number or '').strip() == str(order_number or '').strip():
             existing = duplicate
         else:
             raise InvoiceDuplicateUploadError(duplicate)
 
-    if existing and (existing.metadata or {}).get('invoice_rows_deleted'):
-        raise ValueError('This invoice upload was deleted. Start a new upload instead of retrying the old request.')
     received_at = timezone.now()
     try:
         with transaction.atomic():
@@ -850,6 +857,7 @@ def ingest_invoice_upload_batch(
                 client_request_id=client_request_id,
                 order_number=str(order_number or '').strip(),
                 status='uploaded',
+                metadata={'drive_upload_key': f'invoice-upload:{uuid.uuid4().hex}'},
             )
     except IntegrityError as exc:
         duplicate = InvoiceUploadBatch.objects.filter(
@@ -877,6 +885,10 @@ def ingest_invoice_upload_batch(
         batch.metadata = metadata
         batch.save(update_fields=['metadata', 'updated_at'])
     received_at = batch.created_at
+    # Older unfinished uploads keep their original transport identity.
+    upload_key = batch.metadata.get('drive_upload_key', '')
+    if upload_key:
+        safe_name = batch.original_filename
     # Validate before external storage or matching. The durable hash/attempt
     # lease remains the same on a retry; completed historical batches are untouched.
     try:
@@ -903,6 +915,7 @@ def ingest_invoice_upload_batch(
                 record_type='Order' if order_number else 'Unassigned',
                 record_key=order_number or safe_name,
                 attempt_budget=1, recover_uncertain=True,
+                upload_key=upload_key,
             )
     except Exception as exc:
         batch.status = 'parse_failed'

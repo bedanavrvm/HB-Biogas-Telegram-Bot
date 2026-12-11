@@ -215,14 +215,23 @@
   }
 
   function receiptCount(receipt, status) {
-    return Number(receipt?.counts?.[status] || 0);
+    return Number((receipt?.remaining_counts || receipt?.counts)?.[status] || 0);
+  }
+
+  function receiptPayable(item) {
+    return !item.allocated && (item.available_for_payment ?? (['matched', 'name_change'].includes(item.status) && item.farmer_id));
+  }
+
+  function receiptPaymentLinks(receipt) {
+    return (receipt.payment_batches || []).map(batch => `<button type="button" class="btn btn-secondary payment-open-receipt-batch" data-payment-receipt-batch="${escape(batch.id)}">${batch.payment_number ? `Payment #${escape(batch.payment_number)}` : 'Open payment'}</button>`).join('');
   }
 
   function renderReceiptBatches() {
     const target = el('payments-receipts-list');
     if (!target) return;
     const visible = receiptBatches.filter(function (receipt) {
-      return showArchivedReceipts ? receipt.archived : !receipt.archived && receipt.status !== 'payment_created' && receipt.total_count > 0;
+      return showArchivedReceipts ? receipt.archived : !receipt.archived &&
+        (receipt.remaining_count !== undefined ? receipt.remaining_count > 0 : receipt.status !== 'payment_created' && receipt.total_count > 0);
     });
     if (!visible.length) {
       target.innerHTML = '<div class="empty-state compact"><div class="es-title">No invoice deliveries waiting</div><div class="es-sub">Receive an HB invoice delivery to start payment preparation.</div></div>';
@@ -232,10 +241,12 @@
       const matched = receiptCount(receipt, 'matched');
       const correction = receiptCount(receipt, 'name_change');
       const held = receiptCount(receipt, 'review') + receiptCount(receipt, 'parse_failed');
-      const action = receipt.payment_batch_id
+      const action = receipt.remaining_count !== undefined
+        ? `<button type="button" class="btn btn-secondary payment-open-receipt" data-payment-receipt="${escape(receipt.id)}">Review delivery</button>`
+        : receipt.payment_batch_id
         ? `<button type="button" class="btn btn-secondary payment-open-receipt-batch" data-payment-receipt-batch="${escape(receipt.payment_batch_id)}">Open payment</button>`
         : `<button type="button" class="btn btn-secondary payment-open-receipt" data-payment-receipt="${escape(receipt.id)}">Review delivery</button>`;
-      return `<article class="payment-receipt-row"><div><strong>${escape(deps.fmtDate?.(receipt.created_at) || String(receipt.created_at || '').slice(0, 10))}</strong><small>${escape(matched)} ready${correction ? ` · ${escape(correction)} corrections` : ''}${held ? ` · ${escape(held)} need review` : ''}</small></div><div class="payment-receipt-row-action">${action}<button type="button" class="miniapp-icon-button portal-finance-icon" data-receipt-archive="${escape(receipt.id)}" aria-label="${receipt.archived ? 'Restore' : 'Archive'} delivery" title="${receipt.archived ? 'Restore' : 'Archive'} delivery"><i data-lucide="${receipt.archived ? 'archive-restore' : 'archive'}" aria-hidden="true"></i></button></div></article>`;
+      return `<article class="payment-receipt-row"><div><strong>${escape(deps.fmtDate?.(receipt.created_at) || window.MiniAppUtils?.formatDateTime?.(receipt.created_at) || '-')}</strong><small>${escape(matched)} ready${correction ? ` · ${escape(correction)} corrections` : ''}${held ? ` · ${escape(held)} need review` : ''}</small></div><div class="payment-receipt-row-action">${action}<button type="button" class="miniapp-icon-button portal-finance-icon" data-receipt-archive="${escape(receipt.id)}" aria-label="${receipt.archived ? 'Restore' : 'Archive'} delivery" title="${receipt.archived ? 'Restore' : 'Archive'} delivery"><i data-lucide="${receipt.archived ? 'archive-restore' : 'archive'}" aria-hidden="true"></i></button></div></article>`;
     }).join('');
     window.lucide?.createIcons?.();
   }
@@ -260,13 +271,12 @@
     const target = el('payment-receipt-dialog-items');
     const submit = el('payment-receipt-create');
     if (!dialog || !target || !activeReceipt) return;
-    const items = activeReceipt.items || [];
-    const payable = items.filter(function (item) { return ['matched', 'name_change'].includes(item.status) && item.farmer_id; });
-    const held = items.filter(function (item) { return !['matched', 'name_change'].includes(item.status) || !item.farmer_id; });
-    if (title) title.textContent = activeReceipt.payment_batch_id ? 'Payment created' : 'Prepare payment';
-    if (copy) copy.textContent = activeReceipt.payment_batch_id
-      ? 'This delivery already has a governed payment batch.'
-      : 'Jawabu is selected by default. Switch Cash exceptions. Held invoices stay out of this payment.';
+    const items = (activeReceipt.items || []).filter(item => !item.allocated);
+    const payable = items.filter(receiptPayable);
+    const held = items.filter(item => !receiptPayable(item));
+    if (title) title.textContent = payable.length ? 'Prepare payment' : 'Invoice delivery';
+    if (copy) copy.textContent = activeReceipt.allocated_count
+      ? `${activeReceipt.allocated_count} already in payment` : 'Select Cash exceptions.';
     target.innerHTML = [
       ...payable.map(function (item) {
         const label = item.applicant_name || item.invoice_holder_name || item.invoice_no || 'Matched invoice';
@@ -276,8 +286,8 @@
       ...held.map(function (item) {
         return `<div class="payment-receipt-dialog-row held"><span><strong>${escape(item.invoice_no || item.source_filename || 'Invoice')}</strong><small>${escape(item.reason || item.status_label || 'Needs review')}</small></span><div class="payment-receipt-row-tools">${receiptPreviewButton(item)}<span class="badge badge-orange">${escape(item.status_label || 'Held')}</span></div></div>`;
       }),
-    ].join('') || '<div class="empty-state compact"><div class="es-title">No invoices in this delivery</div></div>';
-    if (submit) submit.hidden = Boolean(activeReceipt.payment_batch_id) || !payable.length;
+    ].join('') + receiptPaymentLinks(activeReceipt) || '<div class="empty-state compact"><div class="es-title">No remaining invoices</div></div>';
+    if (submit) submit.hidden = !payable.length;
     if (dialog.showModal && !dialog.open) dialog.showModal();
     window.lucide?.createIcons?.();
   }
@@ -338,7 +348,7 @@
   async function createPaymentFromReceipt(button) {
     if (!activeReceipt?.id) return;
     const modes = {};
-    (activeReceipt.items || []).filter(function (item) { return ['matched', 'name_change'].includes(item.status) && item.farmer_id; }).forEach(function (item) {
+    (activeReceipt.items || []).filter(receiptPayable).forEach(function (item) {
       modes[item.farmer_id] = 'LOAN-JAWABU';
     });
     el('payment-receipt-dialog-items')?.querySelectorAll('[data-payment-receipt-dialog-cash]').forEach(function (toggle) {
@@ -350,6 +360,7 @@
       const response = await request(`/invoice-receipts/${activeReceipt.id}/payment/`, 'POST', {
         revision: activeReceipt.revision, payment_modes: modes,
       });
+      if (response.data?.receipt_batch) { activeReceipt = response.data.receipt_batch; renderReceiptDialog(); await loadReceiptBatches({quiet:true}); }
       if (!response.ok || !response.data?.ok) throw new Error(response.data?.error || 'Could not create payment batch.');
       el('payment-receipt-dialog')?.close();
       deps.showToast('Payment batch created from the invoice delivery.', 'success');

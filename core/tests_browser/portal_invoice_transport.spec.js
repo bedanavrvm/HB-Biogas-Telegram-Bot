@@ -134,8 +134,11 @@ for (const width of [320, 430]) test(`payment invoice preview authenticates, ret
   await page.addScriptTag({path: asset('portal_api.js')});
   await page.addScriptTag({path: asset('secure_media_viewer.js')});
   await page.addScriptTag({path: asset('portal_payments.js')});
-  await page.evaluate(async initData => {
-    const receipt = {id: 'delivery-1', status: 'open', total_count: 1, counts: {matched: 1}, items: [
+  await page.evaluate(async ({initData, width}) => {
+    const receipt = {id: 'delivery-1', status: 'open', total_count: 2, remaining_count:1, allocated_count:1,
+      created_at:width === 320 ? '2026-11-23T06:15:00Z' : '2026-11-30T21:30:00Z', counts: {matched: 2}, remaining_counts:{matched:1},
+      payment_batches:[{id:'existing-payment',payment_number:42}], items: [
+      {id:'allocated-invoice',farmer_id:'allocated-case',applicant_name:'Already allocated customer',status:'matched',allocated:true},
       {id: 'invoice-1', invoice_no: 'TRAIN-1', farmer_id: 'case-1', applicant_name: 'Training Applicant',
         status: 'matched', source_filename: 'training.pdf', preview_url: '/synthetic/preview/'}]};
     window.denyPreview = false;
@@ -154,8 +157,13 @@ for (const width of [320, 430]) test(`payment invoice preview authenticates, ret
         ? {receipt_batch: receipt} : url.includes('/invoice-receipts/') ? {batches: [receipt]} : {batches: []})}}),
     });
     await PortalMiniAppPayments.load();
-  }, syntheticInitData);
+  }, {initData:syntheticInitData, width});
+  await expect(page.locator('#payments-receipts-list')).toContainText(width === 320 ? '23/11/2026 09:15' : '01/12/2026 00:30');
+  await expect(page.locator('#payments-receipts-list')).toContainText('1 ready');
   await page.locator('.payment-open-receipt').click();
+  await expect(page.locator('#payment-receipt-dialog')).not.toContainText('Already allocated customer');
+  await expect(page.locator('#payment-receipt-dialog')).toContainText('1 already in payment');
+  await expect(page.getByRole('button',{name:'Payment #42',exact:true})).toBeVisible();
   await page.locator('[data-payment-receipt-dialog-cash]').click();
   await page.locator('.payment-receipt-invoice-preview').click();
   await expect(page.locator('#payment-receipt-preview-content img')).toHaveCount(1);
@@ -176,4 +184,19 @@ for (const width of [320, 430]) test(`payment invoice preview authenticates, ret
   await expect(page.locator('#payment-receipt-preview')).not.toBeVisible();
   await expect(page.locator('#payment-receipt-dialog')).toHaveAttribute('open', '');
   await expect(page.locator('[data-payment-receipt-dialog-cash]')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('fully allocated upload offers the existing payment without creating another batch', async ({page}) => {
+  await mountUpload(page);
+  await page.evaluate(() => {
+    window.fetch = async () => new Response(JSON.stringify({ok:true,total_uploaded:1,receipt_batch:{
+      id:'allocated-delivery',total_count:1,remaining_count:0,allocated_count:1,
+      payment_batches:[{id:'existing-payment',payment_number:42}],
+      items:[{id:'invoice',farmer_id:'case',status:'matched',allocated:true}],
+    }}), {headers:{'Content-Type':'application/json'}});
+  });
+  await page.locator('#invoice-pool-upload-submit').click();
+  await expect(page.locator('.invoice-receipt-create-payment')).toBeHidden();
+  await expect(page.getByRole('link',{name:'Payment #42',exact:true})).toHaveAttribute('href','/portal/s/payments/existing-payment/');
+  await expect(page.locator('#invoice-pool-upload-result')).not.toContainText('Resolve a held invoice');
 });

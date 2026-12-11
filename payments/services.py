@@ -397,6 +397,9 @@ def update_case_mode(batch_id, farmer_id, *, payment_mode: str, expected_revisio
 
 @transaction.atomic
 def add_cases(batch_id, *, farmer_ids, payment_modes, expected_revision, actor=None, request_id=''):
+    from core.models import GroupSheetConfiguration
+    group_id = PaymentBatch.objects.values_list('group_configuration_id', flat=True).get(pk=batch_id)
+    GroupSheetConfiguration.objects.select_for_update().get(pk=group_id)
     ids = list(dict.fromkeys(str(value) for value in farmer_ids if str(value).strip()))
     if not ids:
         raise PaymentBatchError('Select one or more cases to add.')
@@ -415,7 +418,7 @@ def add_cases(batch_id, *, farmer_ids, payment_modes, expected_revision, actor=N
     if batch.status not in EDITABLE_STATUSES:
         raise PaymentBatchError('Cases cannot be added to a completed or cancelled payment batch.')
     # The delivery remains provenance, not a restriction on later eligible members.
-    farmers = list(JawabuFarmerMaster.objects.select_for_update().filter(pk__in=ids))
+    farmers = list(JawabuFarmerMaster.objects.select_for_update().filter(pk__in=ids).order_by('pk'))
     if len(farmers) != len(ids):
         raise PaymentBatchError('One or more selected cases could not be found.')
     if any(farmer.status != 'active' for farmer in farmers):
@@ -494,6 +497,9 @@ def add_cases(batch_id, *, farmer_ids, payment_modes, expected_revision, actor=N
 
 @transaction.atomic
 def remove_case(batch_id, farmer_id, *, reason: str, expected_revision, actor=None, request_id=''):
+    from core.models import GroupSheetConfiguration
+    group_id = PaymentBatch.objects.values_list('group_configuration_id', flat=True).get(pk=batch_id)
+    GroupSheetConfiguration.objects.select_for_update().get(pk=group_id)
     reason = str(reason or '').strip() or 'Case removed by staff confirmation.'
     replayed = _replayed_batch(
         request_id, action='case_removed', batch_id=batch_id,

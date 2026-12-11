@@ -2134,6 +2134,30 @@
       "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
       "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration.",
       "sha256": "ad5ed05e210e08af710ffd49c669afcb1fc082d1c02bb148a995df658d47ef7b"
+    },
+    {
+      "path": "core/static/miniapp/portal_invoices.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-portal-delivery-allocation.md",
+      "reason": "User-approved remaining-case delivery allocation and existing payment links using current controls; narrow hidden-action rule and shared date formatter. Native Portal and browser checks recorded; asset cache updates are nonvisual. No baseline or Phase 6 migration.",
+      "sha256": "6d30d88249a63b372a2e4b6f9601f73709036e4bdc078b6d4adf9487d5fe15fc"
+    },
+    {
+      "path": "core/static/miniapp/portal_payments.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-portal-delivery-allocation.md",
+      "reason": "User-approved remaining-case delivery allocation and existing payment links using current controls; narrow hidden-action rule and shared date formatter. Native Portal and browser checks recorded; asset cache updates are nonvisual. No baseline or Phase 6 migration.",
+      "sha256": "cbc08dda8d5f0cdfc9b71266bd5b185346c7040b2a3aa440c9ee65d0ee30c495"
+    },
+    {
+      "path": "core/static/miniapp/portal.css",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-portal-delivery-allocation.md",
+      "reason": "User-approved remaining-case delivery allocation and existing payment links using current controls; narrow hidden-action rule and shared date formatter. Native Portal and browser checks recorded; asset cache updates are nonvisual. No baseline or Phase 6 migration.",
+      "sha256": "c810ef84a7dc7cffdb98a3ea2464c88ab804f229457a742cb561e4a582477ef9"
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-portal-delivery-allocation.md",
+      "reason": "User-approved remaining-case delivery allocation and existing payment links using current controls; narrow hidden-action rule and shared date formatter. Native Portal and browser checks recorded; asset cache updates are nonvisual. No baseline or Phase 6 migration.",
+      "sha256": "8be1d0635ad7deaa7ceb35d576efcb667728fd6c837fed6a80ec27ff7c789a11"
     }
   ],
   "source_roots": [

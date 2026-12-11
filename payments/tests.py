@@ -299,11 +299,9 @@ class PaymentBatchServiceTests(TestCase):
             customer_id='different-id', status='matched', matched_farmer=held,
         )
 
-        disposition.side_effect = [
-            (PaymentReceiptItem.STATUS_MATCHED, payable, ''),
-            (PaymentReceiptItem.STATUS_NAME_CHANGE, held, 'Invoice holder differs from the committed loan applicant.'),
-            (PaymentReceiptItem.STATUS_NAME_CHANGE, held, 'Invoice holder differs from the committed loan applicant.'),
-        ]
+        disposition.side_effect = lambda invoice, farmer: (
+            (PaymentReceiptItem.STATUS_MATCHED, payable, '') if invoice.pk == parsed_payable.pk else
+            (PaymentReceiptItem.STATUS_NAME_CHANGE, held, 'Invoice holder differs from the committed loan applicant.'))
         receipt, replayed = create_receipt_batch(
             group_configuration=self.group, uploads=[upload], actor=self.user, request_id='receipt-delivery-1',
         )

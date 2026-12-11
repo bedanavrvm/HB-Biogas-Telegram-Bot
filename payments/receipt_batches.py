@@ -15,11 +15,32 @@ from core.models import JawabuFarmerMaster, ParsedInvoice
 from core.services.identifiers import normalize_national_id
 from core.services.invoice_identity import identity_gate, normalize_person_name
 from core.services.invoice_parser import clean_phone, official_requisition_eligibility
-from payments.models import PaymentBatch, PaymentReceiptBatch, PaymentReceiptItem
+from payments.models import PaymentBatch, PaymentBatchCase, PaymentReceiptBatch, PaymentReceiptItem
 
 
 class PaymentReceiptError(ValueError):
     pass
+
+
+def allocation_context(receipts):
+    """Current case allocation, independent of the delivery's provenance link."""
+    receipts = list(receipts)
+    items = list(PaymentReceiptItem.objects.filter(receipt_batch__in=receipts).select_related(
+        'invoice__matched_farmer', 'invoice__proposed_farmer', 'farmer', 'source_upload',
+        'replacement_invoice__matched_farmer', 'replacement_invoice__proposed_farmer').order_by('created_at', 'pk'))
+    grouped = {receipt.pk: [] for receipt in receipts}
+    dispositions = {}
+    for item in items:
+        invoice = item.replacement_invoice or item.invoice
+        farmer = (invoice.matched_farmer if invoice and invoice.matched_farmer_id else None) or item.farmer
+        dispositions[item.pk] = _item_disposition(invoice, farmer)
+        grouped[item.receipt_batch_id].append(item)
+    farmer_ids = {farmer.pk for _, farmer, _ in dispositions.values() if farmer}
+    allocations = {(m.batch.group_configuration_id, m.farmer_id): m for m in
+        PaymentBatchCase.objects.filter(farmer_id__in=farmer_ids, is_active=True,
+            batch__group_configuration_id__in=[r.group_configuration_id for r in receipts])
+        .exclude(batch__status=PaymentBatch.STATUS_CANCELLED).select_related('batch')}
+    return grouped, dispositions, allocations
 
 
 def _linked_batch(receipt: PaymentReceiptBatch):
@@ -135,29 +156,38 @@ def create_receipt_batch(*, group_configuration, uploads, actor=None, request_id
     return receipt, False
 
 
-def serialize_receipt_batch(receipt: PaymentReceiptBatch, *, include_items: bool = False) -> dict:
-    items = list(receipt.items.select_related('invoice', 'farmer', 'source_upload', 'replacement_invoice').order_by('created_at'))
-    # Older deliveries may have been held solely because the same person's
-    # name was reordered. Expose their current payable state without making a
-    # GET request mutate receipt evidence; the payment write reconciles it.
-    dispositions = {
-        item.pk: _item_disposition(item.invoice, item.farmer)
-        if item.status == PaymentReceiptItem.STATUS_NAME_CHANGE and item.invoice_id and item.farmer_id and not item.replacement_invoice_id
-        else (item.status, item.farmer, item.reason)
-        for item in items
-    }
+def serialize_receipt_batch(receipt: PaymentReceiptBatch, *, include_items: bool = False,
+                            context=None, can_view_batch=None) -> dict:
+    grouped, dispositions, allocations = context or allocation_context([receipt])
+    items = grouped[receipt.pk]
+    # Read current matches and membership without rewriting delivery evidence on GET.
+    assigned = {item.pk: allocations.get((receipt.group_configuration_id, dispositions[item.pk][1].pk))
+                if dispositions[item.pk][1] else None for item in items}
+    remaining = [item for item in items if not assigned[item.pk]
+                 and dispositions[item.pk][0] != PaymentReceiptItem.STATUS_IGNORED]
+    payable = {item.pk for item in remaining if dispositions[item.pk][1] and dispositions[item.pk][0] in
+               {PaymentReceiptItem.STATUS_MATCHED, PaymentReceiptItem.STATUS_NAME_CHANGE}}
+    batches = {m.batch_id: m.batch for m in assigned.values() if m}
+    visible = {pk: batch for pk, batch in batches.items() if can_view_batch is None or can_view_batch(batch)}
     counts = Counter(dispositions[item.pk][0] for item in items)
-    effective_status = receipt.status
-    if not _linked_batch(receipt) and counts and set(counts) <= {
-        PaymentReceiptItem.STATUS_MATCHED, PaymentReceiptItem.STATUS_IGNORED,
-    }:
-        effective_status = PaymentReceiptBatch.STATUS_RECONCILED
+    remaining_counts = Counter(dispositions[item.pk][0] for item in remaining)
+    effective_status = (PaymentReceiptBatch.STATUS_PAYMENT_CREATED if batches and not remaining else
+        PaymentReceiptBatch.STATUS_RECONCILED if set(remaining_counts) <= {
+            PaymentReceiptItem.STATUS_MATCHED, PaymentReceiptItem.STATUS_IGNORED}
+        else PaymentReceiptBatch.STATUS_OPEN)
+    origin = _linked_batch(receipt)
+    linked = origin if origin and (can_view_batch is None or can_view_batch(origin)) else None
     data = {
         'id': str(receipt.pk), 'status': effective_status,
         'status_label': dict(PaymentReceiptBatch.STATUS_CHOICES).get(effective_status, ''),
         'revision': receipt.revision,
         'archived': bool(receipt.archived_at),
-        'payment_batch_id': str(getattr(_linked_batch(receipt), 'pk', '') or ''),
+        'payment_batch_id': str(linked.pk if linked else next(iter(visible), '')),
+        'payment_batches': [{'id': str(batch.pk), 'payment_number': batch.payment_number,
+                             'status': batch.status} for batch in visible.values()],
+        'allocated_count': sum(bool(m) for m in assigned.values()),
+        'remaining_count': len(remaining), 'payable_count': len(payable),
+        'remaining_counts': {status: int(remaining_counts.get(status, 0)) for status, _ in PaymentReceiptItem.STATUS_CHOICES},
         'created_at': receipt.created_at.isoformat(),
         'counts': {status: int(counts.get(status, 0)) for status, _label in PaymentReceiptItem.STATUS_CHOICES},
         'total_count': sum(counts.values()),
@@ -176,13 +206,17 @@ def serialize_receipt_batch(receipt: PaymentReceiptBatch, *, include_items: bool
                 'invoice_holder_name': item.invoice.customer_name if item.invoice_id else '',
                 'invoice_holder_id': item.invoice.customer_id if item.invoice_id else '',
                 'invoice_amount': str(item.invoice.balance_due) if item.invoice_id and item.invoice.balance_due is not None else '',
-                'farmer_id': str(item.farmer_id or ''),
-                'lead_name': item.farmer.lead_name if item.farmer_id else '',
-                'lead_national_id': item.farmer.lead_national_id if item.farmer_id else '',
-                'applicant_name': (item.farmer.imab_customer_name or item.farmer.customer_name) if item.farmer_id else '',
-                'applicant_national_id': item.farmer.national_id if item.farmer_id else '',
+                'farmer_id': str(dispositions[item.pk][1].pk if dispositions[item.pk][1] else ''),
+                'allocated': bool(assigned[item.pk]),
+                'available_for_payment': item.pk in payable,
+                'payment_batch_id': str(assigned[item.pk].batch_id) if assigned[item.pk] and assigned[item.pk].batch_id in visible else '',
+                'lead_name': farmer.lead_name if farmer else '',
+                'lead_national_id': farmer.lead_national_id if farmer else '',
+                'applicant_name': (farmer.imab_customer_name or farmer.customer_name) if farmer else '',
+                'applicant_national_id': farmer.national_id if farmer else '',
             }
             for item in items
+            for farmer in [dispositions[item.pk][1]]
         ]
     return data
 
@@ -215,7 +249,7 @@ def set_archived(receipt_id, *, archived, expected_revision, actor, request_id):
 
 
 @transaction.atomic
-def create_payment_batch_from_receipt(*, receipt_id, payment_modes, expected_revision, actor=None, request_id=''):
+def create_payment_batch_from_receipt(*, receipt_id, payment_modes, expected_revision, actor=None, request_id='', can_use_batch=None):
     """Build the governed payable membership from one invoice delivery.
 
     Unmatched and ignored items remain held. A matched applicant whose
@@ -223,7 +257,7 @@ def create_payment_batch_from_receipt(*, receipt_id, payment_modes, expected_rev
     delivery and is included with a visible advisory; signed-scan acceptance
     still defines finality.
     """
-    from payments.services import PaymentBatchError, add_cases, create_batch
+    from payments.services import PaymentBatchError, add_cases, create_batch, EDITABLE_STATUSES, _record
 
     from core.models import GroupSheetConfiguration
     group_id = PaymentReceiptBatch.objects.values_list('group_configuration_id', flat=True).get(pk=receipt_id)
@@ -232,32 +266,31 @@ def create_payment_batch_from_receipt(*, receipt_id, payment_modes, expected_rev
     if int(expected_revision) != receipt.revision:
         raise PaymentReceiptError('This invoice batch changed while you were working. Refresh it before creating payment.')
     existing_batch = _linked_batch(receipt)
-    if existing_batch:
-        return existing_batch, True
-    for item in receipt.items.select_for_update().filter(
-        status=PaymentReceiptItem.STATUS_NAME_CHANGE,
-        invoice__isnull=False, farmer__isnull=False, replacement_invoice__isnull=True,
-    ).select_related('invoice', 'farmer'):
-        status, _farmer, reason = _item_disposition(item.invoice, item.farmer)
-        if status != item.status or reason != item.reason:
-            item.status = status
-            item.reason = reason
-            item.save(update_fields=['status', 'reason', 'updated_at'])
-    payable = list(receipt.items.select_for_update().filter(
-        status__in=(
-            PaymentReceiptItem.STATUS_MATCHED,
-            PaymentReceiptItem.STATUS_NAME_CHANGE,
-        ),
-        farmer__isnull=False,
-    ))
+    context = allocation_context([receipt])
+    payload = serialize_receipt_batch(receipt, include_items=True, context=context)
+    payable_ids = {item['id'] for item in payload['items'] if item['available_for_payment']}
+    payable = [item for item in context[0][receipt.pk] if str(item.pk) in payable_ids]
     if not payable:
+        allocated_batches = {m.batch_id: m.batch for m in context[2].values()}
+        if not payload['remaining_count'] and len(allocated_batches) == 1 and (
+            can_use_batch is None or can_use_batch(next(iter(allocated_batches.values())))
+        ):
+            return next(iter(allocated_batches.values())), True
         raise PaymentReceiptError('This invoice batch has no reconciled invoices ready for payment.')
+    for item in payable:
+        status, farmer, reason = context[1][item.pk]
+        item.status, item.farmer, item.reason = status, farmer, reason
+        item.save(update_fields=['status', 'farmer', 'reason', 'updated_at'])
     farmer_ids = [str(item.farmer_id) for item in payable]
     if len(set(farmer_ids)) != len(farmer_ids):
         raise PaymentReceiptError('More than one invoice in this delivery is matched to the same case. Resolve the duplicate first.')
-    batch = create_batch(group_configuration=receipt.group_configuration, actor=actor, request_id=f'{request_id}:batch' if request_id else '')
-    batch.receipt_batch = receipt
-    batch.save(update_fields=['receipt_batch', 'updated_at'])
+    batch = (existing_batch if existing_batch and existing_batch.status in EDITABLE_STATUSES
+             and (can_use_batch is None or can_use_batch(existing_batch)) else
+             create_batch(group_configuration=receipt.group_configuration, actor=actor,
+                          request_id=f'{request_id}:batch' if request_id else ''))
+    if existing_batch is None:
+        batch.receipt_batch = receipt
+        batch.save(update_fields=['receipt_batch', 'updated_at'])
     # Loan - Jawabu is the operational default. The payment workspace exposes
     # Cash as an explicit per-case switch, so an invoice delivery must not
     # fail merely because the caller omitted the default for one row.
@@ -274,6 +307,7 @@ def create_payment_batch_from_receipt(*, receipt_id, payment_modes, expected_rev
     except PaymentBatchError as exc:
         raise PaymentReceiptError(str(exc)) from exc
     batch.refresh_from_db()
+    _record(batch, 'receipt_cases_added', actor=actor, metadata={'receipt_batch_id': str(receipt.pk), 'farmer_ids': farmer_ids})
     receipt.status = PaymentReceiptBatch.STATUS_PAYMENT_CREATED
     receipt.revision += 1
     receipt.save(update_fields=['status', 'revision', 'updated_at'])

@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Portal [delivery allocation](reviews/2026-12-11-portal-delivery-allocation.md)
+shows remaining invoices and existing payment links using the current controls.
+
 Portal [invoice order references and Payment Batch cleanup](reviews/2026-12-11-portal-invoice-payment-cleanup.md)
 retain the current payment detail pattern while removing held delivery rows.
 

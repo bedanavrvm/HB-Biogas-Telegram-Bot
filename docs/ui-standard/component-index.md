@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal [delivery allocation](reviews/2026-12-11-portal-delivery-allocation.md)
+reuses the receipt dialog, payment links, Loan/Cash controls and upload result.
+
 Portal [Payment Batch cleanup](reviews/2026-12-11-portal-invoice-payment-cleanup.md)
 reuses existing case details and search with the held-delivery section removed.
 

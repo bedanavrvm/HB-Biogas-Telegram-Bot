@@ -1,5 +1,17 @@
 # Changelog
 
+## Delivery allocation and deleted invoice re-upload - 11/12/2026
+
+- Detect payment membership per case, including cases added manually. Deliveries
+  show only remaining invoices and authorized payment links; fully allocated
+  deliveries leave the waiting list and return after removal or cancellation.
+- Prepare payment only for remaining cases, retaining delivery provenance and
+  serializing membership changes under the existing group lock.
+- Allow a fresh upload after eligible deletion to create a new Drive file.
+  Same-upload retries retain their recovery identity; old cleanup only targets
+  the retired file. Live duplicates and protected evidence remain blocked.
+- See [scope and verification](docs/ui-standard/reviews/2026-12-11-portal-delivery-allocation.md).
+
 ## Invoice order references and payment detail - 11/12/2026
 
 - Treat a printed numeric order reference such as 229 as the same reference as

@@ -7512,7 +7512,7 @@ def portal_invoice_pool_upload(request):
     unmatched_count = sum(batch.unmatched_count for batch in batches)
     first_batch = batches[0]
 
-    from payments.receipt_batches import create_receipt_batch, serialize_receipt_batch
+    from payments.receipt_batches import create_receipt_batch
     from core.models import ParsedInvoice
     receipt, receipt_replayed = create_receipt_batch(
         group_configuration=receipt_group, uploads=batches,
@@ -7523,7 +7523,7 @@ def portal_invoice_pool_upload(request):
         'ok': bool(batches),
         'invoice_batch_id': str(first_batch.id),
         'invoice_batch_ids': [str(batch.id) for batch in batches],
-        'receipt_batch': serialize_receipt_batch(receipt, include_items=True),
+        'receipt_batch': _serialize_portal_receipt(request, receipt, include_items=True),
         'receipt_replayed': receipt_replayed,
         'correction_suggestions': _invoice_correction_suggestions(request,
             ParsedInvoice.objects.select_related('batch').filter(batch__in=batches)),
@@ -7547,18 +7547,33 @@ def portal_invoice_pool_upload(request):
     }, status=207 if failures else 200)
 
 
-def _portal_receipt_scope_error(request, receipt):
-    items = list(receipt.items.select_related('farmer'))
-    error = _portal_farmers_scope_error(request, [item.farmer for item in items if item.farmer_id], capability='portal.payment.prepare')
+def _portal_receipt_scope_error(request, receipt, *, context=None):
+    from payments.receipt_batches import allocation_context
+    items_by_receipt, dispositions, _ = context or allocation_context([receipt])
+    items = items_by_receipt[receipt.pk]
+    farmers = [dispositions[item.pk][1] for item in items]
+    error = _portal_farmers_scope_error(request, [farmer for farmer in farmers if farmer], capability='portal.payment.prepare')
     if error or getattr(request, 'portal_access', None) is None:
         return error
-    if any(not item.farmer_id for item in items):
+    if any(not farmer for farmer in farmers):
         from core.services.portal_permissions import portal_capability_scope
         assignments = portal_capability_scope(request.portal_user, 'portal.payment.prepare', access=request.portal_access)['assignments']
         if not any(not grant['branch'] and not grant['product']
                    and grant['group_configuration_id'] in (None, receipt.group_configuration_id) for grant in assignments):
             return JsonResponse({'ok': False, 'error': 'Unmatched invoices need an Operations user with access across this group.'}, status=403)
     return None
+
+
+def _serialize_portal_receipt(request, receipt, *, include_items=False, context=None):
+    from payments.receipt_batches import serialize_receipt_batch
+    cache = getattr(request, '_receipt_batch_visibility', {})
+    request._receipt_batch_visibility = cache
+    def visible(batch):
+        if batch.pk not in cache:
+            cache[batch.pk] = not (_portal_capability_error(request, 'portal.payment.prepare') or
+                _portal_payment_batch_scope_error(request, batch, capability='portal.payment.prepare'))
+        return cache[batch.pk]
+    return serialize_receipt_batch(receipt, include_items=include_items, context=context, can_view_batch=visible)
 
 
 @csrf_exempt
@@ -7569,22 +7584,35 @@ def portal_invoice_receipt_batches(request):
     if access_error:
         return access_error
     from payments.models import PaymentReceiptBatch
-    from payments.receipt_batches import serialize_receipt_batch
+    from payments.receipt_batches import allocation_context
 
-    queryset = PaymentReceiptBatch.objects.select_related('group_configuration').prefetch_related('items')
+    queryset = PaymentReceiptBatch.objects.select_related('group_configuration', 'payment_batch')
     allowed = _portal_import_group_ids(request)
     if allowed is not None:
         queryset = queryset.filter(group_configuration__group_id__in=allowed)
     archived = request.GET.get('archived') == '1'
     queryset = queryset.filter(archived_at__isnull=not archived)
     if not archived:
-        queryset = queryset.exclude(status=PaymentReceiptBatch.STATUS_PAYMENT_CREATED).filter(items__isnull=False).distinct()
+        queryset = queryset.filter(items__isnull=False).distinct()
     # A delivery can span branches. Do not leak held applicant identities or
     # counts through a group-only grant when any item is outside its action scope.
-    queryset = [receipt for receipt in queryset.order_by('-created_at')[:100] if not _portal_receipt_scope_error(request, receipt)]
-    return JsonResponse({'ok': True, 'batches': [
-        serialize_receipt_batch(batch) for batch in queryset
-    ]})
+    result = []
+    offset = 0
+    while len(result) < 100:
+        page = list(queryset.order_by('-created_at', 'pk')[offset:offset + 100])
+        if not page:
+            break
+        context = allocation_context(page)
+        for receipt in page:
+            if _portal_receipt_scope_error(request, receipt, context=context):
+                continue
+            data = _serialize_portal_receipt(request, receipt, context=context)
+            if archived or data['remaining_count']:
+                result.append(data)
+            if len(result) == 100:
+                break
+        offset += 100
+    return JsonResponse({'ok': True, 'batches': result})
 
 
 @csrf_exempt
@@ -7594,8 +7622,6 @@ def portal_invoice_receipt_batch_detail(request, receipt_id):
     if access_error:
         return access_error
     from payments.models import PaymentReceiptBatch
-    from payments.receipt_batches import serialize_receipt_batch
-
     receipt = PaymentReceiptBatch.objects.select_related('group_configuration').filter(pk=receipt_id).first()
     if receipt is None:
         return JsonResponse({'ok': False, 'error': 'Invoice delivery not found.'}, status=404)
@@ -7605,7 +7631,7 @@ def portal_invoice_receipt_batch_detail(request, receipt_id):
     error = _portal_receipt_scope_error(request, receipt)
     if error:
         return error
-    return JsonResponse({'ok': True, 'receipt_batch': serialize_receipt_batch(receipt, include_items=True)})
+    return JsonResponse({'ok': True, 'receipt_batch': _serialize_portal_receipt(request, receipt, include_items=True)})
 
 
 @csrf_exempt
@@ -7622,14 +7648,14 @@ def portal_invoice_receipt_archive(request, receipt_id):
     error = _portal_receipt_scope_error(request, receipt)
     if error:
         return error
-    from payments.receipt_batches import PaymentReceiptError, set_archived, serialize_receipt_batch
+    from payments.receipt_batches import PaymentReceiptError, set_archived
     body = _portal_request_data(request)
     if not isinstance(body.get('archived'), bool):
         return JsonResponse({'ok': False, 'error': 'Choose archive or restore.'}, status=400)
     try:
         receipt = set_archived(receipt_id, archived=body['archived'], expected_revision=body.get('revision'),
                                actor=request.portal_user, request_id=_portal_request_id(request, body))
-        return JsonResponse({'ok': True, 'receipt_batch': serialize_receipt_batch(receipt)})
+        return JsonResponse({'ok': True, 'receipt_batch': _serialize_portal_receipt(request, receipt)})
     except (ValueError, TypeError) as exc:
         return JsonResponse({'ok': False, 'error': str(exc) or 'Refresh the delivery.'}, status=409)
 
@@ -7659,9 +7685,12 @@ def portal_invoice_receipt_batch_payment(request, receipt_id):
             receipt_id=receipt_id, payment_modes=body.get('payment_modes') or {},
             expected_revision=body.get('revision'), actor=getattr(request, 'portal_user', None),
             request_id=_portal_request_id(request, body),
+            can_use_batch=lambda candidate: not _portal_payment_batch_scope_error(
+                request, candidate, capability='portal.payment.prepare'),
         )
     except (PaymentReceiptError, ValueError) as exc:
-        return JsonResponse({'ok': False, 'error': str(exc)}, status=409 if 'changed while' in str(exc) else 400)
+        return JsonResponse({'ok': False, 'error': str(exc),
+            'receipt_batch': _serialize_portal_receipt(request, receipt, include_items=True)}, status=409)
     return JsonResponse({
         'ok': True, 'replayed': replayed,
         'batch': _serialize_portal_payment_batch(request, batch),
@@ -7683,13 +7712,13 @@ def portal_invoice_receipt_item_replacement(request, item_id):
     ):
         return JsonResponse({'ok': False, 'error': 'This invoice delivery item is unavailable in your scope.'}, status=404)
     body = _portal_request_data(request)
-    from payments.receipt_batches import PaymentReceiptError, attach_replacement, serialize_receipt_batch
+    from payments.receipt_batches import PaymentReceiptError, attach_replacement
     try:
         item = attach_replacement(
             item_id=item_id, invoice_id=body.get('invoice_id'), expected_revision=body.get('revision'),
             actor=getattr(request, 'portal_user', None),
         )
-        return JsonResponse({'ok': True, 'receipt_batch': serialize_receipt_batch(item.receipt_batch, include_items=True)})
+        return JsonResponse({'ok': True, 'receipt_batch': _serialize_portal_receipt(request, item.receipt_batch, include_items=True)})
     except (PaymentReceiptError, ValueError) as exc:
         return JsonResponse({'ok': False, 'error': str(exc)}, status=409 if 'changed while' in str(exc) else 400)
 

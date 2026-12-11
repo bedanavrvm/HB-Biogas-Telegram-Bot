@@ -2222,6 +2222,7 @@ class GoogleDriveMediaStorage:
         progress_callback=None,
         resumable_uri: str = '',
         publication_key: str = '',
+        upload_key: str = '',
     ) -> tuple[str, str]:
         from googleapiclient.http import MediaIoBaseUpload
         from core.services.external_resilience import execute_operation, reserve_operation
@@ -2260,7 +2261,8 @@ class GoogleDriveMediaStorage:
         operation, _ = reserve_operation(
             integration='google_drive',
             operation_type='file_upload',
-            deduplication_key=f'google-drive:file:{folder_id}:{filename}:{content_fingerprint}',
+            deduplication_key=(f'google-drive:upload:{upload_key}' if upload_key else
+                               f'google-drive:file:{folder_id}:{filename}:{content_fingerprint}'),
             source_model=str(record_type or 'media'),
             source_id=str(record_key or id_number)[:128],
             operation_payload=(folder_id, filename, content_fingerprint),

@@ -997,8 +997,8 @@
       if (!latest.ok || !latest.data?.ok) throw new Error('Could not refresh the invoice delivery. Try again.');
       Object.assign(receipt, latest.data.receipt_batch);
     } catch (error) { return deps.showToast(error.message || 'Could not refresh the invoice delivery.', 'error'); }
-    const matched = (receipt.items || []).filter(function (item) { return item.status === 'matched' && item.farmer_id; });
-    if (!matched.length) return deps.showToast('This invoice delivery has no matched invoices ready for payment.', 'error');
+    const matched = (receipt.items || []).filter(function (item) { return !item.allocated && (item.available_for_payment ?? (item.status === 'matched' && item.farmer_id)); });
+    if (!matched.length) { if (button) button.hidden = true; return deps.showToast('No remaining invoices ready for payment.', 'info'); }
     const paymentModes = {};
     // Loan - Jawabu is the normal route.  Cash is an explicit per-invoice
     // exception, not a required choice repeated for every row.
@@ -1014,6 +1014,10 @@
         method: 'POST', headers: {'Content-Type': 'application/json', ...csrfHeader()},
         body: JSON.stringify({revision: receipt.revision, payment_modes: paymentModes, client_request_id: requestId()}),
       });
+      if (response.data?.receipt_batch) {
+        Object.assign(receipt, response.data.receipt_batch);
+        if (button && !receipt.payable_count) button.hidden = true;
+      }
       if (!response.ok || !response.data?.ok) throw new Error(response.data?.error || 'Could not create the payment batch.');
       const id = response.data.batch?.id;
       if (!id) throw new Error('The payment batch was created but could not be opened.');
@@ -1701,8 +1705,8 @@
           const list = function (items, value) {
             return items.length ? '<ul class="mini-list">' + items.map(function (item) { return '<li>' + escapeHtml(value(item)) + '</li>'; }).join('') + '</ul>' : '';
           };
-          const receiptPayable = Array.isArray(receipt.items) ? receipt.items.filter(function (item) { return ['matched', 'name_change'].includes(item.status) && item.farmer_id; }) : [];
-          const receiptHeld = Array.isArray(receipt.items) ? receipt.items.filter(function (item) { return !['matched', 'name_change'].includes(item.status) || !item.farmer_id; }) : [];
+          const receiptPayable = Array.isArray(receipt.items) ? receipt.items.filter(function (item) { return !item.allocated && (item.available_for_payment ?? (['matched', 'name_change'].includes(item.status) && item.farmer_id)); }) : [];
+          const receiptHeld = Array.isArray(receipt.items) ? receipt.items.filter(function (item) { return !item.allocated && (!['matched', 'name_change'].includes(item.status) || !item.farmer_id); }) : [];
           const modeRows = receiptPayable.map(function (item) {
             const label = item.applicant_name || item.invoice_holder_name || item.invoice_no || 'Matched invoice';
             const note = item.status === 'name_change' ? (item.reason || 'Corrected invoice pending.') : 'Loan - Jawabu';
@@ -1718,10 +1722,12 @@
             + correctionActionsHtml(data.correction_suggestions || [])
             + (receipt.id ? '<div class="invoice-receipt-next"><strong>Invoice delivery recorded</strong><span>' + escapeHtml(receipt.total_count || 0) + ' invoice row(s) stay together for payment.</span>'
               + (receiptPayable.length ? '<div class="invoice-receipt-modes">' + modeRows + '</div>' : '')
-              + '<button type="button" class="btn btn-primary invoice-receipt-create-payment"' + (!receiptPayable.length ? ' disabled' : '') + '>Create payment batch</button>'
+              + (receipt.allocated_count ? '<span>' + escapeHtml(receipt.allocated_count) + ' already in payment</span>' : '')
+              + (receipt.payment_batches || []).map(function (batch) { return '<a class="btn btn-secondary" href="/portal/s/payments/' + encodeURIComponent(batch.id) + '/">' + (batch.payment_number ? 'Payment #' + escapeHtml(batch.payment_number) : 'Open payment') + '</a>'; }).join('')
+              + '<button type="button" class="btn btn-primary invoice-receipt-create-payment"' + (!receiptPayable.length ? ' disabled' : '') + (receipt.remaining_count === 0 ? ' hidden' : '') + '>Create payment batch</button>'
               + (receiptPayable.some(function (item) { return item.status === 'name_change'; }) ? '<span class="invoice-receipt-hint">An ID correction is still pending for this draft.</span>' : '')
               + (receiptHeld.length ? '<span class="badge badge-orange">' + escapeHtml(receiptHeld.length) + ' held for correction or review</span>' : '')
-              + (!receiptPayable.length ? '<span class="invoice-receipt-hint">Resolve a held invoice before it can be added to payment.</span>' : '')
+              + (!receiptPayable.length && receiptHeld.length ? '<span class="invoice-receipt-hint">Resolve a held invoice before it can be added to payment.</span>' : '')
               + '</div>' : '')
             + '</div>';
           resultBox.querySelector('.invoice-receipt-create-payment')?.addEventListener('click', function () { createPaymentFromReceipt(receipt, this, resultBox); });
