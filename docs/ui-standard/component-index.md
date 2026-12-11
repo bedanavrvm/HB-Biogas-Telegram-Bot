@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Complaints [performance and PDF previews](reviews/2026-12-11-complaints-performance.md)
+reuse existing evidence controls, secure page previews and the asset loader.
+
 Complaints [reliability repairs](reviews/2026-12-11-complaints-reliability.md) reuse the create form, evidence status, retry control and retained drafts.
 
 Portal [invoice warnings and Farmers dates](reviews/2026-12-11-invoice-warnings-farmup-dates.md)

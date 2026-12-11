@@ -44,6 +44,83 @@ test.beforeEach(async ({page}) => {
   await openCreate(page);
 });
 
+test('selected PDF evidence renders visible pages without a native PDF plug-in', async ({page}, info) => {
+  await page.addScriptTag({path:asset('secure_media_viewer.js')});
+  await page.evaluate(() => {
+    window.__pdfPreviewRequests = [];
+    window.fetch = async (url, options) => {
+      window.__pdfPreviewRequests.push({url, group:options.body.get('group_id'), type:options.body.get('file').type});
+      return new Response('<html><body><figure><img alt="Synthetic page 1" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j7ioAAAAASUVORK5CYII="></figure></body></html>',{headers:{'Content-Type':'text/html'}});
+    };
+  });
+  await page.locator('#createEvidenceInput').setInputFiles({name:'synthetic.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nsynthetic-preview-fixture')});
+  await page.locator('#createSelectedEvidence .view-file').click();
+  await expect(page.locator('#mediaViewerContent img')).toBeVisible();
+  await expect(page.locator('#mediaViewerContent iframe')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__pdfPreviewRequests.map(item=>item.url))).toEqual(['/api/complaints/evidence/local-preview/']);
+  for (const width of [320,390,768]) {
+    await page.setViewportSize({width,height:844});
+    const bounds=await page.locator('#mediaViewerContent .secure-media-stage').boundingBox();
+    expect(bounds.height).toBeGreaterThan(150);
+    await expect(page.locator('#mediaViewerClose')).toBeInViewport();
+    await page.screenshot({path:info.outputPath('selected-pdf-'+width+'.png')});
+  }
+});
+
+test('saved PDF evidence has a visible raster preview and controls', async ({page}) => {
+  await page.addScriptTag({path:asset('secure_media_viewer.js')});
+  await page.evaluate(() => {
+    const item={id:'synthetic-pdf-case',case_id:'synthetic-pdf-case',customer_name:'SYNTHETIC CLIENT',status:'OPEN',revision:1,
+      sync_status:'not_required',updates:[],evidence:[{id:'synthetic-pdf',name:'Synthetic.pdf',mime_type:'application/pdf',status:'success',preview_url:'/synthetic/published-pdf'}]};
+    const original=window.ComplaintCasesMiniAppApi.postJson;
+    window.ComplaintCasesMiniAppApi.postJson=async (path,...args)=>path==='cases/'?{cases:[item],pagination:{page:1,pages:1,total:1},start_index:1}:path==='cases/synthetic-pdf-case/'?{case:item}:original(path,...args);
+    window.fetch=async()=>new Response('<html><body><figure><img alt="Synthetic saved page" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j7ioAAAAASUVORK5CYII="></figure></body></html>',{headers:{'Content-Type':'text/html'}});
+  });
+  await page.locator('#createView [data-back]').click();
+  await page.locator('#caseList .case-row').click();
+  await page.locator('#evidenceList button').click();
+  await expect(page.locator('#mediaViewerContent img')).toBeVisible();
+  await expect(page.locator('#mediaViewerContent iframe')).toHaveCount(0);
+  expect((await page.locator('#mediaViewerContent .secure-media-stage').boundingBox()).height).toBeGreaterThan(150);
+  await expect(page.getByRole('button',{name:'Zoom in',exact:true})).toBeInViewport();
+});
+
+test('a newer queue filter cancels the old request without an error banner', async ({page}) => {
+  await page.evaluate(() => { window.__fixtureApi = window.ComplaintCasesMiniAppApi; });
+  await page.addScriptTag({path:asset('complaint_cases_api.js')});
+  await page.evaluate(() => {
+    Object.assign(window.__fixtureApi, window.ComplaintCasesMiniAppApi);
+    window.__queueReads = [];
+    window.MiniAppUtils.fetchJson = async (url, options) => {
+      const signal = options.signal;
+      window.__queueReads.push({signal, url});
+      if (window.__queueReads.length === 1) return new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new DOMException('Superseded', 'AbortError')));
+      });
+      return {cases:[],pagination:{page:1,pages:1,total:0}};
+    };
+  });
+  await page.locator('#createView [data-back]').click();
+  await expect.poll(() => page.evaluate(() => window.__queueReads.length)).toBe(1);
+  await page.locator('[data-status="resolved"]').click();
+  await expect(page.locator('#caseList .empty')).toBeVisible();
+  expect(await page.evaluate(() => window.__queueReads[0].signal.aborted)).toBe(true);
+  await expect(page.locator('#errorBanner')).toBeHidden();
+});
+
+test('a failed PDF preview keeps the selected original and shows the error', async ({page}) => {
+  await page.addScriptTag({path:asset('secure_media_viewer.js')});
+  await page.evaluate(() => {
+    window.fetch = async () => new Response(JSON.stringify({message:'This PDF could not be previewed safely.'}),
+      {status:400,headers:{'Content-Type':'application/json'}});
+  });
+  await page.locator('#createEvidenceInput').setInputFiles({name:'synthetic.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\ninvalid')});
+  await page.locator('#createSelectedEvidence .view-file').click();
+  await expect(page.locator('.media-viewer-error')).toContainText('This PDF could not be previewed safely.');
+  await page.locator('#mediaViewerClose').click();
+  await expect(page.locator('#createSelectedEvidence li')).toHaveCount(1);
+});
+
 test('creation sends originals with the save and retains the next comment draft', async ({page}, info) => {
   await page.evaluate(() => {
     window.__createWrites = [];

@@ -587,7 +587,7 @@ def list_cases(group_config, actor: ComplaintCaseActor | None = None, **filters)
 
 
 def case_detail(group_config, case_id: str, actor: ComplaintCaseActor | None = None, *, paged_history=False) -> dict[str, Any]:
-    case = _case_for_group(group_config.group_id, case_id, actor=actor, prefetch_updates=not paged_history)
+    case = _case_for_group(group_config.group_id, case_id, actor=actor, prefetch_updates=False)
     payload = serialize_case(case)
     payload['actions'] = {name: bool(actor and actor_can(group_config, actor, capability, case)) for name, capability in (
         ('close', 'complaint.case.close'), ('comment', 'complaint.case.comment'),
@@ -611,9 +611,8 @@ def case_detail(group_config, case_id: str, actor: ComplaintCaseActor | None = N
         resolution = case.case_updates.filter(new_status='Closed').exclude(source__in=['mini_app_comment', 'mini_app_verification_comment', 'browser_staff_comment', 'mini_app_correction']).order_by('-created_at', '-pk').first()
         reopen = case.case_updates.filter(new_status='Reopened').exclude(source__in=('mini_app_comment', 'mini_app_verification_comment', 'browser_staff_comment', 'mini_app_correction')).order_by('-created_at', '-pk').first()
     else:
-        payload['resolution_comments'] = [serialize_update(update) for update in
-                                          case.case_updates.filter(source='mini_app_comment').order_by('-created_at', '-pk')]
         updates = list(case.case_updates.prefetch_related('evidence').order_by('-created_at', '-pk'))
+        payload['resolution_comments'] = [serialize_update(update) for update in updates if update.source == 'mini_app_comment']
         payload['updates'] = complaint_history(case, updates)
         resolution = next((item for item in updates if item.new_status == 'Closed' and item.source not in {'mini_app_comment','mini_app_verification_comment','browser_staff_comment','mini_app_correction'}), None)
         reopen = next((item for item in updates if item.new_status == 'Reopened' and item.source not in ('mini_app_comment', 'mini_app_verification_comment', 'browser_staff_comment', 'mini_app_correction')), None)

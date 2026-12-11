@@ -28,7 +28,7 @@
     }
   }
 
-  async function postJson(path, payload, initData, utils) {
+  async function postJson(path, payload, initData, utils, requestSettings) {
     const body = payload || {};
     const requestId = utils && utils.ensureRequestId
       ? utils.ensureRequestId(body, 'complaint')
@@ -44,6 +44,7 @@
       },
       body: JSON.stringify(body),
     };
+    if (requestSettings?.signal) options.signal = requestSettings.signal;
     const operation = () => (utils && utils.fetchJson
       ? utils.fetchJson(`/api/complaints/${path}`, options)
       : transportFetch(`/api/complaints/${path}`, options, utils));

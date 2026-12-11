@@ -1116,6 +1116,35 @@ def complaint_cases_reopen(request, case_id: str):
 @csrf_exempt  # Verified Telegram initData is the non-cookie authentication mechanism.
 @require_http_methods(['POST'])
 @miniapp_write_response
+def complaint_cases_local_evidence_preview(request):
+    """Preview an officer's selected PDF without storing or publishing its bytes."""
+    payload = _request_payload(request)
+    group, actor, error = _context(request, payload)
+    if error:
+        return error
+    if error := _capability_error(actor, 'complaint.case.evidence.manage', group):
+        return error
+    document = request.FILES.get('file')
+    if not document:
+        return _complaint_error(request, ComplaintCaseError('Choose a PDF to preview.'))
+    try:
+        from core.services.complaint_cases import detected_upload_type, validate_uploaded_files
+        from core.services.secure_media_preview import pdf_preview_html
+        validate_uploaded_files([document])
+        if detected_upload_type(document) != 'application/pdf':
+            raise ComplaintCaseError('Choose a PDF to preview.')
+        content = pdf_preview_html(document.read(), 'Selected evidence', show_filename=False)
+    except (ComplaintCaseError, ValueError) as exc:
+        return _complaint_error(request, exc)
+    response = HttpResponse(content, content_type='text/html; charset=utf-8')
+    response['Cache-Control'] = 'private, no-store'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@csrf_exempt  # Verified Telegram initData is the non-cookie authentication mechanism.
+@require_http_methods(['POST'])
+@miniapp_write_response
 def complaint_cases_evidence_access(request, evidence_id: str):
     payload = _request_payload(request)
     group_config, actor, error = _context(request, payload)

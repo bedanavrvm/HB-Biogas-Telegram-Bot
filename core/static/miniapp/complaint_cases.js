@@ -39,7 +39,8 @@
     status: 'pending', query: '', page: 1, pages: 1,
     queueFilters: {branch:'', category:'', county:'', order:'oldest', date_mode:'all', date_from:'', date_to:'', report_month:'', report_year:'', report_quarter:'1'}, queueSequence: 0, queueFilterReturnFocus: null,
     capabilities: new Set(), currentCase: null, submitting: false,
-    debounce: null, suggestionTimer: null, suggestionSequence: 0, suggestionUnavailableUntil: 0,
+    debounce: null, queueAbort: null, summaryAbort: null, reportRefreshSequence: 0,
+    suggestionTimer: null, suggestionSequence: 0, suggestionUnavailableUntil: 0,
     locationSource: '', suggestedCategory: null, categoryInferenceToken: '', categorySuggestionCache: new Map(), latitude: '', longitude: '',
     workspace: 'queue', returnWorkspace: 'queue', globalLoaded: false,
     globalOverview: null, globalPage: 1, globalPages: 1, globalPageSize: 50,
@@ -59,7 +60,7 @@
     cameraStream: null, cameraTarget: '', cameraReplaceId: '', cameraSessionStartCount: 0,
     mediaViewerObjectUrl: '', mediaViewerRestoreFocus: null,
     mediaViewerMode: '', mediaViewerTarget: '', mediaViewerItemId: '',
-    mediaViewerRequestSequence: 0, persistedEvidence: [],
+    mediaViewerRequestSequence: 0, mediaViewerAbort: null, persistedEvidence: [],
     categoriesAvailable: false,
     exportObjectUrl: '', exportDownloadUrl: '', exportFilename: '', exportFile: null,
     errorRetry: null,
@@ -189,8 +190,8 @@
     banner.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     utils.haptic?.('error');
   }
-  function json(path, payload) {
-    return apiClient.postJson(path, Object.assign({ group_id: state.groupId }, payload || {}), state.initData, utils);
+  function json(path, payload, requestSettings) {
+    return apiClient.postJson(path, Object.assign({ group_id: state.groupId }, payload || {}), state.initData, utils, requestSettings);
   }
   function getJson(path, params, requestSettings) {
     return apiClient.getJson(path, Object.assign({ group_id: state.groupId }, params || {}), state.initData, utils, requestSettings);
@@ -793,9 +794,9 @@
       initializeVoiceInput();
       updateEvidenceHints();
       setView('queueView');
-      await loadCases();
-      if(document.body.dataset.initialView==='settingsView')openComplaintSettings(false);
       const reportEntry = new URLSearchParams(window.location.search);
+      if (reportEntry.get('view') !== 'reports' || !can('complaint.reports.view')) await loadCases();
+      if(document.body.dataset.initialView==='settingsView')openComplaintSettings(false);
       if (reportEntry.get('view') === 'reports' && can('complaint.reports.view')) {
         const formNode = $('globalFilters');
         for (const key of ['branch', 'category', 'status', 'date_from', 'date_to', 'date_basis']) {
@@ -825,9 +826,11 @@
 
   async function loadCases() {
     const sequence = ++state.queueSequence;
+    state.queueAbort?.abort();
+    const controller = new AbortController(); state.queueAbort = controller;
     $('caseList').replaceChildren(loadingNode('Loading complaints...'));
     try {
-      const response = await json('cases/', { status: state.status, query: state.query, page: state.page, ...state.queueFilters });
+      const response = await json('cases/', { status: state.status, query: state.query, page: state.page, ...state.queueFilters }, {signal:controller.signal});
       if (sequence !== state.queueSequence) return;
       syncQueueFilterOptions(response.filter_options || {});
       const pagination = response.pagination || { page: 1, pages: 1, total: response.cases.length };
@@ -842,6 +845,8 @@
       if (sequence !== state.queueSequence) return;
       $('caseList').replaceChildren(textNode('p', 'Complaints could not be loaded.', 'empty'));
       presentError(error, loadCases);
+    } finally {
+      if (state.queueAbort === controller) state.queueAbort = null;
     }
   }
 
@@ -1122,6 +1127,7 @@
   }
   function closeMediaViewer() {
     state.mediaViewerRequestSequence += 1;
+    state.mediaViewerAbort?.abort(); state.mediaViewerAbort = null;
     resetMediaViewerGestures();
     $('mediaViewerOverlay').hidden = true; $('mediaViewerContent').replaceChildren();
     $('mediaViewerActions').hidden = true;
@@ -1130,6 +1136,8 @@
     const restore = state.mediaViewerRestoreFocus; state.mediaViewerRestoreFocus = null; restore?.focus?.();
   }
   function showMediaViewer(restoreFocus) {
+    state.mediaViewerAbort?.abort();
+    state.mediaViewerAbort = new AbortController();
     resetMediaViewerGestures();
     if (!$('mediaViewerOverlay').hidden) {
       window.SecureMediaViewer?.revoke(state.mediaViewerObjectUrl); state.mediaViewerObjectUrl = '';
@@ -1174,6 +1182,7 @@
       const groupId = state.currentCase.group_id || state.groupId; const accessRequestId = requestId('complaint-evidence');
       const blob = await viewer.fetchAuthorizedBlob(item.preview_url, {
         method: 'POST',
+        signal: state.mediaViewerAbort.signal,
         headers: { ...mediaHeaders(accessRequestId), 'Content-Type': 'application/json', 'Idempotency-Key': accessRequestId },
         body: JSON.stringify({ group_id: groupId, client_request_id: accessRequestId }),
       });
@@ -1541,7 +1550,7 @@
       remove.addEventListener('click', () => removeEvidence(target, item.id)); row.appendChild(remove); list.appendChild(row);
     });
   }
-  function openSelectedEvidence(target, itemId, button) {
+  async function openSelectedEvidence(target, itemId, button) {
     const item = state.evidence[target].find(entry => entry.id === itemId);
     if (!item) return;
     state.mediaViewerMode = 'selected'; state.mediaViewerTarget = target; state.mediaViewerItemId = item.id;
@@ -1551,8 +1560,26 @@
       $('mediaViewerContent').replaceChildren(textNode('p', 'The secure evidence viewer is unavailable. Refresh and retry.', 'media-viewer-error'));
       return;
     }
-    state.mediaViewerObjectUrl = viewer.renderBlob($('mediaViewerContent'), item.file, { mimeType: item.file.type, name: item.file.name, gestures: false });
-    activateMediaViewerGestures();
+    const sequence = ++state.mediaViewerRequestSequence;
+    try {
+      if (item.file.type === 'application/pdf' || /\.pdf$/i.test(item.file.name)) {
+        const data = new FormData(); data.set('group_id', state.groupId); data.set('file', item.file, item.file.name);
+        const blob = await viewer.fetchAuthorizedBlob('/api/complaints/evidence/local-preview/', {
+          method:'POST', headers:mediaHeaders(), body:data, signal:state.mediaViewerAbort.signal,
+        });
+        if (sequence !== state.mediaViewerRequestSequence) return;
+        state.mediaViewerObjectUrl = viewer.renderBlob($('mediaViewerContent'), blob, {
+          name:item.file.name, onNext:()=>navigateMediaViewer(1), onPrevious:()=>navigateMediaViewer(-1),
+        });
+      } else {
+        state.mediaViewerObjectUrl = viewer.renderBlob($('mediaViewerContent'), item.file, { mimeType:item.file.type, name:item.file.name, gestures:false });
+        activateMediaViewerGestures();
+      }
+    } catch (error) {
+      if (sequence === state.mediaViewerRequestSequence && error.name !== 'AbortError') {
+        $('mediaViewerContent').replaceChildren(textNode('p', error.message || 'The PDF could not be previewed. Close and retry.', 'media-viewer-error'));
+      }
+    }
   }
 
   function stopCamera() {
@@ -1833,8 +1860,10 @@
   function showChartLoading() { setChartState('category', 'Loading complaint types...'); setChartState('time', 'Loading complaint history...'); }
   async function loadGlobalOverview(filters) {
     const sequence = ++state.reportSummarySequence; showChartLoading();
+    state.summaryAbort?.abort();
+    const controller = new AbortController(); state.summaryAbort = controller;
     try {
-      const summary = await getJson('reports/summary/', Object.assign({}, filters, { granularity: state.reportGranularity }));
+      const summary = await getJson('reports/summary/', Object.assign({}, filters, { granularity: state.reportGranularity }), {signal:controller.signal});
       if (sequence !== state.reportSummarySequence) return null;
       state.globalOverview = summary; renderMetrics(summary); populateGlobalFilters(summary); renderReportCharts(summary);
       state.globalLoaded = true; return summary;
@@ -1843,6 +1872,8 @@
         setChartState('category', error.message); setChartState('time', error.message); presentError(error, refreshReport);
       }
       return null;
+    } finally {
+      if (state.summaryAbort === controller) state.summaryAbort = null;
     }
   }
   function updateReportDateControls(){updatePeriodControls($('globalFilters'));$('globalFilters').querySelectorAll('input[type="date"]').forEach(input=>input._syncDisplay?.());}
@@ -1966,8 +1997,36 @@
   function currentReportFilters() {
     const filters = globalFilterPayload(); syncComplaintFilterSummary(filters); return filters;
   }
+  let reportAssetsLoading = null;
+  async function ensureReportAssets() {
+    const assets = window.COMPLAINT_REPORT_ASSETS;
+    if (!assets && window.agGrid && window.Chart) return;
+    if (!reportAssetsLoading) {
+      const loader = window.MiniAppAssetLoader;
+      if (!loader || !assets) throw new Error('Report controls could not load. Refresh and retry.');
+      reportAssetsLoading = Promise.all([
+        ...(assets.gridStyles || []).map(url => loader.loadStyle(url)),
+        loader.loadScript(assets.gridScript, 'agGrid'),
+        loader.loadScript(assets.chartScript, 'Chart'),
+      ]).catch(error => { reportAssetsLoading = null; throw error; });
+    }
+    await reportAssetsLoading;
+  }
   async function refreshReport(options) {
     let filters; try { filters = currentReportFilters(); } catch (error) { notify(error.message, true); return; }
+    const sequence = ++state.reportRefreshSequence;
+    if (!window.agGrid || !window.Chart) {
+      $('globalResultCount').textContent = 'Loading report controls...'; showChartLoading();
+    }
+    try { await ensureReportAssets(); }
+    catch (error) {
+      if (sequence === state.reportRefreshSequence) {
+        $('globalResultCount').textContent = 'Report controls could not be loaded.';
+        presentError(error, () => refreshReport(options));
+      }
+      return;
+    }
+    if (sequence !== state.reportRefreshSequence) return;
     const settings = Object.assign({ summary: true, table: true }, options || {}); const requests = [];
     if (settings.summary) requests.push(loadGlobalOverview(filters));
     if (settings.table) requests.push(loadGlobalCases(currentTableFilters()));

@@ -475,6 +475,12 @@ _add(
     domain_replay='Existing case/update operation retry; durable external-operation deduplication',
 )
 _add(
+    'complaint_cases_local_evidence_preview',
+    authentication=_COMPLAINT_AUTH, capability='complaint.case.evidence.manage', scope=_COMPLAINT_SCOPE,
+    request_key_binding='complaint miniapp_write_response; no workflow mutation',
+    domain_replay='Bounded selected-PDF rasterization; no case, evidence receipt or provider write',
+)
+_add(
     'complaint_cases_evidence_access',
     authentication=_COMPLAINT_AUTH, capability='complaint.case.evidence.view', scope=_COMPLAINT_SCOPE,
     request_key_binding='complaint miniapp_write_response',

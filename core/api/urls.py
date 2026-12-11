@@ -260,6 +260,7 @@ from .complaint_case_views import (
     complaint_cases_comment,
     complaint_cases_reopen,
     complaint_cases_evidence_access,
+    complaint_cases_local_evidence_preview,
     complaint_cases_sync_retry,
     complaint_recovery_status,
 )
@@ -385,6 +386,7 @@ urlpatterns = [
     path('complaints/cases/<str:case_id>/comments/', complaint_cases_comment, name='complaint_cases_comment'),
     path('complaints/cases/<str:case_id>/reopen/', complaint_cases_reopen, name='complaint_cases_reopen'),
     path('complaints/cases/<str:case_id>/sync-retry/', complaint_cases_sync_retry, name='complaint_cases_sync_retry'),
+    path('complaints/evidence/local-preview/', complaint_cases_local_evidence_preview, name='complaint_cases_local_evidence_preview'),
     path('complaints/evidence/<uuid:evidence_id>/open/', complaint_cases_evidence_access, name='complaint_cases_evidence_access'),
     path('webhook/e-signatures/tat/', tat_signature_webhook, name='tat_signature_webhook'),
     path('webhook/telegram/', telegram_webhook, name='telegram_webhook'),

@@ -2218,6 +2218,24 @@
       "sha256": "d69b2fb87c7e6b818b0a68001a4cd1f052bdd72a1717734a0e099a383c773ccf",
       "review_reference": "docs/ui-standard/reviews/2026-12-11-complaints-reliability.md",
       "reason": "User-authorized Complaints audit repairs: durable first-save evidence, retained next-action drafts, honest pending state and independent publication retry. Existing components and asset cache refresh; no Phase 6 migration or browser activation."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.js",
+      "sha256": "bd8711c0d54912d15da0fd90f57351c0727bc836a3d6142813d2208233e77e29",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-complaints-performance.md",
+      "reason": "User-requested Complaints speed and PDF repair: shared bounded page viewer, deferred local report assets and cancelled stale reads. Native signed Django/PostgreSQL browser evidence; existing controls and typography retained. Cache versions are nonvisual; no Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases_api.js",
+      "sha256": "d40bc60b376be557f6000f62d72b1b06f830a7d71a3482be40e095d4e31068c5",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-complaints-performance.md",
+      "reason": "User-requested Complaints speed and PDF repair: shared bounded page viewer, deferred local report assets and cancelled stale reads. Native signed Django/PostgreSQL browser evidence; existing controls and typography retained. Cache versions are nonvisual; no Phase 6 migration."
+    },
+    {
+      "path": "core/templates/complaint_cases/app.html",
+      "sha256": "5ab529720879f8c6e1dbddbbe2e76b24be2889e7678ea41a4a982f93c16609a8",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-complaints-performance.md",
+      "reason": "User-requested Complaints speed and PDF repair: shared bounded page viewer, deferred local report assets and cancelled stale reads. Native signed Django/PostgreSQL browser evidence; existing controls and typography retained. Cache versions are nonvisual; no Phase 6 migration."
     }
   ],
   "source_roots": [

@@ -15,9 +15,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'miniapp/base.css' %}?v=15">
-  <link rel="stylesheet" href="{% static 'miniapp/vendor-ag-grid-community-36.1.0.min.css' %}">
-  <link rel="stylesheet" href="{% static 'miniapp/vendor-ag-grid-quartz-font-36.1.0.min.css' %}">
-  <link rel="stylesheet" href="{% static 'miniapp/vendor-ag-grid-theme-quartz-36.1.0.min.css' %}">
   <link rel="stylesheet" href="{% static 'miniapp/complaint_cases.css' %}?v=54">
 </head>
 <body class="complaint-cases-app" data-group-id="{{ group_id|escape }}" data-initial-view="{{ initial_view|default:'queueView' }}">
@@ -157,12 +154,11 @@
   </main>
   {% include "miniapp_diagnostics.html" %}
   <script src="{% static 'miniapp/secure_media_viewer.js' %}?v=6"></script>
-  <script src="{% static 'miniapp/vendor-ag-grid-community-36.1.0.min.js' %}"></script>
-  <script src="{% static 'miniapp/vendor-chartjs-4.5.1.umd.min.js' %}"></script>
+
   <link rel="stylesheet" href="{% static 'miniapp/table_layouts.css' %}?v=1">
   <script src="{% static 'miniapp/table_layouts.js' %}?v=1"></script>
   <script src="{% static 'miniapp/ag_grid_zoom.js' %}?v=3"></script>
-  <script src="{% static 'miniapp/complaint_cases_api.js' %}?v=8"></script>
+  <script src="{% static 'miniapp/complaint_cases_api.js' %}?v=9"></script>
   <script src="{% static 'miniapp/complaint_report_charts.js' %}?v=1009"></script>
   <link rel="stylesheet" href="{% static 'miniapp/report_email_settings.css' %}?v=3">
   <script src="{% static 'miniapp/report_email_settings.js' %}?v=9"></script>
@@ -170,9 +166,10 @@
   <script src="{% static 'miniapp/report_email_export.js' %}?v=2"></script>
   <link rel="stylesheet" href="{% static 'miniapp/miniapp_recovery.css' %}?v=1">
   <script src="{% static 'miniapp/miniapp_recovery.js' %}?v=1"></script>
+  <script>window.COMPLAINT_REPORT_ASSETS={gridScript:"{% static 'miniapp/vendor-ag-grid-community-36.1.0.min.js' %}",chartScript:"{% static 'miniapp/vendor-chartjs-4.5.1.umd.min.js' %}",gridStyles:["{% static 'miniapp/vendor-ag-grid-community-36.1.0.min.css' %}","{% static 'miniapp/vendor-ag-grid-quartz-font-36.1.0.min.css' %}","{% static 'miniapp/vendor-ag-grid-theme-quartz-36.1.0.min.css' %}"]};</script>
   <script>window.PORTAL_CONFIG={leafletStyles:"{% static 'miniapp/vendor-leaflet-1.9.4.css' %}",leafletScript:"{% static 'miniapp/vendor-leaflet-1.9.4.js' %}"};</script>
   <script src="{% static 'miniapp/asset_loader.js' %}?v=1"></script>
   {{ complaint_map|json_script:"complaintMapConfig" }}
-  <script src="{% static 'miniapp/complaint_cases.js' %}?v=20261211-reliability"></script>
+  <script src="{% static 'miniapp/complaint_cases.js' %}?v=20261211-performance"></script>
 </body>
 </html>

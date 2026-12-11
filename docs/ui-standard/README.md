@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Complaints [performance and PDF previews](reviews/2026-12-11-complaints-performance.md)
+reuse the secure viewer and defer report libraries until needed.
+
 Complaints [reliability repairs](reviews/2026-12-11-complaints-reliability.md) reuse durable evidence, existing forms and publication recovery.
 
 Portal [invoice warnings and Farmers dates](reviews/2026-12-11-invoice-warnings-farmup-dates.md)
