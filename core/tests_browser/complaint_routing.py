@@ -22,6 +22,9 @@ from core.tests_telegram_authentication import BOT_TOKEN, signed_init_data
 @override_settings(ROOT_URLCONF='config.urls', DEBUG=True, TELEGRAM_BOT_TOKEN=BOT_TOKEN,
                    SECURE_SSL_REDIRECT=False, REPORT_EMAIL_DELIVERY_ENABLED=False)
 class ComplaintRoutingBrowser(DirectoryFixture, StaticLiveServerTestCase):
+    host = '127.0.0.1'
+    port = 8002
+
     def test_clear_and_bidirectional_complaints_in_real_shell(self):
         self.owner.complaint_sheet_projection_enabled = False
         self.owner.save(update_fields=['complaint_sheet_projection_enabled'])
@@ -48,4 +51,8 @@ class ComplaintRoutingBrowser(DirectoryFixture, StaticLiveServerTestCase):
         self.assertEqual(records.get().complaint_control.addressed_to, 'JBL')
         self.assertEqual(records.get().complaint_status, 'Reopened')
         self.assertEqual((records.get().branch_region, records.get().sub_county, records.get().village), ('', '', ''))
+        from complaint_publications.models import UploadFile
+        receipt = UploadFile.objects.get(evidence__parsed_message=records.get())
+        self.assertIsNotNone(receipt.content)
+        self.assertIsNotNone(receipt.attempt.committed_at)
         print(result.stdout)

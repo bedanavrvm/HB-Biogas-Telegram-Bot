@@ -1,4 +1,4 @@
-"""Browser-only durable publication; canonical writes never wait for Google."""
+"""Durable Complaint publication; canonical writes never wait for Google."""
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timedelta
@@ -48,7 +48,7 @@ def authorize(group, actor, path):
         raise PermissionDenied
     capability, key = command_capability(path)
     case = ParsedMessage.objects.filter(pk=key, group_id=group.group_id).first() if key else None
-    if key and (not case or not cases.actor_can_access_case(group, actor, 'complaint.queue.view', case.message_id)):
+    if key and (not case or not cases.actor_can(group, actor, 'complaint.queue.view', case)):
         raise PermissionDenied
     if not cases.actor_can(group, actor, capability, case):
         raise PermissionDenied
@@ -301,7 +301,7 @@ def retry_case(group, actor, case):
     jobs = IntegrationOperation.objects.filter(status='dead_letter').filter(
         Q(operation_type=SHEET_OPERATION, source_id=str(control.pk)) |
         Q(operation_type=DRIVE_OPERATION, complaint_upload_files__evidence__parsed_message=case)).distinct()
-    if control.addressed_to == 'JBL':
+    if not cases.complaint_sheet_projection_enabled(group, case):
         jobs = jobs.exclude(operation_type=SHEET_OPERATION)
     from core.services.compliance_audit import record_event
     count = 0
@@ -323,7 +323,7 @@ def retry_case(group, actor, case):
 
 
 def case_state(group, actor, case):
-    if not case or not cases.actor_can_access_case(group, actor, 'complaint.queue.view', case.message_id):
+    if not case or not cases.actor_can(group, actor, 'complaint.queue.view', case):
         raise PermissionDenied
     control = cases.ensure_case_control(case, group)
     files = []
@@ -365,27 +365,27 @@ def case_state(group, actor, case):
 
 
 def recovery_cases(group, actor):
-    from core.services.workflow_access import scope_workflow_queryset
     rows = ParsedMessage.objects.filter(group_id=group.group_id).filter(
         Q(complaint_control__addressed_to='HB', complaint_control__sync_status__in=['failed', 'pending', 'suspended']) |
         Q(complaint_evidence__browser_publications__operation__status__in=[
             'pending', IntegrationOperation.STATUS_RETRYABLE, 'running', 'dead_letter'])).distinct()
-    return scope_workflow_queryset(rows, actor.user, 'complaint_cases', 'complaint.queue.view',
-        access=actor.access, branch_field='branch_region', group_field='group_id')
+    return rows if cases.actor_can(group, actor, 'complaint.queue.view') else rows.none()
 
 
 @transaction.atomic
 def request_retry(group, actor, case, *, refresh_snapshot=False, request_id=''):
     if not cases.actor_can_access_case(group, actor, 'complaint.case.sync.retry', case.message_id):
         raise PermissionDenied
-    if not cases.complaint_sheet_projection_enabled(group):
-        raise cases.ComplaintCaseError('Enable this group’s Sheet projection before retrying.')
     control = cases.ensure_case_control(case, group)
     ComplaintCaseControl.objects.select_for_update().get(pk=control.pk)
+    retry_case(group, actor, case)
+    if not cases.complaint_sheet_projection_enabled(group):
+        if refresh_snapshot:
+            raise cases.ComplaintCaseError('Enable this group’s Sheet projection before refreshing its snapshot.')
+        return case_state(group, actor, case)
     if control.addressed_to == 'JBL':
         if refresh_snapshot:
             raise cases.ComplaintCaseError('HB complaints are stored in Complaints and exported to Excel; they do not use the JBL Sheet.')
-        retry_case(group, actor, case)
         return case_state(group, actor, case)
     if refresh_snapshot:
         key = cases.create_request_id(request_id)
@@ -400,7 +400,6 @@ def request_retry(group, actor, case, *, refresh_snapshot=False, request_id=''):
         else:
             ComplaintCaseControl.objects.filter(pk=control.pk).update(sync_status='pending', sync_error='')
         return case_state(group, actor, case)
-    retry_case(group, actor, case)
     sheet = IntegrationOperation.objects.filter(operation_type=SHEET_OPERATION, source_id=str(control.pk)).order_by('-created_at', '-pk').first()
     if sheet is None:
         queue_sheet(group, case)
@@ -427,6 +426,8 @@ def recovery_detail(state):
               'network': 'The provider connection failed. The saved publication will retry.',
               'external_error': 'Publication did not complete; the provider cause is not available.'}
     parts = ['Last reported issue: ' + causes[code] if code in causes else 'Changes saved.']
+    if any(item['stage'] == 'needs_attention' for item in state['files']):
+        parts.append('An evidence upload needs attention. Ask Complaints IT to retry publication.')
     if sheet['status'] == 'paused':
         parts.insert(0, 'Sheet sync is disabled. Ask IT to enable it before retrying.')
     if diagnostic.get('missing_headers'):

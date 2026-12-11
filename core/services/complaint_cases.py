@@ -299,7 +299,7 @@ def actor_can(group_config, actor: ComplaintCaseActor, capability: str, case: Pa
     decision = workflow_access_decision(
         actor.user, 'complaint_cases', capability, access=actor.access,
         # Complaint transitions use the existing shared queue within a group.
-        resource=None if capability in RECEIVER_ACTIONS | REPORTER_ACTIONS else case,
+        resource=None if capability in RECEIVER_ACTIONS | REPORTER_ACTIONS | {'complaint.queue.view'} else case,
         group_configuration=group_config,
     )
     return decision.allowed and (case is None or permits(
@@ -404,9 +404,6 @@ def list_cases_page(
 ) -> dict[str, Any]:
     cases = _case_queryset(group_config.group_id, actor=actor)
     cases = _filter_status(cases, status)
-    cases = cases.annotate(hb_comment_count=Count(
-        'case_updates', filter=Q(case_updates__source='mini_app_comment'),
-    ))
     if search_mode == 'reference_or_name':
         if query.strip():
             cases = cases.filter(Q(complaint_control__reference_number__icontains=query.strip()) |
@@ -443,10 +440,11 @@ def list_cases_page(
 
     def options(rows, canonical, legacy):
         counts, labels = Counter(), {}
-        for current, historical in rows.values_list(canonical, legacy):
+        for current, historical, total in rows.order_by().values(canonical, legacy).annotate(
+                option_count=Count('pk', distinct=True)).values_list(canonical, legacy, 'option_count'):
             label = str(current or historical or '').strip()
             if label:
-                counts[label.casefold()] += 1
+                counts[label.casefold()] += total
                 labels.setdefault(label.casefold(), label)
         return [{'label': labels[key], 'count': counts[key]} for key in sorted(counts)]
 
@@ -458,12 +456,16 @@ def list_cases_page(
         'counties': options(category_filter(branch_filter(cases)), 'complaint_control__county_ref__name', 'county'),
     }
     cases = county_filter(category_filter(branch_filter(cases)))
+    cases = cases.annotate(hb_comment_count=Count(
+        'case_updates', filter=Q(case_updates__source='mini_app_comment'),
+    ), queue_reported_at=Coalesce('timestamp', 'created_at'),
+        queue_resolved_at=Coalesce('date_resolved', 'timestamp', 'created_at'))
     if status in {'pending', 'active'}:
-        cases = cases.exclude(complaint_status='Closed').order_by('timestamp', 'pk')
+        cases = cases.exclude(complaint_status='Closed').order_by('queue_reported_at', 'pk')
     elif status in {'resolved', 'closed', 'Closed'}:
-        cases = cases.filter(complaint_status='Closed').order_by('-date_resolved', '-timestamp', '-pk')
+        cases = cases.filter(complaint_status='Closed').order_by('-queue_resolved_at', '-queue_reported_at', '-pk')
     else:
-        cases = cases.order_by('-timestamp', '-pk')
+        cases = cases.order_by('-queue_reported_at', '-pk')
     ordering = []
     if order:
         if order not in {'oldest', 'newest', 'priority', 'overdue'} or page in (None, ''):
@@ -533,24 +535,41 @@ def list_cases_page(
                 'page_size': bounded_page_size,
             },
         }
+    # Cursor comparisons follow the same complete, non-null ordering as the rows.
+    pending_order = status in {'pending', 'active'}
+    closed_order = status in {'resolved', 'closed', 'Closed'}
+    cases = cases.order_by('queue_reported_at', 'pk') if pending_order else cases.order_by(
+        *(['-queue_resolved_at'] if closed_order else []), '-queue_reported_at', '-pk')
     if cursor:
         try:
+            from uuid import UUID
             decoded_cursor = json.loads(base64.urlsafe_b64decode(cursor + ('=' * (-len(cursor) % 4))).decode())
+            cursor_id = UUID(str(decoded_cursor['id']))
             cursor_at = datetime.fromisoformat(decoded_cursor['at'])
             if timezone.is_naive(cursor_at):
                 cursor_at = timezone.make_aware(cursor_at, timezone.get_current_timezone())
-            cases = cases.filter(
-                Q(timestamp__lt=cursor_at)
-                | Q(timestamp=cursor_at, pk__lt=decoded_cursor['id'])
-            )
-        except (KeyError, TypeError, ValueError, UnicodeDecodeError, json.JSONDecodeError, binascii.Error):
+            comparison = 'gt' if pending_order else 'lt'
+            condition = Q(**{'queue_reported_at__' + comparison: cursor_at}) | Q(
+                queue_reported_at=cursor_at, **{'pk__' + comparison: cursor_id})
+            if closed_order:
+                closed_at = decoded_cursor.get('resolved_at')
+                # Older clients omitted the primary closed-order key.
+                closed_at = datetime.fromisoformat(closed_at) if closed_at else cases.filter(
+                    pk=cursor_id).values_list('queue_resolved_at', flat=True).get()
+                if timezone.is_naive(closed_at):
+                    closed_at = timezone.make_aware(closed_at, timezone.get_current_timezone())
+                condition = Q(queue_resolved_at__lt=closed_at) | (Q(queue_resolved_at=closed_at) & condition)
+            cases = cases.filter(condition)
+        except (KeyError, TypeError, ValueError, AttributeError, ParsedMessage.DoesNotExist, UnicodeDecodeError, json.JSONDecodeError, binascii.Error):
             raise ComplaintCaseError('The case-list cursor is invalid. Refresh the queue.')
     page_size = max(1, min(int(limit or 40), 100))
     rows = list(cases[:page_size + 1])
     next_cursor = ''
-    if len(rows) > page_size and rows[page_size - 1].timestamp:
+    if len(rows) > page_size:
+        last = rows[page_size - 1]
         raw_cursor = json.dumps({
-            'at': rows[page_size - 1].timestamp.isoformat(), 'id': str(rows[page_size - 1].pk),
+            'at': last.queue_reported_at.isoformat(), 'id': str(last.pk),
+            **({'resolved_at': last.queue_resolved_at.isoformat()} if closed_order else {}),
         }, separators=(',', ':')).encode()
         next_cursor = base64.urlsafe_b64encode(raw_cursor).decode().rstrip('=')
     return {
@@ -668,6 +687,8 @@ def update_case(
     # make a visible group case impossible to resolve or reopen.
     if not actor_can(group_config, actor, required_capability, case):
         raise ComplaintCaseError('Your role does not permit this complaint transition in the configured group.')
+    if uploaded_files and not actor_can(group_config, actor, 'complaint.case.evidence.manage', case):
+        raise ComplaintCaseError('Your role cannot upload complaint evidence.')
     control = ensure_case_control(case, group_config)
     existing_event = control.events.filter(request_id=request_id).first()
     if existing_event:
@@ -869,6 +890,8 @@ def create_complaint_case(
 ) -> dict[str, Any]:
     if not actor_can(group_config, actor, 'complaint.case.create'):
         raise ComplaintCaseError('Your role does not permit creating complaints in this group.')
+    if uploaded_files and not actor_can(group_config, actor, 'complaint.case.evidence.manage'):
+        raise ComplaintCaseError('Your role cannot upload complaint evidence.')
     request_id = create_request_id(fields.get('client_request_id'))
     validate_uploaded_files(uploaded_files)
     if 'addressed_to' in fields:
@@ -1276,14 +1299,16 @@ def next_complaint_reference() -> str:
             return reference
 
 
-@transaction.atomic
 def ensure_control_reference(control: ComplaintCaseControl) -> ComplaintCaseControl:
     """Assign a reference once under a row lock; retries return the existing value."""
-    locked = ComplaintCaseControl.objects.select_for_update().get(pk=control.pk)
-    if not locked.reference_number:
-        locked.reference_number = next_complaint_reference()
-        locked.save(update_fields=['reference_number', 'updated_at'])
-    return locked
+    if control.reference_number:
+        return control
+    with transaction.atomic():
+        locked = ComplaintCaseControl.objects.select_for_update().get(pk=control.pk)
+        if not locked.reference_number:
+            locked.reference_number = next_complaint_reference()
+            locked.save(update_fields=['reference_number', 'updated_at'])
+        return locked
 
 
 def complete_review_details(
@@ -1841,6 +1866,8 @@ def finish_created_case(
     if not create_update:
         raise ComplaintCaseError('The complaint creation audit record is unavailable.')
 
+    if uploaded_files and not actor_can(group_config, actor, 'complaint.case.evidence.manage', case):
+        raise ComplaintCaseError('Your role cannot upload complaint evidence.')
     validate_uploaded_files(uploaded_files)
     if uploaded_files:
         store_evidence(group_config, case, create_update, actor, uploaded_files)
@@ -2425,7 +2452,9 @@ def _case_queryset(group_id: str, actor: ComplaintCaseActor | None = None):
         'complaint_control__category', 'complaint_control__branch_ref',
         'complaint_control__county_ref', 'complaint_control__sub_county_ref',
         'complaint_control__customer', 'complaint_control__assigned_to',
-    ).order_by('-timestamp', '-pk')
+        'complaint_import_item__batch',
+    ).defer('complaint_import_item__normalized_entry_snapshot',
+            'complaint_import_item__batch__analysis_snapshot').order_by('-timestamp', '-pk')
     # Complaint work is deliberately shared across branches inside one
     # configured Telegram group. The group filter above remains the hard
     # tenant boundary; branch-scoped AccessGrants do not hide group cases.

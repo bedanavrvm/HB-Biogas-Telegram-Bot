@@ -18,7 +18,7 @@ async function openCreate(page) {
     const webApp = {initData: 'synthetic-layout-only', BackButton: {onClick() {}, show() {}, hide() {}}, onEvent() {}};
     window.Telegram = {WebApp: webApp};
     Object.assign(window.MiniAppUtils, {initTelegram: () => webApp, setCloseProtection() {},
-      bindCreationDraft(form, hooks) {window.__draftHooks = hooks; return {load() {}};}});
+      bindCreationDraft(form, hooks) {window.__draftHooks = hooks; return {load() {}, clear() {}};}});
     const locations = {branches: [{code: 'TRAINING', name: 'Training Branch'}], counties: [{code: 'TEST', name: 'Training County'}], sub_counties: [{code: 'TEST-SUB', name: 'Training Constituency'}]};
     const matches = ['Training Client', 'Training Client With Several Names For A Longer Wrapped Result', 'Training Client Two'].map((name, i) => ({key: 'fixture-'+i, reference: 'JBL-TEST-'+i, name,
       national_id: '1234567', primary_phone: '0700000000', branch: i === 1 ? 'Training Branch With A Longer Name' : 'Training',
@@ -42,6 +42,44 @@ async function openCreate(page) {
 test.beforeEach(async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await openCreate(page);
+});
+
+test('creation sends originals with the save and retains the next comment draft', async ({page}, info) => {
+  await page.evaluate(() => {
+    window.__createWrites = [];
+    window.ComplaintCasesMiniAppApi.postForm = async (url, data) => {
+      window.__createWrites.push({url, files:data.getAll('evidence').length});
+      return {ok:true, publication_deferred:true, message:'Complaint saved. Publication pending.', case:{
+        id:'synthetic-created', case_id:'CMP-SYNTHETIC', customer_name:'SYNTHETIC CLIENT', status:'OPEN',
+        revision:1, addressed_to:'HB', sheet_projection_enabled:true, sync_status:'pending',
+        actions:{verification_comment:true}, updates:[], evidence:[{id:'synthetic-evidence',name:'synthetic.png',status:'pending'}],
+      }};
+    };
+  });
+  const form = page.locator('#createCaseForm');
+  await form.locator('[name=branch_region]').selectOption({label:'Training Branch'});
+  await form.locator('[name=county]').selectOption('TEST');
+  await form.locator('[name=sub_county]').selectOption('TEST-SUB');
+  await form.locator('[name=village]').fill('Synthetic landmark');
+  await form.locator('[name=complaint_category]').selectOption('Product Issue');
+  await form.locator('[name=client_name]').fill('Synthetic Client');
+  await form.locator('[name=customer_id]').fill('1234567');
+  await form.locator('[name=customer_phone]').fill('0700000000');
+  await form.locator('[name=complaint_description]').fill('Synthetic problem requiring field feedback.');
+  await page.locator('#createEvidenceInput').setInputFiles({name:'synthetic.png',mimeType:'image/png',
+    buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZcAAAAASUVORK5CYII=','base64')});
+  await page.locator('#createSaveBtn').click();
+  await expect(page.locator('#detailView')).toBeVisible();
+  await page.locator('#commentForm [name=comment_text]').fill('Keep my verification findings.');
+  await expect(page.locator('#evidenceList')).toContainText('Saved; upload pending.');
+  expect(await page.evaluate(() => window.__createWrites)).toEqual([{url:'cases/create/',files:1}]);
+  await expect(page.locator('#commentForm [name=comment_text]')).toHaveValue('Keep my verification findings.');
+  await expect(page.locator('body')).not.toContainText('evidence uploaded');
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({width, height:844});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({path:info.outputPath('saved-pending-' + width + '.png'),fullPage:true});
+  }
 });
 
 test('customer suggestions align wrapped and short results on mobile', async ({page}, info) => {

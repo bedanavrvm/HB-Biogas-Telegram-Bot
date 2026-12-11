@@ -1039,8 +1039,8 @@
     $('detailSource').hidden = !$('detailSource').textContent;
     $('detailSync').textContent = `Sheet Sync: ${syncLabel(item.sync_status)}`;
     if(!item.global_read&&can('complaint.case.sync.retry')){
-      const resync=textNode('button','Retry Sheet Sync');resync.type='button';resync.className='secondary';
-      resync.onclick=async()=>{resync.disabled=true;try{const result=await json('cases/'+encodeURIComponent(item.case_id)+'/sync-retry/',{refresh_snapshot:true,client_request_id:pendingWriteId('resync:'+item.case_id,'complaint-resync')},item.group_id||state.groupId);settleWrite('resync:'+item.case_id);renderDetail(result.case);notify('Sheet sync queued.');}catch(error){settleWrite('resync:'+item.case_id,error);presentError(error);}finally{resync.disabled=false;}};
+      const resync=textNode('button','Retry publication');resync.type='button';resync.className='secondary';
+      resync.onclick=async()=>{resync.disabled=true;try{const result=await json('cases/'+encodeURIComponent(item.case_id)+'/sync-retry/',{refresh_snapshot:!!item.sheet_projection_enabled,client_request_id:pendingWriteId('resync:'+item.case_id,'complaint-resync')},item.group_id||state.groupId);settleWrite('resync:'+item.case_id);renderDetail(result.case);notify('Publication retry requested.');}catch(error){settleWrite('resync:'+item.case_id,error);presentError(error);}finally{resync.disabled=false;}};
       $('detailSync').appendChild(resync);
     }
 
@@ -1099,8 +1099,8 @@
         const button = buttonWithIcon('View in app', 'eye', 'media-link');
         button.addEventListener('click', () => openPersistedEvidence(item, button));
         row.appendChild(button);
-      } else if (item.status === 'success') {
-        row.appendChild(textNode('small', 'In-app preview unavailable for this older file.', 'muted'));
+      } else {
+        row.appendChild(textNode('small', item.status === 'success' ? 'In-app preview unavailable for this older file.' : item.status === 'failed' ? 'Upload needs attention. Ask Complaints IT to review it.' : 'Saved; upload pending.', 'muted'));
       }
       node.appendChild(row);
     });
@@ -1332,7 +1332,7 @@
     if (!validateContactPair(formNode) || !validateCreateFields(formNode)) return;
     const writeKey = 'create';
     const creationRequestId = pendingWriteId(writeKey, 'complaint-create');
-    const pendingEvidence = state.evidence.create.map(item => item.file);
+    appendEvidence(data, 'create');
     data.set('client_request_id', creationRequestId);
     if (acceptedVoiceAttempts.complaint_description?.id) {
       data.set('voice_transcription_id', acceptedVoiceAttempts.complaint_description.id);
@@ -1352,49 +1352,9 @@
       notify(`${response.message || 'Complaint saved.'} ${response.case.reference_number || ''}`.trim()); void refreshCounts(); state.returnWorkspace = 'queue';
       response.case.group_id = state.groupId; response.case.global_read = false;
       renderDetail(response.case); setView('detailView');
-      if (pendingEvidence.length || response.publication_deferred) {
-        void finishCreatedCase(response.case, creationRequestId, pendingEvidence);
-      } else clearEvidence('create');
+      clearEvidence('create');
     } catch (error) { settleWrite(writeKey, error); $('createSaveState').textContent = 'Not Saved'; presentError(error, () => formNode.requestSubmit()); }
     finally { state.submitting = false; setActionLoading(button, false); utils.setCloseProtection?.('complaint-operation', false); }
-  }
-  async function finishCreatedCase(caseItem, creationRequestId, files) {
-    const data = new FormData();
-    data.set('creation_request_id', creationRequestId);
-    data.set('client_request_id', requestId('complaint-create-finish'));
-    (files || []).forEach(file => data.append('evidence', file, file.name));
-    utils.setCloseProtection?.('complaint-create-publication', true);
-    try {
-      const response = await form(`cases/${encodeURIComponent(caseItem.case_id)}/finish-created/`, data, caseItem.group_id || state.groupId);
-      response.case.group_id = caseItem.group_id || state.groupId;
-      response.case.global_read = false;
-      if (state.currentCase?.case_id === caseItem.case_id || $('detailCaseId').textContent === caseItem.case_id) {
-        renderDetail(response.case);
-      }
-      if ((files || []).length) notify('Complaint saved and evidence uploaded.');
-      state.evidence.create = state.evidence.create.filter(item => {
-        if (!(files || []).includes(item.file)) return true;
-        if (item.preview) URL.revokeObjectURL(item.preview);
-        return false;
-      });
-      renderSelectedEvidence('create');
-      utils.setCloseProtection?.('complaint-create-evidence', Boolean(state.evidence.create.length));
-    } catch (error) {
-      presentError(new Error('Complaint saved, but evidence or Sheet publication still needs attention. Your selected files are retained for retry.'),
-        () => finishCreatedCase(caseItem, creationRequestId, files));
-    } finally {
-      utils.setCloseProtection?.('complaint-create-publication', false);
-    }
-  }
-  function validateCustomerId(input) {
-    const value = String(input?.value || '').trim();
-    if (!value) {
-      return 'National ID is required.';
-    }
-    if (!/^\d{1,9}$/.test(value)) {
-      return 'National ID must contain 1 to 9 digits only.';
-    }
-    input?.setCustomValidity?.(''); return '';
   }
   function normalizedKenyanPhone(value) {
     if (utils.normalizeKenyanPhone) return utils.normalizeKenyanPhone(value);

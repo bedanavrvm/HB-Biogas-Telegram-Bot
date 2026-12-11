@@ -1,5 +1,19 @@
 # Changelog
 
+## Complaints reliability repairs - 11/12/2026
+
+- Retain native creation/resolution originals and queue publication atomically;
+  enforce upload authority before changing a case. Keep cached follow-ups safe.
+- Remove the creation follow-up that erased a newly typed verification draft;
+  display pending evidence honestly and allow Drive recovery without Sheets.
+- Align detail/comments with the shared group queue while preserving evidence
+  permissions and cross-group denial. Correct aggregated recovery totals.
+- Fix queue cursor traversal, batch attribution, aggregate facets in SQL and
+  avoid locking established references on reads. Repair regression fixtures and
+  cover failure/retry, authorization and mobile/native PostgreSQL flows.
+- Reuse existing UI controls; see the
+  [source-bound review](docs/ui-standard/reviews/2026-12-11-complaints-reliability.md).
+
 ## Matched invoice warnings and Farmers dates - 11/12/2026
 
 - Derive matched-card payment warnings and ready/blocked filters from the

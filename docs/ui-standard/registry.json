@@ -2206,6 +2206,18 @@
       "review_reference": "docs/ui-standard/reviews/2026-12-11-payment-delivery-collapse-and-totals.md",
       "reason": "User-requested compact invoice-delivery disclosure, collapsed by default with live counts and existing actions. Native light/dark Playwright verifies bounded height and interactions; asset versions are nonvisual. No baseline or Phase 6 migration.",
       "sha256": "934e614d5c91d17d7a19f086f332dd0bcb89f117558e1e1302bcf8a61e427ac0"
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.js",
+      "sha256": "c0c1434e18062a582c5ad285aa6b04e8494c46cbbfa85006a3abfaaf646ce3cc",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-complaints-reliability.md",
+      "reason": "User-authorized Complaints audit repairs: durable first-save evidence, retained next-action drafts, honest pending state and independent publication retry. Existing components and asset cache refresh; no Phase 6 migration or browser activation."
+    },
+    {
+      "path": "core/templates/complaint_cases/app.html",
+      "sha256": "d69b2fb87c7e6b818b0a68001a4cd1f052bdd72a1717734a0e099a383c773ccf",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-complaints-reliability.md",
+      "reason": "User-authorized Complaints audit repairs: durable first-save evidence, retained next-action drafts, honest pending state and independent publication retry. Existing components and asset cache refresh; no Phase 6 migration or browser activation."
     }
   ],
   "source_roots": [

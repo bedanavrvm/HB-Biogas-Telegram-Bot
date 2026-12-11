@@ -1,13 +1,15 @@
 """Native API, retained source evidence and provider uncertainty at changeover."""
 from copy import deepcopy
+from datetime import timedelta
 from io import StringIO
 from unittest.mock import patch
 
 from django.core.management import call_command
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from core.models import ParsedMessage, ComplaintCaseControl, IntegrationOperation
 from core.tests_telegram_authentication import BOT_TOKEN
-from .models import ImportChunk, ImportUpload
+from .models import ImportChunk, ImportRow, ImportUpload
 from .tests import ImportFixture, source
 from .test_support import ComplaintBook
 
@@ -51,6 +53,12 @@ class ComplaintProjectionTests(ImportFixture, TestCase):
     def test_fifo_batches_verify_values_and_lost_ack_does_not_duplicate(self):
         upload=self.stage(source([[1000-i,f'SYNTHETIC {i}','OPEN','24-May-2025'] for i in range(61)]))
         upload=self.reset(upload);upload=self.commit(upload)
+        # Equal clock ticks use UUID ties; make this FIFO fixture's commit order explicit.
+        rows = list(ImportRow.objects.filter(upload_id=upload['id']).select_related('case'))
+        started = timezone.now() - timedelta(minutes=2)
+        for row in rows:
+            row.committed_at = started - timedelta(seconds=int(row.case.customer_name.rsplit(' ', 1)[1]))
+        ImportRow.objects.bulk_update(rows, ['committed_at'])
         self.book.lose_ack=True
         self.call('sync',upload=upload,status=409)
         upload=self.call(upload=upload,method='get')['upload']
@@ -59,7 +67,7 @@ class ComplaintProjectionTests(ImportFixture, TestCase):
         upload=self.call('sync',upload=upload)['upload']
         self.assertEqual(upload['synced'],50)
         first=[row for row in self.book.register.get_all_values()[1:] if row and row[1]]
-        self.assertEqual([r[4] for r in first],['SYNTHETIC '+str(i) for i in range(60,10,-1)])
+        self.assertEqual([r[4] for r in first], ['SYNTHETIC ' + str(i) for i in range(60, 10, -1)])
         upload=self.call('publish',upload=upload)['upload'];upload=self.finish(upload,'publishing')
         self.assertEqual((upload['synced'],upload['awaiting_sync']),(61,0))
         self.assertEqual([r[0] for r in self.book.register.get_all_values()[1:] if r and r[1]],list(map(str,range(1,62))))
