@@ -1,5 +1,14 @@
 # Changelog
 
+## Compact Payment Preparation - 11/12/2026
+
+- Group invoice deliveries and payment batches into compact sections using the
+  supplied guide and shared Mini App typography, colours and icon controls.
+- Use icon actions for reviewing/archiving deliveries, segmented batch filters,
+  clearable payment-number search and whole-card batch navigation. Show accurate
+  Draft/Cancelled states and preserve existing payment actions and pagination.
+- See [design scope and browser checks](docs/ui-standard/reviews/2026-12-11-payment-preparation.md).
+
 ## Delivery allocation and deleted invoice re-upload - 11/12/2026
 
 - Detect payment membership per case, including cases added manually. Deliveries

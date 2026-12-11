@@ -2158,6 +2158,30 @@
       "review_reference": "docs/ui-standard/reviews/2026-12-11-portal-delivery-allocation.md",
       "reason": "User-approved remaining-case delivery allocation and existing payment links using current controls; narrow hidden-action rule and shared date formatter. Native Portal and browser checks recorded; asset cache updates are nonvisual. No baseline or Phase 6 migration.",
       "sha256": "8be1d0635ad7deaa7ceb35d576efcb667728fd6c837fed6a80ec27ff7c789a11"
+    },
+    {
+      "path": "core/static/miniapp/portal_payments.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-payment-preparation.md",
+      "reason": "User-supplied compact Payment Preparation guide using shared typography, theme tokens, icon controls, status filters, clearable search and linked cards. Scoped native light/dark Playwright and interaction evidence; asset versions are nonvisual. No approved baseline or Phase 6 migration.",
+      "sha256": "858a87af06f9a5894f74e7853f1098d26efd9a3f93f81001a5ad08409629e3b4"
+    },
+    {
+      "path": "core/static/miniapp/portal.css",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-payment-preparation.md",
+      "reason": "User-supplied compact Payment Preparation guide using shared typography, theme tokens, icon controls, status filters, clearable search and linked cards. Scoped native light/dark Playwright and interaction evidence; asset versions are nonvisual. No approved baseline or Phase 6 migration.",
+      "sha256": "ab3c8354c57231d149206c022479ee364c15844d81a5b5b6f98c4dc78aa4afd9"
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-payment-preparation.md",
+      "reason": "User-supplied compact Payment Preparation guide using shared typography, theme tokens, icon controls, status filters, clearable search and linked cards. Scoped native light/dark Playwright and interaction evidence; asset versions are nonvisual. No approved baseline or Phase 6 migration.",
+      "sha256": "5fd9cb14a65d7a5392cbe61a973ef1494d09446438f019ba81f5fa2c7c150bb2"
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-payment-preparation.md",
+      "reason": "User-supplied compact Payment Preparation guide using shared typography, theme tokens, icon controls, status filters, clearable search and linked cards. Scoped native light/dark Playwright and interaction evidence; asset versions are nonvisual. No approved baseline or Phase 6 migration.",
+      "sha256": "a83c30c8071bab6879503e07fe4d08e279a29bffdb23ad6ec91992d296d6b68d"
     }
   ],
   "source_roots": [

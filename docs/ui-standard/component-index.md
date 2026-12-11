@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal [Payment Preparation](reviews/2026-12-11-payment-preparation.md) reuses
+compact icons, segmented filters, clearable search and linked payment cards.
+
 Portal [delivery allocation](reviews/2026-12-11-portal-delivery-allocation.md)
 reuses the receipt dialog, payment links, Loan/Cash controls and upload result.
 

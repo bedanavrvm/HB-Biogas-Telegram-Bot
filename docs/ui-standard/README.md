@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Portal [Payment Preparation](reviews/2026-12-11-payment-preparation.md) follows the
+supplied compact guide with shared typography, icon controls and grouped cards.
+
 Portal [delivery allocation](reviews/2026-12-11-portal-delivery-allocation.md)
 shows remaining invoices and existing payment links using the current controls.
 

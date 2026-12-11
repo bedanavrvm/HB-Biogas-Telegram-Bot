@@ -67,6 +67,8 @@
   }
 
   function renderBatchTabCounts() {
+    const summary = el('payments-batches-total');
+    if (summary) summary.textContent = `${Number(batchCounts?.all ?? batches.length)} total`;
     if (batchCounts) {
       Object.entries(batchCounts).forEach(([key, count]) => setBatchTabCount(key, count));
       return;
@@ -102,12 +104,20 @@
     const returned = Number(counts.returned || 0);
     const total = Number(counts.total || 0);
     const nextAction = batch.requires_re_review ? `${Number(counts.changed || pending)} ${Number(counts.changed || pending) === 1 ? 'case needs' : 'cases need'} re-review`
+      : batch.status === 'cancelled' ? 'Cancelled'
       : batch.status === 'completed' ? 'Signed payment'
       : batch.status === 'awaiting_scan' ? 'Signed copy needed'
       : returned ? `${returned} returned for correction`
       : batch.status === 'review_complete' ? 'Ready to generate'
       : pending && approvalMode() ? `Review ${pending} ${pending === 1 ? 'case' : 'cases'}`
-      : batch.status === 'draft' ? 'Prepare payment' : 'Awaiting approval';
+      : batch.status === 'draft' ? 'Draft' : 'Awaiting approval';
+    if (!approvalMode()) {
+      const icon = batch.status === 'cancelled' ? 'ban' : batch.status === 'completed' ? 'circle-check' : 'clock-3';
+      return `<a class="payment-batch-card" data-payment-batch="${escape(batch.id)}" href="${escape(detailUrl(batch.id))}">
+        <span class="payment-batch-card-head"><strong>${number}</strong><b>${escape(money(batch.total_amount))}</b></span>
+        <span class="payment-batch-card-foot"><span class="payment-batch-case-count"><i data-lucide="folder-open" aria-hidden="true"></i>${escape(total)} ${total === 1 ? 'case' : 'cases'}</span><span class="payment-batch-next ${statusClass(batch.status)}"><i data-lucide="${icon}" aria-hidden="true"></i><span>${escape(nextAction)}</span></span></span>
+      </a>`;
+    }
     return `<a class="payment-batch-card" data-payment-batch="${escape(batch.id)}" href="${escape(detailUrl(batch.id))}">
       <span class="payment-batch-card-head"><strong>${number}</strong><b>${escape(money(batch.total_amount))}</b></span>
       <span class="payment-batch-card-foot"><span>${escape(total)} ${total === 1 ? 'case' : 'cases'} · ${escape(batch.payment_mode_summary || 'Payment')}</span><span class="payment-batch-next ${statusClass(batch.status)}">${escape(nextAction)}</span></span>
@@ -119,16 +129,23 @@
     renderBatchTabCounts();
     const target = el('payments-batches');
     if (!target) return;
-    document.querySelectorAll('[data-payment-batch-filter]').forEach(button => button.classList.toggle('active', button.dataset.paymentBatchFilter === batchFilter));
+    document.querySelectorAll('[data-payment-batch-filter]').forEach(button => {
+      const selected = button.dataset.paymentBatchFilter === batchFilter;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
     const visible = batches.filter(item => {
       if (approvalMode()) return approvalQueueStatus(item) === batchFilter;
       return batchFilter === 'all' || (batchFilter === 'open' ? !['completed', 'cancelled'].includes(item.status) : item.status === batchFilter);
     });
     target.innerHTML = visible.length
       ? visible.map(batchCard).join('')
-      : `<div class="empty-state"><div class="es-title">${approvalMode() ? 'No payment approvals waiting' : 'No payment batches'}</div><div class="es-sub">${approvalMode() ? 'Submitted batches appear here for the authorised approval role.' : 'Create a batch when invoice-matched cases are ready.'}</div></div>`;
-    if (!visible.length && batchSearch) target.innerHTML = '<div class="empty-state"><div class="es-title">No matching payments</div><div class="es-sub">Try another payment number.</div></div>';
+      : approvalMode()
+        ? '<div class="empty-state"><div class="es-title">No payment approvals waiting</div><div class="es-sub">Submitted batches appear here for the authorised approval role.</div></div>'
+        : '<div class="empty-state compact"><div class="es-title">No batches in this status</div></div>';
+    if (!visible.length && batchSearch) target.innerHTML = '<div class="empty-state compact"><div class="es-title">No matching payments</div></div>';
     window.MiniAppComponents?.bindPagination?.({container: el('payments-pagination'), pagination: batchPagination || {}, onPage: value => { batchPage = value; load(); }});
+    window.lucide?.createIcons?.();
   }
 
   async function load(options) {
@@ -229,24 +246,35 @@
   function renderReceiptBatches() {
     const target = el('payments-receipts-list');
     if (!target) return;
+    const toggle = el('payments-receipts-toggle');
+    if (toggle) {
+      toggle.setAttribute('aria-pressed', String(showArchivedReceipts));
+      toggle.setAttribute('aria-label', showArchivedReceipts ? 'Show active deliveries' : 'Show archived deliveries');
+      toggle.title = showArchivedReceipts ? 'Active deliveries' : 'Archived deliveries';
+    }
+    if (el('payments-receipts-title')) el('payments-receipts-title').textContent = showArchivedReceipts ? 'Archived deliveries' : 'Invoice deliveries';
     const visible = receiptBatches.filter(function (receipt) {
       return showArchivedReceipts ? receipt.archived : !receipt.archived &&
         (receipt.remaining_count !== undefined ? receipt.remaining_count > 0 : receipt.status !== 'payment_created' && receipt.total_count > 0);
     });
     if (!visible.length) {
-      target.innerHTML = '<div class="empty-state compact"><div class="es-title">No invoice deliveries waiting</div><div class="es-sub">Receive an HB invoice delivery to start payment preparation.</div></div>';
+      target.innerHTML = `<div class="empty-state compact"><div class="es-title">${showArchivedReceipts ? 'No archived deliveries' : 'No deliveries waiting'}</div></div>`;
       return;
     }
     target.innerHTML = visible.map(function (receipt) {
       const matched = receiptCount(receipt, 'matched');
       const correction = receiptCount(receipt, 'name_change');
       const held = receiptCount(receipt, 'review') + receiptCount(receipt, 'parse_failed');
-      const action = receipt.remaining_count !== undefined
-        ? `<button type="button" class="btn btn-secondary payment-open-receipt" data-payment-receipt="${escape(receipt.id)}">Review delivery</button>`
-        : receipt.payment_batch_id
-        ? `<button type="button" class="btn btn-secondary payment-open-receipt-batch" data-payment-receipt-batch="${escape(receipt.payment_batch_id)}">Open payment</button>`
-        : `<button type="button" class="btn btn-secondary payment-open-receipt" data-payment-receipt="${escape(receipt.id)}">Review delivery</button>`;
-      return `<article class="payment-receipt-row"><div><strong>${escape(deps.fmtDate?.(receipt.created_at) || window.MiniAppUtils?.formatDateTime?.(receipt.created_at) || '-')}</strong><small>${escape(matched)} ready${correction ? ` · ${escape(correction)} corrections` : ''}${held ? ` · ${escape(held)} need review` : ''}</small></div><div class="payment-receipt-row-action">${action}<button type="button" class="miniapp-icon-button portal-finance-icon" data-receipt-archive="${escape(receipt.id)}" aria-label="${receipt.archived ? 'Restore' : 'Archive'} delivery" title="${receipt.archived ? 'Restore' : 'Archive'} delivery"><i data-lucide="${receipt.archived ? 'archive-restore' : 'archive'}" aria-hidden="true"></i></button></div></article>`;
+      const date = deps.fmtDate?.(receipt.created_at) || window.MiniAppUtils?.formatDateTime?.(receipt.created_at) || '-';
+      const linked = receipt.remaining_count === undefined && receipt.payment_batch_id;
+      const label = linked ? 'Open payment' : 'Review delivery';
+      const action = `<button type="button" class="miniapp-compact-icon payment-queue-icon ${linked ? 'payment-open-receipt-batch' : 'payment-open-receipt'}" ${linked ? 'data-payment-receipt-batch' : 'data-payment-receipt'}="${escape(linked || receipt.id)}" aria-label="${label} ${escape(date)}" title="${label}"><i data-lucide="${linked ? 'arrow-up-right' : 'eye'}" aria-hidden="true"></i></button>`;
+      const facts = [
+        matched ? `<span class="payment-receipt-ready"><i data-lucide="circle-check" aria-hidden="true"></i>${escape(matched)} ready</span>` : '',
+        correction ? `<span class="payment-receipt-held">${escape(correction)} ${correction === 1 ? 'correction' : 'corrections'}</span>` : '',
+        held ? `<span class="payment-receipt-held">${escape(held)} to review</span>` : '',
+      ].join('') || `<span>${receipt.allocated_count ? `${escape(receipt.allocated_count)} in payment` : 'No ready invoices'}</span>`;
+      return `<article class="payment-receipt-row"><div><strong class="payment-receipt-date"><i data-lucide="calendar-days" aria-hidden="true"></i><time datetime="${escape(receipt.created_at || '')}">${escape(date)}</time></strong><small class="payment-receipt-counts">${facts}</small></div><div class="payment-receipt-row-action">${action}<button type="button" class="miniapp-compact-icon payment-queue-icon" data-receipt-archive="${escape(receipt.id)}" aria-label="${receipt.archived ? 'Restore' : 'Archive'} delivery ${escape(date)}" title="${receipt.archived ? 'Restore' : 'Archive'} delivery"><i data-lucide="${receipt.archived ? 'archive-restore' : 'archive'}" aria-hidden="true"></i></button></div></article>`;
     }).join('');
     window.lucide?.createIcons?.();
   }
@@ -896,6 +924,7 @@
     document.addEventListener('input', event => {
       if (event.target.id === 'payments-batch-search') {
         batchSearch = event.target.value.trim(); batchPage = 1;
+        if (el('payments-batch-search-clear')) el('payments-batch-search-clear').hidden = !batchSearch;
         clearTimeout(searchTimer); searchTimer = setTimeout(() => load(), 300); return;
       }
       if (event.target.id !== 'payments-search') return;
@@ -907,6 +936,14 @@
     });
     document.addEventListener('click', event => {
       const target = event.target;
+      if (target.closest('#payments-batch-search-clear')) {
+        clearTimeout(searchTimer);
+        batchSearch = ''; batchPage = 1;
+        el('payments-batch-search').value = '';
+        el('payments-batch-search-clear').hidden = true;
+        el('payments-batch-search').focus();
+        return load();
+      }
       if (target.closest('#payments-search-close')) { closeCandidatePanel(); return; }
       if (target.closest('#payment-receipt-preview-close')) return closeReceiptPreview();
       if (target.closest('.payment-receipt-invoice-preview')) return previewReceiptInvoice(target.closest('.payment-receipt-invoice-preview'));
@@ -981,6 +1018,7 @@
     batchPage = Math.max(1, parseInt(params.get('page'), 10) || 1);
     batchSearch = params.get('search') || '';
     if (el('payments-batch-search')) el('payments-batch-search').value = batchSearch;
+    if (el('payments-batch-search-clear')) el('payments-batch-search-clear').hidden = !batchSearch;
     bind();
   }
   window.PortalMiniAppPayments = {init, load, loadSequence};
