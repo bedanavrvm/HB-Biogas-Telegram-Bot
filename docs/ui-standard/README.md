@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Portal [delivery disclosure](reviews/2026-12-11-payment-delivery-collapse-and-totals.md)
+keeps Invoice deliveries collapsed with live summary counts.
+
 Portal [Payment Preparation](reviews/2026-12-11-payment-preparation.md) follows the
 supplied compact guide with shared typography, icon controls and grouped cards.
 

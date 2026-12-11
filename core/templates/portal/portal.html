@@ -457,13 +457,13 @@
       </div>
     </header>
     {% if active_screen == 'payments' %}
-    <section id="payments-receipts-panel" class="payment-receipts-panel" data-required-capability="portal.payment.prepare" aria-labelledby="payments-receipts-title">
-      <header class="payment-section-heading">
-        <div class="payment-section-title"><i data-lucide="truck" aria-hidden="true"></i><h2 id="payments-receipts-title">Invoice deliveries</h2></div>
-        <button type="button" id="payments-receipts-toggle" class="miniapp-compact-icon payment-queue-icon" aria-label="Show archived deliveries" title="Archived deliveries" aria-pressed="false"><i data-lucide="archive" aria-hidden="true"></i></button>
-      </header>
+    <details id="payments-receipts-panel" class="payment-receipts-panel" data-required-capability="portal.payment.prepare">
+      <summary><span class="payment-section-title"><i data-lucide="truck" aria-hidden="true"></i><strong id="payments-receipts-title">Invoice deliveries</strong></span><span id="payments-receipts-summary" class="meta" aria-live="polite"></span><i data-lucide="chevron-down" class="payment-deliveries-chevron" aria-hidden="true"></i></summary>
       <div id="payments-receipts-list" class="payment-receipts-list"><div class="empty-state compact"><div class="spinner-inline"></div></div></div>
-    </section>
+      <footer class="payment-deliveries-tools">
+        <button type="button" id="payments-receipts-toggle" class="miniapp-compact-icon payment-queue-icon" aria-label="Show archived deliveries" title="Archived deliveries" aria-pressed="false"><i data-lucide="archive" aria-hidden="true"></i></button>
+      </footer>
+    </details>
     <section class="payment-batches-panel" aria-labelledby="payments-batches-title">
       <header class="payment-section-heading"><div class="payment-section-title"><i data-lucide="wallet" aria-hidden="true"></i><h2 id="payments-batches-title">Payment batches</h2></div><span id="payments-batches-total" class="meta" role="status"></span></header>
     {% endif %}

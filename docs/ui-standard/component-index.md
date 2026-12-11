@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal [delivery disclosure](reviews/2026-12-11-payment-delivery-collapse-and-totals.md)
+reuses native details with compact summary counts and existing delivery actions.
+
 Portal [Payment Preparation](reviews/2026-12-11-payment-preparation.md) reuses
 compact icons, segmented filters, clearable search and linked payment cards.
 

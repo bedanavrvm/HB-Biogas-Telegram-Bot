@@ -2182,6 +2182,30 @@
       "review_reference": "docs/ui-standard/reviews/2026-12-11-payment-preparation.md",
       "reason": "User-supplied compact Payment Preparation guide using shared typography, theme tokens, icon controls, status filters, clearable search and linked cards. Scoped native light/dark Playwright and interaction evidence; asset versions are nonvisual. No approved baseline or Phase 6 migration.",
       "sha256": "a83c30c8071bab6879503e07fe4d08e279a29bffdb23ad6ec91992d296d6b68d"
+    },
+    {
+      "path": "core/static/miniapp/portal_payments.js",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-payment-delivery-collapse-and-totals.md",
+      "reason": "User-requested compact invoice-delivery disclosure, collapsed by default with live counts and existing actions. Native light/dark Playwright verifies bounded height and interactions; asset versions are nonvisual. No baseline or Phase 6 migration.",
+      "sha256": "60d3cd92c7155011b78b1edb08d5374410ca876fd679baa91f332edb29c77d45"
+    },
+    {
+      "path": "core/static/miniapp/portal.css",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-payment-delivery-collapse-and-totals.md",
+      "reason": "User-requested compact invoice-delivery disclosure, collapsed by default with live counts and existing actions. Native light/dark Playwright verifies bounded height and interactions; asset versions are nonvisual. No baseline or Phase 6 migration.",
+      "sha256": "f5fb12504618da83bc3268363feaf925b9b17924bdd2835e8c58a8737b6e795a"
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-payment-delivery-collapse-and-totals.md",
+      "reason": "User-requested compact invoice-delivery disclosure, collapsed by default with live counts and existing actions. Native light/dark Playwright verifies bounded height and interactions; asset versions are nonvisual. No baseline or Phase 6 migration.",
+      "sha256": "0da4ba2a69c5a0eb05c8df0ea33ca6caddfa3d97a537579a17e6bbb949b8d184"
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-payment-delivery-collapse-and-totals.md",
+      "reason": "User-requested compact invoice-delivery disclosure, collapsed by default with live counts and existing actions. Native light/dark Playwright verifies bounded height and interactions; asset versions are nonvisual. No baseline or Phase 6 migration.",
+      "sha256": "934e614d5c91d17d7a19f086f332dd0bcb89f117558e1e1302bcf8a61e427ac0"
     }
   ],
   "source_roots": [

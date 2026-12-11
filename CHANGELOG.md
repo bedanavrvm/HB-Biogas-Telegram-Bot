@@ -1,5 +1,13 @@
 # Changelog
 
+## Compact delivery disclosure and workbook totals repair - 11/12/2026
+
+- Collapse Invoice deliveries by default into one summary row with live counts.
+  Review, archive and restore remain available when expanded.
+- Preserve template number formats when summed cells contain Excel formulas or
+  nonnumeric values. Keep Excel SUM formulas and canonical money values intact;
+  workbook generation no longer attempts Decimal conversion of formula text.
+
 ## Compact Payment Preparation - 11/12/2026
 
 - Group invoice deliveries and payment batches into compact sections using the

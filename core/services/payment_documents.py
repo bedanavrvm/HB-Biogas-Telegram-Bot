@@ -623,8 +623,11 @@ def _write_payment_rows(ws, layout: PaymentTemplateLayout, rows: list[dict[str, 
             ws.cell(row=totals_row, column=col, value=f'=SUM({letter}{first_data_row}:{letter}{first_data_row + count - 1})')
         else:
             ws.cell(row=totals_row, column=col, value=0)
-        total = sum((Decimal(str(ws.cell(row=r, column=col).value or 0)) for r in range(first_data_row, first_data_row + count)), Decimal('0'))
-        ws.cell(row=totals_row, column=col).number_format = money_number_format(total)
+        values = [ws.cell(row=r, column=col).value for r in range(first_data_row, first_data_row + count)]
+        # Excel owns formula/text cells; retain their template format instead of evaluating them.
+        if all(value in (None, '') or type(value) in (int, float, Decimal) for value in values):
+            total = sum((Decimal(str(value or 0)) for value in values), Decimal('0'))
+            ws.cell(row=totals_row, column=col).number_format = money_number_format(total)
     return totals_row
 
 

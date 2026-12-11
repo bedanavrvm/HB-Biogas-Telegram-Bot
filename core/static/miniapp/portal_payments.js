@@ -257,6 +257,11 @@
       return showArchivedReceipts ? receipt.archived : !receipt.archived &&
         (receipt.remaining_count !== undefined ? receipt.remaining_count > 0 : receipt.status !== 'payment_created' && receipt.total_count > 0);
     });
+    const summary = el('payments-receipts-summary');
+    if (summary) {
+      const ready = visible.reduce((total, receipt) => total + receiptCount(receipt, 'matched'), 0);
+      summary.textContent = `${visible.length} · ${showArchivedReceipts ? 'archived' : `${ready} ready`}`;
+    }
     if (!visible.length) {
       target.innerHTML = `<div class="empty-state compact"><div class="es-title">${showArchivedReceipts ? 'No archived deliveries' : 'No deliveries waiting'}</div></div>`;
       return;

@@ -7,12 +7,13 @@ const template = fs.readFileSync(path.resolve(__dirname, '../templates/portal/po
 const filters = template.match(/<nav class="portal-invoice-tabs payment-batch-filters"[\s\S]*?<\/nav>/)[0]
   .replace(/{% if active_screen == 'payment_approvals' %}[\s\S]*?{% else %}/, '').replace('{% endif %}', '');
 const search = template.match(/<label class="portal-queue-search" for="payments-batch-search">[\s\S]*?<\/label>/)[0];
+const deliveries = template.match(/<details id="payments-receipts-panel"[\s\S]*?<\/details>/)[0];
 
 for (const width of [320, 430]) test(`payment preparation filters, search recovery and linked cards at ${width}px`, async ({page}) => {
   await page.setViewportSize({width, height:844});
   await mountPortalShell(page, `<div id="portal-screen" data-screen="payments"><section id="page-payments" class="page active payment-preparation">
     <button id="payments-refresh" type="button">Refresh</button><section class="payment-batches-panel"><span id="payments-batches-total"></span>
-    ${filters}${search}<div id="payments-batches"></div><nav id="payments-pagination"></nav></section><div id="payments-receipts-list"></div></section></div>`);
+    ${filters}${search}<div id="payments-batches"></div><nav id="payments-pagination"></nav></section>${deliveries}</section></div>`);
   await page.addScriptTag({path:path.resolve(__dirname, '../static/miniapp/utils.js')});
   await page.addScriptTag({path:path.resolve(__dirname, '../static/miniapp/portal_payments.js')});
   await page.evaluate(async () => {
@@ -43,6 +44,10 @@ for (const width of [320, 430]) test(`payment preparation filters, search recove
     await PortalMiniAppPayments.load();
   });
   await expect(page.locator('#payments-batches-total')).toHaveText('3 total');
+  await expect(page.locator('#payments-receipts-panel')).not.toHaveAttribute('open','');
+  await expect(page.locator('#payments-receipts-summary')).toHaveText('1 · 1 ready');
+  await expect(page.locator('#payments-receipts-list')).toBeHidden();
+  await page.locator('#payments-receipts-panel > summary').click();
   await expect(page.locator('#payments-receipts-list')).toContainText('1 ready');
   await expect(page.locator('#payments-receipts-list')).toContainText('1 correction');
   await expect(page.locator('#payments-receipts-list')).toContainText('2 to review');
