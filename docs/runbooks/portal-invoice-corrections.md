@@ -1,5 +1,13 @@
 # Portal invoice corrections
 
+## Matched-card payment warnings
+
+An invoice match and payment readiness are separate facts. Matched cards show
+only their own customer's missing payment fields; another customer in the same
+order cannot flag the card. Healthy matched invoices have no warning. Genuine
+balance, identity, duplicate and order-reference checks remain. An unavailable
+readiness check displays its error and does not count as ready for payment.
+
 ## PDF recognition
 
 Canva can retain readable invoice text while placing its headings and values in

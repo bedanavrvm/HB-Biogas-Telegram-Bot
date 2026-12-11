@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal [invoice warnings and Farmers dates](reviews/2026-12-11-invoice-warnings-farmup-dates.md)
+retain the existing warning row and Farmers review inputs.
+
 Portal [delivery disclosure](reviews/2026-12-11-payment-delivery-collapse-and-totals.md)
 reuses native details with compact summary counts and existing delivery actions.
 

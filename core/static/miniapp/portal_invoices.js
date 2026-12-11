@@ -219,6 +219,7 @@
     }
     target.innerHTML = invoices.map(function (invoice) {
       const readiness = invoice.payment_readiness || {};
+      const missingPaymentDetails = Array.isArray(readiness.missing) ? readiness.missing.filter(value => typeof value === 'string' && value.trim()) : [];
       const orderReferenceAlert = invoice.order_reference_alert || null;
       const secondaryActions = [
         canWriteInvoices() && invoice.status === 'matched' ? '<button type="button" class="invoice-unmatch-action" data-invoice="' + escapeHtml(invoice.id) + '">Unmatch</button>' : '',
@@ -230,9 +231,9 @@
         : invoice.status === 'ambiguous' ? 'More than one possible client match'
         : invoice.status === 'unmatched' ? 'No client match yet'
         : typeof readiness.error === 'string' && readiness.error ? readiness.error
-        : Number(readiness.blocked_count || 0) > 0 ? 'Payment details need review'
+        : Number(readiness.blocked_count || 0) > 0 && missingPaymentDetails.length ? 'Payment needs: ' + missingPaymentDetails.join(', ')
         : invoice.balance_due_check && String(invoice.balance_due_check).toLowerCase() !== 'ok' ? 'Invoice balance needs review'
-        : invoice.review_notes || '';
+        : invoice.status === 'matched' ? '' : invoice.review_notes || '';
       const checked = state.selectedIds.has(invoice.id) ? ' checked' : '';
       return [
         '<article class="invoice-pool-card invoice-status-' + escapeHtml(invoice.status || 'unknown') + (checked ? ' is-selected' : '') + '" data-invoice-open="' + escapeHtml(invoice.id) + '" role="link" tabindex="0" aria-label="Open invoice ' + escapeHtml(invoice.invoice_no || '') + '">',

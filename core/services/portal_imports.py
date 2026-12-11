@@ -1713,6 +1713,13 @@ def serialize_import_batch(
     if include_rows and batch.import_kind == 'farmers':
         _restore_unchanged_farmup_rows(batch)
     review_rows = list(batch.parsed_rows or [])
+    if include_rows and batch.import_kind == 'farmers':
+        from core.services.jawabu_validation import parse_business_date
+        review_rows = [dict(row) for row in review_rows]
+        for row in review_rows:
+            visit_date = parse_business_date(row.get('HBG Visit Date'))
+            if visit_date:
+                row['HBG Visit Date'] = visit_date.strftime('%d/%m/%Y')
     disposition_counts = {
         key: sum(1 for row in review_rows if str(row.get('disposition') or '') == key)
         for key in ('commit_now', 'hold', 'exclude', 'excluded', 'committed', 'already_committed')

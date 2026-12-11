@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Portal [invoice warnings and Farmers dates](reviews/2026-12-11-invoice-warnings-farmup-dates.md)
+reuse matched-card alerts and date-only review fields with case-specific facts.
+
 Portal [delivery disclosure](reviews/2026-12-11-payment-delivery-collapse-and-totals.md)
 keeps Invoice deliveries collapsed with live summary counts.
 
