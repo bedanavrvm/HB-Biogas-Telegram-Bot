@@ -2137,9 +2137,9 @@
     },
     {
       "path": "core/static/miniapp/portal_invoices.js",
-      "review_reference": "docs/ui-standard/reviews/2026-12-11-portal-delivery-allocation.md",
-      "reason": "User-approved remaining-case delivery allocation and existing payment links using current controls; narrow hidden-action rule and shared date formatter. Native Portal and browser checks recorded; asset cache updates are nonvisual. No baseline or Phase 6 migration.",
-      "sha256": "6d30d88249a63b372a2e4b6f9601f73709036e4bdc078b6d4adf9487d5fe15fc"
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-invoice-warnings-farmup-dates.md",
+      "reason": "Case-specific actionable invoice warnings using the existing card alert; asset refresh only in shell. Native signed Portal and Farmers date-only review evidence recorded; no baseline or Phase 6 change.",
+      "sha256": "9dd09e1f97b5e850c9383cda5e144c314d75545dcad5c8c12ae73637c3b4fe86"
     },
     {
       "path": "core/static/miniapp/portal_payments.js",
@@ -2197,9 +2197,9 @@
     },
     {
       "path": "core/templates/base_shell.html",
-      "review_reference": "docs/ui-standard/reviews/2026-12-11-payment-delivery-collapse-and-totals.md",
-      "reason": "User-requested compact invoice-delivery disclosure, collapsed by default with live counts and existing actions. Native light/dark Playwright verifies bounded height and interactions; asset versions are nonvisual. No baseline or Phase 6 migration.",
-      "sha256": "0da4ba2a69c5a0eb05c8df0ea33ca6caddfa3d97a537579a17e6bbb949b8d184"
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-invoice-warnings-farmup-dates.md",
+      "reason": "Case-specific actionable invoice warnings using the existing card alert; asset refresh only in shell. Native signed Portal and Farmers date-only review evidence recorded; no baseline or Phase 6 change.",
+      "sha256": "129cfc913fd9fa78fff133a24bc5fd4b383785d4daab1753512623a38677bce3"
     },
     {
       "path": "core/templates/portal/portal.html",

@@ -44,6 +44,10 @@ def parse_business_date(value: Any) -> date | None:
     # force text formatting.  That marker is metadata, not part of the date,
     # and must not leak into the canonical DB/API representation.
     text = str(value or '').strip().lstrip("'`").strip()
+    # Spreadsheet exports can serialize a date-only cell as midnight text.
+    midnight = re.fullmatch(r'(\d{4}-\d{2}-\d{2})[T ]00:00:00(?:\.0+)?', text)
+    if midnight:
+        text = midnight[1]
     for fmt in (
         '%Y-%m-%d',
         '%d-%B-%Y', '%d-%b-%Y',

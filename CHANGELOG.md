@@ -1,5 +1,16 @@
 # Changelog
 
+## Matched invoice warnings and Farmers dates - 11/12/2026
+
+- Derive matched-card payment warnings and ready/blocked filters from the
+  invoice's own case. Name missing fields instead of displaying the generic
+  order-wide warning; retain genuine invoice checks and historical match notes.
+- Recognize midnight spreadsheet date text as a calendar date and display
+  Farmers review dates as dd/mm/yyyy. Older staged lists revalidate without
+  editing the date; invalid dates still require correction. Reads preserve
+  stored source rows and original file bytes.
+- See the [native Portal evidence and shared-code handoff](docs/ui-standard/reviews/2026-12-11-invoice-warnings-farmup-dates.md).
+
 ## Compact delivery disclosure and workbook totals repair - 11/12/2026
 
 - Collapse Invoice deliveries by default into one summary row with live counts.

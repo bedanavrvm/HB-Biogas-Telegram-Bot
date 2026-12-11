@@ -7757,6 +7757,20 @@ def _serialize_invoice_batch(batch) -> dict:
     }
 
 
+def _invoice_payment_readiness(invoice, readiness):
+    """An order sibling's payment blocker never belongs to this invoice card."""
+    if invoice.status != 'matched' or not invoice.matched_farmer_id or not readiness:
+        return {}
+    if readiness.get('error'):
+        return {'error': readiness['error'], 'ready_count': 0, 'blocked_count': 1}
+    for bucket in ('ready', 'blocked'):
+        for item in readiness.get(bucket, []):
+            if str(item.get('farmer_id')) == str(invoice.matched_farmer_id):
+                return {'ready_count': int(bucket == 'ready'), 'blocked_count': int(bucket == 'blocked'),
+                        'farmer_count': 1, 'missing': list(item.get('missing') or [])}
+    return {}
+
+
 def _serialize_parsed_invoice(
     invoice,
     payment_readiness_by_order: dict | None = None,
@@ -7771,7 +7785,7 @@ def _serialize_parsed_invoice(
     from core.services.invoice_parser import order_reference_mismatch
     printed_order_reference = str(raw_payload.get('order_reference') or '').strip()
     order_reference_alert = order_reference_mismatch(printed_order_reference, comparison_order_number)
-    readiness = (payment_readiness_by_order or {}).get(order_number) if order_number else None
+    readiness = _invoice_payment_readiness(invoice, (payment_readiness_by_order or {}).get(order_number))
     data = {
         'id': str(invoice.id),
         'batch_id': str(invoice.batch_id),
@@ -8119,7 +8133,7 @@ def portal_invoice_pool(request):
                 except Exception as exc:
                     logger.exception('Payment readiness calculation failed for order=%s', order_number)
                     readiness_cache[order_number] = {'error': 'Payment readiness is temporarily unavailable.', 'blocked_count': 1, 'ready_count': 0}
-            readiness = readiness_cache[order_number]
+            readiness = _invoice_payment_readiness(invoice, readiness_cache[order_number])
             blocked_count = int(readiness.get('blocked_count') or 0)
             if review == 'payment_blocked' and blocked_count > 0:
                 selected.append(invoice)
@@ -8148,11 +8162,7 @@ def portal_invoice_pool(request):
                 logger.exception('Payment readiness calculation failed for order=%s', order_number)
                 readiness_by_order[order_number] = {'ok': False, 'error': 'Payment readiness is temporarily unavailable.'}
             else:
-                readiness_by_order[order_number] = {
-                    'ready_count': readiness.get('ready_count', 0),
-                    'blocked_count': readiness.get('blocked_count', 0),
-                    'farmer_count': readiness.get('farmer_count', 0),
-                }
+                readiness_by_order[order_number] = readiness
 
     batches = InvoiceUploadBatch.objects.filter(
         invoices__in=scoped_invoices,
@@ -8450,12 +8460,7 @@ def portal_invoice_detail(request, invoice_id: str):
                 'error': 'Payment readiness is temporarily unavailable.',
             }
         else:
-            readiness_by_order[order_number] = {
-                'ready_count': readiness.get('ready_count', 0),
-                'blocked_count': readiness.get('blocked_count', 0),
-                'farmer_count': readiness.get('farmer_count', 0),
-                'blocked': readiness.get('blocked', []),
-            }
+            readiness_by_order[order_number] = readiness
 
     events = invoice.events.all().order_by('-created_at')[:25]
     invoice_data = _serialize_parsed_invoice(invoice, readiness_by_order)
