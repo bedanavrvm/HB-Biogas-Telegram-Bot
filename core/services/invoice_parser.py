@@ -323,18 +323,24 @@ def order_reference_mismatch(order_reference: str, expected_order_number: str) -
 
     Printed order numbers are useful review evidence, but the exact finalized
     requisition membership and customer identity rules remain authoritative.
-    Leading zeroes are presentation only for numeric order references.
+    Leading zeroes and an omitted HB/ECO prefix are presentation differences.
+    Two explicitly different partner prefixes remain a discrepancy.
     """
     printed = str(order_reference or '').strip()
     expected = str(expected_order_number or '').strip()
     if not printed or not expected:
         return None
 
-    def comparable(value: str) -> str:
+    def comparable(value: str) -> tuple[str | None, str]:
         compact = re.sub(r'\s+', '', value).upper()
-        return str(int(compact)) if compact.isdigit() else compact
+        match = re.fullmatch(r'(?:(HB|ECO)-)?([0-9]+)', compact)
+        return (match[1], match[2].lstrip('0') or '0') if match else (None, compact)
 
-    if comparable(printed) == comparable(expected):
+    printed_partner, printed_number = comparable(printed)
+    expected_partner, expected_number = comparable(expected)
+    if printed_number == expected_number and (
+        not printed_partner or not expected_partner or printed_partner == expected_partner
+    ):
         return None
     return {
         'printed_order_reference': printed,

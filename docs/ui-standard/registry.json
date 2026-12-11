@@ -751,9 +751,9 @@
     },
     {
       "path": "core/static/miniapp/portal_payments.js",
-      "sha256": "237100eff0de9d7eb8693b6dd18e95beba437abd9dac875dd88c40f93c15855c",
-      "review_reference": "docs/ui-standard/reviews/2026-12-09-staff-presentation.md",
-      "reason": "User-approved uppercase identity and precise money presentation using existing controls; shared utility dependency cache updates are nonvisual. Native Portal and source-bound workflow checks recorded; no Phase 6 migration."
+      "sha256": "b9d1934ede0c2f3e03314b3d811e4a0be993c6f59d5e1b1902cb3706bc95bdb4",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-portal-invoice-payment-cleanup.md",
+      "reason": "User-requested removal of held delivery rows from Payment Batch, with unused renderer/styles removed and payment asset cache key refreshed. Native Portal screenshots and behavior checks recorded; existing controls retained; no candidate tokens or Phase 6 migration."
     },
     {
       "path": "core/static/miniapp/portal_report_insights.css",
@@ -2017,9 +2017,9 @@
     },
     {
       "path": "core/templates/portal/portal.html",
-      "sha256": "0705564602247c92886f919f9b948fb91add76c6ff1d545b471e72140d8858aa",
-      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-shared-controls.md",
-      "reason": "Restore existing Visit/Credit queue search and filter markup; reuse shared compact signed-copy icons with symmetric row spacing. Native cross-page geometry and browser evidence recorded; no baseline or Phase 6 change."
+      "sha256": "49cd511f13bf365c01af9a9840fe4defa133fa1dd15de7718886a00c4c3121a3",
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-portal-invoice-payment-cleanup.md",
+      "reason": "User-requested removal of held delivery rows from Payment Batch, with unused renderer/styles removed and payment asset cache key refreshed. Native Portal screenshots and behavior checks recorded; existing controls retained; no candidate tokens or Phase 6 migration."
     },
     {
       "path": "core/templates/portal/partials/batch_card.html",
@@ -2053,9 +2053,9 @@
     },
     {
       "path": "core/static/miniapp/portal.css",
-      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-order-shared-controls.md",
-      "reason": "Remove the Order-only Inter override and inherit the shared Portal font; preserve compact layout and sliding navigation. Computed-font regression and native route evidence; no baseline or Phase 6 change.",
-      "sha256": "7513773399a69de439fff9bcb216bd1b8c5ff77555a841f1b885a144201c21a3"
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-portal-invoice-payment-cleanup.md",
+      "reason": "User-requested removal of held delivery rows from Payment Batch, with unused renderer/styles removed and payment asset cache key refreshed. Native Portal screenshots and behavior checks recorded; existing controls retained; no candidate tokens or Phase 6 migration.",
+      "sha256": "138ff40c816c8e5fbd46f651185e076903978c2b41aa14e9cfc8e9a3a6065dac"
     },
     {
       "path": "core/static/miniapp/portal_farmer_sheet.js",
@@ -2119,9 +2119,9 @@
     },
     {
       "path": "core/templates/base_shell.html",
-      "review_reference": "docs/ui-standard/reviews/2026-12-10-portal-signed-scan-selection.md",
-      "reason": "Nonvisual signed-copy selection repair: preserve the native input and attestation on same-version Order Details refreshes, including automatic Drive storage completion; discard stale inputs on source or authority changes. Native browser regression and existing component evidence; no baseline or Phase 6 change.",
-      "sha256": "9b0b25f113ede32b6f39853c4a825c9ec0c9d735dcc6cdb7eb9ec3e2020e11d1"
+      "review_reference": "docs/ui-standard/reviews/2026-12-11-portal-invoice-payment-cleanup.md",
+      "reason": "User-requested removal of held delivery rows from Payment Batch, with unused renderer/styles removed and payment asset cache key refreshed. Native Portal screenshots and behavior checks recorded; existing controls retained; no candidate tokens or Phase 6 migration.",
+      "sha256": "7fef68783e9dc05af664c715784825c3e73a22b741eb396c7186dc198dbf4011"
     },
     {
       "path": "portal_fca/templates/portal_fca/editor.html",

@@ -496,19 +496,6 @@
       if (unsaved.has(id)) { input.value = unsaved.get(id); protection.markDirty(); }
     });
     if (el('payments-current-section')) el('payments-current-section').hidden = emptyDraft;
-    const heldItems = activeBatch.held_items || [];
-    const heldTarget = el('payments-held-items');
-    const heldSection = el('payments-held-section');
-    if (heldTarget) {
-      heldTarget.innerHTML = heldItems.map(function (item) {
-        const add = item.can_add_to_payment && !approvalMode() && capability('portal.payment.prepare') && !['completed', 'cancelled'].includes(activeBatch.status)
-          ? `<div class="payment-receipt-add"><button type="button" class="payment-receipt-cash-toggle" data-payment-receipt-cash="${escape(item.farmer_id)}" aria-pressed="false" aria-label="Switch ${escape(item.applicant_name || item.invoice_no || 'invoice')} to Cash" title="Switch this invoice to Cash"><i data-lucide="landmark" aria-hidden="true"></i></button><button type="button" class="btn btn-secondary payment-add-receipt-item" data-payment-receipt-farmer="${escape(item.farmer_id)}">Add to payment</button></div>`
-          : '';
-        const label = item.can_add_to_payment ? 'Corrected - ready to add' : (item.status_label || 'Held');
-        return `<article class="payment-current-case payment-held-item${item.can_add_to_payment ? ' payment-receipt-ready' : ''}"><div class="payment-case-heading"><strong>${escape(item.invoice_no || 'Unparsed invoice')}</strong><span class="badge ${item.can_add_to_payment ? 'badge-green' : 'badge-orange'}">${escape(label)}</span></div><div class="payment-case-values"><span>Invoice: ${escape(item.invoice_holder_name || 'Unknown holder')}</span><span>Applicant: ${escape(item.applicant_name || 'Not matched')}</span></div>${item.reason ? `<p class="payment-review-note">${escape(item.reason)}</p>` : ''}${add}</article>`;
-      }).join('');
-    }
-    if (heldSection) heldSection.hidden = !heldItems.length;
     const activity = activeBatch.activity || [];
     required.activity.innerHTML = activity.length ? activity.map(item => `<div><strong>${escape(activityLabel(item.action))}</strong>${window.MiniAppActivityChanges?.html(item.changes, {title: activityLabel(item.action)}) || ''}<small>${escape(item.actor)} &middot; ${escape(formatDateTime(item.created_at))}</small></div>`).join('') : '<small>No batch changes recorded.</small>';
     const activityPanel = required.activity.closest('.payment-activity');
@@ -787,16 +774,6 @@
     } finally { button.disabled = false; }
   }
 
-  async function addReceiptItem(button) {
-    const farmerId = String(button.dataset.paymentReceiptFarmer || '');
-    const cashToggle = button.parentElement?.querySelector('[data-payment-receipt-cash]');
-    if (!farmerId) return deps.showToast('This corrected invoice cannot be added yet.', 'error');
-    const paymentMode = cashToggle?.getAttribute('aria-pressed') === 'true' ? 'CASH' : 'LOAN-JAWABU';
-    if (await mutate(`/payments/batches/${activeBatch.id}/cases/`, {farmer_ids: [farmerId], payment_modes: {[farmerId]: paymentMode}}, button, 'Adding...')) {
-      deps.showToast('Corrected invoice added to the payment batch.', 'success');
-    }
-  }
-
   function toggleReceiptCash(button) {
     const cash = button.getAttribute('aria-pressed') !== 'true';
     button.setAttribute('aria-pressed', cash ? 'true' : 'false');
@@ -966,7 +943,6 @@
       const caseCashToggle = target.closest('[data-payment-case-cash]');
       if (caseCashToggle) return toggleCaseMode(caseCashToggle);
       if (target.closest('.payment-receipt-cash-toggle')) return toggleReceiptCash(target.closest('.payment-receipt-cash-toggle'));
-      if (target.closest('.payment-add-receipt-item')) return addReceiptItem(target.closest('.payment-add-receipt-item'));
       if (target.closest('#payments-submit-review')) return submitForReview(target.closest('#payments-submit-review'));
       if (target.closest('#payments-preview-sheet')) return previewSheet(target.closest('#payments-preview-sheet'));
       if (target.closest('#payments-generate')) return mutate(`/payments/batches/${activeBatch.id}/generate/`, {}, target.closest('#payments-generate'), 'Generating...');

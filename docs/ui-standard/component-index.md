@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal [Payment Batch cleanup](reviews/2026-12-11-portal-invoice-payment-cleanup.md)
+reuses existing case details and search with the held-delivery section removed.
+
 Portal [signed-copy selection](reviews/2026-12-10-portal-signed-scan-selection.md)
 reuses the native signed-scan input and attestation across same-version refreshes.
 

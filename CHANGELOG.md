@@ -1,5 +1,14 @@
 # Changelog
 
+## Invoice order references and payment detail - 11/12/2026
+
+- Treat a printed numeric order reference such as 229 as the same reference as
+  HB-229 or ECO-229 in invoice review. Keep warnings for different numbers or
+  explicitly conflicting partner prefixes; matching eligibility is unchanged.
+- Remove the held Invoice delivery section from Payment Batch, retaining its
+  case search, review, preview and signed-copy workflows. See the
+  [scope and browser evidence](docs/ui-standard/reviews/2026-12-11-portal-invoice-payment-cleanup.md).
+
 ## Canva invoice recognition - 10/12/2026
 
 - Read printed label/value positions when a text PDF's content stream separates

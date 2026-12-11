@@ -43,6 +43,14 @@ delivery; merged invoices are not accepted. See the
   payment evidence is protected. Neither correction nor upload creates payment
   batches automatically.
 
+## Printed order references
+
+Printed order references accept an omitted HB/ECO prefix and numeric leading
+zeroes: `229`, `00229` and `HB-229` refer to the same number when reviewed against
+HB-229. Explicit HB-229 versus ECO-229 remains a discrepancy. This comparison is
+review evidence only; customer identity and finalized signed-order membership
+still govern matching. The original printed reference is retained.
+
 ## Duplicate versus similar
 
 `core.services.invoice_duplicates` owns comparison for counts, filters, bulk

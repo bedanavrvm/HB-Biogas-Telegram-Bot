@@ -4569,10 +4569,6 @@ body.portal-app :is(.dashboard-overview,.portal-curated-summary) > :is(div,span)
 .invoice-receipt-mode > span strong { color:var(--text-primary); font-size:11px; font-weight:650; }
 .invoice-receipt-mode > span small { color:var(--text-muted); font-size:10px; }
 .invoice-receipt-hint { color:var(--text-muted); }
-.payment-held-item { border-style:dashed; }
-.payment-receipt-ready { border-style:solid; border-color:color-mix(in srgb,var(--portal-status-success) 45%,var(--border-color)); }
-.payment-receipt-add { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px; margin-top:8px; }
-.payment-receipt-add .btn { min-height:38px; white-space:nowrap; }
 .payment-receipts-panel { display:grid; gap:8px; margin:0 0 10px; }
 .payment-receipts-panel header h2 { margin:2px 0; font-size:15px; }
 .payment-receipts-panel header p { margin:0; color:var(--text-muted); font-size:11px; line-height:1.35; }
