@@ -105,27 +105,27 @@
   <script src="{% static 'miniapp/portal_filters.js' %}?v=23"></script>
   <script src="{% static 'miniapp/portal_case_navigation.js' %}?v=4"></script>
   <script src="{% static 'miniapp/portal_requisitions.js' %}?v=20261210-order-scan-selection"></script>
-  <script src="{% static 'miniapp/portal_invoices.js' %}?v=20261211-case-warnings"></script>
-  <script src="{% static 'miniapp/portal_payments.js' %}?v=20261211-delivery-disclosure"></script>
+  {% if active_screen == 'invoices' %}<script src="{% static 'miniapp/portal_invoices.js' %}?v=20261211-case-warnings"></script>{% endif %}
+  {% if active_screen == 'payments' or active_screen == 'payment_approvals' %}<script src="{% static 'miniapp/portal_payments.js' %}?v=20261214-performance"></script>{% endif %}
 <script src="{% static 'miniapp/portal_hb_deposits.js' %}?v=20261209-presentation"></script>
-<script src="{% static 'miniapp/portal_hb_actions.js' %}?v=22"></script>
-  <script src="{% static 'miniapp/portal_imports.js' %}?v=16"></script>
+{% if active_screen == 'hb_actions' %}<script src="{% static 'miniapp/portal_hb_actions.js' %}?v=22"></script>{% endif %}
+  {% if active_screen == 'imports' %}<script src="{% static 'miniapp/portal_imports.js' %}?v=16"></script>{% endif %}
   <link rel="stylesheet" href="{% static 'miniapp/table_layouts.css' %}?v=1">
   <script src="{% static 'miniapp/table_layouts.js' %}?v=1"></script>
-  <script src="{% static 'miniapp/portal_farmup.js' %}?v=21"></script>
+  {% if active_screen == 'farmup' %}<script src="{% static 'miniapp/portal_farmup.js' %}?v=21"></script>{% endif %}
   <script src="{% static 'miniapp/ag_grid_zoom.js' %}?v=1"></script>
   <link rel="stylesheet" href="{% static 'miniapp/report_email_export.css' %}?v=1">
   <script src="{% static 'miniapp/report_email_export.js' %}?v=3"></script>
-  <script src="{% static 'miniapp/portal_curated_reports.js' %}?v=20261209-presentation"></script>
-  <script src="{% static 'miniapp/portal_recognition.js' %}?v=6"></script>
+  {% if active_screen == 'reports' %}<script src="{% static 'miniapp/portal_curated_reports.js' %}?v=20261209-presentation"></script>{% endif %}
+  {% if active_screen == 'performance' %}<script src="{% static 'miniapp/portal_recognition.js' %}?v=6"></script>{% endif %}
   <link rel="stylesheet" href="{% static 'miniapp/report_email_settings.css' %}?v=3">
   <script src="{% static 'miniapp/report_email_settings.js' %}?v=8"></script>
   <link rel="stylesheet" href="{% static 'miniapp/miniapp_recovery.css' %}?v=3">
   <script src="{% static 'miniapp/miniapp_recovery.js' %}?v=5"></script>
   <script src="{% static 'miniapp/portal_legacy.js' %}?v=3"></script>
   <link rel="stylesheet" href="{% static 'miniapp/portal_legacy_import.css' %}?v=5">
-  <script src="{% static 'miniapp/portal_legacy_import.js' %}?v=11"></script>
+  {% if active_screen == 'legacy' %}<script src="{% static 'miniapp/portal_legacy_import.js' %}?v=11"></script>{% endif %}
   <script src="{% static 'miniapp/portal_fca.js' %}?v=20261209-presentation"></script>
-  <script src="{% static 'miniapp/portal.js' %}?v=20261210-order-controls"></script>
+  <script src="{% static 'miniapp/portal.js' %}?v=20261214-performance"></script>
 </body>
 </html>

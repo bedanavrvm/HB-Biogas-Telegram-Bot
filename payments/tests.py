@@ -36,6 +36,8 @@ from payments.services import (
 
 class PaymentBatchServiceTests(TestCase):
     def setUp(self):
+        from core.models import ComplianceAuditChainState
+        ComplianceAuditChainState.objects.get_or_create(singleton=1)
         self.user = get_user_model().objects.create_user(username='payment-operator')
         self.group = GroupSheetConfiguration.objects.create(
             group_id='-100-payment-test', display_name='Payment test', enabled=True,

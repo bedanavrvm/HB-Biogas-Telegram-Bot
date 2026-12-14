@@ -50,12 +50,12 @@ def payload(request, fca, user, access):
                 report_hash=digest, downloads=links, filenames={kind: documents.filename(fca, kind) for kind in links})
 
 
-def card_hub(fca, user, access):
+def card_hub(fca, user, access, *, case_lookup=None):
     rows = fca.report.get('rows', fca.rows)
     if any('county' in row for row in rows):
         return documents.hub(rows)
     # Legacy cards can show current accessible counties; saved documents stay frozen.
-    cases = svc.require_rows(user, access, rows, 'portal.fca.view')
+    cases = svc.require_rows(user, access, rows, 'portal.fca.view', case_lookup=case_lookup)
     return documents.hub([dict(county=farmer.county or '') for farmer in cases.values()])
 
 
@@ -128,7 +128,10 @@ def portal_fca_list(request):
     decision = svc.portal_access_decision(user, 'portal.fca.view', access=access)
     if not decision.technical_override and 'OPERATIONS_ADMIN' not in decision.roles:
         qs = qs.filter(Q(creator=user) | Q(officer_memberships__officer=user)).distinct()
-    visible = [f for f in qs if svc.can_open(f, user, access)]
+    candidates = list(qs)
+    ids = {row['case_id'] for f in candidates for row in f.rows + (f.report.get('rows', []) if f.report else []) if row.get('case_id')}
+    cases = {str(f.pk): f for f in svc.JawabuFarmerMaster.objects.filter(pk__in=ids).select_related('product')}
+    visible = [f for f in candidates if svc.can_open(f, user, access, case_lookup=cases)]
     total = len(visible)
     if status != 'all':
         visible = [f for f in visible if f.status == status]
@@ -139,7 +142,7 @@ def portal_fca_list(request):
     return JsonResponse(dict(ok=True, items=[dict(id=str(f.pk), reference=f.reference, visit_date=f.visit_date.isoformat(),
         generated_at=documents.timestamp(f.report.get('generated_at', '')), row_count=len(f.rows), status=f.status,
         completed=bool(f.completed_at),
-        hub=card_hub(f, user, access),
+        hub=card_hub(f, user, access, case_lookup=cases),
         officers=f.report.get('officers') or [person.get_full_name() or person.username for person in f.participants.all()],
         appraisal_count=sum(r['kind'] == 'appraisal' for r in f.rows),
         collection_count=sum(r['kind'] == 'collection' for r in f.rows)) for f in visible[(page-1)*20:page*20]],

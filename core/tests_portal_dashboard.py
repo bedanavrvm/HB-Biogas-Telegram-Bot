@@ -19,6 +19,16 @@ from core.services.jawabu_case360 import record_pipeline_event
 
 
 class PortalActionDashboardTests(TestCase):
+    def setUp(self):
+        from core.models import ComplianceAuditChainState
+        ComplianceAuditChainState.objects.get_or_create(singleton=1)
+        from core.models import WorkflowRoleCapability
+        from core.services.workflow_capabilities import default_enabled_capability_keys
+        for role in ('JBL_OFFICER', 'OPERATIONS_ADMIN'):
+            for key in default_enabled_capability_keys('jawabu_portal', role):
+                WorkflowRoleCapability.objects.get_or_create(workflow='jawabu_portal', role=role, capability_key=key, defaults={'effect': 'allow'})
+
+
     def test_rescheduled_reminders_are_due_only_and_share_bell_and_home(self):
         from core.services.jawabu_pipeline import jbl_visit_queue
         today = timezone.localdate()
@@ -155,6 +165,7 @@ class PortalActionDashboardTests(TestCase):
             'branch': branch,
             'status': 'active',
             'hbg_visit_date': date(2026, 8, 1),
+            'deposit_paid_hbg': 5000,
         }
         values.update(overrides)
         return JawabuFarmerMaster.objects.create(**values)

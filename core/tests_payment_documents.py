@@ -39,6 +39,7 @@ from core.services.payment_documents import (
     payment_readiness,
     payment_template_layout,
 )
+from core.tests_telegram_authentication import BOT_TOKEN, signed_init_data
 
 
 def synthetic_payment_template_bytes():
@@ -79,11 +80,20 @@ def synthetic_payment_template_bytes():
 
 @override_settings(
     ALLOWED_HOSTS=['testserver'],
-    PORTAL_WEBAPP_REQUIRE_TELEGRAM_AUTH=False,
+    TELEGRAM_BOT_TOKEN=BOT_TOKEN,
+    PORTAL_WEBAPP_REQUIRE_TELEGRAM_AUTH=True,
     SECURE_SSL_REDIRECT=False,
 )
 class InvoicePoolAndPaymentDocumentTests(TestCase):
     def setUp(self):
+        from django.contrib.auth import get_user_model
+        from core.models import ComplianceAuditChainState, UserProfile
+        ComplianceAuditChainState.objects.get_or_create(singleton=1)
+        actor = get_user_model().objects.create_user(username='synthetic-payment-documents-actor', is_superuser=True)
+        UserProfile.objects.create(user=actor, telegram_id='9919235')
+        self.headers = {'HTTP_X_TELEGRAM_INIT_DATA': signed_init_data(user={'id':9919235})}
+        self.client.defaults.update(self.headers)
+        product, _ = Product.objects.get_or_create(code='biogas', defaults={'name':'Biogas'})
         GroupSheetConfiguration.objects.create(
             group_id='-100payment-documents-test',
             display_name='Jawabu HomeBiogas',
@@ -112,7 +122,7 @@ class InvoicePoolAndPaymentDocumentTests(TestCase):
         # Register it explicitly so payment readiness exercises the canonical
         # catalogue path instead of an unresolved mapping issue.
         ProductAlias.objects.get_or_create(
-            product=Product.objects.get(code='biogas'),
+            product=product,
             normalized_alias='biogas_premium',
             defaults={'alias': 'BIOGAS PREMIUM'},
         )
@@ -1561,7 +1571,7 @@ class InvoicePoolAndPaymentDocumentTests(TestCase):
         self.assertEqual(final.drive_url, 'https://drive.test/final')
         self.assertEqual(final.call_up_comments, 'Approved for call up on 04-July-2026.')
         self.assertEqual(review.status, 'reviewed')
-        self.assertEqual(review.reviewed_by, '')
+        self.assertEqual(review.reviewed_by, 'telegram:9919235')
         self.assertTrue(farmer.pipeline_events.filter(action='payment_finalized').exists())
 
         replay = self.client.post(
@@ -1683,6 +1693,7 @@ class InvoicePoolAndPaymentDocumentTests(TestCase):
         self.invoice_batch(farmer)
         storage.return_value.upload.return_value = ('drive-xlsx', 'https://drive.test/payment')
         csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.defaults.update(self.headers)
 
         response = csrf_client.post(
             reverse('portal_payment_document_preview', args=['ORDER-001']),

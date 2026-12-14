@@ -14,6 +14,16 @@ from core.services.telegram_identity import user_access
 
 class PortalRoleSeparationTests(TestCase):
     def setUp(self):
+        from core.models import ComplianceAuditChainState
+        ComplianceAuditChainState.objects.get_or_create(singleton=1)
+        from core.models import WorkflowRoleCapability
+        from core.services.workflow_capabilities import default_enabled_capability_keys
+        for role in ('JBL_OFFICER',):
+            for key in default_enabled_capability_keys('jawabu_portal', role):
+                WorkflowRoleCapability.objects.get_or_create(workflow='jawabu_portal', role=role, capability_key=key, defaults={'effect': 'allow'})
+
+        from core.services.access_grant_governance import governed_access_grant_mutation
+        self.enterContext(governed_access_grant_mutation('Synthetic Portal role regression fixtures'))
         self.officer = get_user_model().objects.create_user(
             username='visit-officer', is_active=True,
         )

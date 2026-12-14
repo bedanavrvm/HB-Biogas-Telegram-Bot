@@ -79,3 +79,34 @@ for (const width of [320, 430]) test(`payment preparation filters, search recove
   await expect(page.locator('.payment-batch-card')).toHaveCount(3);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('an older archive response cannot replace active invoice deliveries', async ({page}) => {
+  await mountPortalShell(page,`<div id="portal-screen" data-screen="payments"><section id="page-payments" class="page active payment-preparation"><div id="payments-batches"></div>${deliveries}</section></div>`);
+  await page.addScriptTag({path:path.resolve(__dirname, '../static/miniapp/utils.js')});
+  await page.addScriptTag({path:path.resolve(__dirname, '../static/miniapp/portal_payments.js')});
+  await page.evaluate(async()=>{
+   window.__receiptReads=0;window.__releaseReceipts=[];
+   const row=archived=>({id:archived?'archived':'active',archived,created_at:'2026-12-11T06:00:00Z',status:'open',total_count:1,remaining_count:1,counts:{matched:1},remaining_counts:{matched:1}});
+   window.PortalMiniAppPayments.init({el:id=>document.getElementById(id),state:{capabilities:new Set(['portal.payment.prepare'])},showToast(){},escapeHtml:value=>String(value??''),apiFetch:async url=>{
+    if(!url.includes('/invoice-receipts/'))return{ok:true,data:{ok:true,batches:[],counts:{},pagination:{page:1,pages:1,total:0}}};
+    ++window.__receiptReads;
+    const result={ok:true,data:{ok:true,batches:[row(url.includes('archived=1'))]}};
+    if(window.__receiptReads===1)return result;
+    return new Promise(resolve=>window.__releaseReceipts.push(()=>resolve(result)));
+   }});
+   await window.PortalMiniAppPayments.load();
+  });
+  await page.locator('#payments-receipts-panel > summary').click();
+  await expect(page.locator('[data-payment-receipt="active"]')).toHaveCount(1);
+  await page.locator('#payments-receipts-toggle').click();
+  await expect.poll(()=>page.evaluate(()=>window.__releaseReceipts.length)).toBe(1);
+  await page.locator('#payments-receipts-toggle').click();
+  await expect.poll(()=>page.evaluate(()=>window.__releaseReceipts.length)).toBe(2);
+  await page.evaluate(()=>window.__releaseReceipts[1]());
+  await expect(page.locator('[data-payment-receipt="active"]')).toHaveCount(1);
+  await page.evaluate(()=>window.__releaseReceipts[0]());
+  await page.evaluate(()=>new Promise(requestAnimationFrame));
+  await expect(page.locator('[data-payment-receipt="active"]')).toHaveCount(1);
+  await expect(page.locator('[data-payment-receipt="archived"]')).toHaveCount(0);
+  await expect(page.locator('#payments-receipts-toggle')).toHaveAttribute('aria-pressed','false');
+});

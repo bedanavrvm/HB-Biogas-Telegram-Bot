@@ -386,6 +386,8 @@ def _numbered_farmer_cards(
     """
     from core.services.jawabu_pipeline import farmer_to_card
 
+    from django.db.models import prefetch_related_objects
+    prefetch_related_objects(items, 'homebiogas_action')
     first_position = (int(pagination['page']) - 1) * int(pagination['page_size'])
     cards = []
     for offset, farmer in enumerate(items, start=1):
@@ -6725,6 +6727,19 @@ def portal_requisition_finalize(request):
                              'download_url': _batch_download_url(request, str(existing.pk))})
     try:
         requisition_date = _date.fromisoformat(str(signed['requisition_date']))
+        # Template download and workbook rendering must not hold finance locks.
+        source_sequence = OrderSequenceState.objects.get(pk=signed['sequence_id'])
+        partner = str(signed.get('partner') or source_sequence.partner)
+        source_farmers = list(JawabuFarmerMaster.objects.filter(pk__in=farmer_ids).order_by('pk'))
+        if len(source_farmers) != len(farmer_ids):
+            return JsonResponse({'ok': False, 'code': 'order_case_missing', 'error': 'A previewed case is no longer available. Refresh Prepare Orders.'}, status=409)
+        scope_error = _portal_farmers_scope_error(request, source_farmers, capability='portal.requisition.finalize')
+        if scope_error:
+            return scope_error
+        for farmer in source_farmers:
+            validate_workflow_revision(farmer, (signed.get('workflow_revisions') or {}).get(str(farmer.pk)))
+        template = requisition_template_for_partner(partner)
+        xlsx_bytes = generate_requisition_excel(source_farmers, str(signed['order_number']), requisition_date, partner=partner, template=template)
         with transaction.atomic():
             sequence = OrderSequenceState.objects.select_for_update().get(pk=signed['sequence_id'])
             # A concurrent duplicate may have committed while this request
@@ -6774,8 +6789,8 @@ def portal_requisition_finalize(request):
                 reasons = ' '.join(first.get('missing') or [])
                 return JsonResponse({'ok': False, 'error': f'{name}: {reasons or "This case is no longer ready for an order."} Correct the case details, then preview again.', 'code': 'order_cases_not_ready', 'blocked': blocked}, status=409)
             order_number = target.order_number if target else order_number_for_partner(partner, int(signed_sequence_number))
-            template = requisition_template_for_partner(partner)
-            xlsx_bytes = generate_requisition_excel(farmers, order_number, requisition_date, partner=partner, template=template)
+            if order_number != signed['order_number']:
+                raise ValueError('The order number changed. Preview the order again.')
             sender = _portal_sender_from_request(request)
             for farmer in farmers:
                 if target and str(farmer.pk) in target.farmer_ids:

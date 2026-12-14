@@ -71,14 +71,14 @@ def storage_rows(actor, access):
     return rows
 
 
-def publication_issue(operation, case, *, actor, access):
+def publication_issue(operation, case, *, actor, access, blocked=None):
     from core.services.external_resilience import operation_lease_seconds
     from core.services.portal_publication import _targets_for_farmer, publication_deferral
     from core.services.jawabu_case_reference import display_case_reference
     from portal_legacy.fence import case_blocked
     setup = configuration_failure(operation.last_error_code)
     decision = workflow_access_decision(actor, 'jawabu_portal', 'portal.publication.retry', access=access, resource=case)
-    blocked = case_blocked(case)
+    blocked = case_blocked(case) if blocked is None else blocked
     enabled = operation.operation_type in _targets_for_farmer(case)
     stale = operation.status == 'running' and operation.last_attempt_at and operation.last_attempt_at <= timezone.now() - timedelta(seconds=operation_lease_seconds())
     action = None
@@ -103,7 +103,7 @@ def publication_issue(operation, case, *, actor, access):
         deferral = publication_deferral(operation, farmer=case)
         waiting = deferral['waiting_reason'] if deferral['deferred_reason'] != 'queued' else (
             'No Sheet attempt has started. Retry runs it now.' if not operation.attempts else 'Ready to sync. Retry runs a Sheet attempt now.')
-    row = issue(operation.pk, display_case_reference(case.pk), detail=case.customer_name or 'Unnamed case',
+    row = issue(operation.pk, display_case_reference(case), detail=case.customer_name or 'Unnamed case',
         status='Configuration required' if setup else 'Retrying' if operation.status == 'running' else 'Waiting' if operation.status in {'pending', 'retryable_failure'} else 'Needs review',
         action=action, steps=(['Ask Portal IT to check Sheet access and the named columns for this case.',
                               'For an identity conflict, review the customer details in All cases before retrying.'] if setup else None))

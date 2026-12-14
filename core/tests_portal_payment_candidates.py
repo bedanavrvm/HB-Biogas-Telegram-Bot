@@ -6,14 +6,25 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from core.api.portal_views import portal_payment_candidates
-from core.models import AccessGrant, GroupSheetConfiguration, JawabuFarmerMaster, JawabuPipelineEvent, Product
+from core.models import AccessGrant, GroupSheetConfiguration, JawabuFarmerMaster, JawabuPipelineEvent, Product, UserProfile
+from core.tests_telegram_authentication import BOT_TOKEN, signed_init_data
 from payments.models import PaymentBatch, PaymentBatchCase
 from payments.services import PaymentBatchError, add_cases
 
 
-@override_settings(PORTAL_WEBAPP_REQUIRE_TELEGRAM_AUTH=False, SECURE_SSL_REDIRECT=False)
+@override_settings(TELEGRAM_BOT_TOKEN=BOT_TOKEN, PORTAL_WEBAPP_REQUIRE_TELEGRAM_AUTH=True, SECURE_SSL_REDIRECT=False)
 class PortalPaymentCandidateTests(TestCase):
     def setUp(self):
+        from core.services.access_grant_governance import governed_access_grant_mutation
+        from core.models import WorkflowRoleCapability
+        from core.services.workflow_capabilities import default_enabled_capability_keys
+        for role in ('OPERATIONS_ADMIN', 'BUSINESS_ADMIN'):
+            for key in default_enabled_capability_keys('jawabu_portal', role):
+                WorkflowRoleCapability.objects.get_or_create(workflow='jawabu_portal', role=role, capability_key=key, defaults={'effect':'allow'})
+        self.enterContext(governed_access_grant_mutation('Synthetic Portal candidate authorization fixtures'))
+        actor = get_user_model().objects.create_user(username='qa-synthetic-payment-actor', is_superuser=True)
+        UserProfile.objects.create(user=actor, telegram_id='9919234')
+        self.headers = {'HTTP_X_TELEGRAM_INIT_DATA': signed_init_data(user={'id':9919234})}
         self.group = GroupSheetConfiguration.objects.create(group_id='qa-payment-search', sheet_id='synthetic', workflow={'type': 'jawabu'})
         self.batch = PaymentBatch.objects.create(group_configuration=self.group)
 
@@ -22,10 +33,8 @@ class PortalPaymentCandidateTests(TestCase):
             national_id='99999999', primary_phone='254700000000', **kwargs)
 
     def search(self, **params):
-        # Auth-disabled local fixtures have no import grants; scoped tests below
-        # exercise the real group authorization with complete AccessGrant tuples.
-        with patch('core.api.portal_views._portal_import_group_ids', return_value=None):
-            return self.client.get(reverse('portal_payment_candidates'), {'include_all': '1', 'batch_id': str(self.batch.pk), **params})
+        # Signed synthetic technical actor; scoped tests below use real grants.
+        return self.client.get(reverse('portal_payment_candidates'), {'include_all': '1', 'batch_id': str(self.batch.pk), **params}, **self.headers)
 
     def test_search_includes_unmatched_inactive_and_paid_with_reasons(self):
         unmatched = self.farmer('Training unmatched', status='active')
@@ -53,7 +62,7 @@ class PortalPaymentCandidateTests(TestCase):
     def test_pagination_search_and_explicit_group_boundary(self):
         JawabuFarmerMaster.objects.bulk_create([JawabuFarmerMaster(customer_name=f'Training {i:03}', group_configuration=self.group, case_reference_number=i+1) for i in range(265)])
         other_group = GroupSheetConfiguration.objects.create(group_id='qa-other-group', sheet_id='synthetic')
-        JawabuFarmerMaster.objects.create(customer_name='Outside', group_configuration=other_group)
+        JawabuFarmerMaster.objects.create(customer_name='Outside', group_configuration=other_group, case_reference_number=500000)
         response = self.search(page=14).json()
         self.assertEqual(response['pagination']['total'], 265)
         self.assertEqual(len(response['results']), 5)
@@ -70,7 +79,7 @@ class PortalPaymentCandidateTests(TestCase):
         self.assertFalse(self.batch.case_memberships.exists())
 
     def scoped_request(self, user, grants, **params):
-        request = RequestFactory().get('/api/portal/payments/candidates/', {'include_all': '1', 'batch_id': str(self.batch.pk), **params})
+        request = RequestFactory().get('/api/portal/payments/candidates/', {'include_all': '1', 'batch_id': str(self.batch.pk), **params}, **self.headers)
         request.portal_user = user
         request.portal_access = {'grants': grants, 'roles': [g.role for g in grants], 'branches': [], 'products': []}
         return portal_payment_candidates(request)

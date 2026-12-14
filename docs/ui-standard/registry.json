@@ -2236,6 +2236,24 @@
       "sha256": "5ab529720879f8c6e1dbddbbe2e76b24be2889e7678ea41a4a982f93c16609a8",
       "review_reference": "docs/ui-standard/reviews/2026-12-11-complaints-performance.md",
       "reason": "User-requested Complaints speed and PDF repair: shared bounded page viewer, deferred local report assets and cancelled stale reads. Native signed Django/PostgreSQL browser evidence; existing controls and typography retained. Cache versions are nonvisual; no Phase 6 migration."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "b7ed79c7199be7cb84ae94afcd3694aa4db6b08e3ef3604a4215a470fd1b3e37",
+      "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-performance.md",
+      "reason": "User-requested Portal audit repairs: owning-screen script inclusion, shared confirmation dialog and stale-delivery suppression. Existing components and typography retained; signed native browser and race evidence recorded. No Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/portal.js",
+      "sha256": "270951840f042c69362a3bd1567ee34d9c7559c4ea639376ddffb124b8565dcd",
+      "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-performance.md",
+      "reason": "User-requested Portal audit repairs: owning-screen script inclusion, shared confirmation dialog and stale-delivery suppression. Existing components and typography retained; signed native browser and race evidence recorded. No Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/portal_payments.js",
+      "sha256": "a4dd50246e0df838bc183b25f9c5efa715dd3bd0ec7a17bb03171dd6d0480775",
+      "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-performance.md",
+      "reason": "User-requested Portal audit repairs: owning-screen script inclusion, shared confirmation dialog and stale-delivery suppression. Existing components and typography retained; signed native browser and race evidence recorded. No Phase 6 migration."
     }
   ],
   "source_roots": [

@@ -125,18 +125,22 @@ def ensure_identity_review(
     )
 
 
-def identity_gate(invoice: ParsedInvoice, farmer: JawabuFarmerMaster) -> dict:
+def identity_gate(invoice: ParsedInvoice, farmer: JawabuFarmerMaster, *, include_details=True) -> dict:
     from core.services.invoice_parser import official_requisition_eligibility
 
     match_eligibility = official_requisition_eligibility(farmer)
     codes = discrepancy_codes(invoice, farmer)
     material_codes = [code for code in codes if code in {'national_id_missing', 'national_id_mismatch'}]
-    reviews = invoice.identity_reviews.filter(farmer=farmer).order_by('-created_at')
-    latest = reviews.first()
-    open_change = invoice.name_change_requests.filter(
-        status__in=['draft', 'awaiting_replacement'],
-    ).select_related('batch', 'review').first()
-    latest_change = open_change or invoice.name_change_requests.select_related('batch', 'review').order_by('-created_at').first()
+    if hasattr(invoice, 'payment_identity_reviews'):
+        latest = next((row for row in invoice.payment_identity_reviews if row.farmer_id == farmer.pk), None)
+    else:
+        latest = invoice.identity_reviews.filter(farmer=farmer).order_by('-created_at').first()
+    if hasattr(invoice, 'payment_name_changes'):
+        open_change = next((row for row in invoice.payment_name_changes if row.status in {'draft', 'awaiting_replacement'}), None)
+        latest_change = open_change or next(iter(invoice.payment_name_changes), None)
+    else:
+        open_change = invoice.name_change_requests.filter(status__in=['draft', 'awaiting_replacement']).select_related('batch', 'review').first()
+        latest_change = (open_change or invoice.name_change_requests.select_related('batch', 'review').order_by('-created_at').first()) if include_details else None
     closed_change = None
     if latest_change and latest_change.status in {'cancelled', 'withdrawn'}:
         closed_change = {'id': str(latest_change.pk), 'status': latest_change.status, 'closed_reason': latest_change.closed_reason}
@@ -163,6 +167,8 @@ def identity_gate(invoice: ParsedInvoice, farmer: JawabuFarmerMaster) -> dict:
         blocker = 'invoice_name_change_required'
     else:
         blocker = 'invoice_identity_verification_pending'
+    if not include_details:
+        return {'blocker': blocker, 'discrepancy_codes': codes, 'agreement_accepted': agreement_accepted and not blocker}
     if not match_eligibility['eligible']:
         presentation_status = 'Invalid match - no finalized order'
     elif latest and latest.status == InvoiceIdentityReview.STATUS_FLAGGED:

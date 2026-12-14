@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal [performance and stability repairs](reviews/2026-12-14-portal-performance.md)
+retain existing controls and fonts, discard stale deliveries, and load screen assets only where needed.
+
 Complaints [performance and PDF previews](reviews/2026-12-11-complaints-performance.md)
 reuse existing evidence controls, secure page previews and the asset loader.
 

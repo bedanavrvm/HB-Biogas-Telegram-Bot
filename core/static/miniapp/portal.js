@@ -2672,7 +2672,7 @@
       if (uploadSignedScanButton.dataset.replaces) {
         if (uploadSignedScanButton.disabled) return;
         uploadSignedScanButton.disabled = true;
-        if (!await portalInvoices.confirmAction('Replace signed scan?', 'The previous scan stays in history. Case progress and approvals remain unchanged.', 'Replace scan')) {
+        if (!await window.PortalDialogs.confirmAction('Replace signed scan?', 'The previous scan stays in history. Case progress and approvals remain unchanged.', 'Replace scan')) {
           uploadSignedScanButton.disabled = false;
           return;
         }

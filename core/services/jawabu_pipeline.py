@@ -195,6 +195,8 @@ def _homebiogas_action_for_pipeline(farmer: JawabuFarmerMaster):
     """Read the hard-cutover fulfilment state without changing pre-cutover rows."""
     from hb_operations.models import HomeBiogasAction
 
+    if 'homebiogas_action' in farmer._state.fields_cache:
+        return farmer._state.fields_cache['homebiogas_action']
     return HomeBiogasAction.objects.filter(farmer=farmer).only(
         'installation_status', 'commissioning_status',
     ).first()

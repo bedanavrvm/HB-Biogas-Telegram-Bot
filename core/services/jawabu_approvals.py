@@ -324,6 +324,9 @@ def _expire_if_due(record: JawabuApprovalRecord) -> JawabuApprovalRecord:
 
 
 def current_approval(farmer, gate: str, *, payment_document=None) -> JawabuApprovalRecord | None:
+    if payment_document is None and hasattr(farmer, 'payment_approvals'):
+        record = next((row for row in farmer.payment_approvals if row.gate == gate), None)
+        return _expire_if_due(record) if record else None
     filters = {'farmer': farmer, 'gate': gate}
     if payment_document is not None:
         filters['payment_document'] = payment_document

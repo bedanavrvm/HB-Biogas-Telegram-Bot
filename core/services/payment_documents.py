@@ -342,6 +342,9 @@ def _invoice_for_farmer(farmer: JawabuFarmerMaster) -> ParsedInvoice | None:
     match; otherwise an already-selected, approved case is misreported as if
     it had no matched invoice at all.
     """
+    if hasattr(farmer, 'payment_invoices'):
+        return next((row for row in farmer.payment_invoices if row.invoice_no == farmer.invoice_number),
+                    next(iter(farmer.payment_invoices), None))
     invoices = ParsedInvoice.objects.filter(
         matched_farmer=farmer,
         status='matched',
@@ -393,8 +396,9 @@ def _row_payload(
     call_up_comments: str | None = None,
     case_call_up_comments: dict[str, str] | None = None,
     case_payment_modes: dict[str, str] | None = None,
-) -> tuple[dict[str, Any], list[str], list[str], ParsedInvoice | None]:
+) -> tuple[dict[str, Any], list[str], list[str], ParsedInvoice | None, dict | None]:
     invoice = _invoice_for_farmer(farmer)
+    identity = None
     missing = []
     warnings = []
     from core.services.invoice_parser import official_requisition_eligibility
@@ -407,7 +411,7 @@ def _row_payload(
         missing.append('Matched invoice')
     else:
         from core.services.invoice_identity import identity_gate
-        identity = identity_gate(invoice, farmer)
+        identity = identity_gate(invoice, farmer, include_details=False)
         if identity.get('blocker') == 'invoice_client_not_requisitioned':
             missing.append('Finalized requisition/order')
         elif identity.get('blocker') == 'invoice_requisition_mismatch':
@@ -489,7 +493,7 @@ def _row_payload(
         'farmer_id': str(farmer.id),
         'order_call_up_comments': str(farmer.final_decision_comment or '').strip().upper(),
     }
-    return row, missing, warnings, invoice
+    return row, missing, warnings, invoice, identity
 
 
 def payment_readiness(
@@ -505,12 +509,22 @@ def payment_readiness(
         queryset = queryset.filter(id__in=farmer_ids)
     else:
         queryset = queryset.filter(order_number=order_number)
+    from django.db.models import Prefetch
+    from core.models import InvoiceIdentityReview, InvoiceNameChangeItem, JawabuApprovalRecord
+    invoices = ParsedInvoice.objects.filter(status='matched').order_by('-updated_at').prefetch_related(
+        Prefetch('identity_reviews', queryset=InvoiceIdentityReview.objects.order_by('-created_at'), to_attr='payment_identity_reviews'),
+        Prefetch('name_change_requests', queryset=InvoiceNameChangeItem.objects.select_related('batch', 'review').order_by('-created_at'), to_attr='payment_name_changes'),
+    )
+    queryset = queryset.select_related('product_version', 'requisition_batch').prefetch_related(
+        Prefetch('parsed_invoices', queryset=invoices, to_attr='payment_invoices'),
+        Prefetch('approval_records', queryset=JawabuApprovalRecord.objects.filter(payment_document__isnull=True).order_by('-decided_at', '-created_at'), to_attr='payment_approvals'),
+    )
     farmers = ordered_document_farmers(queryset, eco_first=True)
     ready = []
     blocked = []
     invoice_batch_ids = set()
     for farmer in farmers:
-        row, missing, warnings, invoice = _row_payload(
+        row, missing, warnings, invoice, identity = _row_payload(
             farmer,
             call_up_comments=call_up_comments,
             case_call_up_comments=case_call_up_comments,
@@ -530,8 +544,7 @@ def payment_readiness(
             'blocker_codes': [],
         }
         if invoice:
-            from core.services.invoice_identity import identity_gate
-            identity_blocker = identity_gate(invoice, farmer).get('blocker')
+            identity_blocker = identity.get('blocker')
             if identity_blocker:
                 item['blocker_codes'].append(identity_blocker)
             invoice_batch_ids.add(str(invoice.batch_id))

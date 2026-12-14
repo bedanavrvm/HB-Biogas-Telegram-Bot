@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, time, timedelta
+from heapq import nsmallest
 import uuid
 
 from django.db.models import Count, Q
@@ -251,10 +252,10 @@ def dashboard_payload(user, *, access=None, notification_page=1) -> dict:
         for branch in branch_values:
             escalation_scope |= Q(branch__iexact=branch)
         escalations = escalations.filter(escalation_scope)
-    escalation_ids = []
-    for subject_id in escalations.order_by('-overdue_minutes').values_list('subject_id', flat=True)[:20]:
+    escalation_ids = set()
+    for subject_id in escalations.values_list('subject_id', flat=True):
         try:
-            escalation_ids.append(uuid.UUID(str(subject_id)))
+            escalation_ids.add(uuid.UUID(str(subject_id)))
         except (TypeError, ValueError, AttributeError):
             continue
     overdue_count = escalations.count()
@@ -267,6 +268,9 @@ def dashboard_payload(user, *, access=None, notification_page=1) -> dict:
     reviews = InvoiceIdentityReview.objects.none()
     changes = InvoiceNameChangeItem.objects.none()
     failed_operations = IntegrationOperation.objects.none()
+    failed_rows = []
+    failed_cases = {}
+    blocked_failed_cases = set()
     if overdue_count and 'portal.case.read' in capabilities:
         attention.append({'key': 'sla_overdue', 'label': 'SLA follow-up overdue', 'count': overdue_count, 'severity': 'urgent', 'url': reverse('portal_screen', kwargs={'screen': 'all'})})
     if 'portal.deferred.view' in capabilities:
@@ -353,14 +357,25 @@ def dashboard_payload(user, *, access=None, notification_page=1) -> dict:
             ~Q(source_model='JawabuFarmerMaster', operation_type__in=portal_types)
             | Q(pk__in=current_failed_ids)
         )
+        failed_rows = list(failed_operations.order_by('created_at', 'pk'))
+        source_ids = set()
+        for operation in failed_rows:
+            if operation.source_model == 'JawabuFarmerMaster':
+                try:
+                    source_ids.add(uuid.UUID(operation.source_id))
+                except (ValueError, TypeError, AttributeError):
+                    pass
+        failed_case_queryset = scoped_all.filter(pk__in=source_ids).select_related('group_configuration')
+        failed_cases = {str(case.pk): case for case in failed_case_queryset}
+        from portal_legacy.fence import blocked_cases
+        blocked_failed_cases = set(blocked_cases(failed_case_queryset).values_list('pk', flat=True)) if failed_cases else set()
+        failure_groups = {}
+        for operation in failed_rows:
+            failure_groups.setdefault((operation.integration, operation.operation_type, operation.last_error_code), []).append(operation)
         integration_labels = dict(IntegrationOperation.INTEGRATION_CHOICES)
-        for item in failed_operations.values('integration', 'operation_type', 'last_error_code').annotate(count=Count('id')).order_by('integration', 'operation_type'):
-            matching_operations = failed_operations.filter(
-                integration=item['integration'],
-                operation_type=item['operation_type'],
-                last_error_code=item['last_error_code'],
-            )
-            retry_operation_ids = list(matching_operations.values_list('pk', flat=True))
+        for (integration_key, operation_type, error_code), matching_operations in sorted(failure_groups.items()):
+            item = {'integration': integration_key, 'operation_type': operation_type, 'last_error_code': error_code, 'count': len(matching_operations)}
+            retry_operation_ids = [operation.pk for operation in matching_operations]
             can_retry = (
                 item['integration'] == IntegrationOperation.INTEGRATION_GOOGLE_SHEETS
                 and item['operation_type'] in portal_types
@@ -374,9 +389,9 @@ def dashboard_payload(user, *, access=None, notification_page=1) -> dict:
             failure_contexts = []
             if item['operation_type'] == 'jawabu_master_publish':
                 from core.services.jawabu_case_reference import display_case_reference
-                for failed in matching_operations.order_by('-updated_at')[:3]:
+                for failed in sorted(matching_operations, key=lambda row: row.updated_at, reverse=True)[:3]:
                     context = (failed.metadata or {}).get('failure_context') or {}
-                    reference = display_case_reference(failed.source_id) if failed.source_id else 'Case'
+                    reference = display_case_reference(failed_cases.get(failed.source_id, failed.source_id)) if failed.source_id else 'Case'
                     if context.get('sheet_tab'):
                         reference = f'{reference} to {str(context["sheet_tab"])[:120]}'
                     field_names = [str(value) for value in (context.get('field_names') or []) if str(value).strip()]
@@ -404,8 +419,8 @@ def dashboard_payload(user, *, access=None, notification_page=1) -> dict:
                     'operation_ids': [str(row_id) for row_id in retry_operation_ids],
                 } if can_retry else None),
                 'url': (
-                    reverse('portal_case_history_detail', kwargs={'farmer_id': matching_operations.values_list('source_id', flat=True).first()})
-                    if item['last_error_code'] == 'identity_conflict' and matching_operations.exists()
+                    reverse('portal_case_history_detail', kwargs={'farmer_id': matching_operations[0].source_id})
+                    if item['last_error_code'] == 'identity_conflict' and matching_operations[0].source_id in failed_cases
                     else reverse('portal_screen', kwargs={'screen': 'settings'}) if not can_retry else ''
                 ),
             })
@@ -423,7 +438,8 @@ def dashboard_payload(user, *, access=None, notification_page=1) -> dict:
             farmer, queue_key=queue_key, action=action, severity=severity,
         ))
 
-    for farmer in reappraisal_cases.order_by('updated_at', 'pk').iterator():
+    notification_fields = ('id', 'customer_name', 'branch', 'system_branch', 'updated_at', 'jbl_visit_status', 'jbl_next_visit_date')
+    for farmer in reappraisal_cases.only(*notification_fields).order_by('updated_at', 'pk').iterator():
         add_case_notification(farmer, queue_key='deferred', action='60-day deferral ended · reappraisal required', severity='urgent')
     queue_actions = {
         'jbl': 'JBL visit required', 'credit': 'Credit analysis required',
@@ -440,7 +456,7 @@ def dashboard_payload(user, *, access=None, notification_page=1) -> dict:
         if not action_capability or action_capability not in capabilities:
             continue
         actionable = _branch_scope(queue_querysets[key], access, user=user, capability=action_capability)
-        for farmer in actionable.order_by('updated_at', 'pk').iterator():
+        for farmer in actionable.only(*notification_fields).order_by('updated_at', 'pk').iterator():
             if key == 'jbl' and farmer.jbl_visit_status == 'Rescheduled' and farmer.jbl_next_visit_date:
                 planned = farmer.jbl_next_visit_date
                 today = timezone.localdate()
@@ -527,16 +543,10 @@ def dashboard_payload(user, *, access=None, notification_page=1) -> dict:
                 'severity': 'action' if overdue_days == 0 else 'urgent',
                 'url': f"{reverse('portal_hb_action_detail', kwargs={'farmer_id': action.farmer_id})}?workstream=commissioning",
             })
-    for operation in failed_operations.order_by('created_at', 'pk').iterator():
+    for operation in failed_rows:
         # External-operation source references are strings, not validated
         # foreign keys. Never let a missing/deleted source break Home.
-        source_case = None
-        if operation.source_model == 'JawabuFarmerMaster' and operation.source_id:
-            from uuid import UUID
-            try:
-                source_case = scoped_all.filter(pk=UUID(operation.source_id)).first()
-            except (ValueError, TypeError, AttributeError):
-                pass
+        source_case = failed_cases.get(operation.source_id) if operation.source_model == 'JawabuFarmerMaster' else None
         notification_items.append({
             'key': f'integration_failure:{operation.pk}', 'kind': 'system',
             'label': str(operation.operation_type).replace('_', ' ').title(),
@@ -548,7 +558,7 @@ def dashboard_payload(user, *, access=None, notification_page=1) -> dict:
         })
         if source_case:
             from core.services.portal_recovery import publication_issue
-            recovery = publication_issue(operation, source_case, actor=user, access=access)
+            recovery = publication_issue(operation, source_case, actor=user, access=access, blocked=source_case.pk in blocked_failed_cases)
             if recovery['action'] and recovery['status'] != 'Configuration required':
                 notification_items[-1]['action'] = {'type': 'publication_retry', 'label': 'Retry sync', 'operation_ids': [str(operation.pk)]}
                 notification_items[-1]['url'] = ''
@@ -605,11 +615,11 @@ def dashboard_payload(user, *, access=None, notification_page=1) -> dict:
     recent_cases = []
     if 'portal.case.read' in capabilities:
         seen = set()
-        urgent = scoped_all.filter(id__in=escalation_ids).order_by('updated_at')
+        urgent = scoped_all.filter(id__in=escalation_ids).select_related('homebiogas_action').order_by('updated_at')
         for farmer in urgent[:4]:
             recent_cases.append(_case_payload(farmer, reason='SLA follow-up overdue'))
             seen.add(farmer.id)
-        for farmer in scoped_all.exclude(id__in=seen).order_by('-updated_at')[:max(0, 6 - len(recent_cases))]:
+        for farmer in scoped_all.exclude(id__in=seen).select_related('homebiogas_action').order_by('-updated_at')[:max(0, 6 - len(recent_cases))]:
             recent_cases.append(_case_payload(farmer, reason='Recently updated'))
 
     pipeline_distribution = [
@@ -658,15 +668,16 @@ def dashboard_payload(user, *, access=None, notification_page=1) -> dict:
             str(item.get('label') or ''), str(item['key']),
         )
 
-    notification_items = sorted({item['key']: item for item in notification_items}.values(), key=home_priority)
+    notification_items = list({item['key']: item for item in notification_items}.values())
     notification_count = len(notification_items)
     from django.core.paginator import Paginator
-    inbox_page = Paginator(notification_items, 10).get_page(notification_page)
+    inbox_page = Paginator(range(notification_count), 10).get_page(notification_page)
+    inbox_page.object_list = nsmallest(inbox_page.end_index(), notification_items, key=home_priority)[inbox_page.start_index()-1:] if notification_count else []
 
-    home_actions = sorted(
+    home_actions = nsmallest(6,
         (item for item in notification_items if item.get('kind') != 'system'),
         key=home_priority,
-    )[:6]
+    )
     # Preserve the existing grouped repair/resume controls on Home. The bell
     # exposes every failed operation separately; Home is its compact summary.
     system_health = [item for item in attention if item['key'].startswith(('integration_failure:', 'portal_sheet_'))]

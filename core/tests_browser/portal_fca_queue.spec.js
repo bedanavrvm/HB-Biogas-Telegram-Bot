@@ -59,7 +59,7 @@ for(const width of [320,390,1280])for(const theme of ['light','dark'])test(`FCA 
   expect(await page.locator('.fca-card-top .badge').evaluateAll(nodes=>new Set(nodes.map(n=>getComputedStyle(n).backgroundColor)).size)).toBe(2);
   await expect(page.locator('.fca-card-reference').first()).toHaveText('FCA-000002');
   await expect(page.locator('.fca-card-date').first()).toHaveText('09-Dec-2026');
-  await expect(page.locator('.fca-list-card h3').first()).toHaveText('FCA - Training Officer - NYERI');
+  await expect(page.locator('.fca-list-card h3').first()).toHaveText('FCA - TRAINING OFFICER - NYERI');
   expect(await page.evaluate(()=>{
     const card=document.createElement('div');card.className='farmer-card';
     card.innerHTML='<span class="fc-name">Reference title</span>';document.body.append(card);
@@ -84,7 +84,7 @@ for(const width of [320,390,1280])for(const theme of ['light','dark'])test(`FCA 
   await expect(page.locator('[data-fca-status="closed"]').last()).toHaveText('Closed · Complete');
   expect(await page.locator('.fca-card-top .badge').evaluateAll(nodes=>new Set(nodes.map(n=>getComputedStyle(n).backgroundColor)).size)).toBe(2);
   await page.keyboard.press('Home');await expect(page.locator('#fca-status-all')).toBeFocused();
-  await page.locator('#fca-next').click();await expect(page.locator('.fca-list-card h3').first()).toContainText('Training Officer');
+  await page.locator('#fca-next').click();await expect(page.locator('.fca-list-card h3').first()).toContainText('TRAINING OFFICER');
   await expect(page.locator('[data-fca-status="planned"]')).toHaveText('Planned');
   await page.locator('#fca-status-ongoing').click();await expect(page.locator('#fca-pages')).toBeHidden();
   await page.getByRole('button',{name:'Open FCA-000002',exact:true}).click();
@@ -98,7 +98,7 @@ for(const width of [320,390,1280])for(const theme of ['light','dark'])test(`FCA 
   await page.locator('[data-fca-open]').first().click();
   const panel=page.getByRole('region',{name:'FCA status and actions'});
   await expect(panel).toBeVisible();
-  await expect(page.locator('#fca-lifecycle-reference')).toHaveText('FCA-000002 · Training Officer');
+  await expect(page.locator('#fca-lifecycle-reference')).toHaveText('FCA-000002 · TRAINING OFFICER');
   await expect(page.locator('#fca-status')).toHaveText('Ongoing');
   await expect(page.locator('#fca-status svg')).toBeVisible();
   const log=page.locator('#fca-log-visits'),complete=page.locator('#fca-complete');
@@ -127,7 +127,7 @@ for(const state of ['planned','closed','completed','reader'])test(`FCA detail pr
   },state);
   await page.locator('[data-fca-open]').first().click();
   await expect(page.locator('#fca-lifecycle')).toBeVisible();
-  await expect(page.locator('#fca-lifecycle-reference')).toContainText('deliberately long');
+  await expect(page.locator('#fca-lifecycle-reference')).toContainText('DELIBERATELY LONG');
   if(state==='completed'||state==='reader'){
     await expect(page.locator('#fca-lifecycle-actions')).toBeHidden();
     await expect(page.locator('#fca-edit')).toBeHidden();
@@ -138,7 +138,7 @@ for(const state of ['planned','closed','completed','reader'])test(`FCA detail pr
   }
   if(state==='completed'){
     await expect(page.locator('#fca-status')).toHaveText('Completed');
-    await expect(page.locator('#fca-lifecycle-detail')).toHaveText('Completed by Training Officer');
+    await expect(page.locator('#fca-lifecycle-detail')).toHaveText('Completed by TRAINING OFFICER');
   }
   await expect(page.getByRole('button',{name:'Reopen FCA'})).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
@@ -225,7 +225,7 @@ test('FCA additions clear and refocus searches while collection failures and can
   await expect(page.locator('#fca-collection-search')).toHaveValue('');
   await expect(page.locator('#fca-collection-search')).toBeFocused();
   await page.locator('#fca-collection-search').fill('Ben');
-  await page.getByRole('button',{name:'Edit Training Alice',exact:true}).click();await page.locator('#fca-collection-save').click();
+  await page.getByRole('button',{name:'Edit TRAINING ALICE',exact:true}).click();await page.locator('#fca-collection-save').click();
   await expect(page.locator('#fca-collection-search')).toHaveValue('Ben');
 });
 for(const width of [320,390,768])test(`FCA collection planning and saved editing at ${width}`,async({page},info)=>{
@@ -247,7 +247,7 @@ for(const width of [320,390,768])test(`FCA collection planning and saved editing
   await comments.locator('summary').click();
   await page.locator('#fca-collection-save').click();
   await expect(page.locator('#fca-collection-rows a[href="tel:0700000001"]')).toBeVisible();
-  await page.getByRole('button',{name:'Edit Training Alice',exact:true}).click();
+  await page.getByRole('button',{name:'Edit TRAINING ALICE',exact:true}).click();
   await expect(comments).not.toHaveAttribute('open');
   await expect(page.locator('#fca-comments')).toHaveValue('Internal planning note');
   await expect(page.locator('[data-fca-collection-field="collected"]')).toBeHidden();
@@ -260,14 +260,14 @@ for(const width of [320,390,768])test(`FCA collection planning and saved editing
   await page.locator('#fca-edit').click();
   await page.locator('#fca-date').fill('25-May-2099');
   await page.locator('#fca-collection-tab').click();
-  await page.getByRole('button',{name:'Edit Training Alice',exact:true}).click();
+  await page.getByRole('button',{name:'Edit TRAINING ALICE',exact:true}).click();
   await expect(page.locator('[data-fca-collection-field="collected"]')).toBeVisible();
   await expect(page.locator('[data-fca-collection-field="collected"]')).toHaveValue('125');
   await expect(comments).not.toHaveAttribute('open');
   await page.locator('[data-fca-collection-field="collected"]').fill('150');
   await page.locator('#fca-collection-save').click();
   await expect(page.locator('#fca-collection-rows')).toContainText('Collected: KES 150');
-  await page.getByRole('button',{name:'Edit Training Alice',exact:true}).click();
+  await page.getByRole('button',{name:'Edit TRAINING ALICE',exact:true}).click();
   await comments.locator('summary').click();
   await expect(page.locator('#fca-comments')).toHaveValue('Internal saved note');
   await comments.locator('summary').click();

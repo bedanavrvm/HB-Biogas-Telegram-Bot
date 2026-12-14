@@ -49,11 +49,12 @@ def collection_scopes(user, access):
     return scopes
 
 
-def require_rows(user, access, rows, capability):
+def require_rows(user, access, rows, capability, *, case_lookup=None):
     if not allowed(user, access, capability):
         raise PermissionDenied
     ids = [row['case_id'] for row in rows if row.get('case_id')]
-    cases = {str(f.pk): f for f in JawabuFarmerMaster.objects.filter(pk__in=ids).select_related('product')}
+    cases = ({str(f.pk): f for f in JawabuFarmerMaster.objects.filter(pk__in=ids).select_related('product')}
+             if case_lookup is None else {key: case_lookup[key] for key in set(ids) if key in case_lookup})
     if len(cases) != len(set(ids)):
         raise PermissionDenied
     for row in rows:
@@ -64,15 +65,15 @@ def require_rows(user, access, rows, capability):
     return cases
 
 
-def can_open(fca, user, access, *, write=False):
+def can_open(fca, user, access, *, write=False, case_lookup=None):
     capability = 'portal.fca.write' if write else 'portal.fca.view'
     decision = portal_access_decision(user, capability, access=access)
     if not decision.allowed:
         return False
-    team = fca.creator_id == user.pk or fca.officer_memberships.filter(officer=user).exists()
+    team = fca.creator_id == user.pk or any(person.pk == user.pk for person in fca.participants.all())
     try:
         rows = fca.rows + (fca.report['rows'] if fca.report else [])
-        cases = require_rows(user, access, rows, capability)
+        cases = require_rows(user, access, rows, capability, case_lookup=case_lookup)
         if not team:
             for row in rows:
                 resources = [scope_resource(row)]

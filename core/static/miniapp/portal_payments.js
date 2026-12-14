@@ -5,6 +5,7 @@
   let activeBatch = null;
   let batches = [];
   let receiptBatches = [];
+  let receiptLoadVersion = 0;
   let showArchivedReceipts = false;
   let activeReceipt = null;
   let candidates = [];
@@ -285,14 +286,17 @@
   }
 
   async function loadReceiptBatches(options) {
+    const version = ++receiptLoadVersion;
     const target = el('payments-receipts-list');
     if (target && !options?.quiet) target.innerHTML = '<div class="empty-state compact"><div class="spinner-inline"></div></div>';
     try {
       const response = await deps.apiFetch(`/invoice-receipts/${showArchivedReceipts ? '?archived=1' : ''}`);
+      if (version !== receiptLoadVersion || !active() || detailBatchId()) return;
       if (!response.ok || !response.data?.ok) throw new Error(response.data?.error || 'Could not load invoice deliveries.');
       receiptBatches = response.data.batches || [];
       renderReceiptBatches();
     } catch (error) {
+      if (version !== receiptLoadVersion || !active() || detailBatchId()) return;
       if (target) target.innerHTML = `<div class="batch-warning">${escape(error.message || 'Could not load invoice deliveries.')}</div>`;
     }
   }

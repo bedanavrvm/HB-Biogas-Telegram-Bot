@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Portal [performance and stability repairs](reviews/2026-12-14-portal-performance.md)
+retain existing controls and fonts, discard stale deliveries, and load screen assets only where needed.
+
 Complaints [performance and PDF previews](reviews/2026-12-11-complaints-performance.md)
 reuse the secure viewer and defer report libraries until needed.
 

@@ -9,7 +9,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.utils import timezone
 
-from core.models import JawabuFarmerMaster, JawabuPipelineEvent, PaymentDocument
+from core.models import GroupSheetConfiguration, JawabuFarmerMaster, JawabuPipelineEvent, PaymentDocument
 from core.services.payment_documents import (
     PaymentTemplateError,
     create_payment_document,
@@ -540,7 +540,9 @@ def submit_for_review(batch_id, *, expected_revision, actor=None, request_id='')
     replayed = _replayed_batch(request_id, action='submitted_for_review', batch_id=batch_id)
     if replayed:
         return replayed
-    batch = PaymentBatch.objects.select_for_update().select_related('group_configuration').get(pk=batch_id)
+    group_id = PaymentBatch.objects.values_list('group_configuration_id', flat=True).get(pk=batch_id)
+    GroupSheetConfiguration.objects.select_for_update().get(pk=group_id)
+    batch = PaymentBatch.objects.select_for_update(of=('self',)).select_related('group_configuration').get(pk=batch_id)
     _require_revision(batch, expected_revision)
     if batch.status not in EDITABLE_STATUSES:
         raise PaymentBatchError('This payment batch cannot be submitted for review.')
@@ -636,7 +638,9 @@ def generate_reviewed_workbook(batch_id, *, expected_revision, actor=None, actor
     # operation.
     stale_case_ids = []
     with transaction.atomic():
-        batch = PaymentBatch.objects.select_for_update().select_related('group_configuration').get(pk=batch_id)
+        group_id = PaymentBatch.objects.values_list('group_configuration_id', flat=True).get(pk=batch_id)
+        GroupSheetConfiguration.objects.select_for_update().get(pk=group_id)
+        batch = PaymentBatch.objects.select_for_update(of=('self',)).select_related('group_configuration').get(pk=batch_id)
         _require_revision(batch, expected_revision)
         if batch.status != PaymentBatch.STATUS_REVIEW_COMPLETE:
             raise PaymentBatchError('Every current case must be approved before generating the payment workbook.')
