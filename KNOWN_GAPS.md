@@ -1,5 +1,22 @@
 # Known Gaps and Verified Workarounds
 
+## Portal Document History and Revisit verification - 14/12/2026
+
+The compact History and Revisit changes pass 47 focused browser checks and 34
+PostgreSQL checks, including signed native-shell journeys. Seven obsolete
+history/replacement assertions in the older compact-finance suite now follow
+the current controls. Its separate payment-picker test still times out waiting
+for an enabled candidate checkbox, matching the unchanged-main baseline from
+the previous release. The final focused command excludes only that named test;
+no payment-picker implementation is changed. Logs:
+`test-results/history-revisit-browsers.log` and
+`test-results/history-revisit-focused-final.log`.
+
+History retains the existing API result limit; badge counts mean documents
+currently shown, not an unbounded archive total. Physical Telegram devices,
+live theme switching and real Drive publication are outside these checks.
+See [the source-bound UI review](docs/ui-standard/reviews/2026-12-14-portal-history-revisit.md).
+
 ## Portal officer reviews and invoice balance verification - 14/12/2026
 
 Local PostgreSQL and signed-shell checks cover scoped credit/payment reviews
@@ -13,8 +30,8 @@ on unchanged main (`b56126e3`): stale fixtures attempt ungoverned permanent
 AccessGrant writes, including writes triggered by user creation. Baseline log:
 `test-results/officer-policy-baseline.log`; prior broad run:
 `test-results/officer-acceptance.log`. These failures are outside this change;
-the governed mutation boundary remains enforced. Eight older compact-finance
-browser assertions also fail on main: six expect obsolete signed-scan markup,
+the governed mutation boundary remains enforced. At that release, eight older
+compact-finance browser assertions also failed on main: six expected obsolete signed-scan markup,
 one expects the old replacement control and one expects the former candidate
 picker. Baseline captures are under `test-results/officer-compact-baseline*`.
 The new review journey uses the current authenticated shell and controls.

@@ -352,10 +352,7 @@
   }
 
   function displayName(value) {
-    const text = String(value || '');
-    if (text !== text.toUpperCase() && text !== text.toLowerCase()) return text;
-    return text.toLowerCase().replace(/\b\p{L}+/gu, word =>
-      ['jbl', 'hb', 'hbg', 'sla', 'imab', 'it'].includes(word) ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1));
+    return window.MiniAppUtils?.displayName?.(value) || String(value || '').trim().toUpperCase();
   }
 
   function jblStatusLabel(farmer) {
@@ -602,6 +599,21 @@
   function decisionSummary(context) {
     if (!context) return '';
     return `<section class="batch-warning deferred-summary"><h3>${deps.escapeHtml(context.outcome)} &#8212; ${deps.escapeHtml(humanLabel(context.stage_label || 'Stage Not Recorded'))}</h3><p><strong>Reason:</strong> ${deps.escapeHtml(context.reason_label || 'Reason not recorded')}</p>${context.comment ? `<p>${deps.escapeHtml(context.comment)}</p>` : ''}${decisionDate(context)}</section>`;
+  }
+
+  function revisitSummary(farmer, guidance) {
+    const context = farmer.decision_context || {};
+    const paused = !['rejected', 'withdrawn'].includes(farmer.workflow_state);
+    const outcome = context.outcome || (farmer.workflow_state === 'rejected' ? 'Rejected' : farmer.workflow_state === 'withdrawn' ? 'Withdrawn' : 'Deferred');
+    const stage = context.stage_label || {jbl_visit:'JBL visit', credit:'Credit analysis', final:'Head of Rural review'}[farmer.deferred_stage] || 'Stage not recorded';
+    const recorded = context.recorded_at ? deps.fmtDate(context.recorded_at) : '';
+    const deferred = paused && farmer.deferred_at ? deps.fmtDate(farmer.deferred_at).split(' ')[0] : '';
+    return `<section class="revisit-summary" aria-label="${deps.escapeHtml(outcome)} details">
+      <div class="revisit-summary-heading"><span class="badge ${farmer.workflow_state === 'rejected' ? 'badge-red' : 'badge-grey'}"><i data-lucide="${paused ? 'circle-pause' : farmer.workflow_state === 'rejected' ? 'circle-x' : 'log-out'}" aria-hidden="true"></i>${deps.escapeHtml(outcome)} · ${deps.escapeHtml(stage)}</span>${paused ? `<span class="revisit-review-due"><i data-lucide="calendar-check" aria-hidden="true"></i>${farmer.deferred_until ? `Due ${deps.escapeHtml(deps.fmtDate(farmer.deferred_until))}` : 'Review date not recorded'}</span>` : ''}</div>
+      <div class="revisit-reason"><i data-lucide="message-square" aria-hidden="true"></i><div><strong>${deps.escapeHtml(context.reason_label || 'Reason not recorded')}</strong>${context.comment ? `<p>${deps.escapeHtml(context.comment)}</p>` : ''}</div></div>
+      ${recorded || deferred ? `<div class="revisit-summary-meta">${recorded ? `<span title="Recorded"><i data-lucide="clock" aria-hidden="true"></i><span class="sr-only">Recorded: </span><time datetime="${deps.escapeHtml(context.recorded_at)}">${deps.escapeHtml(recorded)}</time></span>` : ''}${deferred ? `<span title="Deferred date"><i data-lucide="calendar-days" aria-hidden="true"></i><span class="sr-only">Deferred: </span>${deps.escapeHtml(deferred)}</span>` : ''}</div>` : ''}
+      <p class="revisit-guidance"><i data-lucide="info" aria-hidden="true"></i><span>${deps.escapeHtml(guidance)}</span></p>
+    </section>`;
   }
 
   function caseNotice(title, content) {
@@ -1124,21 +1136,10 @@
         credit: ['credit', 'Review credit', 'portal.credit.write'],
         final: ['final_review', 'Review decision', 'portal.final_review.write'],
       }[farmer.deferred_stage];
-      const context = farmer.decision_context || {};
-      const reason = context.reason_label || 'Reason not recorded';
-      const explanation = context.comment || '';
-      const stageLabel = {jbl_visit: 'JBL visit', credit: 'Credit analysis', final: 'Final approval'}[farmer.deferred_stage];
-      const deferredAt = farmer.deferred_at ? new Date(farmer.deferred_at) : null;
-      const dateParts = deferredAt && Number.isFinite(deferredAt.getTime())
-        ? Object.fromEntries(new Intl.DateTimeFormat('en', {timeZone: 'Africa/Nairobi', year: 'numeric', month: '2-digit', day: '2-digit'})
-          .formatToParts(deferredAt).map(part => [part.type, part.value])) : null;
-      const deferredDate = dateParts ? [dateParts.year, dateParts.month, dateParts.day].join('-') : '';
-      formEl.innerHTML = withdrawn ? decisionSummary(farmer.decision_context) : `<section class="batch-warning deferred-summary"><h3>${rejected ? 'Rejected' : 'Deferred'} &#8212; ${deps.escapeHtml(context.stage_label || stageLabel || 'Stage not recorded')}</h3>
-        <p><strong>Reason:</strong> ${deps.escapeHtml(reason)}</p>${explanation ? `<p>${deps.escapeHtml(explanation)}</p>` : ''}${decisionDate(context)}${rejected ? '' : `<p>Paused at: ${deps.escapeHtml(stageLabel || farmer.deferred_stage || 'Not recorded')}</p>
-        <p>Deferred: ${deps.escapeHtml(deps.fmtDate(deferredDate))} · Review due: ${deps.escapeHtml(deps.fmtDate(farmer.deferred_until))}</p>`}
-        <p>${rejected ? 'View the decision and its reason in Case History.' : farmer.reappraisal_required ? 'Ask Operations to commit a fresh FarmUp appraisal for this existing unit. JBL must then log a new visit before credit or final review.'
+      const guidance = rejected || withdrawn ? 'View the decision and its reason in Case History.' : farmer.reappraisal_required ? 'Ask Operations to commit a fresh FarmUp appraisal for this existing unit. JBL must then log a new visit before credit or final review.'
           : next && canUpdateMode(next[0], next[2]) ? 'Review the case and complete the existing stage action below.'
-            : 'Your role can inspect this case. The responsible team must complete the next action.'}</p></section>`;
+            : 'Your role can inspect this case. The responsible team must complete the next action.';
+      formEl.innerHTML = revisitSummary(farmer, guidance);
       if (!withdrawn && !rejected && farmer.reappraisal_required && hasCapability('portal.farmup.commit')) {
         const button = document.createElement('button');
         button.className = 'primary'; button.textContent = 'Open FarmUp';

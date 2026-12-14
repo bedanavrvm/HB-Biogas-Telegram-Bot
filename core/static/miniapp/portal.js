@@ -1722,8 +1722,10 @@
   function renderDocumentHistory(documents, kind) {
     const target = el('history-list');
     if (!target) return;
+    const count = el(`history-count-${kind}`);
+    if (count) { count.hidden = false; count.textContent = documents.length; count.title = `${documents.length} documents shown`; }
     if (!documents.length) {
-      target.innerHTML = `<div class="empty-state"><div class="es-title">No ${kind} documents yet</div><div class="es-sub">Generated payment reviews and final documents will appear here.</div></div>`;
+      target.innerHTML = `<div class="empty-state"><div class="es-title">No ${kind} documents yet</div><div class="es-sub">${kind === 'orders' ? 'Generated orders will appear here.' : 'Generated payment reviews and final documents will appear here.'}</div></div>`;
       return;
     }
     target.innerHTML = documents.map(doc => {
@@ -1735,19 +1737,33 @@
         : doc.sync_status === 'pending'
           ? '<span class="badge badge-orange">Storage syncing</span>'
           : '';
+      const signed = doc.physical_signoff || {};
+      let status = {label: kind === 'payments' ? 'Awaiting payment review' : 'Awaiting signed copy', tone: 'grey', icon: 'clock'};
+      if (doc.status === 'cancelled') status = {label: 'Cancelled', tone: 'red', icon: 'circle-x'};
+      else if (signed.status === 'signed_approved') status = {label: 'Signed copy', tone: 'green', icon: 'circle-check'};
+      else if (signed.status === 'rejected') status = {label: 'Scan rejected', tone: 'red', icon: 'circle-x'};
+      else if (signed.status === 'upload_failed' || signed.status === 'upload_pending' || doc.scan_retained) status = {label: 'Signed copy pending', tone: 'orange', icon: 'file-clock'};
+      else if (signed.status === 'legacy_not_signable') status = {label: 'Legacy', tone: 'grey', icon: 'history'};
+      else if (kind === 'payments' && doc.status === 'failed') status = {label: 'Storage retry needed', tone: 'red', icon: 'circle-alert'};
+      else if (kind === 'payments' && ['final', 'completed', 'awaiting_scan'].includes(doc.status)) status = {label: 'Awaiting signed copy', tone: 'grey', icon: 'clock'};
+      const reference = kind === 'payments' ? `Payment #${doc.payment_number || '-'}` : `Order ${doc.order_number || '-'}`;
+      const workbook = doc.download_url ? `<button type="button" class="miniapp-compact-icon history-open-excel" data-download="true" data-filename="${escapeHtml(doc.filename || `${kind === 'payments' ? 'Payment' : 'Order'}-${doc.payment_number || doc.order_number || 'workbook'}.xlsx`)}" data-url="${escapeHtml(doc.download_url)}" aria-label="Download workbook" title="Download workbook"><i data-lucide="download" aria-hidden="true"></i></button>` : doc.drive_url ? `<button type="button" class="miniapp-compact-icon history-open-excel" data-url="${escapeHtml(doc.drive_url)}" aria-label="Open in Drive" title="Open in Drive"><i data-lucide="external-link" aria-hidden="true"></i></button>` : '';
       return `<article class="farmer-card history-document-card">
         <header class="miniapp-panel-heading history-document-header">
-        <button type="button" class="fc-name history-document-title history-show-details" aria-expanded="false" title="Document details"><span class="history-document-reference">${kind === 'payments' ? `Payment #${escapeHtml(doc.payment_number || '-')}` : `Order ${escapeHtml(doc.order_number || '-')}`}${doc.sync_status === 'succeeded' ? '<span class="history-drive-indicator" role="img" aria-label="Stored in Drive" title="Stored in Drive"></span>' : ''}</span><span class="history-document-meta"><span>${kind === 'payments' ? `Order ${escapeHtml(doc.order_number || '-')} · ` : `${escapeHtml(doc.fulfillment_partner === 'ECOCONSERVE' ? 'Eco-conserve' : 'HB')} · `}${escapeHtml(doc.row_count || 0)} cases · v${escapeHtml(doc.version || 0)}</span><time>${escapeHtml(fmtDateTime(doc.workbook_generated_at || doc.generated_at))}</time></span></button>
-        <div class="history-document-actions" role="group" aria-label="Workbook actions">
-          <button type="button" class="miniapp-icon-button portal-finance-icon history-view-document" data-kind="${kind}" data-id="${escapeHtml(doc.id)}" data-order="${escapeHtml(doc.order_number || '')}" aria-label="${kind === 'payments' && doc.status === 'pending_review' ? 'Review payment' : 'Preview workbook'}" title="Preview workbook"><i data-lucide="eye" aria-hidden="true"></i></button>
-          ${doc.download_url ? `<button type="button" class="miniapp-icon-button portal-finance-icon history-open-excel" data-download="true" data-filename="${escapeHtml(doc.filename || `${kind === 'payments' ? 'Payment' : 'Order'}-${doc.payment_number || doc.order_number || 'workbook'}.xlsx`)}" data-url="${escapeHtml(doc.download_url)}" aria-label="Download workbook" title="Download workbook"><i data-lucide="download" aria-hidden="true"></i></button>` : doc.drive_url ? `<button type="button" class="miniapp-icon-button portal-finance-icon history-open-excel" data-url="${escapeHtml(doc.drive_url)}" aria-label="Open in Drive" title="Open in Drive"><i data-lucide="external-link" aria-hidden="true"></i></button>` : ''}
-        </div>
+        <button type="button" class="fc-name history-document-title history-show-details" aria-expanded="false" title="Document details"><span class="history-document-reference"><span>${escapeHtml(reference)}</span>${doc.sync_status === 'succeeded' ? '<span class="history-drive-indicator" role="img" aria-label="Stored in Drive" title="Stored in Drive"></span>' : ''}<span class="history-document-version">${kind === 'payments' ? '' : `${escapeHtml(doc.fulfillment_partner === 'ECOCONSERVE' ? 'ECO' : 'HB')} · `}v${escapeHtml(doc.version || 0)}</span></span></button>
+        <span class="badge badge-${status.tone} history-document-status"><i data-lucide="${status.icon}" aria-hidden="true"></i>${escapeHtml(status.label)}</span>
         </header>
+        <div class="history-document-toolbar">
+        <div class="history-document-meta"><span><i data-lucide="folder-open" aria-hidden="true"></i>${escapeHtml(doc.row_count || 0)} ${Number(doc.row_count) === 1 ? 'case' : 'cases'}</span><time datetime="${escapeHtml(doc.workbook_generated_at || doc.generated_at || '')}"><i data-lucide="clock" aria-hidden="true"></i>${escapeHtml(fmtDateTime(doc.workbook_generated_at || doc.generated_at))}</time></div>
+        <div class="history-document-actions" role="group" aria-label="Workbook actions">
+          <button type="button" class="miniapp-compact-icon history-view-document" data-kind="${kind}" data-id="${escapeHtml(doc.id)}" data-order="${escapeHtml(doc.order_number || '')}" aria-label="${kind === 'payments' && doc.status === 'pending_review' ? 'Review payment' : 'Preview workbook'}" title="Preview workbook"><i data-lucide="eye" aria-hidden="true"></i></button>
+          ${kind === 'orders' ? `<a class="miniapp-compact-icon history-open-order" href="/portal/orders/${encodeURIComponent(doc.id)}/" aria-label="Open ${escapeHtml(reference)}" title="Open order"><i data-lucide="external-link" aria-hidden="true"></i></a>` : workbook}
+        </div>
+        </div>
         ${syncBadge}
-        ${kind === 'payments' ? `<span class="badge ${['final','completed'].includes(doc.status) ? 'badge-green' : doc.status === 'failed' ? 'badge-red' : 'badge-orange'}">${({final:'Final', completed:'Completed', awaiting_scan:'Awaiting signed scan', failed:'Storage retry needed'})[doc.status] || 'Awaiting payment review'}</span>` : ''}
-        ${kind === 'orders' ? `<span class="badge badge-${doc.status === 'cancelled' ? 'red' : doc.physical_signoff?.status === 'signed_approved' ? 'green' : doc.scan_retained ? 'orange' : 'grey'}">${doc.status === 'cancelled' ? 'Cancelled' : doc.physical_signoff?.status === 'signed_approved' ? 'Signed copy received' : doc.scan_retained ? 'Signed copy pending' : doc.physical_signoff?.status === 'legacy_not_signable' ? 'Historical order' : 'Awaiting signed copy'}</span><a class="btn btn-secondary" href="/portal/orders/${encodeURIComponent(doc.id)}/">Open order</a>` : physicalSignoffMarkup(doc, kind)}
+        ${kind === 'payments' ? physicalSignoffMarkup(doc, kind) : ''}
         ${kind === 'payments' && doc.physical_signoff?.can_replace && doc.physical_signoff?.status === 'signed_approved' ? signedScanUploadMarkup(doc, kind === 'payments' ? 'payment' : 'requisition', doc.physical_signoff.id) : ''}
-        <section class="history-document-details" hidden><div class="history-document-detail-body">${doc.generated_by ? `<p>Generated by ${escapeHtml(doc.generated_by)}</p>` : ''}
+        <section class="history-document-details" hidden><div class="history-document-detail-body">${doc.generated_by ? `<p>Generated by ${escapeHtml(window.MiniAppUtils?.displayName?.(doc.generated_by) || doc.generated_by)}</p>` : ''}${kind === 'payments' ? `<p>Order ${escapeHtml(doc.order_number || '-')}</p>` : `<div class="history-document-actions" aria-label="Workbook download">${workbook}</div>`}
         ${priorPhysicalSignoffsMarkup(doc)}
         ${previousVersions}
         </div></section>
@@ -1763,14 +1779,11 @@
     if (!target || !isCurrentScreen('history')) return;
     if (target) target.innerHTML = '<div class="empty-state"><div class="spinner-inline"></div></div>';
     document.querySelectorAll('.history-kind').forEach(button => {
-      button.classList.toggle('btn-primary', button.dataset.kind === kind);
-      button.classList.toggle('btn-secondary', button.dataset.kind !== kind);
+      button.classList.toggle('active', button.dataset.kind === kind);
       button.setAttribute('aria-pressed', String(button.dataset.kind === kind));
     });
     const partnerFilters = el('history-order-partner-filters');
     if (partnerFilters) partnerFilters.hidden = kind !== 'orders';
-    const chip = el('history-partner-chip');
-    if (chip) { chip.hidden = true; chip.textContent = ''; }
     const filterButton = el('history-filter-open');
     if (filterButton) {
       const filtered = kind === 'orders' && historyPartner !== 'all';
@@ -3104,19 +3117,14 @@
     portalFarmerSheet.openNewJblLeadSheet?.();
   });
 
-  document.addEventListener('click', event => {
-    const button = event.target.closest('#history-filter-open, #history-filter-close, #history-filter-apply, #history-filter-clear');
-    const sheet = el('history-filter-sheet');
-    if (!sheet) return;
-    if (event.target === sheet || button?.id === 'history-filter-close') {
-      sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); el('history-filter-open')?.focus();
-    } else if (button?.id === 'history-filter-open') {
-      el('history-partner').value = historyPartner;
-      sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); el('history-partner').focus();
-    } else if (button) {
-      historyPartner = button.id === 'history-filter-clear' ? 'all' : el('history-partner').value;
-      sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); el('history-filter-open')?.focus(); loadHistory(historyKind);
-    }
+  const historyFilter = window.MiniAppComponents?.bindFilterSheet?.({
+    trigger: el('history-filter-open'), overlay: el('history-filter-sheet'), sheet: el('history-filter-panel'),
+    form: el('history-filter-form'),
+    onApply: form => { historyPartner = form.get('partner') || 'all'; loadHistory(historyKind); },
+  });
+  el('history-filter-open')?.addEventListener('click', () => { el('history-partner').value = historyPartner; });
+  el('history-filter-clear')?.addEventListener('click', () => {
+    historyPartner = 'all'; historyFilter?.close(); loadHistory(historyKind);
   });
   if (portalHbActions.init) {
     portalHbActions.init({

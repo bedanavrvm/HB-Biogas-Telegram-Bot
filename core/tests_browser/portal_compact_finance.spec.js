@@ -35,13 +35,14 @@ async function expectAlignedHeading(page, heading, title, controls) {
   expect(actions.x + actions.width).toBeCloseTo(box.x + box.width, 0);
 }
 
-async function mountHistory(page) {
+async function mountHistory(page, kind='orders') {
   await mountPortalShell(page, `<div id="portal-screen" data-screen="history">${historyHtml}</div>`);
+  await page.addScriptTag({path:asset('utils.js')});
   const source = fs.readFileSync(asset('portal.js'), 'utf8');
   const renderer = source.slice(source.indexOf('  function physicalSignoffMarkup('), source.indexOf('  async function loadHistory('));
-  await page.addScriptTag({content: `const el=id=>document.getElementById(id); const escapeHtml=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;'); const fmtDateTime=value=>value; ${renderer}
+  await page.addScriptTag({content: `const el=id=>document.getElementById(id); const escapeHtml=MiniAppUtils.escapeHtml; const fmtDateTime=MiniAppUtils.formatDateTime; ${renderer}
     renderDocumentHistory([{id:'training-order',order_number:'HB-104',row_count:12,version:1,generated_at:'06-Oct-2026 10:15',generated_by:'Training Officer',sync_status:'succeeded',download_url:'/synthetic/workbook',physical_signoff:{id:'training-scan',status:'signed_approved',scan_filename:'Training-signed-order-with-a-long-filename-104.pdf',preview_url:'/synthetic/scan',drive_url:'/synthetic/drive',can_replace:true}},
-    {id:'training-retry',order_number:'ECO-24',fulfillment_partner:'ECOCONSERVE',row_count:3,version:2,generated_at:'06-Oct-2026 11:15',sync_status:'retryable_failure',physical_signoff:{status:'awaiting_signed_scan'}}], 'orders');
+    {id:'training-retry',order_number:'ECO-24',fulfillment_partner:'ECOCONSERVE',row_count:3,version:2,generated_at:'06-Oct-2026 11:15',sync_status:'retryable_failure',physical_signoff:{status:'awaiting_signed_scan'}}], '${kind}');
     document.addEventListener('click', event => { const button = event.target.closest('.history-show-details,.history-show-replacement'); if (button) openDocumentHistoryPanel(button); });
     lucide.createIcons();`});
 }
@@ -99,17 +100,16 @@ for (const width of [320,360,390,430,768,1280]) {
     await mountHistory(page);
     await expect(page.locator('.history-document-card').first()).toBeVisible();
     const card=await page.locator('.history-document-card').first().boundingBox();
-    expect(card.height).toBeLessThan(125);
-    await expect(page.locator('.physical-signoff-approved')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect(page.locator('.history-document-card').first()).toHaveCSS('padding','8px');
-    await expect(page.locator('.physical-signoff-muted span')).toHaveCSS('font-size','12px');
-    await expectAlignedHeading(page,'.history-document-header','.history-document-title','.history-document-header .history-document-actions');
+    expect(card.height).toBeLessThan(150);
+    await expect(page.locator('.history-document-card').first()).toHaveCSS('padding','10px');
+    await expect(page.locator('.history-document-status').first()).toHaveText('Signed copy');
+    await expectAlignedHeading(page,'.history-document-header','.history-document-title','.history-document-status');
     await expect(page.locator('.history-document-title').first()).toHaveCSS('justify-content','stretch');
-    await expect(page.locator('.physical-signoff-upload')).toBeHidden();
+    await expect(page.locator('.physical-signoff')).toHaveCount(0);
     await expect(page.locator('.history-document-details').first()).toBeHidden();
-    const tabs=await page.locator('.history-tabs').boundingBox(), filter=await page.locator('#history-filter-open').boundingBox();
-    expect(Math.abs(tabs.y-filter.y)).toBeLessThan(2);
-    await expect(page.getByRole('button',{name:'Replace signed scan'})).toBeVisible();
+    const tabs=await page.locator('.history-tabs').boundingBox(), heading=await page.locator('.history-heading').boundingBox();
+    expect(tabs.y).toBeGreaterThanOrEqual(heading.y+heading.height);
+    await expect(page.locator('.history-open-order').first()).toHaveAttribute('href','/portal/orders/training-order/');
     await expect(page.getByLabel('More document actions')).toHaveCount(0);
     await expect(page.getByRole('img',{name:'Stored in Drive'})).toBeVisible();
     for(const dark of [false,true]) {
@@ -149,10 +149,10 @@ for (const width of [320,360,390,430,768,1280]) {
 }
 
 test('document secondary actions reveal only the chosen card and retain signed-copy details', async ({page}) => {
-  await mountHistory(page);
+  await mountHistory(page,'payments');
   await page.locator('.history-document-title').first().click();
   await expect(page.locator('.history-document-details').first()).toBeVisible();
-  await expect(page.locator('.history-document-details').first()).toContainText('Training Officer');
+  await expect(page.locator('.history-document-details').first()).toContainText('TRAINING OFFICER');
   await expect(page.getByText('Training-signed-order-with-a-long-filename-104.pdf', {exact:true})).toHaveCount(0);
   await expect(page.locator('.history-document-details').nth(1)).toBeHidden();
   await page.locator('.history-document-title').first().click();

@@ -1,5 +1,8 @@
 # Component index and migration hold
 
+Portal [Document History and Revisit details](reviews/2026-12-14-portal-history-revisit.md)
+reuse segmented tabs, the shared filter sheet, compact actions and structured decision facts.
+
 Portal [officer credit and payment reviews](reviews/2026-12-14-portal-officer-reviews.md)
 reuse ownership tabs and existing review controls with scoped cases and separate generation authority.
 

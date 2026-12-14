@@ -2290,6 +2290,36 @@
       "sha256": "683b34bc496d5a4f733a6d5d1bf1e3fb4b7c78d4025862586f7dadeb2d3c3b72",
       "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-officer-reviews.md",
       "reason": "Approved officer credit and payment case reviews: reuse segmented ownership tabs and review cards; separate generation permission and suppress inaccessible document controls. Signed native browser evidence at mobile widths; existing font and styles retained."
+    },
+    {
+      "path": "core/static/miniapp/portal.css",
+      "sha256": "c887897e2dfc9b7aa16fbedc59001f30afeb22b77a27e955c53291e2ba339365",
+      "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-history-revisit.md",
+      "reason": "User-supplied compact Document History and Revisit guides; reuse shared tabs, filter binder, compact icons and uppercase names. Preserve preview, download, signed-copy and stage-action boundaries. Native signed-shell mobile evidence; asset versions advanced together."
+    },
+    {
+      "path": "core/static/miniapp/portal.js",
+      "sha256": "f046ec25b7d8a7c47bd2dd10cb0e0d95443a82268c19511302a0422a65ac90ac",
+      "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-history-revisit.md",
+      "reason": "User-supplied compact Document History and Revisit guides; reuse shared tabs, filter binder, compact icons and uppercase names. Preserve preview, download, signed-copy and stage-action boundaries. Native signed-shell mobile evidence; asset versions advanced together."
+    },
+    {
+      "path": "core/static/miniapp/portal_farmer_sheet.js",
+      "sha256": "98376f4e372016c435d463c15bb7034c8d81e1cc0b0400c221085b5572a6ce6a",
+      "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-history-revisit.md",
+      "reason": "User-supplied compact Document History and Revisit guides; reuse shared tabs, filter binder, compact icons and uppercase names. Preserve preview, download, signed-copy and stage-action boundaries. Native signed-shell mobile evidence; asset versions advanced together."
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "sha256": "10a025e85fca6f49270aee4831ba7169cf50ca8b28427e0af57d26fe1e823e90",
+      "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-history-revisit.md",
+      "reason": "User-supplied compact Document History and Revisit guides; reuse shared tabs, filter binder, compact icons and uppercase names. Preserve preview, download, signed-copy and stage-action boundaries. Native signed-shell mobile evidence; asset versions advanced together."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "258983a2fc28320b6ca2622398e47d5c27620884cf4bd09d40a63bfd49c68f54",
+      "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-history-revisit.md",
+      "reason": "User-supplied compact Document History and Revisit guides; reuse shared tabs, filter binder, compact icons and uppercase names. Preserve preview, download, signed-copy and stage-action boundaries. Native signed-shell mobile evidence; asset versions advanced together."
     }
   ],
   "source_roots": [

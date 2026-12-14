@@ -96,7 +96,7 @@ for(const width of [320,390]) {
     await page.setViewportSize({width,height:850});
     await mountPortalShell(page,'<main id="content"><section class="page active jbl-visit-sheet"><div id="form"></div></section></main>');
     await page.evaluate(({code,reasons})=>{
-      const deps={escapeHtml:value=>String(value??'')},hasCapability=()=>false,voiceWidget=()=>'';
+      const deps={escapeHtml:value=>String(value??'')},hasCapability=()=>false,voiceWidget=()=>'',canWithdraw=()=>false;
       const state=()=>({businessDate:'2026-10-05',metaStatuses:['Approved','Rejected by JBL','Deferred / On Hold'],metaCounties:['Training county'],metaPipelineReasons:reasons});
       const el=id=>document.getElementById(id);
       eval(code+`el('form').innerHTML=buildJblForm({is_new_jbl_lead:true});wireDecisionReasonFields('jbl');`);
@@ -164,25 +164,25 @@ for(const width of [320,390,1024]) for(const dark of [false,true]) {
       const hasCapability=()=>false;
       const physicalSignoffMarkup=()=>'',priorPhysicalSignoffsMarkup=()=>'';
       eval(code+`
-        renderBatchesList(el('batches'),[{order_number:12,farmer_count:9,invoiced_count:9,has_requisition_file:true,drive_url:'/synthetic/drive',requisition_date:'05-10-2026',farmers:Array.from({length:9},()=>({customer_name:'Synthetic customer with a long display name',county:'Training county',invoiced:true})),amount_summary:{invoice_amount:'90000'}}],{});
+        renderBatchesList(el('batches'),[{order_number:12,detail_url:'/portal/orders/synthetic-order/',status_label:'Awaiting signed copy',status_colour:'grey',farmer_count:9,invoiced_count:9,has_requisition_file:true,drive_url:'/synthetic/drive',requisition_date:'05-10-2026',farmers:Array.from({length:9},()=>({customer_name:'Synthetic customer with a long display name',county:'Training county',invoiced:true})),amount_summary:{invoice_amount:'90000'}}],{});
         renderDocumentHistory([{id:'synthetic',order_number:12,row_count:9,version:1,fulfillment_partner:'HB',download_url:'/synthetic/workbook',generated_by:'Training officer'}],'orders');
       `);
       window.lucide.createIcons();
     },['renderBatchesList','renderDocumentHistory'].map(name=>fn(portal,name)).join('\n'));
     await expect(page.locator('#portal-tat-target-settings')).not.toHaveAttribute('open');
     await expect(page.locator('#requisition-sequence-panel')).not.toHaveAttribute('open');
-    await expect(page.locator('.portal-batch-extras')).not.toHaveAttribute('open');
-    const archiveTitle=await page.locator('#batches .fc-name').boundingBox();
-    const archiveAction=await page.getByRole('button',{name:'View order',exact:true}).boundingBox();
-    expect(archiveAction.x).toBeGreaterThan(archiveTitle.x);
-    expect(Math.abs(archiveAction.y-archiveTitle.y)).toBeLessThan(12);
+    await expect(page.locator('#batches .batch-card')).toHaveAttribute('href','/portal/orders/synthetic-order/');
+    const archiveFacts=await page.locator('#batches .order-card-facts').boundingBox();
+    const archiveAction=await page.locator('#batches .order-card-view').boundingBox();
+    expect(archiveAction.x).toBeGreaterThan(archiveFacts.x);
+    expect(archiveAction.x+archiveAction.width).toBeLessThanOrEqual(archiveFacts.x+archiveFacts.width+1);
     await page.locator('#portal-tat-target-settings>summary').click();
     await expect(page.locator('#portal-tat-target-settings')).toHaveAttribute('open','');
     await page.locator('#portal-tat-target-settings>summary').click();
-    const title=await page.locator('.history-document-title').boundingBox();
+    const title=await page.locator('.history-document-meta').boundingBox();
     const action=await page.getByRole('button',{name:'Preview workbook',exact:true}).boundingBox();
     expect(action.x).toBeGreaterThan(title.x);
-    expect(Math.abs(action.y-title.y)).toBeLessThan(12);
+    expect(Math.abs((action.y+action.height/2)-(title.y+title.height/2))).toBeLessThan(2);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({path:info.outputPath('settings-archive.png'),fullPage:true});
   });

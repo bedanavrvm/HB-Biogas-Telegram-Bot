@@ -1,5 +1,17 @@
 # Changelog
 
+## Portal Document History and Revisit details - 14/12/2026
+
+- Follow the supplied Document History guide with shared category tabs,
+  compact status cards, partner/version labels and aligned preview/open icons.
+  Reuse the filter sheet's keyboard and focus handling; preserve downloads,
+  signed-copy controls, retained versions and UUID-based order links.
+- Replace the orange Revisit warning with organized stage, due date, reason,
+  comment and recorded/deferred date rows. Preserve existing action permissions
+  and use the shared uppercase name formatter throughout the detail sheet.
+- See [UI evidence and rollback](docs/ui-standard/reviews/2026-12-14-portal-history-revisit.md).
+  No schema, workflow transition or production deployment is included.
+
 ## Portal officer reviews and invoice balance repair - 14/12/2026
 
 - Add My cases / All authorised cases to Credit Analysis using the recorded
