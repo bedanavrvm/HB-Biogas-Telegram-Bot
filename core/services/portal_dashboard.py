@@ -118,13 +118,11 @@ def _payment_review_home(user, access, capabilities):
         members = [item for item in batch.case_memberships.all() if item.is_active]
         if not members:
             continue
-        if user is not None and not all(
-            portal_access_decision(
+        if user is not None:
+            members = [item for item in members if portal_access_decision(
                 user, 'portal.payment.review', access=access, resource=item.farmer,
                 group_configuration=batch.group_configuration, enforce_group_scope=True,
-            ).allowed for item in members
-        ):
-            continue
+            ).allowed]
         pending = []
         for item in members:
             review = getattr(item, 'review', None)

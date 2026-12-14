@@ -779,6 +779,9 @@ def _portal_queue_queryset(queue_key: str, request, *, params=None):
             service = getattr(jawabu_pipeline, config['service'])
             qs = service(params.get('search', '').strip(), status=_portal_filter_values(params, 'status')) if queue_key == 'jbl' else service()
         qs = _apply_county_branch_filters(qs, request, params=params, capability=queue_capability)
+    if queue_key == 'credit':
+        from core.services.portal_permissions import scope_credit_ownership
+        qs = scope_credit_ownership(qs, getattr(request, 'portal_user', None), getattr(request, 'portal_access', None), params)
     qs = _apply_portal_search(qs, params=params)
     if queue_key == 'my_visits':
         return qs, config
@@ -5181,16 +5184,14 @@ def portal_credit_queue(request):
     if access_error:
         return access_error
     """GET /api/portal/credit-queue/ — farmers awaiting credit analysis."""
-    from core.services.jawabu_pipeline import credit_queue, farmer_to_card
-    qs = _apply_portal_ordering(_apply_county_branch_filters(
-        credit_queue(), request, capability='portal.credit_queue.view',
-    ), params=request.GET)
-    qs = _apply_portal_search(qs, params=request.GET)
+    from core.services.portal_permissions import credit_ownership_default
+    qs, _config = _portal_queue_queryset('credit', request)
     items, pagination = _paginate_qs(qs, request, page_size=10)
     return JsonResponse({
         'ok': True,
         'calculated_at': timezone.now().isoformat(),
         'queue': 'credit',
+        'ownership': request.GET.get('ownership') or credit_ownership_default(getattr(request, 'portal_user', None), getattr(request, 'portal_access', None)),
         'farmers': _numbered_farmer_cards(items, pagination),
         'pagination': pagination,
         'filter_options': _portal_queue_filter_options(request, 'credit'),
@@ -5948,7 +5949,7 @@ def _portal_payment_batch_queryset(request):
     queryset = PaymentBatch.objects.select_related(
         'group_configuration', 'current_document',
     ).prefetch_related(
-        'case_memberships__farmer', 'case_memberships__review',
+        'case_memberships__farmer', 'case_memberships__review__reviewed_by',
     )
     allowed = _portal_import_group_ids(request)
     if allowed is not None:
@@ -5982,11 +5983,42 @@ def _portal_payment_batch_error(request, exc):
     return None
 
 
+def _portal_payment_review_only(request):
+    from core.services.workflow_capabilities import effective_capability_keys
+    keys = effective_capability_keys(getattr(request, 'portal_user', None), 'jawabu_portal', access=getattr(request, 'portal_access', None))
+    return 'portal.payment.review' in keys and not keys.intersection({'portal.payment.generate', 'portal.payment.prepare'})
+
+
+def _portal_payment_review_ids(request, batch, capability='portal.payment.review'):
+    from core.models import JawabuFarmerMaster
+    from core.services.portal_permissions import scope_portal_case_queryset
+    ids = [item.farmer_id for item in batch.case_memberships.all() if item.is_active]
+    return set(scope_portal_case_queryset(JawabuFarmerMaster.objects.filter(pk__in=ids), getattr(request, 'portal_user', None),
+        capability, access=getattr(request, 'portal_access', None)).values_list('pk', flat=True))
+
+
 def _serialize_portal_payment_batch(request, batch, *, include_cases=True):
     from payments.services import serialize_batch
     from core.services.document_signoffs import can_approve_physical_signoff
+    from core.services.portal_permissions import portal_access_decision
 
-    payload = serialize_batch(batch, include_cases=include_cases)
+    review_only = _portal_payment_review_only(request)
+    visible_ids = _portal_payment_review_ids(request, batch, 'portal.payment.review' if review_only else 'portal.payment.view')
+    restricted = review_only or len(visible_ids) != sum(item.is_active for item in batch.case_memberships.all())
+    payload = serialize_batch(batch, include_cases=include_cases, visible_farmer_ids=visible_ids if restricted else None)
+    user, access = getattr(request, 'portal_user', None), getattr(request, 'portal_access', None)
+    payload['can_generate'] = portal_access_decision(user, 'portal.payment.generate', access=access).allowed and all(
+        portal_access_decision(user, 'portal.payment.generate', access=access, resource=item.farmer).allowed
+        for item in batch.case_memberships.all() if item.is_active
+    )
+    review_ids = _portal_payment_review_ids(request, batch)
+    for row in payload['cases']:
+        row['can_review'] = uuid.UUID(row['farmer_id']) in review_ids
+    if restricted:
+        for key in ('receipt_batch_id', 'current_document_id', 'workbook_url', 'signed_scan_url'):
+            payload[key] = ''
+        payload.update(workbook_download_url='', workbook_filename='', can_upload_signed_scan=False, can_preview=False)
+        return payload
     payload['workbook_download_url'] = _payment_workbook_download_url(request, batch)
     payload['workbook_filename'] = batch.current_document.filename if batch.current_document_id else ''
     payload['can_upload_signed_scan'] = bool(batch.current_document_id and can_approve_physical_signoff(
@@ -6043,7 +6075,7 @@ def portal_payment_batches(request):
             JawabuFarmerMaster.objects.all(), getattr(request, 'portal_user', None), capability, access=access,
         ).values('pk') if access is not None else None
         # Drop prefetches until after filtering/counting and database pagination.
-        queryset = payment_queue_queryset(queryset.prefetch_related(None), approved_farmer_ids=allowed_cases)
+        queryset = payment_queue_queryset(queryset.prefetch_related(None), approved_farmer_ids=allowed_cases, partial_scope=_portal_payment_review_only(request))
         counts = payment_queue_counts(queryset, approval=view == 'approval')
         status = str(request.GET.get('status') or ('in_review' if view == 'approval' else 'all')).strip()
         allowed_statuses = {'in_review', 'review_complete'} if view == 'approval' else {'open', 'all', *dict(PaymentBatch.STATUS_CHOICES)}
@@ -6057,7 +6089,7 @@ def portal_payment_batches(request):
             queryset = queryset.filter(status=status)
         start, end, pagination = _pagination_window(request, queryset.count(), page_size=10)
         page = queryset.order_by('-created_at', '-pk')[start:end].prefetch_related(
-            'case_memberships__farmer', 'case_memberships__review',
+            'case_memberships__farmer', 'case_memberships__review__reviewed_by',
         )
         batches = [_serialize_portal_payment_batch(request, item, include_cases=False) for item in page]
         return JsonResponse({'ok': True, 'batches': batches, 'count': len(batches),
@@ -6124,6 +6156,10 @@ def portal_payment_batch_detail(request, batch_id):
     batch = _portal_payment_batch_queryset(request).filter(pk=batch_id).first()
     if not batch:
         return JsonResponse({'ok': False, 'error': 'Payment batch not found.'}, status=404)
+    if _portal_payment_review_only(request):
+        if not _portal_payment_review_ids(request, batch):
+            return JsonResponse({'ok': False, 'error': 'Payment batch not found.'}, status=404)
+        return JsonResponse({'ok': True, 'batch': _serialize_portal_payment_batch(request, batch)})
     scope_error = _portal_payment_batch_scope_error(request, batch, capability=capability)
     if scope_error:
         return scope_error
@@ -6263,13 +6299,16 @@ def portal_payment_batch_case_review(request, batch_id, farmer_id):
 @csrf_exempt
 @require_http_methods(['POST'])
 def portal_payment_batch_generate(request, batch_id):
-    access_error = _portal_capability_error(request, 'portal.payment.review')
+    access_error = _portal_capability_error(request, 'portal.payment.generate')
     if access_error:
         return access_error
     from payments.services import PaymentBatchError, generate_reviewed_workbook, serialize_batch
     batch = _portal_payment_batch_queryset(request).filter(pk=batch_id).first()
     if not batch:
         return JsonResponse({'ok': False, 'error': 'Payment batch not found.'}, status=404)
+    scope_error = _portal_payment_batch_scope_error(request, batch, capability='portal.payment.generate')
+    if scope_error:
+        return scope_error
     for membership in batch.case_memberships.filter(is_active=True).select_related('farmer'):
         authority_error = _portal_approval_authority_error(request, membership.farmer, 'payment_review')
         if authority_error:
@@ -6312,6 +6351,8 @@ def portal_payment_batch_cancel(request, batch_id):
 @require_http_methods(['GET', 'HEAD'])
 def portal_payment_batch_workbook(request, batch_id):
     """Download the retained current workbook without depending on Drive/WebView behavior."""
+    if _portal_payment_review_only(request):
+        return JsonResponse({'ok': False, 'error': 'Workbook access requires batch document authority.'}, status=403)
     from django.utils.http import content_disposition_header
 
     access_error = _portal_capability_error(request, 'portal.payment.view')
@@ -6340,6 +6381,8 @@ def portal_payment_batch_workbook(request, batch_id):
 @require_http_methods(['GET'])
 def portal_payment_batch_preview(request, batch_id):
     """Preview this batch without allocating a number or publishing a document."""
+    if _portal_payment_review_only(request):
+        return JsonResponse({'ok': False, 'error': 'Workbook previews require batch document access.'}, status=403)
     from decimal import Decimal, InvalidOperation
     from core.services.payment_documents import payment_readiness
 
@@ -6414,6 +6457,8 @@ def portal_payment_workbook_download(request, token: str):
         return JsonResponse({'ok': False, 'error': 'This download link is no longer authorized.'}, status=403)
     request.portal_user = actor
     request.portal_access = user_access(actor, 'jawabu_portal')
+    if _portal_payment_review_only(request):
+        return JsonResponse({'ok': False, 'error': 'Workbook downloads require batch document access.'}, status=403)
     if document_id:
         from core.models import PaymentDocument
         from core.services.compliance_audit import record_sensitive_access
@@ -6437,6 +6482,9 @@ def portal_payment_workbook_download(request, token: str):
     batch = _portal_payment_batch_queryset(request).filter(pk=workbook_id).select_related('current_document').first()
     if not batch or not batch.current_document_id:
         return JsonResponse({'ok': False, 'error': 'The current payment workbook was not found.'}, status=404)
+    scope_error = _portal_payment_batch_scope_error(request, batch, capability='portal.payment.view')
+    if scope_error:
+        return scope_error
     data = bytes(batch.current_document.file_content or b'')
     if not data:
         return JsonResponse({'ok': False, 'error': 'The retained payment workbook is unavailable.'}, status=404)
@@ -9834,6 +9882,8 @@ def portal_payment_selection(request):
 @require_http_methods(["GET"])
 def portal_payment_preview_data(request, order_number: str):
     """Return canonical payment rows for the printable in-app preview."""
+    if _portal_payment_review_only(request):
+        return JsonResponse({'ok': False, 'error': 'Workbook access requires batch document authority.'}, status=403)
     from core.services.payment_documents import PaymentTemplateError, normalize_payment_number, payment_readiness
 
     try:
@@ -10056,6 +10106,9 @@ def portal_payment_document_finalize(request, order_number: str):
 @require_http_methods(["POST"])
 def portal_payment_document_approve(request, document_id: str):
     """Approve a payment review and create the true final workbook."""
+    generation_error = _portal_capability_error(request, 'portal.payment.generate')
+    if generation_error:
+        return generation_error
     from core.models import JawabuFarmerMaster, PaymentDocument
     from core.services.payment_documents import (
         PaymentTemplateError,
@@ -10072,6 +10125,9 @@ def portal_payment_document_approve(request, document_id: str):
     farmers = list(JawabuFarmerMaster.objects.filter(id__in=document.farmer_ids or []))
     if len(farmers) != len(set(document.farmer_ids or [])):
         return JsonResponse({'ok': False, 'error': 'The payment review references a missing case.'}, status=409)
+    scope_error = _portal_farmers_scope_error(request, farmers, capability='portal.payment.generate')
+    if scope_error:
+        return scope_error
     for farmer in farmers:
         role_error = _portal_approval_authority_error(request, farmer, 'payment_review')
         if role_error:
@@ -10191,7 +10247,9 @@ def portal_payment_document_regenerate(request, document_id: str):
                 'ok': False,
                 'error': 'This failed final has no linked payment review. Recreate the payment review before retrying.',
             }, status=409)
-        role_error = _portal_role_error(request, 'payment.review')
+        if not _portal_saved_document_in_scope(request, source.order_number, source.farmer_ids, capability='portal.payment.generate'):
+            return JsonResponse({'ok': False, 'error': 'This payment workbook is outside your generation scope.'}, status=403)
+        role_error = _portal_role_error(request, 'payment.generate')
         if role_error:
             return role_error
         try:

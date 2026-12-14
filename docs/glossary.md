@@ -263,7 +263,7 @@ request can be approved.
 | Invoice | Supplier/customer invoice parsing, review, matching, and confirmation. |
 | Exact invoice duplicate | Another invoice with the same identity, invoice details and financial values. Shared IDs, phone numbers or invoice numbers alone indicate similar details, not a duplicate. |
 | Invoice-name agreement | Private, immutable signed/agreed copy of the exact sent correction letter. It clears the unchanged correction's identity hold, not financial checks or payment approval; the corrected invoice remains an outstanding follow-up. |
-| Payment review/final | Per-case Head of Rural payment call-up review followed by a generated payment schedule. |
+| Payment review/final | Per-case approval or return by an authorised JBL officer or Head of Rural, followed by workbook generation under the separate `portal.payment.generate` capability. One current case approval suffices; generation requires the entire batch's scope. |
 | Signed scan approved | A retained generated workbook has a separately stored PDF/JPG/PNG scan of its physically signed and stamped copy, confirmed by the configured authorised role. |
 | Deferred | A paused case. A deferred application must be reappraised after the configured maximum deferral period. |
 | Workflow revision | Monotonic case version returned to a Mini App. A write must include the version it read; a newer stored version causes a refresh-and-review conflict instead of a lost update. |

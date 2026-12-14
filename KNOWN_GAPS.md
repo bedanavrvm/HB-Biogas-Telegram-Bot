@@ -1,5 +1,31 @@
 # Known Gaps and Verified Workarounds
 
+## Portal officer reviews and invoice balance verification - 14/12/2026
+
+Local PostgreSQL and signed-shell checks cover scoped credit/payment reviews
+and explicit balance repair. The reported saved invoice is absent from local
+data, so its production extraction and case balance remain unverified. Compare
+both with the deployed revision before any separately authorised correction;
+never infer a missing balance from arithmetic or repair it during a read.
+
+The shared `core.tests_workflow_capabilities` suite has 38 pre-existing errors
+on unchanged main (`b56126e3`): stale fixtures attempt ungoverned permanent
+AccessGrant writes, including writes triggered by user creation. Baseline log:
+`test-results/officer-policy-baseline.log`; prior broad run:
+`test-results/officer-acceptance.log`. These failures are outside this change;
+the governed mutation boundary remains enforced. Eight older compact-finance
+browser assertions also fail on main: six expect obsolete signed-scan markup,
+one expects the old replacement control and one expects the former candidate
+picker. Baseline captures are under `test-results/officer-compact-baseline*`.
+The new review journey uses the current authenticated shell and controls.
+
+Native screenshots verify initial light and dark launches. Live Portal theme
+switching still leaves the root theme marker unchanged; reopening the Mini App
+applies the selected scheme. That existing shared-navigation issue is outside
+these review and balance changes. Full CI, physical Telegram
+devices and live financial/provider behavior are not certified by local tests.
+See [the workflow and migration rollback](docs/runbooks/portal-officer-reviews.md).
+
 ## Legacy confirmation verification - 10/12/2026
 
 The first-action confirmation gate and native signed-order progression have

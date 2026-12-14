@@ -138,7 +138,7 @@
 
   function updatePresentation(root, queueKey) {
     const filters = filtersFor(queueKey);
-    const active = Object.entries(filters).filter(function (entry) {
+    const active = Object.entries(filters).filter(entry => entry[0] !== 'ownership').filter(function (entry) {
       return Array.isArray(entry[1]) ? entry[1].length > 0 : Boolean(String(entry[1] || '').trim());
     });
     const count = root.querySelector('[data-portal-filter-count]');
@@ -172,6 +172,7 @@
     state().searches ||= {};
     if (!state().filtersByQueue[queueKey]) {
       state().filtersByQueue[queueKey] = {
+        ...(queueKey === 'credit' && ['mine','all'].includes(saved.filters?.ownership) ? {ownership:saved.filters.ownership} : {}),
         county: listValue(saved.filters?.county),
         branch: listValue(saved.filters?.branch),
         status: ['all', 'deferred', 'jbl'].includes(queueKey) ? listValue(saved.filters?.status) : [],

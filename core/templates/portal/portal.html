@@ -284,6 +284,10 @@
       <div><h1>Credit Analysis Queue</h1><p class="meta">JBL visited - awaiting credit decision</p></div>
       <button type="button" class="queue-refresh-button" data-queue-refresh="credit" aria-label="Refresh credit analysis queue" title="Refresh"><i data-lucide="refresh-cw" aria-hidden="true"></i></button>
     </header>
+    <nav class="portal-segmented-tabs" aria-label="Credit case ownership">
+      <button type="button" data-credit-ownership="mine" aria-pressed="false">My cases</button>
+      <button type="button" data-credit-ownership="all" aria-pressed="false">All authorised cases</button>
+    </nav>
     {% include "portal/partials/queue_tools.html" with queue_key="credit" queue_label="credit analysis queue" %}
     <div id="credit-list" class="farmer-list">
       <div class="empty-state"><div class="spinner-inline"></div></div>

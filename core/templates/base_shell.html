@@ -94,7 +94,7 @@
   <script src="{% static 'miniapp/secure_media_viewer.js' %}?v=10"></script>
   <script src="{% static 'miniapp/portal_helpers.js' %}?v=20261210-order-compact"></script>
   <script src="{% static 'miniapp/portal_api.js' %}?v=12"></script>
-  <script src="{% static 'miniapp/portal_queues.js' %}?v=17"></script>
+  <script src="{% static 'miniapp/portal_queues.js' %}?v=20261214-officer-reviews"></script>
   <link rel="stylesheet" href="{% static 'document_signing/signature.css' %}?v=1">
   <link rel="stylesheet" href="{% static 'portal_lafs/form.css' %}?v=2">
   <script src="{% static 'document_signing/signature.js' %}?v=1"></script>
@@ -102,11 +102,11 @@
   <script src="{% static 'portal_lafs/form.js' %}?v=2"></script>
   <script src="{% static 'miniapp/portal_farmer_sheet.js' %}?v=116"></script>
   <script src="{% static 'miniapp/portal_case_history.js' %}?v=1"></script>
-  <script src="{% static 'miniapp/portal_filters.js' %}?v=23"></script>
+  <script src="{% static 'miniapp/portal_filters.js' %}?v=20261214-officer-reviews"></script>
   <script src="{% static 'miniapp/portal_case_navigation.js' %}?v=4"></script>
   <script src="{% static 'miniapp/portal_requisitions.js' %}?v=20261210-order-scan-selection"></script>
   {% if active_screen == 'invoices' %}<script src="{% static 'miniapp/portal_invoices.js' %}?v=20261211-case-warnings"></script>{% endif %}
-  {% if active_screen == 'payments' or active_screen == 'payment_approvals' %}<script src="{% static 'miniapp/portal_payments.js' %}?v=20261214-performance"></script>{% endif %}
+  {% if active_screen == 'payments' or active_screen == 'payment_approvals' %}<script src="{% static 'miniapp/portal_payments.js' %}?v=20261214-officer-reviews"></script>{% endif %}
 <script src="{% static 'miniapp/portal_hb_deposits.js' %}?v=20261209-presentation"></script>
 {% if active_screen == 'hb_actions' %}<script src="{% static 'miniapp/portal_hb_actions.js' %}?v=22"></script>{% endif %}
   {% if active_screen == 'imports' %}<script src="{% static 'miniapp/portal_imports.js' %}?v=16"></script>{% endif %}
@@ -126,6 +126,6 @@
   <link rel="stylesheet" href="{% static 'miniapp/portal_legacy_import.css' %}?v=5">
   {% if active_screen == 'legacy' %}<script src="{% static 'miniapp/portal_legacy_import.js' %}?v=11"></script>{% endif %}
   <script src="{% static 'miniapp/portal_fca.js' %}?v=20261209-presentation"></script>
-  <script src="{% static 'miniapp/portal.js' %}?v=20261214-performance"></script>
+  <script src="{% static 'miniapp/portal.js' %}?v=20261214-officer-reviews"></script>
 </body>
 </html>

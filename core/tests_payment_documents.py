@@ -477,6 +477,7 @@ class InvoicePoolAndPaymentDocumentTests(TestCase):
     def test_bulk_delete_removes_selected_duplicate_invoices_from_operational_pool(self, _sync_drive):
         first_batch = self.invoice_batch()
         first = first_batch.invoices.get()
+        ParsedInvoice.objects.filter(pk=first.pk).update(created_at=first.created_at - timedelta(seconds=2))
         second_batch = self.invoice_batch()
         second = second_batch.invoices.get()
 
@@ -499,6 +500,7 @@ class InvoicePoolAndPaymentDocumentTests(TestCase):
 
     def test_cleanup_allows_ignored_and_unprotected_matched_copies(self):
         original = self.invoice_batch().invoices.get()
+        ParsedInvoice.objects.filter(pk=original.pk).update(created_at=original.created_at - timedelta(seconds=2))
         ignored = self.invoice_batch().invoices.get()
         ignored.status = 'ignored'
         ignored.save(update_fields=['status'])
@@ -1281,7 +1283,7 @@ class InvoicePoolAndPaymentDocumentTests(TestCase):
         readiness = payment_readiness('ORDER-001')
 
         self.assertEqual(readiness['ready_count'], 0)
-        self.assertIn('Balance Due', readiness['blocked'][0]['missing'])
+        self.assertIn('Invoice balance not saved to case', readiness['blocked'][0]['missing'])
 
     def test_payment_col_is_separate_from_order_call_up_comment(self):
         farmer = self.farmer(final_decision_comment='Approved for order after customer call.')

@@ -85,7 +85,7 @@ class PortalApprovalControlsTests(TestCase):
     def test_unauthorized_staff_cannot_record_an_approval(self):
         with self.assertRaises(ValidationError):
             record_approval(
-                farmer=self.farmer, gate='credit', decision='Approved',
+                farmer=self.farmer, gate='final_review', decision='Approved',
                 actor=self.delegate, access=user_access(self.delegate, 'jawabu_portal'),
             )
 

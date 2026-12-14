@@ -22,7 +22,25 @@ PORTAL_ACTION_CAPABILITIES: dict[str, str] = {
     'invoice.write': 'portal.invoice.write',
     'invoice_identity.manage': 'portal.invoice_identity.manage',
     'payment.review': 'portal.payment.review',
+    'payment.generate': 'portal.payment.generate',
 }
+
+
+def credit_ownership_default(user, access):
+    roles = set((access or {}).get('roles') or [])
+    return 'mine' if user and not user.is_superuser and 'JBL_OFFICER' in roles and not roles.intersection({'IT', 'CREDIT_ANALYST', 'OPERATIONS_ADMIN'}) else 'all'
+
+
+def scope_credit_ownership(queryset, user, access, params):
+    from core.models import JawabuPipelineEvent
+    from django.db.models import OuterRef, Subquery
+    ownership = params.get('ownership') or credit_ownership_default(user, access)
+    if ownership not in {'mine', 'all'}:
+        return queryset.none()
+    if ownership == 'mine':
+        latest = JawabuPipelineEvent.objects.filter(farmer_id=OuterRef('pk'), action='jbl_visit_completed').order_by('-occurred_at', '-created_at')
+        return queryset.annotate(_credit_visit_actor=Subquery(latest.values('actor_user_id')[:1])).filter(_credit_visit_actor=getattr(user, 'pk', None)).exclude(_credit_visit_actor__isnull=True)
+    return queryset
 
 
 @dataclass(frozen=True)

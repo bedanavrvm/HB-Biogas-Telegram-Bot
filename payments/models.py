@@ -73,7 +73,7 @@ class PaymentBatch(models.Model):
     STATUS_COMPLETED = 'completed'
     STATUS_CANCELLED = 'cancelled'
     STATUS_CHOICES = [
-        (STATUS_DRAFT, 'Draft'), (STATUS_IN_REVIEW, 'In Head of Rural review'),
+        (STATUS_DRAFT, 'Draft'), (STATUS_IN_REVIEW, 'In payment review'),
         (STATUS_REVIEW_COMPLETE, 'Review complete'),
         (STATUS_AWAITING_SCAN, 'Awaiting signed scan'),
         (STATUS_COMPLETED, 'Completed'), (STATUS_CANCELLED, 'Cancelled'),
@@ -101,7 +101,7 @@ class PaymentBatch(models.Model):
     submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+', db_comment='Staff user who first submitted the batch for review.')
     confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+', db_comment='Staff user who generated the current reviewed workbook.')
     completed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+', db_comment='Staff user whose accepted scan completed the batch.')
-    submitted_at = models.DateTimeField(null=True, blank=True, db_comment='When the batch was first submitted for Head of Rural review.')
+    submitted_at = models.DateTimeField(null=True, blank=True, db_comment='When the batch was first submitted for payment review.')
     confirmed_at = models.DateTimeField(null=True, blank=True, db_comment='When the current workbook was generated from approved cases.')
     completed_at = models.DateTimeField(null=True, blank=True, db_comment='When the exact signed scan was accepted and the batch locked.')
     cancellation_reason = models.TextField(blank=True, default='', db_comment='Required operational reason when an unfinished batch is cancelled.')
@@ -243,10 +243,10 @@ class PaymentCaseReview(models.Model):
 
     id = models.BigAutoField(primary_key=True, db_comment='Internal payment case-review identifier.')
     membership = models.OneToOneField(PaymentBatchCase, on_delete=models.PROTECT, related_name='review', db_comment='Case membership whose current values were reviewed.')
-    decision = models.CharField(max_length=16, choices=DECISION_CHOICES, default=DECISION_PENDING, db_index=True, db_comment='Current Head of Rural decision for this case.')
+    decision = models.CharField(max_length=16, choices=DECISION_CHOICES, default=DECISION_PENDING, db_index=True, db_comment='Current authorised reviewer decision for this case.')
     comment = models.TextField(blank=True, default='', db_comment='Required operational review comment for an approve or return decision.')
     reviewed_digest = models.CharField(max_length=64, blank=True, default='', db_comment='Exact case payment-data digest approved or returned by the reviewer.')
-    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+', db_comment='Head of Rural staff user responsible for the current decision.')
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+', db_comment='Staff reviewer responsible for the current decision.')
     reviewed_at = models.DateTimeField(null=True, blank=True, db_comment='When the current decision was recorded.')
     revision = models.PositiveBigIntegerField(default=1, db_comment='Monotonic review mutation revision.')
     created_at = models.DateTimeField(auto_now_add=True, db_comment='When the review record was created.')
@@ -254,7 +254,7 @@ class PaymentCaseReview(models.Model):
 
     class Meta:
         db_table = 'payment_case_review'
-        db_table_comment = 'Durable per-case Head of Rural payment decision bound to exact case data.'
+        db_table_comment = 'Durable per-case payment decision bound to exact case data.'
 
 
 class PaymentSequenceEvent(models.Model):

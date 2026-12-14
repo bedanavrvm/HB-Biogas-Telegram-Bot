@@ -189,10 +189,11 @@ class PortalActionDashboardTests(TestCase):
             'source_model': 'JawabuFarmerMaster', 'source_id': str(farmer.pk),
             'metadata': {'workflow_revision': farmer.workflow_revision},
         }
-        IntegrationOperation.objects.create(
+        old = IntegrationOperation.objects.create(
             **common, deduplication_key='old-failed-publication',
             status=IntegrationOperation.STATUS_DEAD_LETTER, last_error_code='network',
         )
+        IntegrationOperation.objects.filter(pk=old.pk).update(created_at=timezone.now()-timedelta(seconds=1))
         IntegrationOperation.objects.create(
             **common, deduplication_key='new-successful-publication',
             status=IntegrationOperation.STATUS_SUCCEEDED,
