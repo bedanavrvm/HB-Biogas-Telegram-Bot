@@ -2254,6 +2254,42 @@
       "sha256": "a4dd50246e0df838bc183b25f9c5efa715dd3bd0ec7a17bb03171dd6d0480775",
       "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-performance.md",
       "reason": "User-requested Portal audit repairs: owning-screen script inclusion, shared confirmation dialog and stale-delivery suppression. Existing components and typography retained; signed native browser and race evidence recorded. No Phase 6 migration."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "c3f95afd299aca3fc21c09444f80477e18de86d00b704a886e388754bd66ff85",
+      "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-officer-reviews.md",
+      "reason": "Approved officer credit and payment case reviews: reuse segmented ownership tabs and review cards; separate generation permission and suppress inaccessible document controls. Signed native browser evidence at mobile widths; existing font and styles retained."
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "sha256": "89382ea33456efb25831bb0a09e04c1cc0c678368d8d6ab55274c0b1c822b884",
+      "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-officer-reviews.md",
+      "reason": "Approved officer credit and payment case reviews: reuse segmented ownership tabs and review cards; separate generation permission and suppress inaccessible document controls. Signed native browser evidence at mobile widths; existing font and styles retained."
+    },
+    {
+      "path": "core/static/miniapp/portal.js",
+      "sha256": "7c8f034264ab16586fe72c1e96be9148045ad63dd4560c2349ddfb95767c1b75",
+      "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-officer-reviews.md",
+      "reason": "Approved officer credit and payment case reviews: reuse segmented ownership tabs and review cards; separate generation permission and suppress inaccessible document controls. Signed native browser evidence at mobile widths; existing font and styles retained."
+    },
+    {
+      "path": "core/static/miniapp/portal_filters.js",
+      "sha256": "980f744ac96d7f6793e005da6409cc3c26efac221521f52b052db9bd09c3bfc5",
+      "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-officer-reviews.md",
+      "reason": "Approved officer credit and payment case reviews: reuse segmented ownership tabs and review cards; separate generation permission and suppress inaccessible document controls. Signed native browser evidence at mobile widths; existing font and styles retained."
+    },
+    {
+      "path": "core/static/miniapp/portal_queues.js",
+      "sha256": "0f966fdd3b75e180f8ad435575edeaae01e4ce9acaa7b499e66b229ff4d07f85",
+      "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-officer-reviews.md",
+      "reason": "Approved officer credit and payment case reviews: reuse segmented ownership tabs and review cards; separate generation permission and suppress inaccessible document controls. Signed native browser evidence at mobile widths; existing font and styles retained."
+    },
+    {
+      "path": "core/static/miniapp/portal_payments.js",
+      "sha256": "683b34bc496d5a4f733a6d5d1bf1e3fb4b7c78d4025862586f7dadeb2d3c3b72",
+      "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-officer-reviews.md",
+      "reason": "Approved officer credit and payment case reviews: reuse segmented ownership tabs and review cards; separate generation permission and suppress inaccessible document controls. Signed native browser evidence at mobile widths; existing font and styles retained."
     }
   ],
   "source_roots": [

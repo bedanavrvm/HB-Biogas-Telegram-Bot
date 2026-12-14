@@ -792,8 +792,8 @@ _add(
     'portal_payment_batch_submit portal_payment_batch_case_review portal_payment_batch_generate '
     'portal_payment_batch_cancel',
     authentication=_PORTAL_AUTH,
-    capability='Governed payment preparation or Head of Rural review capability',
-    scope='One group-scoped payment batch and its fully scoped active cases',
+    capability='Governed payment preparation, case review or workbook generation capability',
+    scope='One group-scoped batch; review uses the selected case scope, preparation/generation requires all active cases',
     request_key_binding=_PORTAL_KEY,
     domain_replay='Request-keyed payment event plus batch revision, case digest, state, and active-membership constraints',
 )
@@ -807,13 +807,13 @@ _add(
 )
 _add(
     'portal_payment_document_approve', authentication=_PORTAL_AUTH,
-    capability='portal.payment.approve', scope=_PORTAL_SCOPE,
+    capability='portal.payment.generate plus payment review authority', scope=_PORTAL_SCOPE,
     request_key_binding=_PORTAL_KEY,
     domain_replay='Request-keyed approval event plus immutable document/version and terminal approval state',
 )
 _add(
     'portal_payment_document_regenerate', authentication=_PORTAL_AUTH,
-    capability='portal.documents.regenerate', scope=_PORTAL_SCOPE,
+    capability='portal.documents.regenerate plus portal.payment.generate for reviewed final workbooks', scope=_PORTAL_SCOPE,
     request_key_binding=_PORTAL_KEY,
     domain_replay='Request-keyed new document version; prior document remains immutable',
 )

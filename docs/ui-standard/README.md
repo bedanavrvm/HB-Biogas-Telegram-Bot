@@ -1,5 +1,8 @@
 # Mini App Design Lab
 
+Portal [officer credit and payment reviews](reviews/2026-12-14-portal-officer-reviews.md)
+reuse ownership tabs and existing review controls with scoped cases and separate generation authority.
+
 Portal [performance and stability repairs](reviews/2026-12-14-portal-performance.md)
 retain existing controls and fonts, discard stale deliveries, and load screen assets only where needed.
 

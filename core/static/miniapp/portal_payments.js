@@ -458,7 +458,7 @@
   }
 
   function caseRow(item, {compact = false} = {}) {
-    const canReview = approvalMode() && item.decision === 'pending' && capability('portal.payment.review') && (
+    const canReview = approvalMode() && item.can_review !== false && item.decision === 'pending' && capability('portal.payment.review') && (
       ['in_review', 'review_complete'].includes(activeBatch.status)
       || (activeBatch.status === 'awaiting_scan' && activeBatch.requires_re_review)
     );
@@ -474,7 +474,7 @@
     return `<details class="payment-current-case payment-review-${escape(item.decision)}${item.changed_since_review ? ' changed' : ''}${compact ? ' payment-case-row' : ''}" data-payment-case="${escape(item.farmer_id)}">
       <summary class="payment-case-heading"><span class="payment-case-title"><strong>${customerName}</strong>${compact && item.decision === 'approved' ? '' : badge}</span><span class="payment-case-summary-facts"><b>${escape(money(item.amount))}</b><small>${escape(item.payment_mode_label || 'Payment not recorded')} <i data-lucide="chevron-down" aria-hidden="true"></i></small></span></summary>
       <div class="payment-case-expanded">${caseDetails(item)}${warning}<div class="payment-case-toolbar">${history}${modeAction}${removeAction}</div>
-      ${canReview ? `<label class="payment-review-label">${item.changed_since_review ? 'Update prior comment for re-review' : 'Approval comment'}<textarea class="payment-review-comment" rows="2" placeholder="Record your reason or conditions">${escape(item.comment || '')}</textarea></label><div class="payment-case-actions"><button type="button" class="btn btn-secondary payment-return">Return</button><button type="button" class="btn btn-primary payment-approve">Approve</button></div>` : item.comment ? `<p class="payment-review-note"><strong>Head of Rural comment:</strong> ${escape(item.comment)}</p>` : ''}
+      ${canReview ? `<label class="payment-review-label">${item.changed_since_review ? 'Update prior comment for re-review' : 'Approval comment'}<textarea class="payment-review-comment" rows="2" placeholder="Record your reason or conditions">${escape(item.comment || '')}</textarea></label><div class="payment-case-actions"><button type="button" class="btn btn-secondary payment-return">Return</button><button type="button" class="btn btn-primary payment-approve">Approve</button></div>` : item.comment ? `<p class="payment-review-note"><strong>Review comment:</strong> ${escape(item.comment)}</p>` : ''}
       </div>
     </details>`;
   }
@@ -574,7 +574,7 @@
       el('payments-detail')?.querySelector('.payment-detail-header')?.appendChild(headerActions);
     }
     headerActions.innerHTML = '';
-    if (Number(activeBatch.counts?.total || 0) > 0 && capability('portal.payment.view') && !(activeBatch.requires_re_review && activeBatch.status === 'awaiting_scan')) {
+    if (activeBatch.can_preview !== false && Number(activeBatch.counts?.total || 0) > 0 && capability('portal.payment.view') && !(activeBatch.requires_re_review && activeBatch.status === 'awaiting_scan')) {
       headerActions.insertAdjacentHTML('beforeend', '<button type="button" class="miniapp-icon-button" id="payments-preview-sheet" aria-label="Preview payment" title="Preview payment"><i data-lucide="eye" aria-hidden="true"></i></button>');
     }
     if (activeBatch.status === 'awaiting_scan' && !activeBatch.requires_re_review && activeBatch.workbook_download_url) {
@@ -592,8 +592,8 @@
     } else if (activeBatch.status === 'in_review') {
       target.innerHTML = approvalMode() ? '' : '<div class="payment-state-note">This batch is with the payment approver.</div>';
     } else if (activeBatch.requires_re_review) {
-      target.innerHTML = `<div class="payment-state-note">${approvalMode() ? 'Review the changed cases above. The previous workbook cannot be signed.' : 'Payment details changed. Head of Rural must review the changed cases again.'}</div>`;
-    } else if (activeBatch.status === 'review_complete' && approvalMode() && capability('portal.payment.review')) {
+      target.innerHTML = `<div class="payment-state-note">${approvalMode() ? 'Review the changed cases above. The previous workbook cannot be signed.' : 'Payment details changed. The changed cases need review again.'}</div>`;
+    } else if (activeBatch.status === 'review_complete' && approvalMode() && capability('portal.payment.generate') && activeBatch.can_generate !== false) {
       target.innerHTML = '<button type="button" class="btn btn-primary" id="payments-generate">Confirm and generate workbook</button>';
     } else if (activeBatch.status === 'review_complete') {
       target.innerHTML = '<div class="payment-state-note">Approval complete. The approver will generate the workbook.</div>';
@@ -775,7 +775,7 @@
       if (!response.ok || !response.data?.ok) throw new Error(response.data?.error || 'Payment sheet could not be previewed.');
       const preview = response.data.preview;
       el('payment-preview-title').textContent = preview.draft ? 'Draft payment sheet' : `Payment sheet #${preview.payment_number}`;
-      el('payment-preview-sub').textContent = preview.draft ? 'Before Head of Rural review' : 'Saved workbook snapshot';
+      el('payment-preview-sub').textContent = preview.draft ? 'Before payment review' : 'Saved workbook snapshot';
       target.innerHTML = deps.requisitions.renderPrintablePayment(preview);
     } catch (error) {
       if (requestVersion === previewRequestVersion && overlay.classList.contains('open')) target.innerHTML = `<div class="batch-warning">${escape(error.message || 'Payment sheet could not be previewed.')}</div>`;

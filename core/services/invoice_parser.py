@@ -251,7 +251,7 @@ AMOUNT_RE = re.compile(r"^(?:KES\s*)?-?\d[\d,]*(?:\.\d{2})$")
 PHONE_RE = re.compile(r"(?<![\d+])(?:\+?254(?:[\s()-]*0)?|00254(?:[\s()-]*0)?|005|0)[\s()-]*[17](?:[\s()-]*\d){8}(?!\d)")
 
 def clean_amount(val: str) -> Decimal | None:
-    if not val:
+    if val is None or val == '':
         return None
     try:
         cleaned = re.sub(r'[^\d.-]', '', str(val).replace("KES", ""))
@@ -1198,10 +1198,10 @@ def _invoice_dict_from_parsed(invoice: ParsedInvoice) -> dict:
     return {
         'invoice_no': invoice.invoice_no,
         'invoice_date': invoice.invoice_date_raw or (invoice.invoice_date.isoformat() if invoice.invoice_date else ''),
-        'invoice_amount': str(invoice.invoice_amount or ''),
-        'discount': str(invoice.discount or ''),
-        'payment': str(invoice.payment or ''),
-        'balance_due': str(invoice.balance_due or ''),
+        'invoice_amount': str(invoice.invoice_amount) if invoice.invoice_amount is not None else '',
+        'discount': str(invoice.discount) if invoice.discount is not None else '',
+        'payment': str(invoice.payment) if invoice.payment is not None else '',
+        'balance_due': str(invoice.balance_due) if invoice.balance_due is not None else '',
     }
 
 
@@ -1323,7 +1323,13 @@ def auto_match_invoice_batch(
 
 @transaction.atomic
 def edit_draft_invoice(invoice: ParsedInvoice, values: dict, *, actor: str = '') -> ParsedInvoice:
+    from payments.services import lock_invoice_payment_batches, invalidate_invoice_payment_batches
+    probe = ParsedInvoice.objects.get(pk=invoice.pk)
+    affected_batches = lock_invoice_payment_batches(probe.matched_farmer_id, [probe.pk])
+    matched_case = JawabuFarmerMaster.objects.select_for_update().get(pk=probe.matched_farmer_id) if probe.matched_farmer_id else None
     invoice = ParsedInvoice.objects.select_for_update().get(pk=invoice.pk)
+    if invoice.matched_farmer_id != probe.matched_farmer_id:
+        raise ValueError('The invoice match changed. Refresh before correcting it.')
     if invoice.status == 'superseded':
         raise ValueError('A superseded invoice cannot be edited.')
     expected_revision = values.get('revision')
@@ -1333,7 +1339,7 @@ def edit_draft_invoice(invoice: ParsedInvoice, values: dict, *, actor: str = '')
     if invoice.status == 'matched' and not correction_reason:
         raise ValueError('Enter a reason for correcting this matched invoice.')
     before = {
-        field: str(getattr(invoice, field) or '') for field in (
+        field: str(getattr(invoice, field)) if getattr(invoice, field) is not None else '' for field in (
             'invoice_no', 'invoice_date_raw', 'customer_name', 'customer_id',
             'customer_phone', 'invoice_amount', 'total_after_discount', 'discount',
             'payment', 'balance_due',
@@ -1363,8 +1369,8 @@ def edit_draft_invoice(invoice: ParsedInvoice, values: dict, *, actor: str = '')
     if 'ignored' in values:
         invoice.status = 'ignored' if values.get('ignored') else 'draft'
     check = verify_balance_due(
-        str(invoice.invoice_amount or ''), str(invoice.discount or ''),
-        str(invoice.total_after_discount or ''), str(invoice.payment or ''), str(invoice.balance_due or ''),
+        str(invoice.invoice_amount) if invoice.invoice_amount is not None else '', str(invoice.discount) if invoice.discount is not None else '',
+        str(invoice.total_after_discount) if invoice.total_after_discount is not None else '', str(invoice.payment) if invoice.payment is not None else '', str(invoice.balance_due) if invoice.balance_due is not None else '',
     )
     invoice.balance_due_check = check['balance_due_check']
     invoice.calculated_balance_due = _decimal_or_none(check['calculated_balance_due'])
@@ -1374,16 +1380,31 @@ def edit_draft_invoice(invoice: ParsedInvoice, values: dict, *, actor: str = '')
         invoice_no__iexact=invoice.invoice_no, status='matched',
     ).exclude(pk=invoice.pk).exists():
         raise ValueError('That invoice number is already matched to another case.')
-    after = {field: str(getattr(invoice, field) or '') for field in before}
+    after = {field: str(getattr(invoice, field)) if getattr(invoice, field) is not None else '' for field in before}
     changed = {field: {'before': before[field], 'after': after[field]} for field in before if before[field] != after[field]}
-    if not changed:
+    reconcile_balance = bool(matched_case and invoice.status == 'matched' and invoice.invoice_no and invoice.balance_due is not None
+        and matched_case.balance_due is None and matched_case.invoice_number == invoice.invoice_no)
+    if reconcile_balance:
+        from core.services.payment_documents import _invoice_for_farmer
+        reconcile_balance = _invoice_for_farmer(matched_case).pk == invoice.pk
+    if not changed and not reconcile_balance:
+        if invoice.status == 'matched':
+            return invoice
         raise ValueError('No parsed fields changed.')
+    projection_only = not changed and reconcile_balance
+    if reconcile_balance:
+        changed['case_balance_due'] = {'before': '', 'after': str(invoice.balance_due)}
     invoice.revision += 1
     invoice.save()
     if invoice.matched_farmer_id and changed:
         farmer = JawabuFarmerMaster.objects.select_for_update().get(pk=invoice.matched_farmer_id)
         revision_before = farmer.workflow_revision
-        _apply_invoice_to_farmer(farmer, invoice)
+        if projection_only:
+            farmer.balance_due = invoice.balance_due
+            farmer.workflow_revision = next_workflow_revision(farmer)[1]
+            farmer.save(update_fields=['balance_due', 'workflow_revision', 'updated_at'])
+        else:
+            _apply_invoice_to_farmer(farmer, invoice)
         from core.services.invoice_identity import ensure_identity_review
         review = ensure_identity_review(invoice, farmer)
         if review is None:
@@ -1403,6 +1424,7 @@ def edit_draft_invoice(invoice: ParsedInvoice, values: dict, *, actor: str = '')
             revision_before=revision_before,
             revision_after=farmer.workflow_revision,
         )
+    invalidate_invoice_payment_batches(affected_batches, invoice_id=invoice.pk, actor_label=actor)
     record_invoice_event(
         invoice, 'note', actor=actor,
         note=correction_reason or 'Invoice extraction draft edited.',

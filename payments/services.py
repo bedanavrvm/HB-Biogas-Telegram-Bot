@@ -17,6 +17,7 @@ from core.services.payment_documents import (
 )
 from core.services.jawabu_validation import format_repayment_day
 from core.services.jawabu_case_reference import display_case_reference
+from core.services.presentation import display_name
 from payments.models import (
     PaymentBatch,
     PaymentBatchCase,
@@ -189,7 +190,7 @@ def _active_memberships(batch):
     cached = getattr(batch, '_prefetched_objects_cache', {}).get('case_memberships')
     if cached is not None:
         return sorted((item for item in cached if item.is_active), key=lambda item: item.added_at)
-    return batch.case_memberships.filter(is_active=True).select_related('farmer', 'review').order_by('added_at')
+    return batch.case_memberships.filter(is_active=True).select_related('farmer', 'review__reviewed_by').order_by('added_at')
 
 
 def payment_reviews_current(batch) -> bool:
@@ -565,7 +566,7 @@ def review_case(batch_id, farmer_id, *, decision: str, comment: str, expected_re
         raise PaymentBatchError('Choose Approve or Return for correction.')
     comment = str(comment or '').strip()
     if not comment:
-        raise PaymentBatchError('Enter a Head of Rural comment for this case.')
+        raise PaymentBatchError('Enter an approval comment for this case.')
     replayed = _replayed_batch(
         request_id, action='case_reviewed', batch_id=batch_id,
         metadata={'farmer_id': str(farmer_id), 'decision': decision, 'comment': comment},
@@ -579,7 +580,7 @@ def review_case(batch_id, farmer_id, *, decision: str, comment: str, expected_re
         PaymentBatch.STATUS_IN_REVIEW, PaymentBatch.STATUS_REVIEW_COMPLETE,
         PaymentBatch.STATUS_AWAITING_SCAN,
     }:
-        raise PaymentBatchError('This payment batch is not awaiting Head of Rural review.')
+        raise PaymentBatchError('This payment batch is not awaiting payment review.')
     membership = PaymentBatchCase.objects.select_for_update().select_related('farmer').filter(
         batch=batch, farmer_id=farmer_id, is_active=True,
     ).first()
@@ -679,7 +680,7 @@ def generate_reviewed_workbook(batch_id, *, expected_revision, actor=None, actor
             generation_digest = batch.batch_digest
             payment_number = batch.payment_number
     if stale_case_ids:
-        raise PaymentBatchError('Payment details changed after review. Head of Rural must review the changed cases again.')
+        raise PaymentBatchError('Payment details changed after review. The changed cases need payment review again.')
     # The legacy document model remains the immutable binary artifact store;
     # workflow ownership now lives exclusively on PaymentBatch.
     held_invoice_rows = []
@@ -864,8 +865,8 @@ def adjust_sequence(
     return sequence
 
 
-def serialize_batch(batch: PaymentBatch, *, include_cases=True):
-    memberships = list(_active_memberships(batch))
+def serialize_batch(batch: PaymentBatch, *, include_cases=True, visible_farmer_ids=None):
+    memberships = [item for item in _active_memberships(batch) if visible_farmer_ids is None or item.farmer_id in visible_farmer_ids]
     cases = []
     counts = {'total': len(memberships), 'approved': 0, 'returned': 0, 'pending': 0, 'changed': 0}
     total = Decimal('0')
@@ -909,7 +910,9 @@ def serialize_batch(batch: PaymentBatch, *, include_cases=True):
                 'loan_officer': item.farmer.system_loan_officer or item.farmer.jbl_officer,
                 'invoice_number': item.farmer.invoice_number,
                 'order_number': item.farmer.order_number,
-                'amount': str(item.farmer.balance_due or ''),
+                'amount': str(item.farmer.balance_due) if item.farmer.balance_due is not None else '',
+                'reviewed_by': display_name(review.reviewed_by.get_full_name() or review.reviewed_by.get_username()) if review and review.reviewed_by_id else '',
+                'reviewed_at': review.reviewed_at.isoformat() if review and review.reviewed_at else None,
                 'preferred_repayment_date': format_repayment_day(
                     item.farmer.repayment_day or item.farmer.repayment_date
                 ).lower(),
@@ -927,6 +930,8 @@ def serialize_batch(batch: PaymentBatch, *, include_cases=True):
         for event in batch.events.select_related('actor').order_by('-created_at', '-pk')[:20]:
             actor = event.actor
             event_farmer_id = str((event.metadata or {}).get('farmer_id') or '')
+            if visible_farmer_ids is not None and event_farmer_id not in {str(value) for value in visible_farmer_ids}:
+                continue
             activity.append({
                 'action': event.action,
                 'actor': (actor.get_full_name() or actor.get_username()) if actor else (event.metadata or {}).get('actor_label') or 'System',
@@ -936,7 +941,7 @@ def serialize_batch(batch: PaymentBatch, *, include_cases=True):
                 # case's historical comments through an otherwise scoped batch.
                 'changes': _payment_activity_changes(event) if not event_farmer_id or event_farmer_id in active_activity_ids else [],
             })
-        if batch.current_document_id:
+        if batch.current_document_id and visible_farmer_ids is None:
             from core.models import DocumentPhysicalSignoff
 
             signed_scan_url = (
@@ -955,7 +960,7 @@ def serialize_batch(batch: PaymentBatch, *, include_cases=True):
     ) or 'No cases'
     held_items = []
     receipt_id = str(batch.receipt_batch_id or '')
-    if receipt_id and include_cases:
+    if receipt_id and include_cases and visible_farmer_ids is None:
         included_farmer_ids = {str(membership.farmer_id) for membership in memberships}
         for item in batch.receipt_batch.items.select_related('invoice', 'farmer').order_by('created_at'):
             payable_not_added = (
@@ -1001,7 +1006,7 @@ def serialize_batch(batch: PaymentBatch, *, include_cases=True):
     }
 
 
-def payment_queue_queryset(queryset, *, approved_farmer_ids=None):
+def payment_queue_queryset(queryset, *, approved_farmer_ids=None, partial_scope=False):
     """Whole-batch authorization and exact review queue before pagination.
 
     Only potentially stale settled reviews need digest reconciliation. Stream
@@ -1011,9 +1016,10 @@ def payment_queue_queryset(queryset, *, approved_farmer_ids=None):
     from django.db.models import Exists, OuterRef, Q, Case, When, Value, CharField, F
     active = PaymentBatchCase.objects.filter(batch_id=OuterRef('pk'), is_active=True)
     if approved_farmer_ids is not None:
-        queryset = queryset.annotate(has_unscoped_case=Exists(
-            active.exclude(farmer_id__in=approved_farmer_ids),
-        )).filter(has_unscoped_case=False)
+        if partial_scope:
+            queryset = queryset.annotate(has_scoped_case=Exists(active.filter(farmer_id__in=approved_farmer_ids))).filter(has_scoped_case=True)
+        else:
+            queryset = queryset.annotate(has_unscoped_case=Exists(active.exclude(farmer_id__in=approved_farmer_ids))).filter(has_unscoped_case=False)
     unsettled = active.filter(Q(review__isnull=True) | ~Q(review__decision=PaymentCaseReview.DECISION_APPROVED)
                               | Q(review__reviewed_digest=''))
     suspect = PaymentBatchCase.objects.filter(
@@ -1055,7 +1061,7 @@ def complete_batch_for_document(document, *, actor=None, request_id=''):
         raise PaymentBatchError('This workbook is no longer the current payment batch version.')
     batch._activity_before = _activity_facts(batch)
     if not payment_reviews_current(batch):
-        raise PaymentBatchError('Payment details changed after review. Head of Rural must review the changed cases again.')
+        raise PaymentBatchError('Payment details changed after review. The changed cases need payment review again.')
     document.status = 'completed'
     document.finalized_by = getattr(actor, 'get_full_name', lambda: '')() or getattr(actor, 'username', '')
     document.finalized_at = timezone.now()

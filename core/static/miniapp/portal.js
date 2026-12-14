@@ -840,6 +840,14 @@
     await loadDashboard({ force: true });
     loadPortalNotifications();
   });
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-credit-ownership]');
+    if (!button) return;
+    state.filtersByQueue.credit ||= {};
+    state.filtersByQueue.credit.ownership = button.dataset.creditOwnership;
+    portalFilters.rememberPage?.('credit');
+    loadQueue('credit', 1);
+  });
   document.addEventListener('click', async event => {
     const button = event.target.closest('[data-queue-refresh]');
     if (!button) return;
@@ -1046,6 +1054,15 @@
         return;
       }
 
+      if (qKey === 'credit' && data.ownership) {
+        state.filtersByQueue.credit ||= {};
+        state.filtersByQueue.credit.ownership = data.ownership;
+        document.querySelectorAll('[data-credit-ownership]').forEach(button => {
+          const selected = button.dataset.creditOwnership === data.ownership;
+          button.setAttribute('aria-pressed', String(selected));
+          button.classList.toggle('active', selected);
+        });
+      }
       const farmers = data.farmers || [];
       if (data.filter_options) {
         state.queueFilterOptions ||= {};
@@ -1130,7 +1147,7 @@
     const queueSearch = String(state.searches?.[qKey] || '').trim();
     if (queueSearch) params.set('search', queueSearch);
     const queueFilters = state.filtersByQueue?.[qKey] || {};
-    ['county', 'branch', 'status', 'ordering'].forEach(key => {
+    ['county', 'branch', 'status', 'ordering', 'ownership'].forEach(key => {
       const values = Array.isArray(queueFilters[key]) ? queueFilters[key] : [queueFilters[key]];
       values.forEach(value => { if (String(value || '').trim()) params.append(key, value); });
     });

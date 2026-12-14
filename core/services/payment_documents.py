@@ -427,7 +427,7 @@ def _row_payload(
         elif identity.get('agreement_accepted'):
             warnings.append('Signed agreement accepted; corrected invoice outstanding')
     if farmer.balance_due is None:
-        missing.append('Balance Due')
+        missing.append('Invoice balance not saved to case' if invoice and invoice.balance_due is not None else 'Balance Due')
     from core.services.jawabu_validation import format_repayment_day
 
     repayment_day = format_repayment_day(farmer.repayment_day or farmer.repayment_date).lower()

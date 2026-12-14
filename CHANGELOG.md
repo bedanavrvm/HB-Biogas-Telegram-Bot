@@ -1,5 +1,20 @@
 # Changelog
 
+## Portal officer reviews and invoice balance repair - 14/12/2026
+
+- Add My cases / All authorised cases to Credit Analysis using the recorded
+  visit actor. Officers may complete credit analysis; Head of Rural retains
+  final order approval and Operations retains order preparation.
+- Allow scoped officers or Head of Rural to review payment cases with comments.
+  Separate workbook generation from case review, redact hidden cases and totals,
+  and preserve reviewer attribution, revision checks and signed-payment locks.
+- Preserve zero invoice amounts. An explicit reasoned correction can restore a
+  missing case balance from its current matched invoice without overwriting a
+  later deposit; invalidate unsigned payment reviews and record the repair.
+- Deploy built-in permissions through core migration 0218 and reviewer metadata
+  through payments migration 0009. No production correction, backfill or deploy
+  is included. See [workflow and rollback notes](docs/runbooks/portal-officer-reviews.md).
+
 ## Complaints reliability repairs - 11/12/2026
 
 - Retain native creation/resolution originals and queue publication atomically;

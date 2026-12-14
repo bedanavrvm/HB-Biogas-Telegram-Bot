@@ -26,6 +26,12 @@ Changes can affect operational data, customer records, approvals, financial valu
 
 ## Quick reference (read this first)
 
+For Portal officer credit/payment reviews or a missing invoice balance, read
+`docs/runbooks/portal-officer-reviews.md`. Case review never grants payment
+workbook generation; `portal.payment.generate` remains separate. Repair a
+missing canonical balance only through an authorised, audited correction of
+the exact current invoice; preserve zero, later deposits and signed payments.
+
 For Portal legacy stage confirmation or signed-order handover, read
 `docs/runbooks/portal-legacy-importer.md#confirm-before-the-first-native-action`.
 Require explicit stage confirmation before a legacy case's first native action;
