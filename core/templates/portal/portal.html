@@ -618,17 +618,24 @@
 
   {% if active_screen == 'history' %}
   <section id="page-history" class="page{% if active_screen == 'history' %} active{% endif %}">
-    <header><h1>Document History</h1></header>
-    <div class="history-toolbar">
-    <div class="history-tabs" role="group" aria-label="Document type">
-      <button type="button" class="btn btn-primary history-kind" data-kind="orders" aria-pressed="true">Orders</button>
-      <button type="button" class="btn btn-secondary history-kind" data-kind="payments" aria-pressed="false">Payments</button>
-    </div>
+    <header class="miniapp-toolbar history-heading"><h1>Document History</h1>
     <div id="history-order-partner-filters" class="history-order-partner-filters">
-      <button id="history-filter-open" type="button" class="queue-filter-button" aria-label="Filter document history" aria-haspopup="dialog" aria-controls="history-filter-sheet"><i data-lucide="sliders-horizontal" aria-hidden="true"></i></button><span id="history-partner-chip" class="badge badge-grey" hidden></span>
+      <button id="history-filter-open" type="button" class="queue-filter-button" aria-label="Filter document history" aria-haspopup="dialog" aria-controls="history-filter-sheet"><i data-lucide="sliders-horizontal" aria-hidden="true"></i></button>
     </div>
+    </header>
+    <nav class="portal-segmented-tabs history-tabs" aria-label="Document type">
+      <button type="button" class="history-kind active" data-kind="orders" aria-pressed="true"><i data-lucide="package" aria-hidden="true"></i>Orders<span id="history-count-orders" hidden></span></button>
+      <button type="button" class="history-kind" data-kind="payments" aria-pressed="false"><i data-lucide="banknote" aria-hidden="true"></i>Payments<span id="history-count-payments" hidden></span></button>
+    </nav>
+    <div id="history-filter-sheet" class="sheet-overlay" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="history-filter-title" hidden>
+      <div id="history-filter-panel" class="sheet-panel">
+        <header class="sheet-header miniapp-panel-heading"><h2 id="history-filter-title">Filters</h2><button id="history-filter-close" class="sheet-close-button miniapp-icon-button" type="button" data-miniapp-sheet-close aria-label="Close filters"><i data-lucide="x" aria-hidden="true"></i></button></header>
+        <form id="history-filter-form">
+          <div class="portal-performance-filter-fields"><label>Partner<select id="history-partner" name="partner"><option value="all">All partners</option><option value="HB">HB</option><option value="ECOCONSERVE">Eco-conserve</option></select></label></div>
+          <footer class="portal-performance-filter-actions"><button id="history-filter-clear" type="button" class="btn btn-secondary">Clear</button><button id="history-filter-apply" type="submit" class="btn btn-primary">Apply</button></footer>
+        </form>
+      </div>
     </div>
-    <div id="history-filter-sheet" class="sheet-overlay" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="history-filter-title"><div class="sheet-panel"><header class="sheet-header miniapp-panel-heading"><h2 id="history-filter-title">Filters</h2><button id="history-filter-close" class="sheet-close-button miniapp-icon-button" type="button" aria-label="Close filters"><i data-lucide="x" aria-hidden="true"></i></button></header><div class="portal-performance-filter-fields"><label>Partner<select id="history-partner"><option value="all">All partners</option><option value="HB">HB</option><option value="ECOCONSERVE">Eco-conserve</option></select></label></div><footer class="portal-performance-filter-actions"><button id="history-filter-clear" type="button" class="btn btn-secondary">Clear</button><button id="history-filter-apply" type="button" class="btn btn-primary">Apply</button></footer></div></div>
     <div id="history-list" class="farmer-list"><div class="empty-state"><div class="spinner-inline"></div></div></div>
   </section>
   {% endif %}
