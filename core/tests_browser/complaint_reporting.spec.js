@@ -194,7 +194,7 @@ for (const width of [320, 360, 390, 430, 768, 1280]) {
     await activity.locator('select[aria-label="Activity type"]').selectOption('1');
     await activity.locator('select').last().selectOption('0');
     await expect(activity.getByRole('button',{name:'Show cases'})).toHaveCount(0);
-    await expect(page.locator('#complaintChartSelection')).toContainText('Resolved');
+    await expect(page.locator('#complaintChartSelection')).toContainText('Closed');
     const pill=await page.locator('#complaintChartSelection').boundingBox(), search=await page.locator('.report-search').boundingBox();
     expect(pill.y+pill.height).toBeLessThanOrEqual(search.y);
     await expect(page.locator('#globalResultCount')).toHaveText('4 complaints found');
@@ -317,7 +317,7 @@ test('complaint charts show their units on the value axis and in tooltips', asyn
 test('actual chart points and series changes immediately select the correct cohort', async ({page}) => {
   await openReport(page);
   expect(await page.evaluate(()=>Chart.getChart(document.getElementById('timeChart')).data.datasets.map(d=>({label:d.label,data:d.data})))).toEqual([
-    {label:'Reported',data:[12]},{label:'Resolved',data:[4]},
+    {label:'Reported',data:[12]},{label:'Closed',data:[4]},
   ]);
   const point = await page.evaluate(() => {
     const chart=Chart.getChart(document.getElementById('timeChart'));

@@ -99,7 +99,7 @@ test('HB comments retain resolution drafts, keep cases open, and fit narrow scre
   expect(badgeColors[0].red).toBeGreaterThan(badgeColors[0].green);
   expect(badgeColors[1].green).toBeGreaterThan(badgeColors[1].red);
   await expect(page.locator('#activityList .history-item').filter({hasText:'Technician will visit tomorrow.'})).toHaveCount(1);
-  await expect(page.locator('#detailStatus')).toHaveText('OPEN');
+  await expect(page.locator('#detailStatus')).toHaveText('Opened');
   await expect(page.locator('#complaintResolutionComment')).toHaveValue('');
   await page.locator('#resolveTab').click();
   await expect(page.locator('#complaintResolutionNote')).toHaveValue('Unfinished resolution draft');

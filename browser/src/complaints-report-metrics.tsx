@@ -27,12 +27,12 @@ export function ReportMetrics({summary,previous,basis,select,view='overview',fro
   useEffect(()=>{const node=root.current!;const measure=()=>{const em=parseFloat(getComputedStyle(document.documentElement).fontSize),width=node.clientWidth;node.style.gridTemplateColumns=`repeat(${Math.min(shown.length,width>=40*em?3:width>=20*em?2:1)},minmax(0,1fr))`;};const resize=new ResizeObserver(measure),text=new MutationObserver(measure);resize.observe(node);text.observe(document.documentElement,{attributes:true,attributeFilter:['style']});measure();return()=>{resize.disconnect();text.disconnect();};},[view]);
   const timing=summary.card_timing, before=previous?.card_timing, coverage=summary.card_coverage;
   const metrics: {label:string;value:string;current:number|null;previous:number|null;direction:number;unit:string;coverage?:{eligible:number;contributing:number};filters:Record<string,string>}[]=[
-    {label:'Resolved on time',value:timing.on_time_percent===null?'Not available':`${Math.round(timing.on_time_percent)}%`,current:timing.on_time_percent,previous:before?.on_time_percent??null,direction:1,unit:' pts',coverage:coverage.on_time,filters:{metric:'on_time'}},
+    {label:'Closed on time',value:timing.on_time_percent===null?'Not available':`${Math.round(timing.on_time_percent)}%`,current:timing.on_time_percent,previous:before?.on_time_percent??null,direction:1,unit:' pts',coverage:coverage.on_time,filters:{metric:'on_time'}},
     ...([{label:'Median resolution',key:'median_resolution_hours',coverage:coverage.resolution,metric:'resolution'}, {label:'Median first response',key:'median_response_hours',coverage:coverage.first_response,metric:'hb_response'}] as const).map(item=>{
       const hours=timing[item.key],old=before?.[item.key]??null,days=hours!==null&&hours>=48;
       return {label:item.label,value:duration(hours),current:hours===null?null:hours/(days?24:1),previous:old===null?null:old/(days?24:1),direction:-1,unit:days?' days':' hours',coverage:item.coverage,filters:{metric:item.metric}};
     }),
-    ...([{label:basis==='resolved'?'Resolved in range':'Reported in range',key:'total',direction:0,status:''},{label:'Still open',key:'pending',direction:-1,status:'open'},{label:'Closed',key:'resolved',direction:1,status:'resolved'}] as const).map(item=>({label:item.label,value:String(summary[item.key]),current:summary[item.key],previous:previous?.[item.key]??null,direction:item.direction,unit:'',coverage:undefined,filters:Object.fromEntries(item.status?[['status',item.status]]:[])})),
+    ...([{label:basis==='resolved'?'Closed in range':'Reported in range',key:'total',direction:0,status:''},{label:'Still open',key:'pending',direction:-1,status:'open'},{label:'Closed',key:'resolved',direction:1,status:'resolved'}] as const).map(item=>({label:item.label,value:String(summary[item.key]),current:summary[item.key],previous:previous?.[item.key]??null,direction:item.direction,unit:'',coverage:undefined,filters:Object.fromEntries(item.status?[['status',item.status]]:[])})),
   ];
   const shown=metrics.filter(item=>view==='turnaround'?Boolean(item.coverage):view==='follow-up'?item.label==='Still open':!item.coverage);
   let previousPeriod='';
@@ -44,7 +44,7 @@ export function ReportMetrics({summary,previous,basis,select,view='overview',fro
     return <Card key={item.label} xcss={styles.card} aria-label={`${drill?'View ':''}${item.label.toLowerCase()}${drill?' complaints':''}`} {...(drill?{onClick:()=>select({label:item.label,filters:{...item.filters,date_basis:basis}})}:{})}>
       <Text size="small" weight="medium" color="color.text.subtle">{item.label}</Text>
       <Stack space="space.050"><MetricText size="medium">{item.value}</MetricText>{item.coverage&&<Text size="small" color="color.text.subtle">Recorded for {item.coverage.contributing} of {item.coverage.eligible} eligible complaints</Text>}</Stack>
-      {item.coverage&&item.coverage.contributing<item.coverage.eligible&&<Text size="small" color="color.text.warning">{item.coverage.eligible-item.coverage.contributing} missing {item.label==='Resolved on time'?'timing or target':'timing'} records</Text>}
+      {item.coverage&&item.coverage.contributing<item.coverage.eligible&&<Text size="small" color="color.text.warning">{item.coverage.eligible-item.coverage.contributing} missing {item.label==='Closed on time'?'timing or target':'timing'} records</Text>}
       <Text size="small" color={delta.color}>{delta.text}</Text>
     </Card>;
   })}</Box></Stack>;

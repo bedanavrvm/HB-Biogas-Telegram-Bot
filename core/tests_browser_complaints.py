@@ -131,6 +131,10 @@ class BrowserComplaintReadTests(TestCase):
 
     def test_search_status_and_paging_use_owning_queue(self):
         self.login()
+        for state, label in [('Open','Opened'), ('Acknowledged','Acknowledged'), ('Actioned','Actioned'), ('Closed','Closed')]:
+            ParsedMessage.objects.filter(pk=self.cases[0].pk).update(complaint_status=state)
+            self.assertEqual(self.detail().json()['case']['status'], label)
+        ParsedMessage.objects.filter(pk=self.cases[0].pk).update(complaint_status='Open')
         self.assertEqual(len(self.queue(page=2).json()['items']), 2)
         self.assertEqual(self.queue(page=999).json()['pagination']['page'], 2)
         self.assertEqual(self.queue(status='resolved').json()['items'][0]['key'], str(self.closed.pk))

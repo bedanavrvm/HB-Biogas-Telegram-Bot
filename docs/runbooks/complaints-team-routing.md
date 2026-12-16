@@ -24,36 +24,52 @@ records using the register workbook layout. Existing Complaint export permission
 apply; this does not add HB export authority or transfer Portal permissions.
 Telegram download links expire and recheck the user's current Complaint access.
 
-The HB creation form has no Branch selector. A branch supplied by Master Data
-autofill is preserved, while Constituency and Village/Nearest Landmark can be
-blank. County remains required. Supplied locations must still be valid. JBL
-creation requirements remain unchanged.
+## Native complaint stages
 
-| Reporter in Complaints | Addressed to | Resolution comments and Resolve | Verification comments and Reopen |
-| --- | --- | --- | --- |
-| Officer or Manager | HomeBiogas | Complaint HB staff | Complaint Officers or Managers |
-| HB staff | JBL | Complaint Officers or Managers | Complaint HB staff |
+| Stage | What happened | Next step |
+| --- | --- | --- |
+| Opened | A complaint was reported or returned with a reason. | The receiving team comments or records a fix. |
+| Acknowledged | The receiving team has commented. | Record the fix and its details. |
+| Actioned | The receiving team has recorded a fix. The five-day clock still runs. | The reporting team verifies the result or returns it for action. |
+| Closed | The reporting team accepted the result. | For a recurrence, create a linked repeat complaint with a fresh reference and deadline. |
 
-Current account, capability and group checks still apply. Portal grants supply
-no Complaint authority. Existing scoped IT technical override remains. Staff
-with multiple Complaint roles retain the actions those roles actually permit.
-When someone has both JBL and HB grants, the existing primary-role precedence
-determines new-case routing (Manager, Officer, HB, IT).
+**Active** groups all unfinished complaints. Reopened remains available for
+historical records. Needs details flags incomplete records. Neither is a new
+step in this flow. A receiving team can record a fix without a separate comment.
+Returning it requires a reason and keeps the original clock and previous action
+in history. A repeat must match the customer and reporting team of a closed case.
 
-Existing complaints and historical imports default to HomeBiogas. Migration
-0216 adds the receiving-team field and audited built-in role policies without
-creating staff grants or changing historical statuses, dates or authors.
-`addressed_to` is server-owned and read-only in intake, corrections and API
-projections. No reassignment flow is introduced.
+| Reported by | Records the fix | Verifies and closes or returns |
+| --- | --- | --- |
+| JBL | HB staff | Assigned JBL officer or an authorized JBL manager |
+| HB | JBL officer or manager | HB staff |
 
-The receiving team may add resolution comments to an open complaint and resolve
-it with a note. The reporting team may record findings on open or closed cases
-and reopen a closed case with a reason. There is no new verification status or
-mandatory approval step. Comments never close/reopen a case or restart its SLA.
-First-response timing uses the first recorded receiving-team resolution comment
-or closure; verification never counts as a response. Historical timing remains
-excluded or qualified under the existing report policy. Retained `hb_response`
-metric keys remain compatible; the UI and export say First Response.
+The receiving team is fixed at creation. Complaint grants, group and branch
+checks still apply. An IT grant alone cannot verify a fix. Use the Telegram
+Mini App for assignment, verification, returns and linked repeats.
+
+## Responsibility and reminders
+
+Under **Settings → Teams**, Complaints IT selects each branch manager and the
+officers they supervise. Managers can review the map and reassign active cases.
+The map provides notification routing only. The assigned officer and manager
+both need current Complaints access and linked Telegram accounts.
+
+An officer creating a complaint takes responsibility by default. HB can use
+the branch from Master Data or select a responsible branch for routing when
+the customer branch is unknown. This routing choice leaves customer biodata
+unchanged. County is required. Constituency and nearest landmark are optional
+for HB.
+
+The target is 120 elapsed hours from reporting, including weekends. The
+[publication worker](complaints-browser-publications.md) checks for overdue
+cases even when the Mini App is closed. Missing routes are skipped and counted.
+Check the branch, assignment, team map and Telegram links before retrying.
+
+Migration 0002 in complaint_workflow adopts active native cases, retains the
+original start, and classifies receiving-team comments since the last reopening
+as acknowledgement. It queues eligible JBL register updates. Closed records and
+historical imports keep their existing evidence and timing.
 
 ## Master Data ×
 

@@ -76,6 +76,7 @@ INSTALLED_APPS = [
     'report_delivery',
     'ui_review',
     'staff_auth',
+    'complaint_workflow',
     'complaint_conversations',
     'complaint_publications',
 ]

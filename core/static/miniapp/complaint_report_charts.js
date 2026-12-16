@@ -36,15 +36,15 @@
     const specifications = [
       {key:'activity', rows:activity, type:'line', datasets:[
         {label:'Reported',data:activity.map(row=>row.received),borderColor:blue},
-        {label:'Resolved',data:activity.map(row=>row.resolved),borderColor:green}],
+        {label:'Closed',data:activity.map(row=>row.resolved),borderColor:green}],
         select:(row, dataset)=>({...period(row.label, grouping),date_basis:dataset ? 'closures':'reported',metric:dataset ? 'closures':'received'}),
-        help:'Compare complaints reported and resolved in each period. Resolved complaints may have been reported earlier. Each complaint counts once per period.'},
+        help:'Compare complaints reported and closed in each period. Closed complaints may have been reported earlier. Each complaint counts once per period.'},
       {key:'age',rows:summary.open_age || [],horizontal:true,
         select:row=>({date_basis:'reported',metric:'open_age',metric_value:row.key}),help:'How long unresolved complaints have been open, from their original reporting date. Includes reopened complaints reported in the selected dates.',note:timing.age_unavailable ? `${timing.age_unavailable} Complaint(s) without timing` : ''},
       {key:'resolution',rows:summary.resolution_trend || [],type:'line',hours:true,
         select:row=>({...period(row.label,grouping),date_basis:'resolved',metric:'resolution'}),help:'Typical time from reporting to final resolution. Uses the median of complaints currently closed, grouped by resolution date.',note:timing.resolution_excluded ? `${timing.resolution_excluded} Complaint(s) without timing` : ''},
       {key:'target',rows:[{label:'On time',count:timing.on_time || 0},{label:'Late',count:timing.late || 0}],colors:[green,red],
-        select:row=>({date_basis:'resolved',metric:row.label==='On time'?'on_time':'late'}),help:'Complaints resolved within their recorded time target versus those resolved late. Uses resolution dates; complaints without a target are excluded.',note:timing.target_unavailable ? `${timing.target_unavailable} Complaint(s) without a target` : ''},
+        select:row=>({date_basis:'resolved',metric:row.label==='On time'?'on_time':'late'}),help:'Complaints closed within their recorded time target versus those closed late. Uses resolution dates; complaints without a target are excluded.',note:timing.target_unavailable ? `${timing.target_unavailable} Complaint(s) without a target` : ''},
       {key:'category',rows:summary.by_category || [],horizontal:categoryType!=='pie',type:categoryType,
         select:row=>({category:row.label,date_basis:'reported'}),help:'Complaint(s) reported in the selected dates, grouped by type.'},
       {key:'category_time',rows:summary.resolution_by_category || [],hours:true,horizontal:true,

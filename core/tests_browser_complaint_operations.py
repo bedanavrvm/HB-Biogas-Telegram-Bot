@@ -147,7 +147,7 @@ class BrowserComplaintOperationsTests(TestCase):
         self.assertEqual(len(data['issues']), 50)
         self.assertEqual([row['status'] for row in data['issues'][:3]], ['failed'] * 3)
         self.assertNotIn(str(self.other_case.pk), {row['key'] for row in data['issues']})
-        self.assertEqual(self.client.get(self.base.replace(str(self.group.pk), str(self.other.pk)) + 'recovery/').status_code, 403)
+        self.assertEqual(self.client.get(self.base.replace(f'/groups/{self.group.pk}/', f'/groups/{self.other.pk}/') + 'recovery/').status_code, 403)
 
     def test_recovery_binding_survives_relogin_but_not_account_security_change(self):
         self.login()

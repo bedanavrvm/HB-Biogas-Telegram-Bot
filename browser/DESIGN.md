@@ -791,3 +791,9 @@ and retain contrast. Exports remain under Data Overview's selected
 reporting cohort. [Source-bound implementation and Playwright evidence](../docs/ui-standard/reviews/2026-12-04-complaint-filters-maps-settings.md)
 records synthetic tile fixtures, real native sessions, retained authorization
 and unchanged production/Design Lab release boundaries.
+
+## Complaint status wording
+
+Use Opened, Acknowledged, Actioned and Closed in status labels. Active is a
+queue grouping. Keep historical Reopened and the existing API filter keys.
+See the [Complaints workflow review](../docs/ui-standard/reviews/2026-12-16-complaints-workflow.md).

@@ -15,12 +15,31 @@ their originals through the same durable boundary.
 
 ## Deployment requirement
 
-Apply the checked-in `complaint_publications` migrations through the normal
-release process. Configure an independent scheduled worker **every minute**:
+Apply the checked-in complaint_publications and complaint_workflow migrations.
+The Mini App can request a short publication pass while active. Schedule one
+independent Complaints worker every five minutes (`*/5 * * * *`) to cover
+closed sessions and delayed retries. Keep the TAT schedule separate.
+
+Preview due publications and overdue reminder routing without provider calls.
 
 ```sh
-python manage.py drain_complaint_publications --apply --limit 10 --max-seconds 50
+python manage.py drain_complaint_publications --reminders
 ```
+
+Review missing routes under [Settings → Teams](complaints-team-routing.md).
+Configure the Telegram bot token and Complaints launcher before enabling
+reminders. Use the following scheduled command for both functions.
+
+```sh
+python manage.py drain_complaint_publications --apply --reminders --limit 10 --max-seconds 50
+```
+
+Omit `--reminders` for publication alone. The first reminder is due after
+120 hours. Subsequent reminders run from 09:00 Nairobi time each day while
+the case stays active. Each group message mentions the assigned officer
+and branch manager and links up to ten complaints. A daily reservation per
+complaint prevents duplicate sends. An uncertain delivery waits until the
+next day. Check failed and uncertain receipts after provider outages.
 
 Without `--apply`, the command only counts due work: it makes no provider calls
 and deletes no staged bytes. The worker uses the deployment's existing database,

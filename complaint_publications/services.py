@@ -28,7 +28,7 @@ _write = ContextVar('complaint_browser_write', default=None)
 def command_capability(path):
     if path == 'cases/create/':
         return 'complaint.case.create', None
-    match = re.fullmatch(r'cases/([a-f0-9-]{36})/(conversation/post|resolve|verification-comment|comment|reopen|complete-details|finish-created|retry-publication|correct)/', path)
+    match = re.fullmatch(r'cases/([a-f0-9-]{36})/(conversation/post|resolve|verify|verification-comment|comment|reopen|complete-details|finish-created|retry-publication|correct)/', path)
     if not match:
         raise cases.ComplaintCaseError('This upload command is unavailable.')
     key, action = match.groups()
@@ -36,7 +36,7 @@ def command_capability(path):
         UUID(key)
     except ValueError:
         raise cases.ComplaintCaseError('Select a valid complaint.') from None
-    capability = {'conversation/post': 'complaint.conversation.participate', 'resolve': 'complaint.case.close',
+    capability = {'verify': 'complaint.case.verify', 'conversation/post': 'complaint.conversation.participate', 'resolve': 'complaint.case.close',
         'comment': 'complaint.case.comment', 'verification-comment': 'complaint.case.verification.comment', 'reopen': 'complaint.case.reopen',
         'complete-details': 'complaint.case.details.complete', 'finish-created': 'complaint.case.create',
         'retry-publication': 'complaint.case.sync.retry', 'correct': 'complaint.case.manage'}[action]

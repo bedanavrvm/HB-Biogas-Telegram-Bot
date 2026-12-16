@@ -18,6 +18,14 @@ def addressed_team(case):
 
 
 def permits(actor, capability, case, *, roles=None):
+    if capability == 'complaint.case.verify':
+        verified_roles = set(roles if roles is not None else actor.roles or (actor.role,))
+        if addressed_team(case) == 'JBL':
+            return 'HB_STAFF' in verified_roles
+        return 'MANAGER' in verified_roles or (
+            'OFFICER' in verified_roles and case.complaint_control.assigned_to_id == actor.user.pk)
+    if capability == 'complaint.case.reopen' and case.source == 'complaint_mini_app':
+        return False
     if capability not in RECEIVER_ACTIONS | REPORTER_ACTIONS:
         return True
     roles = set(roles if roles is not None else actor.roles or (actor.role,))

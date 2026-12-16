@@ -25,7 +25,13 @@ for (const filename of ['order_approval_apps_script.gs', 'current orders/script.
   context.writeNamedRows_(reordered, 1, ['Case ID','Phone Number'], 2, [['synthetic-case','test-phone']]);
   assert.deepEqual(writes, [[2,3,'synthetic-case'],[2,2,'test-phone']]);
   console.log(`${filename}: named columns and reordered sample writes passed`);
-  if (filename !== 'complaint_management_apps_script.gs') {
+  if (filename === 'complaint_management_apps_script.gs') {
+    assert.deepEqual(Array.from(vm.runInContext('Object.keys(CM.COLOURS)', context)),
+      ['Opened', 'Acknowledged', 'Actioned', 'Closed']);
+    assert.equal(context.complaintClosed_('CLOSED'), true);
+    assert.equal(context.complaintClosed_('Resolved'), true);
+    assert.equal(context.complaintClosed_('ACTIONED'), false);
+  } else {
     assert.throws(()=>context.expandEditableToken('3', ['Case ID','Phone Number']), /column names, not numbers/);
     assert.throws(()=>context.expandEditableToken('B', ['Case ID','Phone Number']), /column names, not letters/);
     assert.deepEqual(Array.from(context.expandEditableToken('Phone Number', ['Notes','Phone Number'])), [2]);

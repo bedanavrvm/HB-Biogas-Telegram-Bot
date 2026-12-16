@@ -55,7 +55,7 @@ def publish_case_snapshot(group_config, case: ParsedMessage, service) -> bool:
     from core.services.complaint_cases import complaint_sheet_projection_enabled
     if not complaint_sheet_projection_enabled(group_config, case):
         return False
-    from core.services.complaint_cases import latest_resolution_text, resolution_comments_text, resolution_history_text, verification_comments_text
+    from core.services.complaint_cases import public_case_status, latest_resolution_text, resolution_comments_text, resolution_history_text, verification_comments_text
     for _ in range(2):
         with transaction.atomic():
             control = ComplaintCaseControl.objects.select_for_update().get(parsed_message_id=case.pk)
@@ -81,8 +81,7 @@ def publish_case_snapshot(group_config, case: ParsedMessage, service) -> bool:
                     'complaint_category', 'complaint_description',
                 )},
                 'date_reported': timezone.localtime(current.timestamp).strftime('%d/%m/%Y') if current.timestamp else '',
-                'status': 'CLOSED' if current.complaint_status == 'Closed' else (
-                    'REOPENED' if current.complaint_status == 'Reopened' else 'OPEN'),
+                'status': public_case_status(current),
                 'resolution_details': latest_resolution_text(current), 'resolution_comments': comments,
                 'jbl_verification_comments': verification_comments_text(current),
                 'resolution_history': resolution_history_text(current), 'gps_link': current.gps_link or '',

@@ -15,7 +15,7 @@ export function SlaDisplay({value,compact=false,refresh}:{value?:Sla;compact?:bo
   useEffect(()=>{const update=()=>{setTick(performance.now());if(!document.hidden)refresh?.();},timer=setInterval(()=>{if(!document.hidden)setTick(performance.now());},60000);document.addEventListener('visibilitychange',update);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update);};},[refresh]);
   let text='Timing unavailable',state=value?.state||'unavailable';
   if(value&&value.state!=='unavailable'){
-    if(value.state==='closed')text=value.on_time===null?'Resolution timing unavailable':value.on_time?'Resolved on time':'Resolved late';
+    if(value.state==='closed')text=value.on_time===null?'Resolution timing unavailable':value.on_time?'Closed on time':'Closed late';
     else if(value.deadline_at){
       const seconds=(Date.parse(value.deadline_at)-anchor.server-Math.max(0,tick-anchor.local))/1000;
       const minutes=Math.ceil(Math.abs(seconds)/60),days=Math.floor(minutes/1440),hours=Math.floor(minutes%1440/60),remainder=minutes%60;

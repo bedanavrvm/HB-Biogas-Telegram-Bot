@@ -66,10 +66,10 @@ def hydrate_timing(cases, *, now=None):
     ).values_list('source_event_id', 'metadata'))
     histories = defaultdict(list)
     targets = {}
-    for case_id, snapshot in ComplaintCaseEvent.objects.filter(
+    for case_id, snapshot, version in ComplaintCaseEvent.objects.filter(
             case__parsed_message_id__in=[case.pk for case in cases], action='created'
-    ).order_by('created_at', 'pk').values_list('case__parsed_message_id', 'after_values'):
-        targets.setdefault(case_id, snapshot.get('sla_target_hours'))
+    ).order_by('created_at', 'pk').values_list('case__parsed_message_id', 'after_values', 'case__workflow__version'):
+        targets.setdefault(case_id, 120 if version == 2 else snapshot.get('sla_target_hours'))
     for item in updates:
         histories[item['parsed_message_id']].append(item)
     for case in cases:
@@ -103,7 +103,7 @@ def hydrate_timing(cases, *, now=None):
             hb = metadata.get('actor_affiliation') == 'HB' or (
                 'actor_affiliation' not in metadata and metadata.get('actor_role') == 'HB_STAFF')
             affiliation = metadata.get('actor_affiliation', 'HB' if hb else '')
-            if affiliation == case.complaint_control.addressed_to and (closing or item['source'] == 'mini_app_comment'):
+            if affiliation == case.complaint_control.addressed_to and (closing or item['source'] == 'mini_app_comment' or (item['source'] == 'mini_app' and item['new_status'] == 'Actioned')):
                 responses.append(stamp)
         # Old imported cases may have a final date but no state history.
         if not closures and case.complaint_status == 'Closed' and facts['resolution_hours'] is not None:

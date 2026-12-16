@@ -457,6 +457,12 @@ _add(
     domain_replay='Unique update request, expected case revision, and evidence content hash',
 )
 _add(
+    'complaint_workflow_verify complaint_workflow_return complaint_workflow_assign complaint_workflow_team complaint_workflow_pump',
+    authentication=_COMPLAINT_AUTH, capability='Complaint team and branch policy for verification, ownership, IT mapping or queue wake',
+    scope=_COMPLAINT_SCOPE, request_key_binding='complaint miniapp_write_response',
+    domain_replay='Case event key and revision, roster revision or leased publication operation',
+)
+_add(
     'complaint_cases_resolve complaint_cases_reopen',
     authentication=_COMPLAINT_AUTH, capability='complaint.case.close / complaint.case.reopen',
     scope=_COMPLAINT_SCOPE, request_key_binding='complaint miniapp_write_response',

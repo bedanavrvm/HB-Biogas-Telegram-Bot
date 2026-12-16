@@ -38,7 +38,7 @@ import { token } from '@atlaskit/tokens';
 import { groups as loadGroups, operation, OperationError, type Bootstrap, type Complaint, type Detail, type Group, type Locations, type Queue, type QueueItem } from './complaints-operations-transport';
 import { download } from './complaints-operations-transport';
 import { readRoute, writeRoute, initialQueuePreferences, historyPosition, type WorkspaceRoute } from './workspace-navigation';
-import { TaskDialog, displayDate, confirmAction, ActionMenu, HeaderGutter } from './complaints-ui';
+import { TaskDialog, displayDate, statusLabel, confirmAction, ActionMenu, HeaderGutter } from './complaints-ui';
 import { TaskSession } from './workspace-task';
 import { WorkspaceRecovery, useRetainedValue, type RecoverySlot, type Submission } from './workspace-recovery';
 const SessionRecheck = TaskSession;
@@ -56,9 +56,9 @@ const styles = cssMap({
     form: { width: '100%', maxWidth: '42rem', marginInline: 'auto' },
     syncRow: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', alignItems: 'center', gap: token('space.100'), paddingBlock: token('space.100'), borderBlockEnd: `${token('border.width')} solid ${token('color.border')}`, '@media (min-width: 48rem)': { gridTemplateColumns: 'minmax(0, 1fr) auto' } },
 });
-const statuses = [{ value: 'all', label: 'All complaints' }, { value: 'pending', label: 'Open + Reopened' }, { value: 'needs_details', label: 'Needs details' }, { value: 'resolved', label: 'Resolved' }];
+const statuses = [{ value: 'all', label: 'All complaints' }, { value: 'pending', label: 'Active' }, { value: 'needs_details', label: 'Needs details' }, { value: 'resolved', label: 'Closed' }];
 const actionLabels: Record<string, string> = { correct: 'Edit Complaint', resolve: 'Resolve complaint', comment: 'HB Feedback', 'verification-comment': 'JBL Verification Comment', reopen: 'Reopen complaint', 'complete-details': 'Complete missing details', 'retry-publication': 'Retry failed publication' };
-const correctionLabels:Record<string,string>={customer_name:'Customer Name',customer_id:'National ID',customer_phone:'Primary Phone',secondary_phone:'Alternate Phone',branch_region:'Branch',county:'County',sub_county:'Constituency',village:'Village / Landmark',complaint_category:'Complaint Type',complaint_description:'Description',timestamp:'Reported Date / Time (EAT)',date_resolved:'Resolved Date / Time (EAT)'};
+const correctionLabels:Record<string,string>={customer_name:'Customer Name',customer_id:'National ID',customer_phone:'Primary Phone',secondary_phone:'Alternate Phone',branch_region:'Branch',county:'County',sub_county:'Constituency',village:'Village / Landmark',complaint_category:'Complaint Type',complaint_description:'Description',timestamp:'Reported Date / Time (EAT)',date_resolved:'Closed Date / Time (EAT)'};
 /** Align real wrapped ADS labels per row without shrinking type or reserving blank rows. */
 function AlignedFields({children}:{children:React.ReactNode}) {
     const ref=useRef<HTMLDivElement>(null);
@@ -79,7 +79,6 @@ function AlignedFields({children}:{children:React.ReactNode}) {
     },[]);
     return <Grid ref={ref} xcss={styles.fields} gap="space.150">{children}</Grid>;
 }
-function labelStatus(item: Complaint) { return item.needs_details ? 'Needs details' : item.status === 'CLOSED' ? 'Closed' : item.status === 'REOPENED' ? 'Reopened' : 'Open'; }
 function failure(error: unknown) { return error instanceof OperationError ? error.message : 'The request could not be confirmed. Your entries are retained. Check your connection and try again.'; }
 function useRead<T>(group: string, path: string, refresh: number, body?: Record<string, unknown>, retain = false) {
     const [state, setState] = useState<{
@@ -223,7 +222,7 @@ function CaseActions({ group, item, saved, voiceEnabled, markDirty, slot, catego
     const state = useSave(group, value=>{const next=action==='resolve'&&openNext;setAction('');setValues({});setFiles([]);markDirty(false);saved(value,next);}, slot);
     useEffect(() => { markDirty(Boolean(Object.keys(values).length || files.length || state.busy || state.uncertain), state.busy || state.uncertain); return () => markDirty(false); }, [values, files, state.busy, state.uncertain, markDirty]);
     useValidationFocus(formId,state.errors);
-    const available = item.actions.filter(name => name in actionLabels && (name === 'correct' ? true : name === 'retry-publication' ? Boolean(item.publication?.needs_attention)||item.sync_status==='failed' : name === 'complete-details' ? item.needs_details : name === 'verification-comment' ? true : name === 'reopen' ? item.status === 'CLOSED' : item.status !== 'CLOSED' && !item.needs_details));
+    const available = item.actions.filter(name => name in actionLabels && (name === 'correct' ? true : name === 'retry-publication' ? Boolean(item.publication?.needs_attention)||item.sync_status==='failed' : name === 'complete-details' ? item.needs_details : name === 'verification-comment' ? true : name === 'reopen' ? item.status === 'CLOSED' : item.status !== 'CLOSED' && !(name === 'resolve' && item.status === 'ACTIONED') && !item.needs_details));
     const closeAction=async()=>{if(state.busy||state.uncertain)return;if((Object.keys(values).length||files.length)&&!await confirmAction('Discard this unfinished update?'))return;state.setErrors({});setAction('');setValues({});setFiles([]);dismiss?.();};
     const begin=(name:string)=>{setRevision(item.revision);setAction(name);setValues(name==='correct'?Object.fromEntries(Object.entries(item.correction_values||{}).map(([key,value])=>[key,['timestamp','date_resolved'].includes(key)?value.slice(0,19):value])):{});setFiles([]);setOpenNext(false);state.setErrors({});};
     const secondary:string[]=available.filter(name=>name==='retry-publication');
@@ -247,7 +246,7 @@ function CaseActions({ group, item, saved, voiceEnabled, markDirty, slot, catego
             }}>{({ formProps }) => <Box as="form" {...formProps} id={formId} noValidate><Stack space="space.150">
       <Feedback error={state.uncertain ? undefined : state.error}/><PreviousSave state={state} leave={() => { markDirty(false); setAction(''); setValues({}); setFiles([]); dismiss?.(); }}/>
       {state.error instanceof OperationError && state.error.status === 409 && <Button onClick={() => { void operation<{case: Detail}>(group, `cases/${item.key}/`, new AbortController().signal).then(result => { setRevision(result.case.revision); setLatest(result.case); }).catch(() => {}); }}>Review latest case</Button>}
-      {latest && <Box role="status"><Text>Latest update: {latest.history[0]?.note || labelStatus(latest)}. Your entered text is retained. Review it before saving.</Text></Box>}
+      {latest && <Box role="status"><Text>Latest update: {latest.history[0]?.note || statusLabel(latest.status, latest.needs_details)}. Your entered text is retained. Review it before saving.</Text></Box>}
       {action === 'correct' ? <div className="complaint-correction-fields">{Object.entries(correctionLabels).filter(([name])=>name in (item.correction_values||{})).map(([name,label])=><div key={name} data-correction-field={name}><Input name={name} label={label} type={['timestamp','date_resolved'].includes(name)?'datetime-local':'text'} values={values} errors={state.errors} change={(key,value)=>setValues(previous=>({...previous,[key]:value}))}/></div>)}</div> : action === 'complete-details' ? <Grid xcss={styles.fields} gap="space.150">{[['customer_phone', 'Primary phone number'], ['customer_id', 'National ID']].map(([name, label]) => <Input key={name} name={name} label={label} values={completionValues} errors={state.errors} change={(key, value) => setValues(previous => ({ ...previous, [key]: value }))} required/>)}<Choice id="complete-category" label="Complaint type" value={completionValues.complaint_category} options={categories.map(value => ({value, label: value}))} onChange={value => setValues(previous => ({...previous, complaint_category: value}))} error={state.errors.complaint_category} required/></Grid> : action !== 'retry-publication' && <Input name={['comment','verification-comment'].includes(action) ? 'comment_text' : action === 'reopen' ? 'reason' : 'resolution_text'} label={action === 'verification-comment' ? 'JBL verification findings' : action === 'comment' ? 'HB feedback note' : action === 'reopen' ? 'Reason for reopening' : 'Resolution note'} values={values} errors={state.errors} change={(key, value) => { setValues(previous => ({ ...previous, [key]: value })); state.setErrors({}); }} required/>}
       {!state.busy && !state.uncertain && voiceEnabled && ['resolve', 'comment', 'verification-comment', 'reopen'].includes(action) && <VoiceInput group={group} caseKey={item.key} field={['comment','verification-comment'].includes(action) ? 'complaint_resolution_comment' : action === 'reopen' ? 'complaint_reopen_reason' : 'complaint_resolution_note'} accept={(text, id) => setValues(previous => ({ ...previous, [['comment','verification-comment'].includes(action) ? 'comment_text' : action === 'reopen' ? 'reason' : 'resolution_text']: text, voice_transcription_id: id }))} />}
       {['resolve','comment','verification-comment','reopen'].includes(action) && <Files files={files} setFiles={setFiles}/>}

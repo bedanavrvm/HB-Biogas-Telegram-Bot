@@ -78,10 +78,14 @@ def groups(request, user):
     return JsonResponse({'groups': available})
 
 
+def _status_label(value):
+    return 'Opened' if value.upper() in ('OPEN', 'PENDING') else value.title()
+
+
 def _summary(payload):
     return {'key': payload['id'], **{key: payload.get(key, '') for key in SUMMARY_FIELDS},
             'reference': payload['reference_number'],
-            'status': 'Resolved' if payload['status'] == 'CLOSED' else 'Needs details' if payload['needs_details'] else 'Pending',
+            'status': 'Needs details' if payload['needs_details'] else _status_label(payload['status']),
             'reported_at': payload['reported_at'] or payload['recorded_at']}
 
 
@@ -112,6 +116,7 @@ def detail(request, user, group_key, case_key):
         return _error('case_unavailable', 404)
     payload = case_detail(group, case.message_id, actor=actor)
     history = [{**{key: row.get(key, '') for key in HISTORY_FIELDS},
+                'status': _status_label(row.get('status') or ''),
                 'action': row.get('action') if row.get('action') in HISTORY_ACTIONS else 'updated'}
                for row in payload['updates'][:100]]
     return JsonResponse({'case': {**_summary(payload), 'description': payload.get('description', ''),

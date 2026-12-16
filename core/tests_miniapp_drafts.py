@@ -159,7 +159,8 @@ class MiniAppDraftApiTests(TestCase):
         context.return_value = self.user, ''
         url = reverse('miniapp_draft', args=['complaint_create', 'group-pin'])
         fields = {'client_name':'Synthetic customer','latitude':'-0.300000','longitude':'36.100000',
-                  'location_source':'master_data'}
+                  'location_source':'master_data','assigned_to_id':'3','routing_branch':'Nakuru',
+                  'repeat_of':'test-case','repeat_reference':'CMP-10'}
         saved = self.client.post(url, data={'payload':fields},content_type='application/json')
         self.assertEqual(saved.status_code,200,saved.content)
         self.assertEqual(self.client.get(url).json()['draft']['payload'],fields)

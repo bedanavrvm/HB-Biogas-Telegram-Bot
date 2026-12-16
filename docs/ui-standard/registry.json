@@ -2320,6 +2320,102 @@
       "sha256": "258983a2fc28320b6ca2622398e47d5c27620884cf4bd09d40a63bfd49c68f54",
       "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-history-revisit.md",
       "reason": "User-supplied compact Document History and Revisit guides; reuse shared tabs, filter binder, compact icons and uppercase names. Preserve preview, download, signed-copy and stage-action boundaries. Native signed-shell mobile evidence; asset versions advanced together."
+    },
+    {
+      "path": "browser/src/complaints-operations-reports.tsx",
+      "sha256": "2fd8b0d78f51bd482705334df66537a5e4fec9f8f7ddd6676e47e9cff27adb19",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
+      "reason": "Consistent Complaints status labels and stage-aware actions using existing controls. No Phase 6 migration."
+    },
+    {
+      "path": "browser/src/complaints-operations-settings.tsx",
+      "sha256": "cba0b753e48be145567390c892fc1a589a23768a53629db92c6515b8b3fdc12c",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
+      "reason": "Consistent Complaints status labels and stage-aware actions using existing controls. No Phase 6 migration."
+    },
+    {
+      "path": "browser/src/complaints-operations-workspace.tsx",
+      "sha256": "14d2697356db3cec7c5dbfff15bbf1029fa4cfae77872505002da8ae032844d1",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
+      "reason": "Consistent Complaints status labels and stage-aware actions using existing controls. No Phase 6 migration."
+    },
+    {
+      "path": "browser/src/complaints-publication.tsx",
+      "sha256": "57e4e32852d3aebcbeae9980419252167e67dab73a3a1064983635a338fbcbf0",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
+      "reason": "Consistent Complaints status labels and stage-aware actions using existing controls. No Phase 6 migration."
+    },
+    {
+      "path": "browser/src/complaints-queue-page.tsx",
+      "sha256": "474cc64cd24301ca9ae6dbc7e7162ecd3a1fd560ddc3456f091d32fbe691a40e",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
+      "reason": "Consistent Complaints status labels and stage-aware actions using existing controls. No Phase 6 migration."
+    },
+    {
+      "path": "browser/src/complaints-report-charts.tsx",
+      "sha256": "291d353debfdb2924a8f0cbf55b5ddcc88772c774e8abca66e5c4b342e870365",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
+      "reason": "Consistent Complaints status labels and stage-aware actions using existing controls. No Phase 6 migration."
+    },
+    {
+      "path": "browser/src/complaints-report-filters.tsx",
+      "sha256": "15cec4e3d64fea2ea10f0b585a8e6cac7ce0786315dbf852f901b41326bae4cc",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
+      "reason": "Consistent Complaints status labels and stage-aware actions using existing controls. No Phase 6 migration."
+    },
+    {
+      "path": "browser/src/complaints-report-metrics.tsx",
+      "sha256": "1c2bd986028d1373580b95ae04f4b300ed2f49f2c4f62d204271f8edf4a7f60e",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
+      "reason": "Consistent Complaints status labels and stage-aware actions using existing controls. No Phase 6 migration."
+    },
+    {
+      "path": "browser/src/complaints-report-table.tsx",
+      "sha256": "b76a41bd5ccbafb914d993dfedf4ea0e40e79e3ba19df7ec542480c65ae62488",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
+      "reason": "Consistent Complaints status labels and stage-aware actions using existing controls. No Phase 6 migration."
+    },
+    {
+      "path": "browser/src/complaints-ui.tsx",
+      "sha256": "28edfe67758c0ffe13f27d011f580ccd2786f0bfcd0d8cef0654a11461d5be61",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
+      "reason": "Consistent Complaints status labels and stage-aware actions using existing controls. No Phase 6 migration."
+    },
+    {
+      "path": "browser/src/complaints-workspace.tsx",
+      "sha256": "79a3ef1a7f36aba4072d72dd1f1b17cb5ba64d2a31aff05abb89cba3e6e69b76",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
+      "reason": "Consistent Complaints status labels and stage-aware actions using existing controls. No Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.css",
+      "sha256": "04a1b0fb371ddf0c81a3596dbfcb66ab30bbb3ef14e3695ad001426025b328e1",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
+      "reason": "Complaints verification, responsibility, reported date and status labels using existing Mini App components. Mobile Playwright evidence. No Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.js",
+      "sha256": "e5cb209d2a8898a5f67ebfad50f94af8d9990eedc746dfdff8e62ddd18f03ce8",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
+      "reason": "Complaints verification, responsibility, reported date and status labels using existing Mini App components. Mobile Playwright evidence. No Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/complaint_report_charts.js",
+      "sha256": "bbdf92d1ee3000b83570a542b186c0e85cbcc13fb06220908d5abf43e6e9b59e",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
+      "reason": "Complaints verification, responsibility, reported date and status labels using existing Mini App components. Mobile Playwright evidence. No Phase 6 migration."
+    },
+    {
+      "path": "core/templates/complaint_cases/app.html",
+      "sha256": "6df7af0f17f365c9338ccb92e9fd0a3f425a1e61e7ab6dc344141f09c1a4d2d3",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
+      "reason": "Complaints verification, responsibility, reported date and status labels using existing Mini App components. Mobile Playwright evidence. No Phase 6 migration."
+    },
+    {
+      "path": "core/templates/complaint_cases/partials/case_list.html",
+      "sha256": "9eac89c606cca79a494278f7713ed56b0012ad431d2b5df29166c1a8838e788a",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
+      "reason": "Complaints verification, responsibility, reported date and status labels using existing Mini App components. Mobile Playwright evidence. No Phase 6 migration."
     }
   ],
   "source_roots": [

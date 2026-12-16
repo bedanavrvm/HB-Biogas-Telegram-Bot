@@ -352,7 +352,7 @@ class ComplaintCaseServiceTests(TestCase):
         result = comment_case(self.config, self.actor('300'), self.case.message_id, {'comment_text': 'HB has seen this.', 'expected_revision': control.revision, 'client_request_id': 'snapshot-comment'})
         self.assertEqual(result['sync_status'], 'success')
         values = gateway.return_value.update_case_row.call_args.args[1]
-        self.assertEqual(values['status'], 'OPEN')
+        self.assertEqual(values['status'], 'OPENED')
         self.assertIn('HB has seen this.', values['resolution_comments'])
         self.assertEqual(values['date_resolved'], '')
 
@@ -2118,7 +2118,7 @@ class ComplaintCaseOptionalSheetTests(TestCase):
 
 
 class ComplaintCaseMiniAppAssetTests(SimpleTestCase):
-    def test_compact_two_state_workspace_has_only_supported_actions(self):
+    def test_complaint_workspace_has_supported_actions(self):
         root = Path(__file__).resolve().parent
         template = (root / 'templates' / 'complaint_cases' / 'app.html').read_text(encoding='utf-8')
         icons = (root / 'templates' / 'complaint_cases' / 'lucide_icons.html').read_text(encoding='utf-8')
@@ -2239,7 +2239,9 @@ class ComplaintCaseMiniAppAssetTests(SimpleTestCase):
             'What was done, when, and did the customer confirm?',
         ):
             self.assertIn(wording, template)
-        self.assertIn("'Resolved by'", script)
+        self.assertIn("'Closed by'", script)
+        self.assertIn("'Verified and closed by'", script)
+        self.assertIn('Mark Actioned', script)
         self.assertIn("'Reopened by'", script)
         self.assertIn("'Complaint recorded by'", script)
         self.assertIn('normalizeCustomerNameInput(formNode.elements.client_name)', script)

@@ -20,11 +20,20 @@ import { Text } from '@atlaskit/primitives/compiled/text';
 import { token } from '@atlaskit/tokens';
 import {notify,dismissNotice} from './browser-interactions';
 
-export const statusLabel = (status: string, needs = false) => needs ? 'Needs details' : /^(closed|resolved)$/i.test(status) ? 'Closed' : /^reopened$/i.test(status) ? 'Reopened' : 'Open';
+export function statusLabel(status: string, needs = false) {
+  if (needs) return 'Needs details';
+  switch (status.toLowerCase()) {
+    case 'closed': case 'resolved': return 'Closed';
+    case 'reopened': return 'Reopened';
+    case 'acknowledged': return 'Acknowledged';
+    case 'actioned': return 'Actioned';
+    default: return 'Opened';
+  }
+}
 export const complaintCount = (value: number) => `${value} ${value === 1 ? 'complaint' : 'complaints'}`;
 export function ComplaintStatus({ status, needs = false }: { status: string; needs?: boolean }) {
   const label = statusLabel(status, needs);
-  return <Lozenge appearance={label === 'Closed' ? 'success' : label === 'Open' ? 'inprogress' : 'moved'}>{label}</Lozenge>;
+  return <Lozenge appearance={label === 'Closed' ? 'success' : label === 'Opened' ? 'inprogress' : 'moved'}>{label}</Lozenge>;
 }
 export function displayDate(value: string, month = false) {
   if (!value) return 'Not recorded';

@@ -235,6 +235,7 @@ from .portal_views import (
     portal_auth_required,
 )
 from .complaint_case_views import (
+    complaint_workflow_action,
     complaint_cases_bootstrap,
     complaint_cases_location_options,
     complaint_cases_category_suggestion,
@@ -359,6 +360,11 @@ urlpatterns = [
     path('tat-tracker/reports/download/<str:token>/', tat_tracker_reports_download, name='tat_tracker_reports_download'),
     path('tat-tracker/update/process-dispatches/', tat_tracker_process_update_dispatches, name='tat_tracker_process_update_dispatches'),
     path('complaints/', legacy_get_redirect('complaint_cases_app'), name='legacy_api_complaint_cases_app'),
+    path('complaints/publication/pump/', complaint_workflow_action, {'action': 'pump'}, name='complaint_workflow_pump'),
+    path('complaints/settings/team/', complaint_workflow_action, {'action': 'team'}, name='complaint_workflow_team'),
+    path('complaints/cases/<str:case_id>/verify/', complaint_workflow_action, {'action': 'verify'}, name='complaint_workflow_verify'),
+    path('complaints/cases/<str:case_id>/return/', complaint_workflow_action, {'action': 'return'}, name='complaint_workflow_return'),
+    path('complaints/cases/<str:case_id>/assign/', complaint_workflow_action, {'action': 'assign'}, name='complaint_workflow_assign'),
     path('complaints/bootstrap/', complaint_cases_bootstrap, name='complaint_cases_bootstrap'),
     path('complaints/settings/recovery/', complaint_recovery_status, name='complaint_recovery_status'),
     path('complaints/location-options/', complaint_cases_location_options, name='complaint_cases_location_options'),

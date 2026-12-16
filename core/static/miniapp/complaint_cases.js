@@ -534,7 +534,9 @@
     return stack;
   }
   function displayStatus(status) {
-    return ({ Pending: 'OPEN', Open: 'OPEN', Reopened: 'REOPENED', Closed: 'CLOSED' })[status] || status || 'OPEN';
+    const key = String(status || 'open').toLowerCase();
+    return ({pending:'Opened', open:'Opened', opened:'Opened', acknowledged:'Acknowledged',
+      actioned:'Actioned', reopened:'Reopened', resolved:'Closed', closed:'Closed'})[key] || status;
   }
 
   function setView(name) {
@@ -568,7 +570,7 @@
     const button=$('clearPortalSelection');button.hidden=false;button.onclick=()=>{
       if(state.locationSource==='master_data')setCreationLocation(null,'');
       ++customerSequence;clearTimeout(customerTimer);customerForm.elements.portal_source_key.value='';customerForm.elements.portal_source_label.value='';customerPanel.hidden=true;
-      hasMasterDataBiodata=false;button.hidden=true;
+      linkRepeat(); hasMasterDataBiodata=false;button.hidden=true;
       ++state.locationOptionsSequence;state.locationOptionsLoading=false;
       for(const name of ['client_name','customer_id','customer_phone','secondary_phone','branch_region','county','sub_county','village'])customerForm.elements[name].value='';
       locationSelectOptions(customerForm.elements.county,[],'Select branch first');
@@ -576,7 +578,7 @@
       $('createSaveBtn').disabled=!state.categoriesAvailable;
       customerForm.querySelectorAll('[data-portal-field-note]').forEach(node=>node.remove());
       $('createSaveState').textContent='Not saved';customerForm.dispatchEvent(new Event('input',{bubbles:true}));
-      customerForm.elements.client_name.focus();
+      refreshOwner(); customerForm.elements.client_name.focus();
     };
   }
   function customerSelectionWarnings(selection){
@@ -621,7 +623,7 @@
       customerFieldNotes(selection);
       customerForm.elements.sub_county.disabled=!selection.fields.county;
       customerSelectionWarnings(selection);
-      customerClearButton();
+      refreshOwner(); customerClearButton();
       $('createSaveState').textContent='Not saved';
       customerForm.dispatchEvent(new Event('input',{bubbles:true}));
     }catch{if(sequence===customerSequence)customerLookupError();}
@@ -726,6 +728,188 @@
     $('totalCount').textContent = counts.total || 0;
   }
 
+  function staffChoices(role, branch) {
+    return (state.routing?.[role] || []).filter(person => !branch ||
+      person.scopes.includes('*') || person.scopes.includes(branch)).map(person => ({
+        value: person.id, label: person.name + (person.linked === false ? ' · Telegram missing' : ''),
+        scopes: person.scopes
+      }));
+  }
+
+  function officerChoices(select, branch, current) {
+    const people = staffChoices('officers', branch);
+    const team = state.routing?.teams.find(row => row.branch === branch);
+    const members = people.filter(person => team?.officers.includes(person.value));
+    const available = members.length ? members : people;
+    selectOptions(select, available, 'Select officer');
+    select.value = available.length === 1 ? available[0].value : current || '';
+    select.required = true;
+  }
+
+  function refreshOwner() {
+    const fields = customerForm.elements;
+    const choosing = state.routing && (state.hbIntake || state.routing.manage);
+    $('ownerField').hidden = !choosing;
+    fields.assigned_to_id.disabled = !choosing;
+    const route = choosing && state.hbIntake && !fields.branch_region.value;
+    $('routingField').hidden = !route;
+    fields.routing_branch.disabled = !route;
+    const branch = fields.branch_region.value ? fields.branch_region.selectedOptions[0].text : fields.routing_branch.value;
+    if (choosing) officerChoices(fields.assigned_to_id, branch, fields.assigned_to_id.value);
+  }
+
+  function renderTeams() {
+    const routing = state.routing;
+    $('teamLink').hidden = $('complaintTeams').hidden = !(routing?.edit || routing?.manage);
+    if ($('teamLink').hidden) return;
+    const container = $('branchTeams');
+    container.replaceChildren();
+    for (const branch of state.branches) {
+      const team = routing.teams.find(row => row.branch === branch);
+      const box = document.createElement('details');
+      const managers = staffChoices('managers', branch);
+      const manager = managers.find(row => row.value === team?.manager);
+      const officers = staffChoices('officers', branch);
+      const members = officers.filter(row => team?.officers.includes(row.value));
+      box.append(textNode('summary', [branch, manager?.label || 'No manager', members.length + ' officers'].join(' · ')));
+      if (!routing.edit) {
+        for (const officer of members) box.append(textNode('p', officer.label));
+      } else {
+        const formNode = document.createElement('form');
+        const label = textNode('label', 'Manager'), select = document.createElement('select');
+        selectOptions(select, managers, 'No manager');
+        select.value = manager?.value || '';
+        label.append(select); formNode.append(label);
+        for (const person of officers) {
+          const row = textNode('label', person.label, 'team-member');
+          const input = document.createElement('input');
+          input.type = 'checkbox'; input.name = 'officer'; input.value = person.value;
+          input.checked = members.includes(person);
+          row.prepend(input); formNode.append(row);
+          formNode.append(textNode('small', 'Access · ' + person.scopes.map(s => s === '*' ? 'All branches' : s).join(', '), 'muted'));
+        }
+        const save = textNode('button', 'Save team', 'primary');
+        save.type = 'submit'; formNode.append(save);
+        formNode.onsubmit = async event => {
+          event.preventDefault(); save.disabled = true;
+          try {
+            const result = await json('settings/team/', {branch, manager:select.value,
+              officers:new FormData(formNode).getAll('officer'), revision:team?.revision || 0,
+              client_request_id:requestId('team')});
+            state.routing = result.routing;
+            renderTeams(); refreshOwner(); notify('Team saved.');
+          } catch (error) { presentError(error); } finally { save.disabled = false; }
+        };
+        box.append(formNode);
+      }
+      container.append(box);
+    }
+  }
+
+  async function workflowAction(item, action, data, button) {
+    if (state.submitting) return;
+    const key = action + ':' + item.case_id + ':' + item.revision;
+    button.disabled = state.submitting = true;
+    try {
+      const response = await json('cases/' + encodeURIComponent(item.case_id) + '/' + action + '/',
+        {...data, group_id:item.group_id || state.groupId, expected_revision:item.revision, client_request_id:pendingWriteId(key, action)});
+      settleWrite(key);
+      if (item.global_read) { await refreshGlobal(); await openGlobalCase(item.id); }
+      else { renderDetail(response.case); void refreshCounts(); }
+      notify({verify:'Complaint closed.', return:'Returned for action.', assign:'Officer assigned.'}[action]);
+    } catch (error) {
+      settleWrite(key, error);
+      if (error.status === 409) showConflict(error); else presentError(error);
+    } finally { button.disabled = state.submitting = false; }
+  }
+
+  function linkRepeat(key = '', reference = '') {
+    const label = $('repeatLabel');
+    customerForm.elements.repeat_of.value = key;
+    label.hidden = !key;
+    label.dataset.reference = reference;
+    label.replaceChildren();
+    if (!key) return;
+    const remove = textNode('button', 'Remove link', 'secondary');
+    remove.type = 'button';
+    remove.onclick = () => {
+      linkRepeat();
+      customerForm.dispatchEvent(new Event('input', {bubbles:true}));
+    };
+    label.append('Repeat of ' + reference + ' ', remove);
+  }
+
+  async function startRepeat(item) {
+    const f = customerForm.elements;
+    if (state.evidence.create.length || f.client_name.value || f.complaint_description.value) {
+      notify('Finish your draft first.', true); return;
+    }
+    const pick = (select, value) => {
+      select.value = [...select.options].find(opt => opt.text === value || opt.value === value)?.value || '';
+    };
+    const options = await getJson('location-options/', {branch:item.branch || '', county:item.county || ''});
+    locationSelectOptions(f.branch_region, options.data.branches, 'Select branch');
+    locationSelectOptions(f.county, options.data.counties, 'Select county');
+    locationSelectOptions(f.sub_county, options.data.sub_counties, 'Select constituency');
+    pick(f.branch_region, item.branch); pick(f.county, item.county); pick(f.sub_county, item.constituency);
+    f.sub_county.disabled = !f.county.value;
+    for (const key of ['customer_phone','customer_id','secondary_phone','village']) f[key].value = item[key] || '';
+    f.client_name.value = item.customer_name;
+    linkRepeat(item.case_id, item.reference_number);
+    refreshOwner(); setView('createView');
+    customerForm.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+
+  function renderWorkflow(item, actions, preserveDraft) {
+    const local = !item.global_read;
+    $('workflowPanel').hidden = !(item.workflow_version === 2 || actions.verify || (local && actions.repeat));
+    $('caseOwner').textContent = item.workflow_version === 2 ? 'JBL officer · ' + (item.assigned_to || 'Unassigned') : '';
+    $('assignPanel').hidden = !(local && actions.assign);
+    $('verifyPanel').hidden = !actions.verify;
+    $('repeatComplaint').hidden = !(local && actions.repeat);
+    if (!preserveDraft) {
+      $('assignPanel').open = $('returnPanel').open = false;
+      $('returnReason').value = '';
+    }
+    if (local && actions.assign) {
+      const branch = $('assignBranch'), officer = $('assignOfficer');
+      selectOptions(branch, state.branches, 'Select branch');
+      branch.value = item.routing_branch || '';
+      branch.disabled = !!item.branch;
+      branch.onchange = () => officerChoices(officer, branch.value, item.assigned_to_id);
+      branch.onchange();
+      $('saveAssignment').onclick = event => workflowAction(item, 'assign', {assigned_to_id:officer.value, routing_branch:branch.value}, event.currentTarget);
+    }
+    $('fixSummary').textContent = item.action_note || item.resolution_details || '';
+    $('verifyFix').onclick = event => workflowAction(item, 'verify', {}, event.currentTarget);
+    $('returnFix').onclick = event => {
+      const reason = $('returnReason').value.trim();
+      if (!reason) return $('returnReason').focus();
+      return workflowAction(item, 'return', {reason}, event.currentTarget);
+    };
+    $('repeatComplaint').onclick = () => startRepeat(item).catch(error => presentError(error));
+    const related = $('relatedCases'); related.replaceChildren();
+    for (const row of item.related_cases || []) {
+      const link = textNode('button', [row.relation, row.reference, row.date, displayStatus(row.status)].filter(Boolean).join(' · '));
+      link.type = 'button'; link.onclick = () => openCase(row.case_id); related.append(link);
+    }
+    $('resolveTab').textContent = actions.action ? 'Mark Actioned' : 'Close';
+    for (const node of document.querySelectorAll('#resolveForm h2, #resolveForm button[type=submit] span'))
+      node.textContent = actions.action ? 'Mark Actioned' : 'Close Complaint';
+  }
+
+  let pumpTimer;
+  function wakePublication(group = state.groupId, attempts = 4) {
+    clearTimeout(pumpTimer);
+    pumpTimer = setTimeout(async () => {
+      if (document.hidden || !navigator.onLine) return;
+      try {
+        const result = await json('publication/pump/', {group_id:group, client_request_id:requestId('sheet')});
+        if (attempts && result.processed) wakePublication(group, attempts - 1);
+      } catch { /* Scheduled drain owns retries when the app disconnects. */ }
+    }, attempts === 4 ? 500 : 15000);
+  }
+
   async function bootstrap() {
     try {
       const response = await json('bootstrap/');
@@ -733,6 +917,10 @@
       window.MiniAppTableLayouts?.configure(data.table_catalogue, data.personal?.table_layouts);
       state.capabilities = new Set(data.actor.capabilities || []);
       state.hbIntake = data.actor.role === 'HB_STAFF';
+      state.branches = data.branches || [];
+      state.routing = data.routing;
+      selectOptions(customerForm.elements.routing_branch, state.branches, 'Select branch');
+      renderTeams(); refreshOwner();
       $('createBranchField').hidden = state.hbIntake;
       for (const name of ['branch_region', 'sub_county', 'village']) $('createCaseForm').elements[name].required = !state.hbIntake;
       $('createConstituencyLabel').textContent = 'Constituency' + (state.hbIntake ? ' (optional)' : '');
@@ -763,7 +951,7 @@
       await restoreComplaintReportState();
       if (!creationDraft && can('complaint.case.create')) creationDraft = utils.bindCreationDraft?.($('createCaseForm'), {
         workflow: 'complaint_create', contextKey: state.groupId, initData: () => state.initData, status: $('createSaveState'),
-        collect: () => ({latitude:state.latitude,longitude:state.longitude,location_source:state.locationSource,master_data_biodata:hasMasterDataBiodata?'1':'',portal_source_key:customerForm.elements.portal_source_key.value,portal_source_label:customerForm.elements.portal_source_label.value}),
+        collect: () => ({repeat_of:customerForm.elements.repeat_of.value,repeat_reference:$('repeatLabel').dataset.reference||'',latitude:state.latitude,longitude:state.longitude,location_source:state.locationSource,master_data_biodata:hasMasterDataBiodata?'1':'',portal_source_key:customerForm.elements.portal_source_key.value,portal_source_label:customerForm.elements.portal_source_label.value}),
         restore: async payload => {
           const sequence=++customerSequence,locationSequence=++state.locationOptionsSequence;
           setCreationLocation(payload.latitude&&payload.longitude?payload:null, payload.location_source||'device');
@@ -779,7 +967,9 @@
           }
           customerForm.elements.sub_county.disabled=!customerForm.elements.county.value;
           const control = $('createCaseForm').elements.sub_county;
-          control.value = payload.sub_county || '';
+          linkRepeat(payload.repeat_of, payload.repeat_reference);
+          refreshOwner();
+          if (payload.assigned_to_id) customerForm.elements.assigned_to_id.value = payload.assigned_to_id;
           updateCategoryGuidance();
           if(payload.portal_source_key){
             customerPanel.replaceChildren();customerPanel.hidden=true;customerClearButton();
@@ -796,6 +986,8 @@
       setView('queueView');
       const reportEntry = new URLSearchParams(window.location.search);
       if (reportEntry.get('view') !== 'reports' || !can('complaint.reports.view')) await loadCases();
+      const initialCase = document.body.dataset.initialCase;
+      if (initialCase && !initialCase.includes('{')) await openCase(initialCase);
       if(document.body.dataset.initialView==='settingsView')openComplaintSettings(false);
       if (reportEntry.get('view') === 'reports' && can('complaint.reports.view')) {
         const formNode = $('globalFilters');
@@ -836,6 +1028,7 @@
       const pagination = response.pagination || { page: 1, pages: 1, total: response.cases.length };
       state.page = pagination.page; state.pages = pagination.pages;
       $('queueResultCount').textContent = `${pagination.total} complaint${pagination.total === 1 ? '' : 's'}`;
+      if (response.cases?.some(row => row.sync_status === 'pending')) wakePublication();
       renderCases(response.cases || [], response.start_index || 0);
       $('queuePagination').hidden = pagination.pages <= 1;
       $('queuePageLabel').textContent = `Page ${pagination.page} of ${pagination.pages}`;
@@ -861,7 +1054,7 @@
       if (selected && ![...select.options].some(option=>option.value===selected)) select.add(new Option(`${selected} (no matches)`, selected));
       select.value = selected;
     }
-    const count = (state.queueFilters.date_mode&&state.queueFilters.date_mode!=='all'?1:0)+Object.entries(state.queueFilters).filter(([name,value])=>['branch','county','category'].includes(name)&&value).length;
+    const count = (state.queueFilters.date_mode&&state.queueFilters.date_mode!=='all'?1:0)+Object.entries(state.queueFilters).filter(([name,value])=>['branch','county','category','stage'].includes(name)&&value).length;
     $('complaintQueueFilterCount').textContent = String(count);
     $('complaintQueueFilterCount').hidden = !count;
   }
@@ -897,6 +1090,7 @@
       const age = document.createElement('p');
       age.className = `case-age ${resolved ? 'resolved' : (item.needs_details ? 'attention' : 'pending')}`;
       age.append(iconNode(resolved ? 'circle-check' : 'clock'), textNode('span', item.age_label || ''));
+      if (!resolved && item.reported_at) age.append(textNode('span', item.reported_at.slice(0, 10), 'reported-date'));
       body.append(
         textNode('p', `#${start + index} · ${item.reference_number || item.case_id}`, 'case-reference'),
         textNode('h2', item.customer_name || 'Unnamed customer'),
@@ -957,7 +1151,7 @@
       const editor=document.createElement('details');editor.id='complaint-correction';
       const toggle=document.createElement('summary');toggle.className='complaint-correction-toggle';toggle.setAttribute('aria-label','Edit complaint fields');toggle.title='Edit complaint fields';toggle.appendChild(iconNode('pencil'));editor.appendChild(toggle);
       const formNode=document.createElement('form');formNode.className='complaint-correction-form';
-      const labels={customer_name:'Customer Name',customer_id:'National ID',customer_phone:'Primary Phone',secondary_phone:'Alternate Phone',branch_region:'Branch',county:'County',sub_county:'Constituency',village:'Village / Landmark',complaint_category:'Complaint Type',complaint_description:'Description',timestamp:'Reported At (Nairobi)',date_resolved:'Resolved At (Nairobi)'};
+      const labels={customer_name:'Customer Name',customer_id:'National ID',customer_phone:'Primary Phone',secondary_phone:'Alternate Phone',branch_region:'Branch',county:'County',sub_county:'Constituency',village:'Village / Landmark',complaint_category:'Complaint Type',complaint_description:'Description',timestamp:'Reported At (Nairobi)',date_resolved:'Closed At (Nairobi)'};
       Object.entries(labels).forEach(([key,title])=>{
         if(!(key in item.correction_values))return;
         const label=document.createElement('label');label.appendChild(textNode('span',title));
@@ -1056,12 +1250,14 @@
       comment: can('complaint.case.comment'), verification_comment: can('complaint.case.verification.comment'),
       complete_details: can('complaint.case.details.complete'),
     };
+    renderWorkflow(item, actions, preserveDraft);
+    if (item.sync_status === 'pending') wakePublication(item.group_id || state.groupId);
     $('completeDetailsForm').hidden = !item.needs_details || !actions.complete_details;
     const closed = ['Closed', 'CLOSED', 'Resolved'].includes(item.stored_status || item.status);
     const hbComment = actions.comment && !closed;
-    $('hbActionTabs').hidden = !(hbComment || actions.verification_comment || (actions.close && !closed) || (actions.reopen && closed));
+    $('hbActionTabs').hidden = !(hbComment || actions.verification_comment || ((actions.close || actions.action) && !closed) || (actions.reopen && closed));
     $('commentTab').hidden = !(hbComment || actions.verification_comment);
-    $('resolveTab').hidden = !actions.close || closed;
+    $('resolveTab').hidden = !(actions.close || actions.action) || closed;
     $('reopenTab').hidden = !actions.reopen || !closed;
     $('reopenTab').disabled = !closed;
     $('reopenTab').title = closed ? 'Reopen this complaint with a reason' : 'Only closed complaints can be reopened';
@@ -1217,8 +1413,8 @@
     });
     grouped.forEach(item => {
       const row = document.createElement('div'); row.className = 'item history-item';
-      const actions = {fields_corrected:'Complaint fields corrected by IT', legacy_imported:'Historical complaint imported by', created:'Complaint recorded by', commented:'Resolution comment by', verification_commented:'Verification comment by', resolved:'Resolved by', reopened:'Reopened by', details_completed:'Details completed by', updated:'Updated by'};
-      const action = actions[item.action] || (item.status === 'Closed' ? 'Resolved by' : item.status === 'Reopened' ? 'Reopened by' : !item.old_status && item.status === 'Open' ? 'Complaint recorded by' : 'Updated by');
+      const actions = {verification_enabled:'Verification enabled by', acknowledged:'Acknowledged by', actioned:'Actioned by', verified:'Verified and closed by', returned:'Returned for action by', assigned:'Assigned by', fields_corrected:'Complaint fields corrected by IT', legacy_imported:'Historical complaint imported by', created:'Complaint recorded by', commented:'Resolution comment by', verification_commented:'Verification comment by', resolved:'Closed by', reopened:'Reopened by', details_completed:'Details completed by', updated:'Updated by'};
+      const action = actions[item.action] || (item.status === 'Closed' ? 'Closed by' : item.status === 'Reopened' ? 'Reopened by' : !item.old_status && item.status === 'Open' ? 'Complaint recorded by' : 'Updated by');
       const creation = action === 'Complaint recorded by';
       const content = document.createElement('div');
       const affiliation = ['JBL', 'HB'].includes(item.actor_affiliation) ? item.actor_affiliation : 'Role unknown';
@@ -1284,7 +1480,7 @@
     const evidenceTarget = action === 'comments' ? 'comment' : action;
     appendEvidence(data, evidenceTarget);
     const button = formNode.querySelector('button[type="submit"]');
-    state.submitting = true; setActionLoading(button, true, action === 'comments' ? 'Saving' : (action === 'resolve' ? 'Resolving' : 'Reopening')); utils.setCloseProtection?.('complaint-operation', true);
+    state.submitting = true; setActionLoading(button, true, action === 'comments' ? 'Saving' : (action === 'resolve' ? 'Saving' : 'Reopening')); utils.setCloseProtection?.('complaint-operation', true);
     try {
       const response = await form(`cases/${encodeURIComponent(state.currentCase.case_id)}/${action}/`, data, targetGroup);
       settleWrite(writeKey);
@@ -1293,7 +1489,7 @@
       utils.setCloseProtection?.('complaint-transition-draft', false); await refreshCounts();
       if (action === 'comments') {
         response.case.global_read = state.currentCase.global_read;
-        response.case.actions = state.currentCase.actions;
+        response.case.actions ||= state.currentCase.actions;
         renderDetail(response.case, true);
         if (state.returnWorkspace === 'global') await refreshGlobal();
       } else if (state.returnWorkspace === 'global') { await refreshGlobal(); await openGlobalCase(response.case.id); }
@@ -1354,6 +1550,7 @@
       const response = await form('cases/create/', data); settleWrite(writeKey);
       void creationDraft?.clear();
       resetVoiceField('complaint_description', false); formNode.reset();
+      linkRepeat(); refreshOwner();
       locationSelectOptions(formNode.elements.sub_county, [], 'Select county first');
       formNode.elements.sub_county.disabled = true;
       state.latitude = ''; state.longitude = ''; resetLocationCapture(); hideSuggestion();
@@ -1751,7 +1948,7 @@
   function renderMetrics(metrics) {
     const timing = metrics.card_timing || metrics.timing || {};
     const labels = [
-      ['total', 'Total', metrics.total || 0], ['pending', 'Open', metrics.pending || 0],
+      ['total', 'Total', metrics.total || 0], ['pending', 'Active', metrics.pending || 0],
       ['resolved', 'Closed', metrics.resolved || 0],
       ['resolution', 'Resolution · app workflow', window.ComplaintReportCharts.hours(timing.median_resolution_hours)],
       ['on-time', 'On time · app workflow', timing.on_time_percent == null ? '—' : timing.on_time_percent + '%'],
@@ -1760,7 +1957,7 @@
     labels.forEach(([key, label, value]) => {
       const card = document.createElement('div'); card.className = 'metric-card metric-' + key;
       card.title = key === 'resolution' ? `Median resolution: ${window.ComplaintReportCharts.readableHours(timing.median_resolution_hours)}`
-        : key === 'on-time' ? `Resolved within target: ${value}` : `${label}: ${value}`;
+        : key === 'on-time' ? `Closed within target: ${value}` : `${label}: ${value}`;
       card.setAttribute('aria-label', card.title);
       card.append(textNode('strong', value), textNode('span', label)); node.appendChild(card);
     });
@@ -1978,7 +2175,7 @@
   }
   function reportPeriodText(filters) {
     const formNode = $('globalFilters'); const mode = formNode.elements.date_mode.value;
-    const basis = filters.date_basis === 'resolved' ? 'Resolved' : 'Reported';
+    const basis = filters.date_basis === 'resolved' ? 'Closed' : 'Reported';
     if(mode==='year')return `${basis} ? ${formNode.elements.report_year.value}`;
     if(mode==='day')return `${basis} ? ${formatReportDate(filters.date_from)}`;
     if (mode === 'quarter') return `${basis} · Q${formNode.elements.report_quarter.value} ${formNode.elements.report_year.value}`;
@@ -1988,7 +2185,7 @@
     }
     if (mode === 'custom') {
       const format = value => value ? formatReportDate(value) : '';
-      const basis = filters.date_basis === 'resolved' ? 'Resolved' : 'Reported';
+      const basis = filters.date_basis === 'resolved' ? 'Closed' : 'Reported';
       if (filters.date_from && filters.date_to) return `${basis} ${format(filters.date_from)} – ${format(filters.date_to)}`;
       return filters.date_from ? `${basis} from ${format(filters.date_from)}` : `${basis} through ${format(filters.date_to)}`;
     }
@@ -2044,7 +2241,7 @@
     return typeof value === 'string' ? value.toUpperCase() : value;
   }
   function reportStatusRenderer(params) {
-    const label = formatReportUppercase(params.value || 'OPEN');
+    const label = displayStatus(params.value);
     const statusKey = String(label).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
     return textNode('span', label, `report-status ${statusKey}`);
   }
@@ -2098,7 +2295,7 @@
         { headerName: 'Resolution Details', field: 'resolution_details', width: 260, sortable: false },
         { headerName: 'Resolution Comments', field: 'resolution_comments', width: 300, sortable: false },
         { headerName: 'Verification Comments', field: 'jbl_verification_comments', width: 300, sortable: false },
-        { headerName: 'Date Resolved', field: 'date_resolved', width: 130, valueFormatter: p => formatReportDate(p.value) },
+        { headerName: 'Date Closed', field: 'date_resolved', width: 130, valueFormatter: p => formatReportDate(p.value) },
         { headerName: 'Days Open', field: 'days_open', width: 105, type: 'numericColumn' },
         { headerName: 'Resolution time', field: 'resolution_hours', width: 130, sortable: false, valueFormatter: p => window.ComplaintReportCharts.hours(p.value) },
         { headerName: 'First response', colId: 'hb_response_hours', field: 'first_response_hours', width: 125, sortable: false, valueFormatter: p => window.ComplaintReportCharts.hours(p.value) },
@@ -2484,6 +2681,8 @@
   $('createCaseForm').elements.complaint_description.addEventListener('input', scheduleCategorySuggestion);
   $('createCaseForm').elements.complaint_category.addEventListener('input', updateCategoryGuidance);
   $('createCaseForm').elements.complaint_category.addEventListener('change', updateCategoryGuidance);
+  customerForm.elements.routing_branch.addEventListener('change', refreshOwner);
+  customerForm.elements.branch_region.addEventListener('change', refreshOwner);
   $('createCaseForm').elements.branch_region.addEventListener('change', () => refreshLocationOptions().catch(error => presentError(error, refreshLocationOptions)));
   $('createCaseForm').elements.county.addEventListener('change', () => refreshLocationOptions().catch(error => presentError(error, refreshLocationOptions)));
   $('createCaseForm').elements.client_name.addEventListener('blur', event => normalizeCustomerNameInput(event.currentTarget));

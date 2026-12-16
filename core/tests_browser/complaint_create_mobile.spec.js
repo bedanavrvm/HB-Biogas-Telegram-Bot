@@ -282,3 +282,45 @@ test('supporting document actions fill the available row', async ({page}, info) 
   await (await chooser).setFiles({name: 'training.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\nSynthetic local attachment')});
   await expect(page.locator('#createSelectedEvidence')).toContainText('training.pdf');
 });
+
+test('reported dates, verification, and repeat complaint at mobile width', async ({page}, info) => {
+  await page.setViewportSize({width:320, height:800});
+  await page.evaluate(() => {
+    const item = {case_id:'training-id', reference_number:'CMP-TEST', status:'ACTIONED', age_label:'Open for 5 days',
+      reported_at:'23/11/2026 09:00', revision:3, workflow_version:2, action_note:'Valve replaced',
+      customer_name:'TRAINING CLIENT', customer_id:'1234567', customer_phone:'0700000000',
+      branch:'Training Branch', county:'Training County', constituency:'Training Constituency',
+      actions:{verify:true}, related_cases:[], updates:[], evidence:[]};
+    const api = window.ComplaintCasesMiniAppApi, post = api.postJson;
+    api.postJson = async (path, data) => {
+      if (path === 'cases/') return {cases:[item, {...item, case_id:'second', status:'OPEN', reported_at:'01/12/2026 10:30'}]};
+      if (path === 'cases/training-id/') return {case:item};
+      if (path === 'cases/training-id/verify/') {
+        window.__verification = data;
+        return {case:{...item, status:'CLOSED', revision:4, actions:{repeat:true}}};
+      }
+      return post(path, data);
+    };
+  });
+  await page.locator('#createView [data-back]').click();
+  await expect(page.locator('.reported-date')).toHaveText(['23/11/2026','01/12/2026']);
+  await expect(page.locator('[data-case-id=second]')).toContainText('Opened');
+  await page.locator('[data-case-id=training-id]').click();
+  await expect(page.locator('#detailStatus')).toHaveText('Actioned');
+  await expect(page.locator('#fixSummary')).toHaveText('Valve replaced');
+  await expect(page.locator('#reopenTab')).toBeHidden();
+  await page.locator('#returnPanel summary').click();
+  await page.locator('#returnFix').click();
+  await expect(page.locator('#returnReason')).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.screenshot({path:info.outputPath('verify-complaint.png'),fullPage:true});
+  await page.locator('#verifyFix').click();
+  await expect(page.locator('#detailStatus')).toHaveText('Closed');
+  expect(await page.evaluate(() => window.__verification.expected_revision)).toBe(3);
+  await page.locator('#repeatComplaint').click();
+  await expect(page.locator('#createCaseForm [name=client_name]')).toHaveValue('TRAINING CLIENT');
+  await expect(page.locator('#createCaseForm [name=repeat_of]')).toHaveValue('training-id');
+  await page.getByRole('button',{name:'Remove link'}).click();
+  await expect(page.locator('#createCaseForm [name=repeat_of]')).toHaveValue('');
+  await expect(page.locator('#createCaseForm [name=complaint_description]')).toHaveValue('');
+});

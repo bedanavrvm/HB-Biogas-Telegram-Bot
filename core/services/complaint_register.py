@@ -128,6 +128,8 @@ def _apply_filters(queryset, filters: dict[str, Any], groups: dict[str, GroupShe
     status = str(filters.get('status') or '').strip().casefold()
     if status in {'pending', 'active'}:
         queryset = queryset.exclude(complaint_status='Closed')
+    elif status in ('open', 'acknowledged', 'actioned'):
+        queryset = queryset.filter(complaint_status=status.title())
     elif status in {'resolved', 'closed'}:
         queryset = queryset.filter(complaint_status='Closed')
     group_id = str(filters.get('group') or '').strip()
@@ -228,6 +230,8 @@ def _export_upper(value: Any) -> Any:
 def _report_status(case: ParsedMessage) -> tuple[str, bool]:
     if case.complaint_status == 'Closed':
         return 'CLOSED', False
+    if case.complaint_status in ('Acknowledged', 'Actioned'):
+        return case.complaint_status.upper(), False
     if case.complaint_status == 'Reopened':
         return 'REOPENED', False
     return 'OPEN', case.complaint_status == 'Review Needed'
@@ -322,14 +326,18 @@ def _apply_report_filters(queryset, filters: dict[str, Any], *, timing=True):
     if origin:
         queryset = queryset.filter(report_historical=origin == 'historical')
     status = str(filters.get('status') or '').strip().casefold()
-    if status in {'open', 'pending'}:
-        queryset = queryset.exclude(complaint_status__in=['Closed', 'Reopened'])
+    if status == 'open':
+        queryset = queryset.exclude(complaint_status__in=['Closed', 'Reopened', 'Acknowledged', 'Actioned'])
+    elif status in ('acknowledged','actioned'):
+        queryset = queryset.filter(complaint_status=status.title())
+    elif status == 'pending':
+        queryset = queryset.exclude(complaint_status='Closed')
     elif status == 'reopened':
         queryset = queryset.filter(complaint_status='Reopened')
     elif status in {'closed', 'resolved'}:
         queryset = queryset.filter(complaint_status='Closed')
     elif status:
-        raise ComplaintCaseError('Status must be Open, Reopened, or Closed.')
+        raise ComplaintCaseError('Choose a valid complaint status.')
     branch = str(filters.get('branch') or '').strip()
     if branch.casefold() == 'not provided':
         queryset = queryset.filter(
@@ -370,7 +378,7 @@ def _apply_report_filters(queryset, filters: dict[str, Any], *, timing=True):
     basis = str(filters.get('date_basis') or 'reported')
     metric = str(filters.get('metric') or '')
     if basis not in {'reported', 'resolved', 'response', 'closures', 'reopened'}:
-        raise ComplaintCaseError('Select Reported or Resolved dates.')
+        raise ComplaintCaseError('Select Reported or Closed dates.')
     if metric not in {'', 'received', 'reported_closed', 'reported_open', 'closures', 'open_age', 'resolution', 'on_time', 'late', 'hb_response', 'first_response', 'reopened'}:
         raise ComplaintCaseError('This chart selection is unavailable.')
     if metric == 'open_age' and filters.get('metric_value') not in {'under_3', '3_7', '8_14', 'over_14'}:
@@ -595,7 +603,7 @@ def serialize_register_case(case: ParsedMessage, groups: dict[str, GroupSheetCon
         'customer_id': case.customer_id, 'branch': case.branch_region,
         'category': control.category.label if control.category_id else case.complaint_category,
         'description': case.complaint_description,
-        'status': 'Resolved' if case.complaint_status == 'Closed' else 'Pending',
+        'status': _report_status(case)[0] if case.source == 'complaint_mini_app' else ('Resolved' if case.complaint_status == 'Closed' else 'Pending'),
         'stored_status': case.complaint_status or 'Open',
         'needs_details': case.complaint_status == 'Review Needed',
         'priority': control.priority,
@@ -721,6 +729,7 @@ def hb_export_queryset(group, actor):
 
 
 def export_register_xlsx(*, actor, request_id: str, filters=None, base_queryset=None) -> tuple[bytes, int]:
+    from core.services.complaint_cases import public_case_status
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
 
@@ -739,7 +748,7 @@ def export_register_xlsx(*, actor, request_id: str, filters=None, base_queryset=
         sheet.append(tuple(_excel_text(value) for value in (
             count, _export_upper(row['complaint_id']),
             _export_date(case.complaint_timing['reported_at']),
-            _export_upper(row['status']), _export_upper(row['customer_name']),
+            public_case_status(case), _export_upper(row['customer_name']),
             row['customer_id'], row['phone_number'], row['secondary_phone_number'],
             _export_upper(row['county']), _export_upper(row['constituency']),
             _export_upper(row['village']), _export_upper(row['branch_region']),
@@ -756,11 +765,13 @@ def export_register_xlsx(*, actor, request_id: str, filters=None, base_queryset=
             gps_cell.hyperlink = row['gps_link']
             gps_cell.style = 'Hyperlink'
         status_styles = {
-            'OPEN': ('FEF3C7', '92400E'),
+            'OPENED': ('FEF3C7', '92400E'),
+            'ACKNOWLEDGED': ('FEF3C7', '92400E'),
+            'ACTIONED': ('E0EDFF', '174789'),
             'REOPENED': ('FFEDD5', '9A3412'),
             'CLOSED': ('DCFCE7', '166534'),
         }
-        fill_colour, font_colour = status_styles.get(row['status'], ('FFFFFF', '111827'))
+        fill_colour, font_colour = status_styles.get(public_case_status(case), ('FFFFFF', '111827'))
         status_cell = sheet.cell(row=count + 1, column=4)
         status_cell.fill = PatternFill(fill_type='solid', fgColor=fill_colour)
         status_cell.font = Font(color=font_colour, bold=True)

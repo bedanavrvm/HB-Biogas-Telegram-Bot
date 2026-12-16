@@ -182,7 +182,7 @@ def publish(operation, *, seconds=40):
                 file.evidence.upload_error = 'Publication needs Complaints IT attention. The original file is retained in Django.'
                 file.evidence.save(update_fields=['upload_status', 'upload_error'])
             else:
-                ComplaintCaseControl.objects.filter(pk=control.pk).update(sync_status='failed',
+                ComplaintCaseControl.objects.filter(pk=control.pk, revision=control.revision).update(sync_status='failed',
                     sync_error='Saved in Django. Background publication needs Complaints IT attention.')
             from core.services.compliance_audit import record_event
             record_event(workflow='complaint_cases', action='complaint.publication.needs_attention', origin='system',
@@ -190,3 +190,17 @@ def publish(operation, *, seconds=40):
                 deduplication_key=f'complaint-publication-attention:{operation.pk}',
                 metadata={'operation': str(operation.pk), 'attempts': operation.attempts, 'error_code': operation.last_error_code})
         return {'error': True}
+
+
+def pump(group):
+    """One eligible Sheet write per group and throttle interval. Cron owns large files."""
+    from django.core.cache import cache
+    from .services import queued_operations
+    if not cache.add(f'complaints:pump:{group.group_id}', 1, 12):
+        return 0
+    job = queued_operations().filter(operation_type=SHEET_OPERATION,
+        metadata__group_id=str(group.group_id)).first()
+    if not job:
+        return 0
+    publish(job, seconds=10)
+    return 1

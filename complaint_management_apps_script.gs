@@ -32,7 +32,7 @@ const CM = {
     'Image Flag',
   ],
   OWNER_EMAILS: [],
-  STALE_DAYS: 7,
+  STALE_DAYS: 5,
   get C() {
     return namedColumnObject_(CM.TAB,CM.HEADER_ROW,{"COMPLAINT_ID":"Complaint ID","MESSAGE_ID":"message_id","DATE_REPORTED":"Date Reported","CUSTOMER_NAME":"Customer Name","CUSTOMER_ID":"Customer ID / Account","PHONE":"Phone Number","REPORTED_BY":"JBL Reported By","BRANCH":"Branch / Region","CATEGORY":"Complaint Category","DESCRIPTION":"Complaint Description","RAW_MESSAGE":"raw_message","GPS_LINK":"gps_link","IMAGE_FLAG":"image_flag","SOURCE":"source","LOAN_STATUS":"Loan Status","LOAN_AT_RISK":"Loan at Risk","RISK_LEVEL":"Risk Level","STATUS":"Status","RESOLUTION":"Resolution Details","DATE_RESOLVED":"Date Resolved","DAYS_OPEN":"Days Open"});
   },
@@ -49,11 +49,10 @@ const CM = {
     ALL: ['All'],
   },
   COLOURS: {
-    Open: { bg: '#FFF8E1', fg: '#f4f2f2' },
-    'In Progress': { bg: '#E3F2FD', fg: '#0D47A1' },
-    'Waiting for Customer': { bg: '#F3E5F5', fg: '#6A1B9A' },
-    Resolved: { bg: '#E8F5E9', fg: '#1B5E20' },
-    Closed: { bg: '#ECEFF1', fg: '#37474F' },
+    Opened: { bg: '#FFF8E1', fg: '#92400E' },
+    Acknowledged: { bg: '#E3F2FD', fg: '#0D47A1' },
+    Actioned: { bg: '#F3E5F5', fg: '#6A1B9A' },
+    Closed: { bg: '#E8F5E9', fg: '#1B5E20' },
   },
   RISK_COLOURS: {
     High: { bg: '#FFEBEE', fg: '#B71C1C' },
@@ -112,7 +111,7 @@ function onEdit(e) {
     maybeSetResolvedDate_(sh, row);
     colourComplaintRow_(sh, row);
     const status = String(e.value || '').trim();
-    if (['Resolved', 'Closed'].includes(status)) notifyComplaintStatus_(sh, row, status);
+    if (complaintClosed_(status)) notifyComplaintStatus_(sh, row, status);
   }
   if (col === CM.C.RISK_LEVEL) colourComplaintRow_(sh, row);
 }
@@ -161,13 +160,13 @@ function applyComplaintDataValidation_(sh, optionsSheet) {
       .requireDateBetween(new Date(2020, 0, 1), new Date(2099, 11, 31))
       .setAllowInvalid(false)
       .build()
-  ).setNumberFormat('dd-mmm-yyyy');
+  ).setNumberFormat('dd/mm/yyyy');
   sh.getRange(CM.DATA_ROW, CM.C.DATE_RESOLVED, rows, 1).setDataValidation(
     SpreadsheetApp.newDataValidation()
       .requireDateBetween(new Date(2020, 0, 1), new Date(2099, 11, 31))
       .setAllowInvalid(false)
       .build()
-  ).setNumberFormat('dd-mmm-yyyy');
+  ).setNumberFormat('dd/mm/yyyy');
 }
 
 function applyComplaintOptionsDropdown_(sh, optionsSheet, targetCol, optionsCol) {
@@ -238,7 +237,7 @@ function ensureComplaintDropdownOptionsSheet() {
       KENYA_COUNTIES,
       ['JACKSON NJOROGE', 'DICKSON MWANGI'],
       ['System Underperformance', 'System Damage(Tear/Burst)', 'Bag Leakage', 'Blockage Inlet/Oulet', 'Relocation', 'Other'],
-      ['Open', 'In Progress', 'Waiting for Customer', 'Resolved', 'Closed'],
+      Object.keys(CM.COLOURS),
       ['Performing', 'Non Performing', 'Cleared', 'Unknown'],
       ['Low', 'Moderate', 'High', 'Critical'],
       ['telegram bot', 'google sheets', 'manual'],
@@ -331,6 +330,10 @@ function sendComplaintStatusAlertForSelectedRow() {
   );
 }
 
+function complaintClosed_(status) {
+  return /^(closed|resolved)$/i.test(status);
+}
+
 function collectStaleComplaints_() {
   const sh = SpreadsheetApp.getActive().getSheetByName(CM.TAB);
   if (!sh) return [];
@@ -342,7 +345,7 @@ function collectStaleComplaints_() {
   values.forEach((row, index) => {
     const status = String(row[CM.C.STATUS - 1] || '').trim();
     const reported = row[CM.C.DATE_REPORTED - 1];
-    if (!reported || !(reported instanceof Date) || ['Closed', 'Resolved'].includes(status)) return;
+    if (!reported || !(reported instanceof Date) || complaintClosed_(status)) return;
     const days = Math.floor((now - reported) / 86400000);
     if (days >= CM.STALE_DAYS) {
       rows.push({
@@ -413,15 +416,17 @@ function buildComplaintDashboard(showAlert) {
   let dash = ss.getSheetByName(CM.DASHBOARD_TAB);
   if (!dash) dash = ss.insertSheet(CM.DASHBOARD_TAB, 0);
   dash.clearContents().clearFormats();
-  dash.getRange('A1:G1').merge().setValue('Complaint Dashboard - ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy HH:mm'))
+  dash.getRange('A1:G1').merge().setValue('Complaint Dashboard - ' + Utilities.formatDate(new Date(), 'Africa/Nairobi', 'dd/MM/yyyy HH:mm'))
     .setBackground('#1A7744').setFontColor('#FFFFFF').setFontWeight('bold').setHorizontalAlignment('center');
+  const column = complaintColumnLetter_(CM.C.STATUS);
+  const count = label => `COUNTIF('${CM.TAB}'!${column}:${column},"${label}")`;
   const metrics = [
     ['Total', '=COUNTA(\'' + CM.TAB + '\'!D3:D1000)'],
-    ['Open', '=COUNTIF(\'' + CM.TAB + '\'!R:R,"Open")'],
-    ['In Progress', '=COUNTIF(\'' + CM.TAB + '\'!R:R,"In Progress")'],
-    ['Waiting', '=COUNTIF(\'' + CM.TAB + '\'!R:R,"Waiting for Customer")'],
-    ['Resolved', '=COUNTIF(\'' + CM.TAB + '\'!R:R,"Resolved")'],
-    ['Closed', '=COUNTIF(\'' + CM.TAB + '\'!R:R,"Closed")'],
+    ['Opened', '=' + count('Opened') + '+' + count('Open')],
+    ['Acknowledged', '=' + count('Acknowledged')],
+    ['Actioned', '=' + count('Actioned')],
+    ['Closed', '=' + count('Closed') + '+' + count('Resolved')],
+    ['Legacy active', '=' + count('Reopened') + '+' + count('Waiting for Customer') + '+' + count('In Progress')],
     ['High/Critical Risk', '=COUNTIF(\'' + CM.TAB + '\'!Q:Q,"High")+COUNTIF(\'' + CM.TAB + '\'!Q:Q,"Critical")'],
   ];
   metrics.forEach((item, index) => {
@@ -548,15 +553,15 @@ function installComplaintTriggers() {
 function maybeSetResolvedDate_(sh, row) {
   const status = String(sh.getRange(row, CM.C.STATUS).getValue() || '').trim();
   const resolvedCell = sh.getRange(row, CM.C.DATE_RESOLVED);
-  if (['Resolved', 'Closed'].includes(status) && !resolvedCell.getValue()) {
-    resolvedCell.setValue(new Date()).setNumberFormat('dd-mmm-yyyy');
+  if (complaintClosed_(status) && !resolvedCell.getValue()) {
+    resolvedCell.setValue(new Date()).setNumberFormat('dd/mm/yyyy');
   }
 }
 
 function colourComplaintRow_(sh, row) {
   const status = String(sh.getRange(row, CM.C.STATUS).getValue() || '').trim();
   const risk = String(sh.getRange(row, CM.C.RISK_LEVEL).getValue() || '').trim();
-  const style = CM.RISK_COLOURS[risk] || CM.COLOURS[status];
+  const style = CM.RISK_COLOURS[risk] || CM.COLOURS[Object.keys(CM.COLOURS).find(key => key.toUpperCase() === status.toUpperCase())];
   const range = sh.getRange(row, 1, 1, complaintLastColumn_());
   if (style) {
     range.setBackground(style.bg);

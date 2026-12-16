@@ -30,7 +30,7 @@ const styles = cssMap({
   facts: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
   description: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
 });
-const statuses = [{ value: 'pending', label: 'Pending' }, { value: 'resolved', label: 'Resolved' }, { value: 'all', label: 'All statuses' }];
+const statuses = [{ value: 'pending', label: 'Active' }, { value: 'resolved', label: 'Closed' }, { value: 'all', label: 'All statuses' }];
 const actions: Record<string, string> = { created: 'Complaint recorded', updated: 'Complaint updated', commented: 'Resolution comment added', resolved: 'Complaint resolved', reopened: 'Complaint reopened', review_completed: 'Details completed', details_completed: 'Missing details completed', evidence_uploaded: 'Evidence uploaded' };
 
 export function ComplaintsWorkspace({ signOut, recheck, demo = false, read = readComplaints, toolbar, detailExtension, initialQuery = '', initialStatus = 'pending', initialGroup = '' }: { signOut: () => void; recheck: () => void; demo?: boolean; read?: typeof readComplaints; toolbar?: React.ReactNode; detailExtension?: (detail: CaseDetail, group: string) => React.ReactNode; initialQuery?: string; initialStatus?: string; initialGroup?: string }) {

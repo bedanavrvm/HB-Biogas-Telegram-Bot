@@ -231,10 +231,8 @@ class SheetSchema:
             complaint_id = parsed_message.complaint_control.reference_number or ''
         except Exception:
             complaint_id = ''
-        public_status = (
-            'CLOSED' if parsed_message.complaint_status == 'Closed'
-            else ('REOPENED' if parsed_message.complaint_status == 'Reopened' else 'OPEN')
-        )
+        from core.services.complaint_cases import public_case_status
+        public_status = public_case_status(parsed_message)
         reported_at = parsed_message.timestamp or parsed_message.created_at
         if parsed_message.complaint_status == 'Closed' and not parsed_message.date_resolved:
             projected_days_open = ''

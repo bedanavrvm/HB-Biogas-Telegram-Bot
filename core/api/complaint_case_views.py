@@ -119,7 +119,7 @@ def complaint_cases_app(request, initial_view="queueView"):
     return render(
         request,
         'complaint_cases/app.html',
-        {'group_id': request.GET.get('group_id') or start_payload.get('group_id', ''), 'initial_view': initial_view, 'complaint_map': complaint_map_config()},
+        {'group_id': request.GET.get('group_id') or start_payload.get('group_id', ''), 'initial_view': initial_view, 'initial_case': request.GET.get('case_id') or start_payload.get('case_id', ''), 'complaint_map': complaint_map_config()},
     )
 
 
@@ -236,6 +236,8 @@ def complaint_cases_bootstrap(request):
     from core.services.miniapp_settings import account_summary_payload, preference_payload
     from core.services.telegram_identity import user_access
     data = bootstrap_data(group_config, actor)
+    from complaint_workflow.services import directory
+    data['routing'] = directory(group_config, actor)
     from report_delivery.services import can_manage
     data['report_email_allowed'] = can_manage(actor.user, workflow='complaint_cases')
     data['access_policy_version'] = policy_version()
@@ -487,7 +489,7 @@ def complaint_cases_list(request):
             query=str(payload.get('query') or ''), status=str(payload.get('status') or 'pending'),
             branch=str(payload.get('branch') or ''), category=str(payload.get('category') or ''),
             county=str(payload.get('county') or ''), date_from=payload.get('date_from'), date_to=payload.get('date_to'),
-            order=str(payload.get('order') or ''),
+            order=str(payload.get('order') or ''), stage=str(payload.get('stage') or ''),
             cursor=str(payload.get('cursor') or ''), limit=10,
             page=payload.get('page') if 'page' in payload else None, page_size=10,
         )
@@ -584,11 +586,13 @@ def _global_target_actions(actor, item: dict) -> dict[str, bool]:
         return {'close': False, 'reopen': False, 'complete_details': False, 'sync_retry': False}
     from core.models import ParsedMessage
     case = ParsedMessage.objects.get(pk=item['id'], group_id=row.group_id)
+    from complaint_workflow.services import actions
     return {
         'close': actor_can(target_config, target_actor, 'complaint.case.close', case),
         'comment': actor_can(target_config, target_actor, 'complaint.case.comment', case),
         'verification_comment': actor_can(target_config, target_actor, 'complaint.case.verification.comment', case),
         'reopen': actor_can(target_config, target_actor, 'complaint.case.reopen', case),
+        **actions(target_config, target_actor, case),
         'complete_details': actor_can(target_config, target_actor, 'complaint.case.details.complete'),
         'sync_retry': (
             complaint_sheet_projection_enabled(target_config, case)
@@ -1034,7 +1038,7 @@ def complaint_cases_resolve(request, case_id: str):
         return _complaint_error(request, exc)
     except Exception as exc:
         return _unexpected_complaint_error(request, exc)
-    return JsonResponse({'ok': True, 'case': result, 'message': 'Complaint resolved.'})
+    return JsonResponse({'ok': True, 'case': result, 'message': 'Marked actioned.' if result.get('status') == 'ACTIONED' else 'Complaint resolved.'})
 
 
 @csrf_exempt  # Verified Telegram initData, not cookie-based authentication.
@@ -1235,3 +1239,51 @@ def complaint_cases_sync_retry(request, case_id: str):
     except ComplaintCaseError as exc:
         return _complaint_error(request, exc)
     return JsonResponse({'ok': True, 'case': detail, 'message': 'Publication queued. Check status for the result.'})
+
+
+@csrf_exempt
+@require_http_methods(['POST'])
+@miniapp_write_response
+def complaint_workflow_action(request, action, case_id=''):
+    from complaint_workflow import services
+    from core.services.complaint_cases import update_case
+    payload = _request_payload(request)
+    error = _bind_miniapp_write_request(request, payload)
+    if error:
+        return error
+    group, actor, error = _context(request, payload)
+    if error:
+        return error
+    error = _capability_error(actor, 'complaint.queue.view', group)
+    if error:
+        return error
+    try:
+        if action == 'team':
+            services.save_team(group, actor, payload)
+            return JsonResponse({'ok': True, 'routing': services.directory(group, actor)})
+        if action == 'pump':
+            from complaint_publications.worker import pump
+            return JsonResponse({'ok': True, 'processed': pump(group)})
+        if action == 'assign':
+            services.assign(group, actor, case_id, payload)
+            result = case_detail(group, case_id, actor)
+        else:
+            from complaint_publications.services import browser_write
+            case = services.ParsedMessage.objects.filter(group_id=group.group_id, message_id=case_id,
+                source='complaint_mini_app').first()
+            if not case:
+                raise ComplaintCaseError('This complaint is unavailable.')
+            with browser_write(group, actor, f'cases/{case.pk}/verify/', payload, []):
+                result = update_case(group, actor, case_id, {
+                    'client_request_id': payload.get('client_request_id'),
+                    'expected_revision': payload.get('expected_revision'),
+                    'status': 'Closed' if action == 'verify' else 'Open',
+                    'resolution_text': '' if action == 'verify' else payload.get('reason'),
+                }, [], required_capability=services.VERIFY)
+        if not actor_can_access_case(group, actor, 'complaint.case.source.view', case_id):
+            result.pop('raw_message', None)
+        return JsonResponse({'ok': True, 'case': result})
+    except ComplaintCaseConflict as exc:
+        return _conflict_response(group, actor, case_id, exc)
+    except ComplaintCaseError as exc:
+        return _complaint_error(request, exc)

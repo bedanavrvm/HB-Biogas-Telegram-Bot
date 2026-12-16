@@ -8,9 +8,9 @@
       {% if case_item.recorded_at %}
         <p class="case-recorded">Recorded {{ case_item.recorded_at }}</p>
       {% endif %}
-      <p class="case-age">{{ case_item.age_label }}</p>
+      <p class="case-age">{{ case_item.age_label }}{% if case_item.status != "CLOSED" %}<span class="reported-date">{{ case_item.reported_at|slice:":10" }}</span>{% endif %}</p>
     </div>
-    <div class="status-stack"><span class="status-pill {{ case_item.status|lower }}">{{ case_item.status }}</span>{% if case_item.hb_comment_count %}<span class="hb-comment-count" aria-label="{{ case_item.hb_comment_count }} HB comments"><svg class="lucide" aria-hidden="true"><use href="#lucide-message-circle"></use></svg>{{ case_item.hb_comment_count }}</span>{% endif %}</div>
+    <div class="status-stack"><span class="status-pill {{ case_item.status|lower }}">{% if case_item.status == "OPEN" %}Opened{% else %}{{ case_item.status|title }}{% endif %}</span>{% if case_item.hb_comment_count %}<span class="hb-comment-count" aria-label="{{ case_item.hb_comment_count }} HB comments"><svg class="lucide" aria-hidden="true"><use href="#lucide-message-circle"></use></svg>{{ case_item.hb_comment_count }}</span>{% endif %}</div>
   </button>
 {% empty %}
   <p class="empty-state">No complaints match this view.</p>

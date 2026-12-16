@@ -11,7 +11,8 @@ FIELDS = ('customer_name', 'customer_phone', 'secondary_phone', 'customer_id', '
 
 def values(case):
     return {name: timezone.localtime(getattr(case, name)).isoformat() if name in {'timestamp', 'date_resolved'} and getattr(case, name)
-            else getattr(case, name) or '' for name in FIELDS}
+            else getattr(case, name) or '' for name in FIELDS
+            if name != 'date_resolved' or not hasattr(case.complaint_control, 'workflow')}
 
 
 def permitted(group, actor, case=None):
@@ -54,6 +55,8 @@ def correct(group, actor, case_id, fields):
         before = values(case)
         changes = {}
         for name in FIELDS:
+            if name in fields and name not in before:
+                raise cases.ComplaintCaseError('The verification time is recorded when the complaint closes.')
             if name not in fields or fields[name] == before[name]:
                 continue
             if not isinstance(fields[name], str):
