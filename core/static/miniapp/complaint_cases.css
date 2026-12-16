@@ -253,3 +253,35 @@ button{transition:border-color .16s ease,background-color .16s ease,color .16s e
 .complaint-cases-app #relatedCases button { text-align: left; overflow-wrap: anywhere; }
 .complaint-cases-app :is(.status-pill,.report-status).acknowledged { background: #fff1c9; color: #784800; }
 .complaint-cases-app :is(.status-pill,.report-status).actioned { background: #e0edff; color: #174789; }
+
+.case-summary {position:relative}
+.case-summary .case-title {align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:5px;min-height:36px;padding-right:42px}
+.case-summary .case-title .case-reference {margin:0 auto 0 0}
+.case-summary .complaint-correction-toggle {position:absolute;right:12px;top:12px}
+#detailName {margin:4px 0 0;overflow-wrap:anywhere}
+#detailIdentifiers {margin-top:4px}
+.case-summary p:empty {display:none}
+#detailSync {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#detailSync button, #cameraOverlay #cameraCloseBtn {flex:0 0 36px;max-width:36px;width:36px;min-width:36px;height:36px;min-height:36px;padding:8px}
+#detailSync button:disabled svg {animation:complaint-refresh 1s linear infinite}
+@keyframes complaint-refresh {to{transform:rotate(360deg)}}
+#assignPanel {display:grid;gap:8px;padding-block:10px}
+.legacy-flag {display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:3px 7px;background:#ede9fe;color:#55349d}
+.legacy-notes {width:100%;min-width:0;padding:10px;border-radius:10px;background:color-mix(in srgb,#9070db 9%,transparent);border-inline-start:3px solid #9070db;overflow-wrap:anywhere}
+.legacy-notes p {white-space:pre-wrap;margin:3px 0 10px}
+.legacy-notes summary {cursor:pointer;color:var(--muted)}
+#cameraOverlay {padding:0;background:#080b0a;z-index:1000;height:100vh;height:var(--tg-viewport-height,100dvh)}
+#cameraOverlay .camera-sheet {position:relative;display:block;box-sizing:border-box;overflow:hidden;margin:0;padding:0;border:0;border-radius:0;max-height:none;width:100%;height:100%;background:#080b0a;color:white}
+#cameraOverlay .camera-stage {position:absolute;inset:0;aspect-ratio:auto;max-height:none;margin:0;border-radius:0}
+#cameraOverlay video {object-fit:contain}
+#cameraOverlay :is(.camera-head,.camera-footer) {position:absolute;inset-inline:0;z-index:1;padding:12px 16px;color:white;background:#0009}
+#cameraOverlay .camera-head {top:0;padding-top:max(12px,env(safe-area-inset-top))}
+#cameraOverlay :is(h2,.muted) {color:white;margin:0}
+#cameraOverlay .camera-footer {bottom:0;padding-bottom:max(12px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+#cameraOverlay .camera-footer>div {display:contents}
+#cameraOverlay .camera-footer button {width:auto;min-width:0}
+#cameraCancelBtn {grid-area:1/3;justify-self:end}
+#cameraOverlay #cameraCaptureBtn {grid-area:1/2;width:64px;height:64px;min-height:0;border-radius:50%;background:white;border:4px solid #222;outline:3px solid white;font-size:0;padding:0}
+#cameraOverlay #cameraCaptureBtn:focus-visible {outline-color:#5ee9a6}
+#cameraOverlay #cameraCaptureBtn:active {background:#5ee9a6}
+#cameraHelp {display:none}

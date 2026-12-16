@@ -1,0 +1,180 @@
+# Complaints Mini App and Render cron setup
+
+Use this guide for the verified closure workflow introduced in commit `9be9e5e9`.
+Start with [staff actions](#staff-actions) to find a feature or go straight to
+[Render setup](#render-setup) to schedule the worker.
+
+## Staff actions
+
+HB sees **From JBL** in green for JBL complaints. JBL sees **To HB** in red.
+An assigned JBL officer appears under the case information. When there is no
+assignment, the name is hidden. The pencil shows only the operations your
+role permits. Assignment and customer corrections have separate save buttons.
+
+**Legacy** marks workbook imports. Read the original feedback in Complaint
+History and expand **Source details** for import information. These complaints
+keep their existing closure rules. **Take Photos** opens a full-height camera.
+The preview preserves the whole frame, so some devices may show black bars.
+
+Open the **Complaints** Telegram Mini App in the relevant group. Start from
+the local **Complaints** queue for case actions. **Data Overview** is for
+reporting and downloads. Available controls depend on your Complaints role,
+group, branch and the current stage.
+
+| What you want to do | Where to go |
+| --- | --- |
+| See outstanding work | **Complaints → Active**. Each active card shows the reported date in green beside the elapsed time. |
+| Find cases awaiting verification | **Active → filter icon beside Search complaints → Stage → Actioned → Apply**. Open a result to see the fix. |
+| Find cases with no officer | **Active → filter icon → Stage → Unassigned → Apply**. Managers can assign these from the case. |
+| Change the responsible officer | As a manager, open an active case → **pencil → Assign officer** → choose **Responsible branch** if editable → **JBL officer → Save assignment**. |
+| Set up managers and officers | **Settings → Teams → Team & Escalation Map**. Complaints IT edits the map. Managers can view it. |
+| Find previous complaints | Open the case and follow a related complaint by its reference and date. A matching customer alone does not make an issue a repeat. |
+| Report the same issue again | **Closed → open the original case → Repeat complaint**. Check the prefilled details and enter the new complaint. **Remove link** detaches the draft from the original. |
+| Download a register | **Data Overview → JBL complaints** or **HB complaints → Download Excel**. Each download uses the selected team. The Google Sheet contains JBL-reported complaints only. |
+| Check a delayed update | Open the case and check **Sheet Sync**. Authorized staff can use the **Retry publication** icon at the right of Sheet Sync or review **Settings → Recovery**. Do not submit the complaint again. |
+
+### Who closes a complaint?
+
+| Reported by | Who records the fix | Who verifies or returns it |
+| --- | --- | --- |
+| JBL | HB staff | Assigned JBL officer or authorized JBL manager |
+| HB | JBL officer or manager | HB staff |
+
+For a complaint reported by JBL, follow these steps.
+
+1. **Opened** — JBL records the complaint. An officer who creates it is assigned automatically.
+2. **Acknowledged** — HB opens the case, chooses **Comment**, enters **Resolution feedback** and taps **Save comment**. If both comment types appear, choose **Resolution Comment**. A verification comment does not acknowledge a complaint.
+3. **Actioned** — HB chooses **Mark Actioned**, describes the fix and submits. HB can do this directly if the issue is already fixed. The five-day clock continues.
+4. **Closed** — The assigned JBL officer or a JBL manager checks the fix, confirms customer satisfaction and taps **Verify and close**. If the problem persists, expand **Return for action**, enter a **Reason** and tap **Return for action**. The stage returns to **Opened** and retains the original deadline and history.
+
+**Active** groups unfinished complaints. **Reopened** is retained for older records.
+For a new occurrence after verified closure, use **Repeat complaint**. It gets a
+new reference and deadline. Historical imports can retain older controls.
+
+## Prepare the team map
+
+1. Sign in with Complaints IT access. Open **Settings → Teams**, expand a branch, select its **Manager**, tick the officers who report to that manager and select **Save team**. Repeat for each branch.
+2. Check that both the manager and each officer have active Complaints grants covering that group and branch, and linked Telegram accounts. Resolve any **Telegram missing** labels. The map itself grants no access.
+3. Have a manager assign outstanding cases using **Stage → Unassigned**. Also check that assigned officers belong to the right branch team. A case can have an officer and still lack a valid reminder route.
+4. For HB intake, check **JBL officer**. If Master Data did not supply the customer branch, use **Responsible branch** to route the complaint without changing the customer's biodata.
+
+The first reminder is eligible **120 hours after reporting**, including weekends.
+For example, a complaint reported on 01/12/2026 at 14:20 reaches its deadline on
+06/12/2026 at 14:20 Nairobi time. The next eligible run mentions the officer and
+manager in the complaint group. Further reminders are eligible from 09:00
+Nairobi time on subsequent days until closure. Messages group up to ten cases
+for the same recipients and contain case links. Missing routes are skipped.
+
+## Refresh existing Drive links
+
+New and updated JBL complaints link uploaded filenames in **Resolution
+Details** for the latest fix and **Resolution History** for individual
+updates. Drive access stays unchanged. Text copied from a workbook has no
+verified file association and stays plain.
+
+After deployment, preview the existing register from a configured Django
+shell environment. Replace GROUP_ID with the exact Telegram group ID.
+
+```sh
+python manage.py refresh_complaint_links --group-id=GROUP_ID
+```
+
+Preview reads the Sheet and lists eligible complaint references. Review the
+ones marked **ready** and supply each approved reference explicitly.
+
+```sh
+python manage.py refresh_complaint_links --group-id=GROUP_ID --reference CMP-123 --reference CMP-456 --apply
+```
+
+Apply rechecks each row and rewrites only the resolution cells with known links.
+Run in small batches while the register is idle. Avoid sorting or editing during
+the run. Missing or duplicate references, changed text and formulas need review.
+Already matching text can be relinked safely. Preview checks cell text and file
+records, not existing link formatting. The command never appends rows or changes
+complaint status.
+
+## Render setup
+
+Use **one Complaints cron job** for Google Sheets, Drive evidence, legacy
+publication and reminders. The Mini App heartbeat can process a due Sheet
+update while someone is using it. Cron also runs with the Mini App closed.
+The five-minute interval is a check frequency. Backlogs and provider retries
+can take longer.
+
+### 1. Check the release
+
+- Confirm the web service has deployed the workflow version or a later compatible release, including static assets and migrations. In the web service Shell, run `python manage.py showmigrations complaint_workflow complaint_publications`. Look for `[X]` beside `0001_initial`, `0002_verified_closure` and all publication migrations. If missing, finish the normal release before enabling live runs.
+- In the [Render Dashboard](https://dashboard.render.com/), look for an existing cron whose command contains `drain_complaint_publications`. Update that job if present. Keep the TAT cron separate. For an existing live worker, run the preview in the web service Shell so its regular schedule continues.
+
+### 2. Create the job in preview mode
+
+Choose **New → Cron Job**, connect the same Git repository as the web service
+and use the settings below. Render schedules use UTC. This interval works
+unchanged in Nairobi. See [Render cron jobs](https://render.com/docs/cronjobs)
+for scheduling, billing and manual runs.
+
+| Render field | Value |
+| --- | --- |
+| Name | `jbl-complaints-maintenance` (suggested) |
+| Branch | Same deployed branch as the web service, normally `main` |
+| Region | Same as the web service and database |
+| Root directory | Repository root, where `manage.py` lives. Leave blank for this repo. |
+| Runtime | Python, same version as the web service |
+| Build command | `pip install -r requirements.txt` |
+| Schedule | `*/5 * * * *` |
+| Command for preview | `python manage.py drain_complaint_publications --reminders` |
+
+Under **Environment**, link the relevant shared environment group or set
+the equivalent values from the web service. Keep secrets in Render.
+
+| Setting | What to check |
+| --- | --- |
+| `DATABASE_URL`, `DJANGO_SECRET_KEY`, `DEBUG` | Same production PostgreSQL database and Django secret as the web service, with debug disabled. Missing database configuration can select local SQLite. |
+| `GOOGLE_SERVICE_ACCOUNT_FILE` | Make the service account JSON available to the cron under **Secret Files**. Point this setting to its actual path, for example `/etc/secrets/credentials.json`. The account needs access to the configured Sheet and Drive folder. |
+| Group settings | Match the web service's group and Google configuration, including `GROUP_MAPPING_JSON` if used. Check that the Complaints group and its JBL Sheet projection are enabled. |
+| `TELEGRAM_BOT_TOKEN` | Same bot as the web service, with permission to post in the complaint group. |
+| `TELEGRAM_BOT_USERNAME`, `COMPLAINT_CASES_MINI_APP_SHORT_NAME` | Use the registered Telegram launcher. If that pair is unavailable, the app uses `APP_BASE_URL` for links. |
+
+Create the cron job. After the build succeeds, wait for a scheduled run or
+choose **Trigger Run** while idle. Triggering during a run cancels it.
+Open **Logs** and check both preview lines.
+
+- `Reminder routing:` counts only currently due reminders. `ready` means the route is complete. `missing_routing` means the branch, assignment, manager, grants or Telegram links need attention. `{}` means none are due. It does not validate every branch.
+- `DRY RUN:` reports due publications and imported cases awaiting verification. Preview makes no provider calls and cannot prove delivery or Google access.
+
+### 3. Enable the live command
+
+In the cron job's **Settings**, edit **Command** and save. Choose **one** command.
+The live command processes eligible work across all configured Complaints groups
+in the connected database. Review overdue counts first, since existing cases
+can generate group messages on the first live run.
+
+**Publication and reminders**
+
+```sh
+python manage.py drain_complaint_publications --apply --reminders --limit 10 --max-seconds 50
+```
+
+**Publication only**, including while the team map is being completed
+
+```sh
+python manage.py drain_complaint_publications --apply --limit 10 --max-seconds 50
+```
+
+Removing `--reminders` stops new scheduled reminders while publication continues.
+Removing `--apply` returns the job to preview and stops live processing by this cron.
+The Mini App heartbeat remains independent.
+
+### 4. Verify and troubleshoot
+
+| What you see | What to do |
+| --- | --- |
+| `APPLY:` | Check the count remaining due over several runs. Inspected work can include retries. Confirm a known JBL update in the Sheet and check **Sheet Sync** on the same case. |
+| `Reminders:` | Check `sent` against eligible cases and confirm the group message and case link. Counts are per case, so one message can cover several cases. |
+| `Reminders failed` alongside a successful run | Publication continues after reminder errors. Check the bot token, launcher and logs. A green run alone cannot confirm delivery. |
+| `retry`, `failed` or `uncertain` | Safe retries are limited to four attempts per case per day. For uncertain delivery check the group first. The worker avoids another send that day. |
+| No **Teams** or no action button | Confirm the deployed version, reopen the Telegram Mini App, check the Complaints role and stage, and open the case from the group queue. Portal permissions are separate. |
+| The Sheet stays unchanged | Check that the complaint was reported by JBL, verify the cron database and Google secret file, and review **Settings → Recovery**. A scheduled retry may still be waiting. |
+
+More detail is available in the [routing guide](docs/runbooks/complaints-team-routing.md)
+and [publication runbook](docs/runbooks/complaints-browser-publications.md).

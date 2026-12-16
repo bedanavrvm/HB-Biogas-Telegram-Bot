@@ -2416,6 +2416,24 @@
       "sha256": "9eac89c606cca79a494278f7713ed56b0012ad431d2b5df29166c1a8838e788a",
       "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-workflow.md",
       "reason": "Complaints verification, responsibility, reported date and status labels using existing Mini App components. Mobile Playwright evidence. No Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.js",
+      "sha256": "2661a55f3acfc04f411c0c5786129ec9c3bfc07b3c92ec1d8c9ca134580f4a71",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-detail.md",
+      "reason": "Complaints detail, team badges, camera and wording changes using existing components. Playwright fixture checks only. No Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.css",
+      "sha256": "e779ed24a0a794c7416aedafd805763d25a48a5953b777ea65d94f367464b3e0",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-detail.md",
+      "reason": "Complaints detail, team badges, camera and wording changes using existing components. Playwright fixture checks only. No Phase 6 migration."
+    },
+    {
+      "path": "core/templates/complaint_cases/app.html",
+      "sha256": "edeb0e1fdf8b9b35e5f0555b4b425b676fd24cc14bb939f5bfcddd76282607a5",
+      "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-detail.md",
+      "reason": "Complaints detail, team badges, camera and wording changes using existing components. Playwright fixture checks only. No Phase 6 migration."
     }
   ],
   "source_roots": [

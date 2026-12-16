@@ -1,5 +1,7 @@
 # Complaints background publication
 
+[Start here for the current Complaints workflow, team setup and Render cron instructions](../../COMPLAINTS_SETUP.md).
+
 Browser writes and Telegram creation, resolution, comments, reopening and cached
 creation follow-ups commit the complaint/action, validated original file bytes
 and publication jobs in one Django transaction. A confirmed save lets staff

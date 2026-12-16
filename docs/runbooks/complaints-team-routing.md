@@ -1,5 +1,7 @@
 # Complaint routing and Master Data clearing
 
+[Start here for the current Complaints workflow, team setup and Render cron instructions](../../COMPLAINTS_SETUP.md).
+
 Implemented locally on 02/12/2026. Django retains the receiving team when the
 complaint is created; users see a compact **To JBL** or **To HomeBiogas** badge.
 There is no recipient selector.

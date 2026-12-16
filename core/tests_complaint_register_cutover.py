@@ -10,6 +10,7 @@ from django.apps import apps
 from core.models import (
     AccessControlChangeRequest,
     CaseUpdate,
+    ComplaintCaseEvidence,
     ComplaintCaseImportBatch,
     ComplaintCaseImportItem,
     ComplaintCaseControl,
@@ -115,6 +116,75 @@ class ComplaintRegisterCutoverTests(TestCase):
         self.assertIn('· Manager One', row[21])
         self.assertNotIn('internal-uuid-like-id', row)
         self.assertNotIn('private source', row)
+
+    def test_resolution_links_preserve_notes_and_refresh_only_matching_rows(self):
+        from io import StringIO
+        from django.core.management import call_command, CommandError
+        from core.services.group_config import GroupConfig
+        from complaint_publications.management.commands.refresh_complaint_links import refresh
+        from core.services.complaint_cases import latest_resolution_text, resolution_history_text, resolution_sheet_cells
+
+        update = self.case.case_updates.get(new_status='Closed')
+        update.resolution_text = '🔧 Fixed'
+        update.save()
+        for suffix in ('one', 'two'):
+            ComplaintCaseEvidence.objects.create(
+                parsed_message=self.case, case_update=update, group_id=self.case.group_id,
+                original_filename='photo 📷.jpg', upload_status='success',
+                drive_url=f'https://drive.google.com/file/d/{suffix}/view',
+            )
+        values, runs = resolution_sheet_cells(self.case)
+        for field, text in values.items():
+            self.assertNotIn('https:', text)
+            self.assertEqual(text.count('photo 📷.jpg'), 2)
+            self.assertEqual(len(runs[field]), 3 if field == 'resolution_details' else 4)
+            for i in (0, 2):
+                start = runs[field][i]['startIndex']
+                self.assertTrue(text.encode('utf-16-le')[start*2:].decode('utf-16-le').startswith('photo 📷.jpg'))
+            self.assertNotEqual(runs[field][0]['format'], runs[field][2]['format'])
+        service = GoogleSheetsService(sheet_id='test', sheet_name='Complaints',
+                                      sheet_schema={'schema_version': 2, 'header_row': 1})
+        sheet = Mock(id=12)
+        sheet.col_values.return_value = ['Complaint ID', 'CMP-897']
+        row = [''] * len(EXPECTED_HEADERS)
+        row[1] = 'CMP-897'
+        row[16], row[21] = latest_resolution_text(self.case), resolution_history_text(self.case)
+        def read(number, **kwargs):
+            return EXPECTED_HEADERS if number == 1 else row
+        def write(body):
+            for request in body['requests']:
+                change = request['updateCells']
+                self.assertEqual(change['start']['rowIndex'], 1)
+                column = change['start']['columnIndex']
+                self.assertIn(column, (16, 21))
+                cell = change['rows'][0]['values'][0]
+                self.assertTrue(cell['textFormatRuns'])
+                row[column] = cell['userEnteredValue']['stringValue']
+        sheet.row_values.side_effect = read
+        sheet.batch_get.side_effect = lambda *args, **kwargs: [[sheet.col_values.return_value[1:]], [[row[16]]], [[row[21]]]]
+        sheet.spreadsheet.batch_update.side_effect = write
+        with patch.object(service, 'is_available', return_value=True), patch.object(service, '_sheet', sheet):
+            command = 'complaint_publications.management.commands.refresh_complaint_links'
+            group = GroupConfig(self.case.group_id, 'test', 'Complaints', sheet_schema={'schema_version': 2})
+            with patch(command + '.get_sheets_service', return_value=service), patch.object(
+                    GroupRegistry, 'get_group', return_value=group):
+                out = StringIO()
+                call_command('refresh_complaint_links', group_id=self.case.group_id, stdout=out)
+                self.assertIn('CMP-897 ready', out.getvalue())
+                with self.assertRaises(CommandError):
+                    call_command('refresh_complaint_links', group_id=self.case.group_id, apply=True)
+                with self.assertRaises(CommandError):
+                    call_command('refresh_complaint_links', group_id='another-group')
+            original = row[16]
+            row[16] = '=MANUAL()'
+            self.assertEqual(refresh(self.case, service, True), 'review changed cell')
+            row[16] = original
+            sheet.spreadsheet.batch_update.assert_not_called()
+            self.assertEqual(refresh(self.case, service, True), 'refreshed')
+            self.assertEqual(row[21], values['resolution_history'])
+            self.assertEqual(refresh(self.case, service, True), 'refreshed')
+            sheet.col_values.return_value.append('CMP-897')
+            self.assertEqual(refresh(self.case, service, True), 'missing or duplicate row')
 
     def test_strict_sheet_contract_binds_unique_headers_by_name(self):
         service = GoogleSheetsService(

@@ -523,7 +523,10 @@
     const status = textNode('span', displayStatus(item.status), `status-pill ${statusKey}`);
     status.prepend(iconNode(resolved ? 'circle-check' : 'clock'));
     stack.appendChild(status);
-    stack.appendChild(textNode('span','To '+(item.addressed_to==='JBL'?'JBL':'HB'),'status-pill team-'+(item.addressed_to==='JBL'?'jbl':'hb')));
+    const badge = document.createElement('span');
+    showTeam(badge, item);
+    stack.appendChild(badge);
+    if (item.source_attribution?.type === 'legacy_workbook') stack.append(textNode('span','Legacy','legacy-flag'));
     if (item.hb_comment_count > 0) {
       const badge = textNode('span', String(item.hb_comment_count), 'hb-comment-count');
       badge.setAttribute('aria-label', `${item.hb_comment_count} resolution comments`);
@@ -533,6 +536,14 @@
     if (item.needs_details) stack.appendChild(textNode('span', 'Needs Details', 'needs-details-pill'));
     return stack;
   }
+  function showTeam(pill, item) {
+    const target = item.addressed_to === 'JBL' ? 'JBL' : 'HB';
+    const incoming = state.viewerTeam === target;
+    const team = incoming ? (target === 'JBL' ? 'HB' : 'JBL') : target;
+    pill.textContent = (incoming ? 'From ' : 'To ') + team;
+    pill.className = 'status-pill team-' + team.toLowerCase();
+  }
+
   function displayStatus(status) {
     const key = String(status || 'open').toLowerCase();
     return ({pending:'Opened', open:'Opened', opened:'Opened', acknowledged:'Acknowledged',
@@ -862,13 +873,14 @@
 
   function renderWorkflow(item, actions, preserveDraft) {
     const local = !item.global_read;
-    $('workflowPanel').hidden = !(item.workflow_version === 2 || actions.verify || (local && actions.repeat));
-    $('caseOwner').textContent = item.workflow_version === 2 ? 'JBL officer · ' + (item.assigned_to || 'Unassigned') : '';
+    $('workflowPanel').hidden = !(actions.verify || (local && actions.repeat));
+    $('caseOwner').hidden = !item.assigned_to;
+    $('caseOwner').textContent = item.assigned_to ? 'JBL officer · ' + item.assigned_to : '';
     $('assignPanel').hidden = !(local && actions.assign);
     $('verifyPanel').hidden = !actions.verify;
     $('repeatComplaint').hidden = !(local && actions.repeat);
     if (!preserveDraft) {
-      $('assignPanel').open = $('returnPanel').open = false;
+      $('returnPanel').open = false;
       $('returnReason').value = '';
     }
     if (local && actions.assign) {
@@ -893,6 +905,10 @@
       const link = textNode('button', [row.relation, row.reference, row.date, displayStatus(row.status)].filter(Boolean).join(' · '));
       link.type = 'button'; link.onclick = () => openCase(row.case_id); related.append(link);
     }
+    document.querySelector('#resolveForm .resolution-note-field > span').textContent = actions.action ? 'Action Taken' : 'Resolution Note';
+    $('complaintResolutionNote').placeholder = actions.action
+      ? 'Describe the issue and what you did to fix it.'
+      : 'Describe the fix and whether the customer confirmed they were satisfied.';
     $('resolveTab').textContent = actions.action ? 'Mark Actioned' : 'Close';
     for (const node of document.querySelectorAll('#resolveForm h2, #resolveForm button[type=submit] span'))
       node.textContent = actions.action ? 'Mark Actioned' : 'Close Complaint';
@@ -917,6 +933,7 @@
       window.MiniAppTableLayouts?.configure(data.table_catalogue, data.personal?.table_layouts);
       state.capabilities = new Set(data.actor.capabilities || []);
       state.hbIntake = data.actor.role === 'HB_STAFF';
+      state.viewerTeam = state.hbIntake ? 'HB' : ['OFFICER','MANAGER'].includes(data.actor.role) ? 'JBL' : '';
       state.branches = data.branches || [];
       state.routing = data.routing;
       selectOptions(customerForm.elements.routing_branch, state.branches, 'Select branch');
@@ -1146,10 +1163,15 @@
     }
     state.currentCase = item;
     $('detailCaseId').textContent = item.reference_number || item.case_id;
-    document.getElementById('complaint-correction')?.remove();
+    const editor = $('complaint-correction');
+    editor.hidden = !(item.correction_values || (!item.global_read && item.actions?.assign));
+    editor.open = false;
+    editor.ontoggle = null;
+    editor.querySelector('form')?.remove();
+    const toggle = editor.querySelector('summary');
+    toggle.title = item.correction_values ? 'Edit complaint fields' : 'Assign officer';
+    toggle.setAttribute('aria-label',toggle.title);
     if(item.correction_values){
-      const editor=document.createElement('details');editor.id='complaint-correction';
-      const toggle=document.createElement('summary');toggle.className='complaint-correction-toggle';toggle.setAttribute('aria-label','Edit complaint fields');toggle.title='Edit complaint fields';toggle.appendChild(iconNode('pencil'));editor.appendChild(toggle);
       const formNode=document.createElement('form');formNode.className='complaint-correction-form';
       const labels={customer_name:'Customer Name',customer_id:'National ID',customer_phone:'Primary Phone',secondary_phone:'Alternate Phone',branch_region:'Branch',county:'County',sub_county:'Constituency',village:'Village / Landmark',complaint_category:'Complaint Type',complaint_description:'Description',timestamp:'Reported At (Nairobi)',date_resolved:'Closed At (Nairobi)'};
       Object.entries(labels).forEach(([key,title])=>{
@@ -1182,7 +1204,7 @@
         }else label.appendChild(input);
         formNode.appendChild(label);
       });
-      const save=textNode('button','Save correction');save.type='submit';formNode.appendChild(save);editor.appendChild(formNode);$('detailCaseId').closest('.case-title').after(editor);
+      const save=textNode('button','Save correction');save.type='submit';formNode.appendChild(save);editor.appendChild(formNode);
       const locationHint=textNode('small','');locationHint.setAttribute('role','status');formNode.insertBefore(locationHint,save);
       let locationRequest=0;
       async function loadCorrectionLocations(){
@@ -1205,7 +1227,7 @@
       }
       formNode.elements.county?.addEventListener('change',()=>{formNode.elements.sub_county.value='';loadCorrectionLocations();});
       formNode.elements.branch_region?.addEventListener('change',loadCorrectionLocations);
-      editor.addEventListener('toggle',()=>{if(editor.open)loadCorrectionLocations();});
+      editor.ontoggle=()=>{if(editor.open)loadCorrectionLocations();};
       formNode.addEventListener('submit',async event=>{event.preventDefault();save.disabled=true;try{const fields={...Object.fromEntries(new FormData(formNode)),expected_revision:item.revision,client_request_id:pendingWriteId('correct:'+item.case_id,'complaint-correction')};
         for(const key of ['county','sub_county'])if(formNode.elements[key])fields[key]=formNode.elements[key].value;
         for(const key of ['timestamp','date_resolved']){
@@ -1216,9 +1238,8 @@
         const response=await json('cases/'+encodeURIComponent(item.case_id)+'/correct/',fields,item.group_id||state.groupId);settleWrite('correct:'+item.case_id);renderDetail(response.case);notify('Correction saved.');}catch(error){settleWrite('correct:'+item.case_id,error);if(error.status===409)showConflict(error);else presentError(error);}finally{save.disabled=false;}});
     }
     $('detailName').textContent = item.customer_name || 'Unnamed customer';
-    $('detailAddressedTo').textContent='To '+(item.addressed_to==='JBL'?'JBL':'HB');
-    $('detailAddressedTo').className='status-pill team-'+(item.addressed_to==='JBL'?'jbl':'hb');
-    $('detailGroup').textContent = item.group_label || '';
+    showTeam($('detailAddressedTo'), item);
+    $('detailLegacy').hidden = item.source_attribution?.type !== 'legacy_workbook';
     $('detailStatus').textContent = displayStatus(item.status);
     $('detailStatus').className = `status-pill ${displayStatus(item.status).toLowerCase()}`;
     $('detailNeedsDetails').hidden = !item.needs_details;
@@ -1233,12 +1254,14 @@
       item.reported_at ? `Reported: ${item.reported_at}` : '',
     ].filter(Boolean).forEach(value => meta.appendChild(textNode('span', value)));
     const source = item.source_attribution || {};
-    $('detailSource').textContent = source.type === 'officer' ? ''
+    $('detailSource').textContent = ['officer','legacy_workbook'].includes(source.type) ? ''
       : (source.type === 'batch' ? `${source.label} · Uploaded by ${source.actor} · ${source.created_at}` : (source.label || ''));
     $('detailSource').hidden = !$('detailSource').textContent;
     $('detailSync').textContent = `Sheet Sync: ${syncLabel(item.sync_status)}`;
-    if(!item.global_read&&can('complaint.case.sync.retry')){
-      const resync=textNode('button','Retry publication');resync.type='button';resync.className='secondary';
+    if(!item.global_read && item.sheet_projection_enabled && can('complaint.case.sync.retry')){
+      const resync=document.createElement('button');
+      resync.type='button'; resync.className='icon-button'; resync.title='Retry publication';
+      resync.setAttribute('aria-label',resync.title); resync.append(iconNode('refresh-cw'));
       resync.onclick=async()=>{resync.disabled=true;try{const result=await json('cases/'+encodeURIComponent(item.case_id)+'/sync-retry/',{refresh_snapshot:!!item.sheet_projection_enabled,client_request_id:pendingWriteId('resync:'+item.case_id,'complaint-resync')},item.group_id||state.groupId);settleWrite('resync:'+item.case_id);renderDetail(result.case);notify('Publication retry requested.');}catch(error){settleWrite('resync:'+item.case_id,error);presentError(error);}finally{resync.disabled=false;}};
       $('detailSync').appendChild(resync);
     }
@@ -1413,6 +1436,21 @@
     });
     grouped.forEach(item => {
       const row = document.createElement('div'); row.className = 'item history-item';
+      if (item.legacy_sections) {
+        const body = document.createElement('div');
+        body.className = 'legacy-notes';
+        for (const section of item.legacy_sections) {
+          body.append(textNode('strong', section.label), textNode('p', section.text));
+        }
+        const source = document.createElement('details');
+        source.append(textNode('summary','Source details'), textNode('p', [
+          'Legacy workbook', item.updated_by && 'Imported by ' + item.updated_by, item.created_at
+        ].filter(Boolean).join(' · ')),textNode('small','Original authors and times may be unavailable.'));
+        body.append(source);
+        row.append(iconNode('history','item-icon'),body);
+        node.append(row);
+        return;
+      }
       const actions = {verification_enabled:'Verification enabled by', acknowledged:'Acknowledged by', actioned:'Actioned by', verified:'Verified and closed by', returned:'Returned for action by', assigned:'Assigned by', fields_corrected:'Complaint fields corrected by IT', legacy_imported:'Historical complaint imported by', created:'Complaint recorded by', commented:'Resolution comment by', verification_commented:'Verification comment by', resolved:'Closed by', reopened:'Reopened by', details_completed:'Details completed by', updated:'Updated by'};
       const action = actions[item.action] || (item.status === 'Closed' ? 'Closed by' : item.status === 'Reopened' ? 'Reopened by' : !item.old_status && item.status === 'Open' ? 'Complaint recorded by' : 'Updated by');
       const creation = action === 'Complaint recorded by';
@@ -1779,7 +1817,9 @@
     }
   }
 
+  let cameraSession = 0;
   function stopCamera() {
+    ++cameraSession;
     state.cameraStream?.getTracks?.().forEach(track => track.stop());
     state.cameraStream = null;
     if ($('cameraVideo')) $('cameraVideo').srcObject = null;
@@ -1806,10 +1846,14 @@
       : 'Take photos, then tap Done. Files upload when you submit.';
     $('cameraCaptureBtn').textContent = state.cameraReplaceId ? 'Retake Photo' : 'Take Photo';
     updateCameraCaptureState(); $('cameraOverlay').hidden = false; document.body.classList.add('camera-open');
+    const session = ++cameraSession;
+    window.Telegram?.WebApp?.expand?.();
     try {
-      state.cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-      $('cameraVideo').srcObject = state.cameraStream; await $('cameraVideo').play(); $('cameraCaptureBtn').focus();
-    } catch (_) { closeCamera({ restoreFocus: true }); notify('Camera access was unavailable. Allow permission or use Upload Files.', true); }
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      if (session !== cameraSession) { stream.getTracks().forEach(track => track.stop()); return; }
+      state.cameraStream = stream;
+      $('cameraVideo').srcObject = stream; await $('cameraVideo').play(); $('cameraCaptureBtn').focus();
+    } catch (_) { if (session !== cameraSession) return; closeCamera({ restoreFocus: true }); notify('Camera access was unavailable. Allow permission or use Upload Files.', true); }
   }
   async function captureCameraPhoto() {
     const video = $('cameraVideo'); const button = $('cameraCaptureBtn');

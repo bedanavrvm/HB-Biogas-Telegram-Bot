@@ -1,5 +1,7 @@
 # Complaints Mini App User Guide
 
+[Start here for the current Complaints workflow, team setup and Render cron instructions](COMPLAINTS_SETUP.md).
+
 ## About this guide
 
 The Complaints Mini App is the staff workspace for recording, reviewing,

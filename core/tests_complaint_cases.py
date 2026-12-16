@@ -2236,9 +2236,10 @@ class ComplaintCaseMiniAppAssetTests(SimpleTestCase):
             'Any Status', 'Any Category', 'Dates', 'From', 'To',
             'Show Results', 'Reset', 'Needs Details',
             'Reason for Reopening', 'Attachments', 'Complaint History',
-            'What was done, when, and did the customer confirm?',
+            'Has the issue been fixed and has the customer confirmed they’re satisfied?',
         ):
             self.assertIn(wording, template)
+        self.assertNotIn('What was done, when, and did the customer confirm?', template)
         self.assertIn("'Closed by'", script)
         self.assertIn("'Verified and closed by'", script)
         self.assertIn('Mark Actioned', script)

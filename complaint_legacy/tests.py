@@ -141,6 +141,7 @@ class ComplaintLegacyTests(ImportFixture,TestCase):
         self.assertEqual(ComplaintCaseEvent.objects.filter(case=case.complaint_control,action='legacy_imported').count(),1)
         history=complaint_cases.complaint_history_page(case)['items']
         self.assertEqual(history[0]['action'],'legacy_imported')
+        self.assertIn('HB OLD NOTE', [section['text'] for section in history[0]['legacy_sections']])
         self.assertIn('HB OLD NOTE',history[0]['note']);self.assertIn('JBL OLD FEEDBACK',history[0]['note'])
 
     def test_new_intake_validation_is_unchanged(self):

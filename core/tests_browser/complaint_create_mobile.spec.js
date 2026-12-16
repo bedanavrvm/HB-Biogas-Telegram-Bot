@@ -5,7 +5,7 @@ const {test, expect} = require('playwright/test');
 const root = path.resolve(__dirname, '../..');
 const asset = name => path.join(root, 'core/static/miniapp', name);
 
-async function openCreate(page) {
+async function openCreate(page, role = 'OFFICER') {
   const template = fs.readFileSync(path.join(root, 'core/templates/complaint_cases/app.html'), 'utf8')
     .replace('{% include "complaint_cases/lucide_icons.html" %}', fs.readFileSync(path.join(root, 'core/templates/complaint_cases/lucide_icons.html'), 'utf8'))
     .replace("{% static 'miniapp/jawabu-logo.png' %}", `data:image/png;base64,${fs.readFileSync(asset('jawabu-logo.png')).toString('base64')}`)
@@ -14,7 +14,7 @@ async function openCreate(page) {
   await page.setContent(template);
   for (const name of ['components.css', 'base.css', 'complaint_cases.css']) await page.addStyleTag({path: asset(name)});
   await page.addScriptTag({path: asset('utils.js')});
-  await page.evaluate(() => {
+  await page.evaluate(role => {
     const webApp = {initData: 'synthetic-layout-only', BackButton: {onClick() {}, show() {}, hide() {}}, onEvent() {}};
     window.Telegram = {WebApp: webApp};
     Object.assign(window.MiniAppUtils, {initTelegram: () => webApp, setCloseProtection() {},
@@ -27,21 +27,21 @@ async function openCreate(page) {
     window.__selection = selection;
     window.ComplaintCasesMiniAppApi = {
       async postJson(url, data) {
-        if (url === 'bootstrap/') return {data: {actor: {name: 'Training Officer', role: 'OFFICER', capabilities: ['complaint.queue.view', 'complaint.case.create']}, counts: {}, branches: ['Training Branch'], categories: ['Product Issue'], location_options: locations}};
+        if (url === 'bootstrap/') return {data: {actor: {name: 'Training Officer', role, capabilities: ['complaint.queue.view', 'complaint.case.create', 'complaint.case.sync.retry']}, counts: {}, branches: ['Training Branch'], categories: ['Product Issue'], location_options: locations}};
         if (url === 'customers/suggest/') return {data: data.source_key ? {selection} : {matches}};
         if (url === 'cases/') return {cases: [], pagination: {page: 1, pages: 1, total: 0}};
         return {data: {}};
       },
       async getJson() {return {data: locations};},
     };
-  });
+  }, role);
   await page.addScriptTag({path: asset('complaint_cases.js')});
   await page.locator('#newCaseBtn').click();
 }
 
-test.beforeEach(async ({page}) => {
+test.beforeEach(async ({page}, info) => {
   await page.setViewportSize({width: 390, height: 844});
-  await openCreate(page);
+  await openCreate(page, info.title.includes('HB staff') ? 'HB_STAFF' : 'OFFICER');
 });
 
 test('selected PDF evidence renders visible pages without a native PDF plug-in', async ({page}, info) => {
@@ -323,4 +323,60 @@ test('reported dates, verification, and repeat complaint at mobile width', async
   await page.getByRole('button',{name:'Remove link'}).click();
   await expect(page.locator('#createCaseForm [name=repeat_of]')).toHaveValue('');
   await expect(page.locator('#createCaseForm [name=complaint_description]')).toHaveValue('');
+});
+
+for (const width of [320,390,768,1280]) test('complaint layout '+width,async ({page},info)=>{
+  await page.setViewportSize({width,height:800});
+  await page.evaluate(()=>{
+    const stream=document.createElement('canvas').captureStream();
+    const mediaDevices={getUserMedia:async()=>stream};
+    Object.defineProperty(navigator,'mediaDevices',{value:mediaDevices,configurable:true});
+    HTMLMediaElement.prototype.play=async()=>{};
+  });
+  await page.locator('#createView [data-camera-target]').first().click();
+  await page.locator('#cameraOverlay').waitFor();
+  await page.screenshot({path:info.outputPath('camera.png')});
+  const camera=await page.locator('.camera-sheet').boundingBox();
+  await page.locator('#cameraCloseBtn').click();
+  await page.evaluate(()=>{
+    const base={case_id:'test',reference_number:'CMP-123',status:'OPEN',reported_at:'01/12/2026 09:30',
+      customer_name:'TRAINING CUSTOMER WITH A LONG NAME', customer_id:'12345678',customer_phone:'0700000000',
+      category:'Service',description:'Valve needs inspection.',addressed_to:'HB',sync_status:'success',
+      sheet_projection_enabled:true,workflow_version:2,actions:{assign:true},updates:[],evidence:[]};
+    const legacy={...base,case_id:'old',source_attribution:{type:'legacy_workbook',label:'Legacy workbook'},
+      actions:{close:true},workflow_version:1,updates:[{action:'legacy_imported',note:'Historical source snapshot.',
+        legacy_sections:[{label:'HB feedback',text:'Valve repaired.'}],created_at:'01/12/2026 10:00'}]};
+    window.ComplaintCasesMiniAppApi.postJson=async path=>path==='cases/'?{cases:[base,legacy]}:
+      {case:path.includes('/old/')?legacy:base};
+  });
+  await page.locator('#createView [data-back]').click();
+  await page.locator('[data-case-id=test]').click();
+  await page.screenshot({path:info.outputPath('native.png')});
+  expect((await page.getByRole('button',{name:'Retry publication'}).boundingBox()).width).toBeLessThanOrEqual(40);
+  await expect(page.locator('#assignPanel')).toBeHidden();
+  await page.locator('#complaint-correction summary').click();
+  await expect(page.locator('#assignPanel')).toBeVisible();
+  await page.locator('#complaint-correction summary').click();
+  const name=await page.locator('#detailName').boundingBox();
+  const ids=await page.locator('#detailIdentifiers').boundingBox();
+  await page.locator('#detailView [data-back]').first().click();
+  await page.locator('[data-case-id=old]').click();
+  await page.screenshot({path:info.outputPath('legacy.png'),fullPage:true});
+  expect(camera.height).toBeGreaterThanOrEqual(798);
+  expect(ids.y-name.y-name.height).toBeLessThan(10);
+  await expect(page.locator('#detailView')).toContainText('Valve repaired.');
+  await expect(page.locator('#detailView')).not.toContainText('Historical source snapshot');
+});
+
+test('HB staff see the JBL sender and assigned officer',async ({page})=>{
+  await page.evaluate(()=>{
+    const item={case_id:'test',reference_number:'CMP-123',status:'OPEN',customer_name:'TRAINING CUSTOMER',
+      addressed_to:'HB', assigned_to:'TEST OFFICER',actions:{},updates:[],evidence:[]};
+    window.ComplaintCasesMiniAppApi.postJson=async path=>path==='cases/'?{cases:[item]}:{case:item};
+  });
+  await page.locator('#createView [data-back]').click();
+  await expect(page.locator('[data-case-id=test]')).toContainText(/From JBL/i);
+  await page.locator('[data-case-id=test]').click();
+  await expect(page.locator('#caseOwner')).toHaveText(/TEST OFFICER/);
+  await expect(page.locator('#complaint-correction')).toBeHidden();
 });

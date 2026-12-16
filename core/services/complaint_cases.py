@@ -1962,7 +1962,7 @@ def append_resolution_note(existing: str, actor_name: str, note: str) -> str:
     return '\n'.join(part for part in [existing.strip(), stamped_note] if part)
 
 
-def resolution_history_entries(case: ParsedMessage) -> list[dict[str, str]]:
+def resolution_history_entries(case: ParsedMessage, *, separate_files=False) -> list[dict]:
     entries = []
     updates = case.case_updates.exclude(source='browser_staff_comment').prefetch_related('evidence').order_by('created_at', 'pk')
     for update in updates:
@@ -1975,29 +1975,68 @@ def resolution_history_entries(case: ParsedMessage) -> list[dict[str, str]]:
             'timestamp': local_time.strftime('%d/%m/%Y %H:%M'),
             'actor': update.updated_by or 'Unknown staff member',
             'action': action,
-            'reason': '\n'.join([update.resolution_text or '', *[f'{e.original_filename}: {e.drive_url or "Publication pending"}' for e in update.evidence.all()]]),
+            **({'files': list(update.evidence.all())} if separate_files else {}),
+            'reason': (update.resolution_text or '') if separate_files else '\n'.join([update.resolution_text or '', *[f'{e.original_filename}: {e.drive_url or "Publication pending"}' for e in update.evidence.all()]]),
         })
     return entries
 
 
-def latest_resolution_text(case: ParsedMessage) -> str:
+def _sheet_files(case, text, files, runs):
+    for file in files:
+        if file.parsed_message_id != case.pk or file.group_id != case.group_id:
+            raise ValueError('Complaint evidence ownership mismatch.')
+        name = file.original_filename or file.storage_filename or 'Attachment'
+        text += '\n' if text else ''
+        url = file.drive_url
+        if file.upload_status != 'success' or not url:
+            text += name + ' (Publication pending)'
+        elif url.startswith(('https://drive.google.com/', 'https://docs.google.com/')):
+            # Sheets indexes rich text in UTF-16 code units.
+            start = len(text.encode('utf-16-le')) // 2
+            text += name
+            runs.append({'startIndex': start, 'format': {'link': {'uri': url}}})
+            runs.append({'startIndex': start + len(name.encode('utf-16-le')) // 2, 'format': {}})
+        else:
+            text += name
+    return text
+
+
+def latest_resolution_text(case: ParsedMessage, *, runs=None) -> str:
     update = case.case_updates.filter(new_status='Actioned' if case.source == 'complaint_mini_app' and hasattr(case.complaint_control, 'workflow') else 'Closed').exclude(source__in=['assignment', 'mini_app_comment', 'mini_app_verification_comment', 'browser_staff_comment', 'mini_app_correction']).order_by('-created_at', '-pk').first()
     if not update:
         return case.resolution_details or ''
     local_time = timezone.localtime(update.created_at)
-    return '\n'.join(filter(None, (
+    text = '\n'.join(filter(None, (
         update.resolution_text or '',
         f'{local_time:%d/%m/%Y %H:%M} · {update.updated_by or "Unknown staff member"}',
     )))
+    if runs is not None:
+        text = _sheet_files(case, text, update.evidence.all(), runs)
+        if runs and runs[-1]['startIndex'] == len(text.encode('utf-16-le')) // 2:
+            runs.pop()
+    return text
 
 
-def resolution_history_text(case: ParsedMessage) -> str:
+def resolution_history_text(case: ParsedMessage, *, runs=None) -> str:
     from complaint_legacy.services import historical_notes
-    entries = list(filter(None, [historical_notes(case,'resolution_history')]))
-    for entry in resolution_history_entries(case):
-        lines = [entry['reason'], f"{entry['action']} · {entry['timestamp']} · {entry['actor']}"]
-        entries.append('\n'.join(line for line in lines if line))
-    return '\n\n'.join(entries)
+    text = historical_notes(case, 'resolution_history')
+    for entry in resolution_history_entries(case, separate_files=runs is not None):
+        text += ('\n\n' if text else '') + entry['reason']
+        if runs is not None:
+            text = _sheet_files(case, text, entry['files'], runs)
+        if entry['reason'] or entry.get('files'):
+            text += '\n'
+        text += f"{entry['action']} · {entry['timestamp']} · {entry['actor']}"
+    return text
+
+
+def resolution_sheet_cells(case):
+    runs = {'resolution_details': [], 'resolution_history': []}
+    values = {
+        'resolution_details': latest_resolution_text(case, runs=runs['resolution_details']),
+        'resolution_history': resolution_history_text(case, runs=runs['resolution_history']),
+    }
+    return values, {field: links for field, links in runs.items() if links}
 
 
 def validate_uploaded_files(uploaded_files: list) -> None:
@@ -2426,8 +2465,9 @@ def complaint_history(case: ParsedMessage, updates=None, *, include_legacy_resol
             event = ComplaintCaseEvent.objects.filter(case__parsed_message=case, action='legacy_imported').order_by('created_at', 'pk').first()
             notes = [f'Historical source snapshot. Reported date: {imported.values.get("date_reported", "")}. Historical authors and unknown closure dates were not inferred.',
                      imported.values.get('resolution_details', '')]
-            notes.extend(historical_notes(case, field) for field in ('resolution_comments', 'jbl_verification_comments', 'resolution_history'))
-            rows.append({'id': f'legacy-import:{case.pk}', 'action': 'legacy_imported', 'status': imported.proposal['fields']['status'],
+            sections = [{'label': 'Resolution', 'text': notes[1]}] if notes[1] else []
+            notes.extend(historical_notes(case, field, sections=sections) for field in ('resolution_comments', 'jbl_verification_comments', 'resolution_history'))
+            rows.append({'id': f'legacy-import:{case.pk}', 'action': 'legacy_imported', 'legacy_sections': sections, 'status': imported.proposal['fields']['status'],
                          'note': '\n\n'.join(filter(None, notes)), 'updated_by': display_name(event.actor_label) if event else '',
                          'created_at': format_datetime(imported.committed_at), 'actor_affiliation': ''})
     elif include_legacy_resolution and case.resolution_details and not any(update.new_status == 'Closed' and update.source not in ('mini_app_comment', 'mini_app_verification_comment', 'browser_staff_comment', 'mini_app_correction') for update in updates):

@@ -248,7 +248,7 @@ def publish_step(upload,group):
     upload.phase='publishing' if pending_rows(upload.group).exists() else 'ready'; save(upload)
 
 
-def historical_notes(case, field):
+def historical_notes(case, field, *, sections=None):
     row=(case.complaint_legacy_rows.filter(committed_at__isnull=False).order_by('committed_at','pk').first()
          if case.source=='complaint_legacy' else None)
     keys={'resolution_comments':('resolution_comments','historical_hb_comments','historical_hb_reconfirmation'),
@@ -265,6 +265,8 @@ def historical_notes(case, field):
             identity = (key, ' '.join(str(value).casefold().split()))
             if value and identity not in seen:
                 seen.add(identity)
+                if sections is not None:
+                    sections.append({'label': labels.get(key, key), 'text': value})
                 entries.append(f'[Historical source: {labels.get(key,key)}; author/time not recorded]\n{value}')
     return '\n'.join(entries)
 

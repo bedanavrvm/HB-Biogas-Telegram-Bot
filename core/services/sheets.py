@@ -755,7 +755,7 @@ class GoogleSheetsService:
         )
         return result
 
-    def update_case_row(self, record_key: str, updates: dict) -> bool:
+    def update_case_row(self, record_key: str, updates: dict, *, link_runs=None) -> bool:
         """
         Update allowlisted canonical columns for an existing case row.
 
@@ -816,7 +816,21 @@ class GoogleSheetsService:
                 logger.info(f"No allowed case update fields for {record_key}")
                 return True
 
-            for group in self._group_consecutive_columns(columns):
+            plain, requests = [], []
+            for column, value, option in columns:
+                field = self._canonical_field_for_header(self._normalize_header(headers[column - 1]))
+                runs = (link_runs or {}).get(field)
+                if runs and field in ('resolution_details', 'resolution_history'):
+                    requests.append({'updateCells': {
+                        'start': {'sheetId': self._sheet.id, 'rowIndex': row_number - 1, 'columnIndex': column - 1},
+                        'rows': [{'values': [{'userEnteredValue': {'stringValue': value}, 'textFormatRuns': runs}]}],
+                        'fields': 'userEnteredValue,textFormatRuns',
+                    }})
+                else:
+                    plain.append((column, value, option))
+            if requests:
+                self._sheet.spreadsheet.batch_update({'requests': requests})
+            for group in self._group_consecutive_columns(plain):
                 start_col = group[0][0]
                 end_col = group[-1][0]
                 values = [[value for _, value, _ in group]]

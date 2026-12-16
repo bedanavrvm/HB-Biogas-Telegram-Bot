@@ -55,7 +55,7 @@ def publish_case_snapshot(group_config, case: ParsedMessage, service) -> bool:
     from core.services.complaint_cases import complaint_sheet_projection_enabled
     if not complaint_sheet_projection_enabled(group_config, case):
         return False
-    from core.services.complaint_cases import public_case_status, latest_resolution_text, resolution_comments_text, resolution_history_text, verification_comments_text
+    from core.services.complaint_cases import public_case_status, resolution_comments_text, resolution_sheet_cells, verification_comments_text
     for _ in range(2):
         with transaction.atomic():
             control = ComplaintCaseControl.objects.select_for_update().get(parsed_message_id=case.pk)
@@ -73,6 +73,7 @@ def publish_case_snapshot(group_config, case: ParsedMessage, service) -> bool:
             comments = resolution_comments_text(current)
             if len(comments) > 50000:
                 raise ValueError('Resolution Comments exceeds the Sheet cell limit; all comments remain saved in Django.')
+            resolution, runs = resolution_sheet_cells(current)
             updates = {
                 'addressed_to': current.complaint_control.get_addressed_to_display(),
                 **{field: getattr(current, field) or '' for field in (
@@ -82,17 +83,17 @@ def publish_case_snapshot(group_config, case: ParsedMessage, service) -> bool:
                 )},
                 'date_reported': timezone.localtime(current.timestamp).strftime('%d/%m/%Y') if current.timestamp else '',
                 'status': public_case_status(current),
-                'resolution_details': latest_resolution_text(current), 'resolution_comments': comments,
+                **resolution, 'resolution_comments': comments,
                 'jbl_verification_comments': verification_comments_text(current),
-                'resolution_history': resolution_history_text(current), 'gps_link': current.gps_link or '',
+                'gps_link': current.gps_link or '',
                 'date_resolved': timezone.localtime(current.date_resolved).strftime('%d/%m/%Y') if current.date_resolved else '',
                 'days_open': days_open if days_open is not None else '',
             }
-            for field in ('jbl_verification_comments', 'resolution_history'):
+            for field in ('jbl_verification_comments', *resolution):
                 if len(updates[field]) > 50000:
                     raise ValueError(f'{field} exceeds the Sheet cell limit; all history remains saved in Django.')
             with external_call_budget(20):
-                if not service.update_case_row(control.reference_number, updates):
+                if not service.update_case_row(control.reference_number, updates, **({'link_runs': runs} if runs else {})):
                     raise RuntimeError('Complaint Sheet publication is pending.')
             return {'action': 'published'}
 
