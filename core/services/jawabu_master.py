@@ -780,7 +780,7 @@ def write_rows_to_master_sheet(
     cleaned_rows: list[dict],
 ) -> dict:
     values = sheet.get_all_values()
-    allocation_values = sheet.get_all_values(value_render_option='FORMULA')
+    allocation_values = None
     original_values = [list(row) for row in values]
     header_lookup = header_lookup_from_headers(headers)
     existing = build_master_existing_index(values, header_lookup, data_start_row)
@@ -824,6 +824,8 @@ def write_rows_to_master_sheet(
                     deposit_repairs.append((row_number, row_values))
                 continue
 
+            if allocation_values is None:
+                allocation_values = sheet.get_all_values(value_render_option='FORMULA')
             row_number = next_master_append_row(allocation_values, header_lookup, data_start_row)
             row_values = [''] * len(headers)
             # Display numbers count cases, not physical rows (a partner move
@@ -1279,11 +1281,15 @@ def master_sheet_number_changes(sheet, header_lookup: dict[str, int], data_start
         return []
     changes = []
     ordinal = 0
-    for row_number, row in enumerate(sheet.get_all_values()[data_start_row - 1:], start=data_start_row):
-        if name_col > len(row) or not str(row[name_col - 1] or '').strip():
+    numbers, names = sheet.batch_get([f'{col_letter(i)}{data_start_row}:{col_letter(i)}'
+                                      for i in (number_col, name_col)], major_dimension='COLUMNS')
+    numbers = numbers[0] if numbers else []
+    for offset, name in enumerate(names[0] if names else []):
+        row_number = data_start_row + offset
+        if not str(name or '').strip():
             continue
         ordinal += 1
-        if number_col <= len(row) and str(row[number_col - 1] or '').strip() == str(ordinal):
+        if offset < len(numbers) and str(numbers[offset] or '').strip() == str(ordinal):
             continue
         cell = f'{col_letter(number_col)}{row_number}'
         changes.append({'range': f'{cell}:{cell}', 'values': [[ordinal]]})
@@ -1368,47 +1374,57 @@ def update_master_sheet_row(
     datetime_indexes: list[int] | None = None,
     deposit_indexes: list[int] | None = None,
 ) -> None:
-    from core.services.sheet_columns import NamedColumns, assert_columns_unchanged
+    from core.services.sheet_columns import NamedColumns, assert_columns_unchanged, verify_cells
+    requests, expected = master_cell_requests(sheet.id, row_number, row_values, headers, changed_headers,
+                                              date_indexes, datetime_indexes, deposit_indexes)
+    assert_columns_unchanged(sheet, NamedColumns(headers), header_row=header_row)
+    if requests:
+        sheet.spreadsheet.batch_update({'requests': requests})
+    verify_cells(sheet, row_number, expected)
+
+
+def master_cell_requests(sheet_id, row_number, row_values, headers, changed_headers,
+                         date_indexes, datetime_indexes, deposit_indexes):
+    from core.services.sheet_columns import NamedColumns
     columns = NamedColumns(headers)
     normalized_columns = columns.lookup(normalize_header)
     columns.validate_row(row_values)
-    assert_columns_unchanged(sheet, columns, header_row=header_row)
-    # Preserve reviewed text exactly as staff see it in the form. Date columns
-    # are rewritten separately below with USER_ENTERED so they remain typed
-    # dates instead of text values with a hidden leading apostrophe.
-    payload = []
-    changed_indexes = set()
+    expected, requests = {}, []
     for name in dict.fromkeys(changed_headers):
-        column = normalized_columns.get(normalize_header(name))
-        if column is None:
-            column = columns.column(name)
-        cell = f'{col_letter(column)}{row_number}'
-        changed_indexes.add(column - 1)
-        payload.append({'range': f'{cell}:{cell}', 'values': [[row_values[column - 1]]]})
-    if payload:
-        sheet.batch_update(payload, value_input_option='RAW')
-    write_master_typed_cells(
-        sheet, [(row_number, row_values)], [index for index in (date_indexes or []) if index in changed_indexes],
-        [index for index in (datetime_indexes or []) if index in changed_indexes],
-        [index for index in (deposit_indexes or []) if index in changed_indexes],
-        headers=headers, header_row=header_row,
-    )
-    from core.services.sheet_columns import verify_cells
-    expected = {index: row_values[index] for index in changed_indexes}
-    for index, value in list(expected.items()):
-        if value in (None, ''):
-            expected[index] = ''
-        elif index in (date_indexes or []) or index in (datetime_indexes or []):
-            text = _master_date_value(value, with_time=index in (datetime_indexes or []))
+        column = normalized_columns.get(normalize_header(name)) or columns.column(name)
+        index = column - 1
+        value = row_values[index]
+        number_format = None
+        if index in (date_indexes or ()) or index in (datetime_indexes or ()):
+            timed = index in (datetime_indexes or ())
+            text = _master_date_value(value, with_time=timed)
+            number_format = {'type': 'DATE_TIME' if timed else 'DATE',
+                             'pattern': REGISTER_DATETIME_PATTERN if timed else REGISTER_DATE_PATTERN}
             try:
-                stamp = datetime.strptime(text, '%d-%b-%Y %H:%M' if index in (datetime_indexes or []) else '%d-%b-%Y')
+                stamp = datetime.strptime(text, '%d-%b-%Y %H:%M' if timed else '%d-%b-%Y')
             except ValueError:
-                expected[index] = text
+                value = text
             else:
-                expected[index] = (stamp - datetime(1899, 12, 30)).total_seconds() / 86400
-        elif index in (deposit_indexes or []):
-            expected[index] = _numeric_sheet_money(value, preserve_cents=normalize_header(headers[index]) in {'deposit paid to jbl', 'deposit / jbl'})
-    verify_cells(sheet, row_number, expected)
+                value = (stamp - datetime(1899, 12, 30)).total_seconds() / 86400
+        elif index in (deposit_indexes or ()):
+            cents = normalize_header(headers[index]) in {'deposit paid to jbl', 'deposit / jbl'}
+            value = _numeric_sheet_money(value, preserve_cents=cents)
+            number_format = {'type': 'NUMBER', 'pattern': '0.00' if cents else '0'}
+            if cents and value != '':
+                # Convert only the quantized wire value to Sheets' numeric type.
+                value = float(value)
+        expected[index] = value
+        entered = {'numberValue': value} if isinstance(value, (int, float)) else {'stringValue': str(value if value is not None else '')}
+        cell = {'userEnteredValue': entered}
+        fields = 'userEnteredValue'
+        if number_format:
+            cell['userEnteredFormat'] = {'numberFormat': number_format}
+            fields += ',userEnteredFormat.numberFormat'
+        requests.append({'updateCells': {
+            'start': {'sheetId': sheet_id, 'rowIndex': row_number - 1, 'columnIndex': index},
+            'rows': [{'values': [cell]}], 'fields': fields,
+        }})
+    return requests, expected
 
 
 def write_master_typed_cells(

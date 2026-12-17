@@ -29,6 +29,31 @@ class GoogleSheetsValidationTests(TestCase):
             'Status', 'Resolution Details', 'Date Resolved', 'Days Open'
         ]
     
+    def test_publication_metrics_count_failed_calls_without_logging_cell_data(self):
+        from types import SimpleNamespace
+        from django.utils import timezone
+        from core.services.sheets import _set_google_client_timeout, measure_sheet_calls
+
+        session = SimpleNamespace(request=Mock(side_effect=[None, TimeoutError('private')]))
+        _set_google_client_timeout(SimpleNamespace(http_client=SimpleNamespace(session=session)))
+
+        @measure_sheet_calls
+        def publish(operation):
+            session.request('GET')
+            session.request(method='POST')
+
+        with self.assertLogs('core.services.sheets', level='INFO') as logs, self.assertRaises(TimeoutError):
+            publish(SimpleNamespace(operation_type='test', created_at=timezone.now()))
+        self.assertIn('reads=1 writes=1', logs.output[0])
+        self.assertNotIn('private', logs.output[0])
+
+    def test_failed_identity_read_never_means_empty_register(self):
+        with patch.object(self.service, '_column_values_by_header', side_effect=TimeoutError):
+            with self.assertRaises(TimeoutError):
+                self.service._message_exists('CMP-1')
+            with self.assertRaises(TimeoutError):
+                self.service._get_existing_message_ids()
+
     def test_validate_sheet_structure_success(self):
         """Test successful sheet structure validation."""
         # Mock gspread sheet

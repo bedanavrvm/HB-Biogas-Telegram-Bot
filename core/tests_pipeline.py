@@ -533,6 +533,40 @@ class JblPipelineServiceTestCase(TestCase):
         mock_order_sync.assert_not_called()
 
     @patch('core.services.sheets.GoogleSheetsService.get_instance')
+    def test_existing_portal_cases_share_a_verified_batch(self, gateway):
+        from core.tests import FakeMasterDataSheet, FakeJawabuService
+        from core.services.jawabu_master import MASTER_SYSTEM_HEADERS
+        from core.services.portal_publication import MASTER_OPERATION, reserve_farmer_publication, attempt_publication
+        from core.models import IntegrationOperation, LiveSheetRecordChange
+        headers = ['No.', 'Case ID', 'Customer Name', 'Unit Number', 'Serial No', 'HB Deposit Date',
+                   'Village', *MASTER_SYSTEM_HEADERS]
+        sheet = FakeMasterDataSheet(headers)
+        sheet.values = [[], [], headers, []]
+        gateway.return_value = FakeJawabuService(sheet)
+        jobs = []
+        for index in range(2):
+            farmer = JawabuFarmerMaster.objects.create(customer_name=f'TEST {index}', county='Kiambu', village='Village')
+            row = [''] * len(headers)
+            row[headers.index('Master Record ID')] = str(farmer.pk)
+            sheet.values.append(row)
+            LiveSheetRecordChange.objects.create(group_configuration=self.config, group_id=self.config.group_id,
+                sheet_id=self.config.sheet_id, sheet_tab='Master Data', row_number=index+5,
+                record_key=str(farmer.pk), action='create', status='success')
+            old = reserve_farmer_publication(farmer, deduplication_namespace='previous', operation_types=[MASTER_OPERATION])[0]
+            old.status = IntegrationOperation.STATUS_SUCCEEDED
+            old.metadata['result'] = {'action': MASTER_OPERATION}
+            old.save()
+            jobs.append(reserve_farmer_publication(farmer, operation_types=[MASTER_OPERATION])[0])
+        result = attempt_publication(jobs[0], batch_limit=10)
+        self.assertEqual(result.get('batch_size'), 2)
+        self.assertEqual(len(sheet.spreadsheet.requests), 1)
+        for job, row in zip(jobs, sheet.values[4:], strict=True):
+            job.refresh_from_db()
+            self.assertEqual(job.status, 'succeeded')
+            self.assertEqual(row[headers.index('Village')], 'VILLAGE')
+        self.assertEqual(LiveSheetRecordChange.objects.filter(action='update').count(), 2)
+
+    @patch('core.services.sheets.GoogleSheetsService.get_instance')
     def test_master_sheet_sync_writes_jbl_location_fields(self, mock_get_sheets):
         """Verify editable JBL visit location fields are pushed to Master Data."""
         from core.tests import FakeMasterDataSheet, FakeJawabuService
@@ -581,7 +615,7 @@ class JblPipelineServiceTestCase(TestCase):
 
         self.assertTrue(sync_farmer_to_master_sheet(self.farmer_stage1))
         self.assertEqual(mock_get_sheets.call_args.kwargs['sheet_name'], 'Eco-conserve')
-        self.assertEqual(sheet.values[4][1], 'Farmer One')
+        self.assertEqual(sheet.values[4][1], 'FARMER ONE')
 
     @patch('core.services.sheets.GoogleSheetsService.get_instance')
     def test_native_correction_clears_optional_values_on_both_registers(self, gateway):
@@ -620,7 +654,7 @@ class JblPipelineServiceTestCase(TestCase):
                 mock_get_sheets.return_value = FakeJawabuService(sheet)
                 self.assertTrue(sync_farmer_to_master_sheet(farmer))
                 self.assertEqual(mock_get_sheets.call_args.kwargs['sheet_name'], tab)
-                self.assertEqual(sheet.values[1][1], farmer.customer_name)
+                self.assertEqual(sheet.values[1][1], farmer.customer_name.upper())
                 self.assertFalse(any('BACKEND-OWNED:' in str(value) for value in sheet.values[1]))
 
     @patch('core.services.sheets.GoogleSheetsService.get_instance')
@@ -650,7 +684,7 @@ class JblPipelineServiceTestCase(TestCase):
                 self.assertTrue(sync_farmer_to_master_sheet(second))
                 self.assertEqual(mock_get_sheets.call_args.kwargs['sheet_name'], tab)
                 self.assertEqual(sheet.values[1], row_two)
-                self.assertEqual(sheet.values[2][headers.index('Customer Name')], second.customer_name)
+                self.assertEqual(sheet.values[2][headers.index('Customer Name')], second.customer_name.upper())
                 self.assertEqual(sheet.values[2][headers.index('No.')], 2)
 
     def test_master_and_eco_numbering_skips_empty_rows_without_moving_cases(self):
@@ -686,7 +720,7 @@ class JblPipelineServiceTestCase(TestCase):
                 sheet.values=[headers,['1','','EXISTING','22222222'],['','','=IF(1=1,"","")'],[],['2','','KEEP LAST','33333333']]
                 mock_get_sheets.return_value=FakeJawabuService(sheet)
                 self.assertTrue(sync_farmer_to_master_sheet(self.farmer_stage1))
-                self.assertEqual(sheet.values[3][headers.index('Customer Name')],'Farmer One')
+                self.assertEqual(sheet.values[3][headers.index('Customer Name')],'FARMER ONE')
                 self.assertEqual(sheet.values[2],['','','=IF(1=1,"","")'])
                 self.assertEqual(sheet.values[4],['2','','KEEP LAST','33333333'])
 
@@ -823,7 +857,7 @@ class JblPipelineServiceTestCase(TestCase):
             unavailable if sheet_name == 'Eco-conserve' else FakeJawabuService(master)
         )
         self.assertFalse(sync_farmer_to_master_sheet(self.farmer_stage1))
-        self.assertEqual(master.values[4][1], 'Farmer One')
+        self.assertEqual(master.values[4][1], 'FARMER ONE')
 
     @patch('core.services.sheets.GoogleSheetsService.get_instance')
     def test_eco_conserve_unavailable_names_target_in_failure_context(self, mock_get_sheets):
@@ -890,7 +924,7 @@ class JblPipelineServiceTestCase(TestCase):
         self.assertTrue(sync_farmer_to_master_sheet(self.farmer_stage1))
         published_headers = fake_sheet.values[2]
         row = fake_sheet.values[4]
-        self.assertEqual(row[published_headers.index('Customer Name')], 'Farmer One')
+        self.assertEqual(row[published_headers.index('Customer Name')], 'FARMER ONE')
         self.assertEqual(row[published_headers.index('JBL Visit Status')], 'DEFERRED / ON HOLD')
         self.assertEqual(row[published_headers.index('Credit Decision')], 'NOT DONE')
         self.assertIn('Customer asked to wait until Friday.', row[published_headers.index('JBL Visit Comment')])
@@ -914,7 +948,7 @@ class JblPipelineServiceTestCase(TestCase):
         published_headers = fake_sheet.values[2]
         record_id_index = published_headers.index('Master Record ID')
         self.assertEqual(first_row[record_id_index], str(self.farmer_stage1.pk))
-        self.assertEqual(first_row[published_headers.index('Customer Name')], 'Farmer One')
+        self.assertEqual(first_row[published_headers.index('Customer Name')], 'FARMER ONE')
         self.assertEqual(len(fake_sheet.values), 5)
 
         # Mutable matching fields may change, but the same UUID must still

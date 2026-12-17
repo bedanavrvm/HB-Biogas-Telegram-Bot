@@ -2674,6 +2674,47 @@ def master_projection_fields(farmer):
 
     return pipeline_fields
 
+
+def _project_master_changes(farmer, headers, header_lookup, row_values, changes, force_date_columns=False):
+    from core.services.jawabu_master import (
+        MASTER_CASE_ID_HEADER, normalize_header, set_header_value, first_existing_header,
+        master_date_column_indexes, master_datetime_column_indexes,
+    )
+    from core.services.jawabu_case_reference import display_case_reference
+    for header in (MASTER_CASE_ID_HEADER, 'Master Record ID'):
+        if normalize_header(header) not in header_lookup:
+            continue
+        current_value = row_values[header_lookup[normalize_header(header)] - 1]
+        case_id = display_case_reference(farmer.pk) if header == MASTER_CASE_ID_HEADER else str(farmer.pk)
+        if str(current_value or '').strip().casefold() != case_id.casefold():
+            set_header_value(row_values, header_lookup, header, case_id)
+            changes[header] = {'before': current_value, 'after': case_id}
+
+    pipeline_fields = master_projection_fields(farmer)
+
+    date_indexes = master_date_column_indexes(headers)
+    datetime_indexes = master_datetime_column_indexes(headers)
+    for field_name, (candidates, new_val) in pipeline_fields.items():
+        if field_name in MASTER_UPPERCASE_TEXT_FIELDS:
+            new_val = _smart_sheet_label(new_val)
+        header = first_existing_header(header_lookup, candidates)
+        if header:
+            idx = header_lookup[normalize_header(header)] - 1
+            current_val = row_values[idx] if idx < len(row_values) else ''
+            is_date_field = idx in date_indexes or idx in datetime_indexes
+            if force_date_columns and is_date_field and new_val:
+                # A text-looking date may already compare equal while still
+                # being stored as text in Sheets.  Force a USER_ENTERED
+                # rewrite during the one-off repair command.
+                set_header_value(row_values, header_lookup, header, new_val)
+                changes.setdefault(header, {'before': current_val, 'after': new_val})
+            elif str(current_val).strip() != str(new_val).strip():
+                set_header_value(row_values, header_lookup, header, new_val)
+                changes[header] = {'before': current_val, 'after': new_val}
+
+    return date_indexes, datetime_indexes
+
+
 @guarded_publication
 def sync_farmer_to_master_sheet(
     farmer: JawabuFarmerMaster,
@@ -2697,13 +2738,10 @@ def sync_farmer_to_master_sheet(
     from core.models import GroupSheetConfiguration, LiveSheetRecordChange
     from core.services.sheets import GoogleSheetsService
     from core.services.jawabu_master import (
-        MASTER_CASE_ID_HEADER,
         ensure_master_system_headers,
         first_existing_header,
         header_row_value,
         header_lookup_from_headers,
-        master_date_column_indexes,
-        master_datetime_column_indexes,
         master_hbg_deposit_column_indexes,
         repair_master_sheet_numbers,
         next_master_case_number,
@@ -2714,7 +2752,6 @@ def sync_farmer_to_master_sheet(
         normalize_header,
         resolve_master_sheet_layout,
     )
-    from core.services.sheet_publication import aliases_for
 
     failure_context = failure_context if isinstance(failure_context, dict) else None
     target_sheet_name = ''
@@ -2865,7 +2902,18 @@ def sync_farmer_to_master_sheet(
         if not row_number:
             from core.services.identifiers import validate_kenyan_national_id, normalize_kenyan_phone
 
-            values = sheet.get_all_values()
+            from core.services.sheet_columns import column_letter
+            identity = [header_lookup[normalize_header(field)] for field in
+                        ('Master Record ID', 'National ID', 'Primary Phone', 'Duplicate Key', 'Customer Name')
+                        if normalize_header(field) in header_lookup]
+            ranges = [f'{column_letter(i)}{data_start_row}:{column_letter(i)}' for i in identity]
+            pages = sheet.batch_get(ranges, major_dimension='COLUMNS')
+            values = [[] for _ in range(data_start_row - 1)]
+            for column, page in zip(identity, pages, strict=True):
+                for offset, value in enumerate(page[0] if page else [], data_start_row - 1):
+                    if offset == len(values):
+                        values.append([''] * len(headers))
+                    values[offset][column - 1] = value
             rows = list(enumerate(values[data_start_row - 1:], start=data_start_row))
             incoming_id = validate_kenyan_national_id(farmer.national_id)
             incoming_phone = normalize_kenyan_phone(farmer.primary_phone)
@@ -2919,6 +2967,12 @@ def sync_farmer_to_master_sheet(
                 if ambiguous:
                     note_failure(phase='identity', detail=f'A matching row in {sheet_name} has no distinct National ID; identity review is required.')
                     return False
+            if row_number:
+                matched = sheet.row_values(row_number)
+                if any((matched[i-1] if i <= len(matched) else '') != row_values[i-1] for i in identity):
+                    note_failure(phase='verify', detail='The selected identity changed. Retry after review.')
+                    return False
+                row_values = list(matched)
         if not row_number:
             if existing_row_only:
                 note_failure(phase='row_missing', detail=f'The previously published row is missing from {sheet_name}; no new row was appended. Review the register before retrying.')
@@ -2958,37 +3012,8 @@ def sync_farmer_to_master_sheet(
         now_text = timezone.localtime().strftime('%d-%m-%Y %H:%M')
         changes = dict(moved_fields)
 
-        from core.services.jawabu_case_reference import display_case_reference
-        for header in (MASTER_CASE_ID_HEADER, 'Master Record ID'):
-            if normalize_header(header) not in header_lookup:
-                continue
-            current_value = row_values[header_lookup[normalize_header(header)] - 1]
-            case_id = display_case_reference(farmer.pk) if header == MASTER_CASE_ID_HEADER else str(farmer.pk)
-            if str(current_value or '').strip().casefold() != case_id.casefold():
-                set_header_value(row_values, header_lookup, header, case_id)
-                changes[header] = {'before': current_value, 'after': case_id}
-
-        pipeline_fields = master_projection_fields(farmer)
-
-        date_indexes = master_date_column_indexes(headers)
-        datetime_indexes = master_datetime_column_indexes(headers)
-        for field_name, (candidates, new_val) in pipeline_fields.items():
-            if field_name in MASTER_UPPERCASE_TEXT_FIELDS:
-                new_val = _smart_sheet_label(new_val)
-            header = first_existing_header(header_lookup, candidates)
-            if header:
-                idx = header_lookup[normalize_header(header)] - 1
-                current_val = row_values[idx] if idx < len(row_values) else ''
-                is_date_field = idx in date_indexes or idx in datetime_indexes
-                if force_date_columns and is_date_field and new_val:
-                    # A text-looking date may already compare equal while still
-                    # being stored as text in Sheets.  Force a USER_ENTERED
-                    # rewrite during the one-off repair command.
-                    set_header_value(row_values, header_lookup, header, new_val)
-                    changes.setdefault(header, {'before': current_val, 'after': new_val})
-                elif str(current_val).strip() != str(new_val).strip():
-                    set_header_value(row_values, header_lookup, header, new_val)
-                    changes[header] = {'before': current_val, 'after': new_val}
+        date_indexes, datetime_indexes = _project_master_changes(
+            farmer, headers, header_lookup, row_values, changes, force_date_columns)
 
         # Sheets are outside the database transaction. Refuse to overwrite a
         # row that changed after identification, including an append target
@@ -3004,8 +3029,6 @@ def sync_farmer_to_master_sheet(
             return False
 
         if changes:
-            from core.services.sheet_columns import NamedColumns, assert_columns_unchanged
-            assert_columns_unchanged(sheet, NamedColumns(headers), header_row=header_row)
             set_header_value(row_values, header_lookup, 'Last Updated At', now_text)
             update_master_sheet_row(
                 sheet,

@@ -10,6 +10,9 @@ updates target that key's existing row. Google cannot atomically compare a schem
 and write cells, so pause structural edits during publication and cleanup.
 """
 import logging
+import time
+from contextvars import ContextVar
+from functools import wraps
 from datetime import date, datetime
 from typing import Optional
 from urllib.parse import urlparse
@@ -36,6 +39,27 @@ COMPLAINT_DATE_NUMBER_FORMAT = {
 }
 
 
+_sheet_calls = ContextVar('sheet_calls', default=None)
+
+
+def measure_sheet_calls(function):
+    @wraps(function)
+    def measured(operation, *args, **kwargs):
+        from django.utils import timezone
+        started = time.monotonic()
+        counts = {'reads': 0, 'writes': 0}
+        token = _sheet_calls.set(counts)
+        try:
+            return function(operation, *args, **kwargs)
+        finally:
+            _sheet_calls.reset(token)
+            if any(counts.values()):
+                logger.info('Sheet publication type=%s reads=%d writes=%d duration_ms=%.1f age_s=%.1f',
+                            operation.operation_type, counts['reads'], counts['writes'],
+                            (time.monotonic()-started)*1000, (timezone.now()-operation.created_at).total_seconds())
+    return measured
+
+
 def _set_google_client_timeout(client) -> None:
     """Keep one degraded Google call below the free web-worker budget.
 
@@ -52,6 +76,10 @@ def _set_google_client_timeout(client) -> None:
             def budgeted_request(*args, **kwargs):
                 from core.services.external_resilience import remaining_external_seconds
                 kwargs['timeout'] = remaining_external_seconds(timeout)
+                counts = _sheet_calls.get()
+                if counts is not None:
+                    method = kwargs.get('method', args[0] if args else '')
+                    counts['reads' if str(method).upper() == 'GET' else 'writes'] += 1
                 return request(*args, **kwargs)
             session.request = budgeted_request
             session._portal_budget_wrapped = True
@@ -703,7 +731,12 @@ class GoogleSheetsService:
             result['errors'].append("Google Sheets service unavailable")
             return result
 
-        existing = self._get_existing_message_ids() if message_ids else set()
+        try:
+            existing = self._get_existing_message_ids() if message_ids else set()
+        except Exception:
+            result['failed_count'] = len(rows)
+            result['errors'].append('Could not verify existing Sheet IDs. Retry publication.')
+            return result
         pending = []
         for i, row in enumerate(rows):
             mid = message_ids[i] if message_ids and i < len(message_ids) else None
@@ -756,6 +789,98 @@ class GoogleSheetsService:
             f"{result['success_count']} ok, {result['failed_count']} failed"
         )
         return result
+
+    def _case_requests(self, headers, row_number, columns, link_runs):
+        plain, requests = [], []
+        for column, value, option in columns:
+            field = self._canonical_field_for_header(self._normalize_header(headers[column - 1]))
+            runs = (link_runs or {}).get(field) if field in ('resolution_details', 'resolution_history', 'resolution_comments') else None
+            if not self._is_strict_complaint_register and not runs:
+                plain.append((column, value, option))
+                continue
+            # One atomic write per snapshot, including dates, links and status colours.
+            entered = {'numberValue': value} if isinstance(value, (int, float)) else {'stringValue': '' if value is None else str(value)}
+            cell = {'userEnteredValue': entered}
+            fields = ['userEnteredValue']
+            if runs:
+                cell['textFormatRuns'] = runs
+                fields.append('textFormatRuns')
+            style = None
+            if field in self.schema.date_fields:
+                style = COMPLAINT_DATE_NUMBER_FORMAT
+            elif field == 'status':
+                style = COMPLAINT_STATUS_FORMATS.get(value)
+            elif field == 'gps_link' and value:
+                cell['textFormatRuns'] = [{'startIndex': 0, 'format': {'link': {'uri': value}}}]
+                fields.append('textFormatRuns')
+            if style:
+                cell['userEnteredFormat'] = style
+                fields.extend(f'userEnteredFormat.{key}' for key in style)
+            requests.append({'updateCells': {
+                'start': {'sheetId': self._sheet.id, 'rowIndex': row_number - 1, 'columnIndex': column - 1},
+                'rows': [{'values': [cell]}], 'fields': ','.join(fields),
+            }})
+        return plain, requests
+
+    def write_complaint_snapshots(self, snapshots):
+        """One validated register, at most one new row, one verified write."""
+        from core.services.sheet_columns import NamedColumns, assert_columns_unchanged, verify_values
+        if not self._is_strict_complaint_register or not 1 <= len(snapshots) <= 10:
+            raise ValueError('Invalid complaint batch.')
+        headers = self._operation_headers
+        layout = NamedColumns(headers)
+        key = layout.column(self.schema.header('complaint_id')) - 1
+        create = any(initial is not None for _, _, initial in snapshots.values())
+        if create:
+            rows = self._sheet.get_all_values()
+            keys = [row[key] if key < len(row) else '' for row in rows]
+            next_row = self._next_case_row_from_values(headers, rows)
+        else:
+            letter = self._column_letter(key + 1)
+            head, ids = self._sheet.batch_get([f'{self.header_row}:{self.header_row}', f'{letter}:{letter}'])
+            if not head or NamedColumns(head[0]).fingerprint != layout.fingerprint:
+                raise ValueError('Complaint headers changed.')
+            keys = [row[0] if row else '' for row in ids]
+        positions = {}
+        for number, ref in enumerate(keys[self.header_row:], self.data_start_row):
+            if ref in snapshots:
+                if ref in positions:
+                    raise ValueError('Duplicate Complaint ID.')
+                positions[ref] = number
+        requests, expected = [], {}
+        for ref, (updates, runs, initial) in snapshots.items():
+            if not ref:
+                raise ValueError('Missing Complaint ID.')
+            number = positions.get(ref)
+            allowed = list(self.case_update_writable_columns)
+            values = {}
+            if number is None:
+                if initial is None or next_row in expected:
+                    raise ValueError('Missing published Complaint row.')
+                number = next_row
+                capacity = getattr(self._sheet, 'row_count', number)
+                if number > capacity:
+                    requests.append({'appendDimension': {
+                        'sheetId': self._sheet.id, 'dimension': 'ROWS', 'length': number - capacity,
+                    }})
+                allowed.extend(self.bot_writable_columns)
+                values.update(initial)
+                values[self.schema.normalize(self.schema.header('row_number'))] = str(number - self.header_row)
+            values.update(self.schema.update_values_by_header(updates))
+            owned = {self.schema.normalize(h) for h in allowed}
+            columns = [(i+1, self._complaint_projection_value(h, values[h]), 'RAW')
+                       for i, h in enumerate(layout.fingerprint) if h in owned and h in values]
+            _, changes = self._case_requests(headers, number, columns, runs)
+            requests.extend(changes)
+            expected[number] = {i-1: value for i, value, _ in columns}
+            expected[number][key] = ref
+        if create:
+            assert_columns_unchanged(self._sheet, layout, header_row=self.header_row)
+        self._sheet.spreadsheet.batch_update({'requests': requests})
+        pages = self._sheet.batch_get([f'A{n}:{self._column_letter(len(headers))}{n}' for n in expected],
+                                      value_render_option='UNFORMATTED_VALUE')
+        for page, wanted in zip(pages, expected.values(), strict=True):
+            verify_values(page[0] if page else [], wanted)
 
     def update_case_row(self, record_key: str, updates: dict, *, link_runs=None) -> bool:
         """
@@ -817,35 +942,7 @@ class GoogleSheetsService:
                 logger.info(f"No allowed case update fields for {record_key}")
                 return True
 
-            plain, requests = [], []
-            for column, value, option in columns:
-                field = self._canonical_field_for_header(self._normalize_header(headers[column - 1]))
-                runs = (link_runs or {}).get(field) if field in ('resolution_details', 'resolution_history', 'resolution_comments') else None
-                if not self._is_strict_complaint_register and not runs:
-                    plain.append((column, value, option))
-                    continue
-                # One atomic write per snapshot, including dates, links and status colours.
-                entered = {'numberValue': value} if isinstance(value, (int, float)) else {'stringValue': '' if value is None else str(value)}
-                cell = {'userEnteredValue': entered}
-                fields = ['userEnteredValue']
-                if runs:
-                    cell['textFormatRuns'] = runs
-                    fields.append('textFormatRuns')
-                style = None
-                if field in self.schema.date_fields:
-                    style = COMPLAINT_DATE_NUMBER_FORMAT
-                elif field == 'status':
-                    style = COMPLAINT_STATUS_FORMATS.get(value)
-                elif field == 'gps_link' and value:
-                    cell['textFormatRuns'] = [{'startIndex': 0, 'format': {'link': {'uri': value}}}]
-                    fields.append('textFormatRuns')
-                if style:
-                    cell['userEnteredFormat'] = style
-                    fields.extend(f'userEnteredFormat.{key}' for key in style)
-                requests.append({'updateCells': {
-                    'start': {'sheetId': self._sheet.id, 'rowIndex': row_number - 1, 'columnIndex': column - 1},
-                    'rows': [{'values': [cell]}], 'fields': ','.join(fields),
-                }})
+            plain, requests = self._case_requests(headers, row_number, columns, link_runs)
             if requests:
                 self._assert_header_freshness()
                 self._sheet.spreadsheet.batch_update({'requests': requests})
@@ -943,25 +1040,10 @@ class GoogleSheetsService:
     # ------------------------------------------------------------------
 
     def _message_exists(self, message_id: str) -> bool:
-        try:
-            values = self._column_values_by_header(self.schema.header(self.schema.row_key_field))
-            return message_id in values
-        except Exception as exc:
-            from core.services.sheet_columns import SheetColumnError
-            if isinstance(exc, SheetColumnError):
-                raise
-            logger.error(f"Error checking message existence: {exc}")
-            return False  # assume not exists to avoid data loss
+        return message_id in self._column_values_by_header(self.schema.header(self.schema.row_key_field))
 
     def _get_existing_message_ids(self) -> set:
-        try:
-            return set(self._column_values_by_header(self.schema.header(self.schema.row_key_field)))
-        except Exception as exc:
-            from core.services.sheet_columns import SheetColumnError
-            if isinstance(exc, SheetColumnError):
-                raise
-            logger.error(f"Error reading existing message IDs: {exc}")
-            return set()
+        return set(self._column_values_by_header(self.schema.header(self.schema.row_key_field)))
 
     def _row_number_for_record_key(self, message_id: str) -> Optional[int]:
         from core.services.sheet_columns import NamedColumns

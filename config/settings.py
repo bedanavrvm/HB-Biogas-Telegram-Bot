@@ -715,6 +715,7 @@ ORIGINATION_SIGNING_BASE_URL = config(
 # API Configuration & Security
 API_REQUEST_SIZE_LIMIT = 1_000_000  # 1MB - Prevent DoS from large payloads
 API_REQUEST_TIMEOUT = 10  # seconds - Timeout for external API calls
+SHEET_PUBLICATION_BATCH_SIZE = max(1, min(10, config('SHEET_PUBLICATION_BATCH_SIZE', default=10, cast=int)))
 GOOGLE_SHEETS_MAX_RETRIES = config('GOOGLE_SHEETS_MAX_RETRIES', default=4, cast=int)
 # Portal publication is paced across scheduled drainers using the durable
 # integration register. Other workflows sharing this account need quota room.

@@ -116,7 +116,7 @@ class DrainPortalPublicationsTests(TestCase):
 
     @patch('core.management.commands.drain_portal_publications.attempt_publication')
     def test_apply_drains_and_reports_attempt(self, attempt):
-        def complete(operation):
+        def complete(operation, **kwargs):
             operation.status = IntegrationOperation.STATUS_SUCCEEDED
             operation.attempts += 1
             operation.save(update_fields=['status', 'attempts', 'updated_at'])
@@ -139,7 +139,7 @@ class DrainPortalPublicationsTests(TestCase):
         )
         self.assertFalse(publication_scheduler_health()['healthy'])
 
-        def complete(operation):
+        def complete(operation, **kwargs):
             operation.status = IntegrationOperation.STATUS_SUCCEEDED
             operation.attempts += 1
             operation.save(update_fields=['status', 'attempts', 'updated_at'])
@@ -295,16 +295,14 @@ class MasterSheetLayoutTests(TestCase):
             date_indexes=[2], deposit_indexes=[3],
         )
         sheet.update.assert_not_called()
-        self.assertEqual(sheet.batch_update.call_count, 2)
-        self.assertEqual([item['range'] for item in sheet.batch_update.call_args_list[0].args[0]],
-                         ['B8:B8', 'C8:C8', 'D8:D8'])
-        values = sheet.batch_update.call_args.args[0]
-        self.assertEqual(len(values), 2)
-        self.assertEqual(values[0]['values'], [['12-May-2026']])
-        self.assertEqual(values[1]['values'], [[5000]])
-        self.assertEqual(sheet.batch_update.call_args.kwargs['value_input_option'], 'USER_ENTERED')
+        sheet.batch_update.assert_not_called()
         sheet.spreadsheet.batch_update.assert_called_once()
-        self.assertEqual(len(sheet.spreadsheet.batch_update.call_args.args[0]['requests']), 2)
+        changes = [r['updateCells'] for r in sheet.spreadsheet.batch_update.call_args.args[0]['requests']]
+        self.assertEqual([c['start']['columnIndex'] for c in changes], [1, 2, 3])
+        cells = [c['rows'][0]['values'][0] for c in changes]
+        self.assertEqual([c['userEnteredValue'] for c in cells],
+                         [{'stringValue': 'Example'}, {'numberValue': serial}, {'numberValue': 5000}])
+        self.assertEqual([c['userEnteredFormat']['numberFormat']['type'] for c in cells[1:]], ['DATE', 'NUMBER'])
 
     def test_row_one_headers_never_write_descriptions_into_first_case_row(self):
         sheet = MagicMock()

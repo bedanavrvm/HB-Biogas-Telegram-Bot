@@ -21,6 +21,7 @@ from django.db.models.functions import Coalesce, Cast
 from django.db.models.fields.json import KeyTextTransform
 from django.utils import timezone
 
+from core.services.sheets import measure_sheet_calls
 from core.models import IntegrationOperation
 from core.services.external_resilience import ExternalCircuitOpen, ExternalOperationError, execute_operation, reserve_operation, operation_lease_seconds, external_call_budget
 
@@ -475,8 +476,121 @@ def _save_master_failure_context(operation, farmer, context, metadata):
     operation.save(update_fields=['metadata', 'updated_at'])
 
 
-def attempt_publication(operation: IntegrationOperation, *, max_seconds=20) -> dict[str, Any]:
-    """Perform exactly one bounded Google publication attempt for one record."""
+def _batch_existing(leader, limit):
+    """Only combine already-published rows on the same tab. Fall back before writing."""
+    from core.models import JawabuFarmerMaster, LiveSheetRecordChange
+    from core.services.jawabu_pipeline import _jawabu_group_config
+    from core.services.miniapp_deletion_sheets import guarded_publication
+    from portal_legacy.models import LegacyRow
+
+    dest = leader.metadata.get('destination')
+    limit = min(limit, settings.SHEET_PUBLICATION_BATCH_SIZE)
+    if limit < 2 or leader.attempts or not dest or not _updates_existing_row(leader):
+        return 0
+    others = list(queued_publication_operations().filter(operation_type=MASTER_OPERATION,
+        existing_row=True, attempts=0, metadata__destination_key=leader.metadata.get('destination_key'))
+        .exclude(source_id=leader.source_id)[:limit-1])
+    if not others:
+        return 0
+    jobs = [leader, *others]
+    ids = [j.source_id for j in jobs]
+    farmers = JawabuFarmerMaster.objects.in_bulk(ids)
+    if len(farmers) != len(ids) or LegacyRow.objects.filter(farmer_id__in=ids, publication_ready=False).exists():
+        return 0
+    from uuid import UUID
+    records = [farmers[UUID(key)] for key in ids]
+    for job, farmer in zip(jobs, records):
+        if (job.metadata.get('workflow_revision') != farmer.workflow_revision or
+                job.metadata.get('destination') != dest or _destination_for_farmer(farmer, MASTER_OPERATION) != dest):
+            return 0
+    group = _jawabu_group_config(records[0])
+    if not group.workflow.get('master_sync_enabled'):
+        return 0
+    pointers = {}
+    for key, tab, number in LiveSheetRecordChange.objects.filter(sheet_id=dest['spreadsheet'],
+            record_key__in=ids, status='success').order_by('-created_at').values_list('record_key','sheet_tab','row_number'):
+        if tab != dest['tab']:
+            return 0
+        pointers.setdefault(key, number)
+    if len(set(pointers.values())) != len(ids) or not all(pointers.values()):
+        return 0
+    count = guarded_publication(_write_existing)(group, dest, records, jobs, [pointers[key] for key in ids])
+    return count if type(count) is int else 0
+
+
+def _write_existing(group, dest, records, jobs, numbers):
+    from core.models import LiveSheetRecordChange, GroupSheetConfiguration
+    from core.services.external_resilience import _mark_attempt, _mark_success
+    from core.services.jawabu_master import (resolve_master_sheet_layout, master_cell_requests,
+        master_hbg_deposit_column_indexes, header_lookup_from_headers, set_header_value, MASTER_SYSTEM_HEADERS)
+    from core.services.jawabu_pipeline import _project_master_changes
+    from core.services.sheet_columns import NamedColumns, verify_values
+    from core.services.sheets import GoogleSheetsService
+    if any(job.metadata.get('workflow_revision') != farmer.workflow_revision or
+           _destination_for_farmer(farmer, MASTER_OPERATION) != dest for job, farmer in zip(jobs, records)):
+        return 0
+    service = GoogleSheetsService.get_instance(sheet_id=dest['spreadsheet'], sheet_name=dest['tab'])
+    if not service.is_available():
+        raise PortalPublicationError('Google register is temporarily unavailable.')
+    sheet = service._sheet
+    header_row, start, headers = resolve_master_sheet_layout(sheet, group.workflow)
+    layout = NamedColumns(headers)
+    if min(numbers) < start or not all(layout.column(h, required=False) for h in
+            ['No.', 'Customer Name', 'Case ID', 'HB Deposit Date', 'Unit Number', *MASTER_SYSTEM_HEADERS]):
+        return 0
+    owner = layout.column('Master Record ID') - 1
+    ranges = [f'{n}:{n}' for n in numbers]
+    pages = sheet.batch_get(ranges)
+    lookup = header_lookup_from_headers(headers)
+    plans, requests = [], []
+    for farmer, number, page in zip(records, numbers, pages, strict=True):
+        if not page or len(page[0]) <= owner or str(page[0][owner]).lower() != str(farmer.pk):
+            return 0
+        row = list(page[0]) + [''] * (len(headers)-len(page[0]))
+        changes = {}
+        dates, times = _project_master_changes(farmer, headers, lookup, row, changes)
+        if not changes:
+            return 0
+        set_header_value(row, lookup, 'Last Updated At', timezone.localtime().strftime('%d-%m-%Y %H:%M'))
+        updates, expected = master_cell_requests(sheet.id, number, row, headers, [*changes, 'Last Updated At'],
+                                                dates, times, master_hbg_deposit_column_indexes(headers))
+        expected[owner] = str(farmer.pk)
+        requests.extend(updates)
+        plans.append((farmer, number, changes, expected))
+
+    with transaction.atomic():
+        claimed = []
+        for job in jobs[1:]:
+            claim = _mark_attempt(job.pk, now=timezone.now(), claim_guard=_master_claim_in_order)
+            if not claim:
+                transaction.set_rollback(True)
+                return 0
+            claimed.append(claim)
+        fresh = sheet.batch_get([f'{header_row}:{header_row}', *ranges])
+        if not fresh[0] or list(fresh[0][0]) != list(headers) or fresh[1:] != pages:
+            transaction.set_rollback(True)
+            return 0
+        if not IntegrationOperation.objects.filter(pk=jobs[0].pk, status='running',
+                metadata__attempt_token=jobs[0].metadata['attempt_token']).exists():
+            raise PortalPublicationError('The publication lease changed.')
+        sheet.spreadsheet.batch_update({'requests': requests})
+        result = sheet.batch_get(ranges, value_render_option='UNFORMATTED_VALUE')
+        config = GroupSheetConfiguration.objects.filter(group_id=group.group_id).first()
+        for (farmer, number, changes, expected), page in zip(plans, result, strict=True):
+            verify_values(page[0] if page else [], expected)
+            LiveSheetRecordChange.objects.create(group_configuration=config, group_id=group.group_id,
+                sheet_id=dest['spreadsheet'], sheet_tab=dest['tab'], row_number=number, record_key=str(farmer.pk),
+                action='update', changed_by='portal', changes=changes, status='success')
+        for job in claimed:
+            if not _mark_success(job.pk, now=timezone.now(), result={'action': MASTER_OPERATION},
+                                 attempt_token=job.metadata['attempt_token']):
+                raise PortalPublicationError('The publication lease changed.')
+    return len(plans)
+
+
+@measure_sheet_calls
+def attempt_publication(operation: IntegrationOperation, *, max_seconds=20, batch_limit=1) -> dict[str, Any]:
+    """Perform one bounded attempt, optionally including compatible existing rows."""
     from core.models import JawabuFarmerMaster
     from core.services.jawabu_pipeline import (
         sync_farmer_to_internal_order_sheet,
@@ -532,13 +646,25 @@ def attempt_publication(operation: IntegrationOperation, *, max_seconds=20) -> d
         )
         return {'operation': operation, 'farmer': farmer, 'result': result, 'superseded': True}
 
+    batch_size = 1
+
     def publish_once():
+        nonlocal batch_size
         from portal_legacy.fence import case_blocked
         if case_blocked(farmer):
             raise PortalPublicationError('Portal owner is held for legacy cutover.')
         if operation.operation_type == MASTER_OPERATION:
             failure_context: dict[str, Any] = {}
             with external_call_budget(max_seconds):
+                try:
+                    count = _batch_existing(operation, batch_limit)
+                except Exception as exc:
+                    error = PortalPublicationError('Could not verify the register batch.')
+                    error.status_code = getattr(getattr(exc, 'response', None), 'status_code', 503)
+                    raise error from exc
+                if count:
+                    batch_size = count
+                    return {'action': MASTER_OPERATION}
                 completed = sync_farmer_to_master_sheet(farmer, failure_context=failure_context,
                     existing_row_only=_updates_existing_row(operation))
             if not completed:
@@ -576,4 +702,4 @@ def attempt_publication(operation: IntegrationOperation, *, max_seconds=20) -> d
             operation.pk, operation.last_error_code, context.get('phase', ''), context.get('provider_status'))
         return {'operation': operation, 'farmer': farmer, 'result': None, 'error': True}
     operation.refresh_from_db()
-    return {'operation': operation, 'farmer': farmer, 'result': result, 'error': False}
+    return {'operation': operation, 'farmer': farmer, 'result': result, 'error': False, 'batch_size': batch_size}

@@ -41,11 +41,12 @@ class Command(BaseCommand):
             if pending_rows().exists():
                 live_until -= max(0, deadline - time.monotonic()) / 3
             # Snapshot IDs so paused, leased or cooling-down work cannot starve this run.
-            for job in list(queued_operations()[:options['limit']]):
+            jobs = list(queued_operations()[:options['limit']])
+            for index, job in enumerate(jobs):
                 remaining = live_until - time.monotonic()
                 if remaining < 1:
                     break
-                publish(job, seconds=remaining)
+                publish(job, seconds=remaining, batch=jobs[index+1:])
                 processed += 1
             remaining = deadline - time.monotonic()
             if remaining >= 1:

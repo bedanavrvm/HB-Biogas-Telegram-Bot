@@ -67,13 +67,15 @@ class Command(BaseCommand):
                 continue
             before = operation.attempts
             try:
-                result = attempt_publication(operation)
+                result = attempt_publication(operation, batch_limit=min(10, limit-attempted),
+                                             max_seconds=min(20, max(1, deadline-time.monotonic())))
             except ExternalCircuitOpen:
                 break
             operation.refresh_from_db()
             if operation.attempts > before:
-                attempted += 1
-                succeeded += int(operation.status == IntegrationOperation.STATUS_SUCCEEDED)
+                size = result.get('batch_size', 1)
+                attempted += size
+                succeeded += size if operation.status == IntegrationOperation.STATUS_SUCCEEDED else 0
             elif result.get('error'):
                 # Usually an open circuit: no Google request happened. Leave
                 # the durable work intact for the next scheduled run.

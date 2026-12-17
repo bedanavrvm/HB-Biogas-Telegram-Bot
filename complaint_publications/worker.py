@@ -1,14 +1,20 @@
 """Bounded independent publisher, with fenced progress and retained receipts."""
+import hashlib
+import json
+import logging
+import random
+from copy import copy
 from datetime import timedelta
 from email.utils import parsedate_to_datetime
-import random
-import json
-import hashlib
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+from requests.exceptions import ConnectionError as RequestConnectionError, Timeout
 
+from core.services.miniapp_deletion_sheets import guarded_publication
+from core.services.sheets import measure_sheet_calls
 from core.models import CaseUpdate, ComplaintCaseControl, GroupSheetConfiguration, IntegrationOperation, ParsedMessage
 from core.services import complaint_cases as cases
 from core.services.external_resilience import execute_operation, external_call_budget, ExternalCircuitOpen, operation_lease_seconds
@@ -32,7 +38,74 @@ def _claim(operation):
         ).exclude(pk=operation.pk).exists()
 
 
-def publish(operation, *, seconds=40):
+@guarded_publication
+def _publish_register(group, service, leader, records, candidates):
+    """The deletion guard holds the register mutex. Failed batches roll back follower claims."""
+    from core.services.complaint_publication import snapshot_values, validate_publication_target
+    from core.services.external_resilience import _mark_attempt, _mark_success
+    from .services import queued_operations
+
+    now = timezone.now()
+    controls = {str(c.pk): c for c in ComplaintCaseControl.objects.select_related('parsed_message').filter(
+        parsed_message__in=records, parsed_message__group_id=group.group_id, addressed_to='HB')}
+    if leader.source_id not in controls:
+        raise PublicationUnavailable('Complaint ownership changed.')
+    jobs = [leader]
+    selected = {leader.source_id}
+    for job in candidates:
+        control = controls.get(job.source_id)
+        if not control or job.source_id in selected or not control.parsed_message.synced_to_sheets:
+            continue
+        claimed = _mark_attempt(job.pk, now=now, claim_guard=_claim)
+        if claimed:
+            jobs.append(claimed)
+            selected.add(job.source_id)
+    # Only jobs present before reading evidence can be covered by this snapshot.
+    covered = list(queued_operations().filter(operation_type=SHEET_OPERATION, metadata__group_id=group.group_id,
+        source_id__in=selected, status__in=['pending', 'retryable_failure'], created_at__lte=now)
+        .values_list('pk', 'source_id', 'metadata'))
+    snapshots = {}
+    for job in jobs:
+        control = controls[job.source_id]
+        case = control.parsed_message
+        if not cases.complaint_sheet_projection_enabled(group, case) or control.reference_number in snapshots:
+            raise PublicationUnavailable('Invalid Complaint destination or duplicate reference.')
+        updates, runs = snapshot_values(case)
+        initial = None if case.synced_to_sheets else service.schema.values_for_message(case)
+        snapshots[control.reference_number] = (updates, runs, initial)
+    validate_publication_target(service)
+    if not IntegrationOperation.objects.filter(pk=leader.pk, status='running',
+            metadata__attempt_token=leader.metadata['attempt_token']).exists():
+        raise PublicationUnavailable('The publication lease changed.')
+    try:
+        service.write_complaint_snapshots(snapshots)
+    except ValueError as exc:
+        raise PublicationUnavailable('Could not verify the Complaint register.') from exc
+
+    finished = timezone.now()
+    for job in jobs:
+        control = controls[job.source_id]
+        case = control.parsed_message
+        if not case.synced_to_sheets:
+            ParsedMessage.objects.filter(pk=case.pk).update(synced_to_sheets=True, synced_at=finished,
+                sync_attempts=case.sync_attempts+1, last_sync_error='', sheet_id=group.sheet_id, sheet_name=group.sheet_name or '')
+        ComplaintCaseControl.objects.filter(pk=control.pk, revision=control.revision).update(
+            sync_status='success', sync_error='', last_sync_at=finished)
+        CaseUpdate.objects.filter(parsed_message=case, created_at__lte=now,
+            sync_status__in=['pending','failed']).update(sync_status='success', sync_error='')
+        if job.pk != leader.pk and not _mark_success(job.pk, now=finished, result={'action':'published'},
+                                                     attempt_token=job.metadata['attempt_token']):
+            raise PublicationUnavailable('The publication lease changed.')
+    ids = [pk for pk, source, meta in covered if meta.get('revision', -1) <= controls[source].revision]
+    coalesced = IntegrationOperation.objects.filter(pk__in=ids, status__in=['pending','retryable_failure']).update(
+        status='succeeded', completed_at=finished, next_retry_at=None, last_error='', last_error_code='')
+    logging.getLogger(__name__).info('Complaints Sheet verified rows=%s coalesced=%s queue_age_s=%.1f',
+        len(jobs), coalesced, (finished-leader.created_at).total_seconds())
+    return True
+
+
+@measure_sheet_calls
+def publish(operation, *, seconds=40, batch=()):
     row = GroupSheetConfiguration.objects.filter(group_id=operation.metadata.get('group_id')).first()
     if not row:
         IntegrationOperation.objects.filter(pk=operation.pk).update(status='dead_letter', last_error_code='source_group_missing', next_retry_at=None)
@@ -110,6 +183,19 @@ def publish(operation, *, seconds=40):
             from core.services.complaint_publication import validate_publication_target
             service = cases.get_sheets_service(sheet_id=group.sheet_id, sheet_name=group.sheet_name,
                                                sheet_schema=group.sheet_schema_config)
+            if getattr(service, '_is_strict_complaint_register', False) is True:
+                # Retry failed batches individually so one bad row cannot block the others.
+                candidates = [j for j in batch if j.operation_type == SHEET_OPERATION and
+                    j.metadata.get('group_id') == group.group_id and j.source_id != operation.source_id
+                    and j.attempts == 0][:settings.SHEET_PUBLICATION_BATCH_SIZE - 1] if not operation.attempts and case.synced_to_sheets else []
+                records = [case] + list(ParsedMessage.objects.filter(group_id=group.group_id,
+                    complaint_control__pk__in=[j.source_id for j in candidates], synced_to_sheets=True))
+                # Initialize the shared client before copying per-attempt header state.
+                if not service.is_available():
+                    raise PublicationUnavailable('Complaint Sheet unavailable.')
+                if _publish_register(group, copy(service), operation, records, candidates) is not True:
+                    raise PublicationUnavailable('Complaint publication paused.')
+                return {'action': 'published'}
             validate_publication_target(service)
             succeeded = case.synced_to_sheets or cases.sync_new_case_to_sheet(group, case)
             if succeeded:
@@ -141,11 +227,15 @@ def publish(operation, *, seconds=40):
                 operation.metadata = {**operation.metadata, 'diagnostic': diagnostic}
                 IntegrationOperation.objects.filter(pk=operation.pk).update(metadata=operation.metadata)
             code = getattr(response, 'status', None) or getattr(failure_source, 'status_code', None)
-            if isinstance(failure_source, TimeoutError):
+            http = getattr(failure_source, 'response', None)
+            if http is not None:
+                code = http.status_code
+                response = http.headers
+            if isinstance(failure_source, (TimeoutError, Timeout, RequestConnectionError)):
                 code = 503
             if code == 403:
                 try:
-                    details = json.loads(getattr(failure_source, 'content', b'{}')).get('error', {}).get('errors', [])
+                    details = json.loads(getattr(failure_source, 'content', getattr(http, 'content', b'{}'))).get('error', {}).get('errors', [])
                     if any(item.get('reason') in {'rateLimitExceeded', 'userRateLimitExceeded'} for item in details):
                         code = 429
                 except (ValueError, TypeError, AttributeError):
@@ -198,9 +288,9 @@ def pump(group):
     from .services import queued_operations
     if not cache.add(f'complaints:pump:{group.group_id}', 1, 12):
         return 0
-    job = queued_operations().filter(operation_type=SHEET_OPERATION,
-        metadata__group_id=str(group.group_id)).first()
-    if not job:
+    jobs = list(queued_operations().filter(operation_type=SHEET_OPERATION,
+        metadata__group_id=str(group.group_id))[:10])
+    if not jobs:
         return 0
-    publish(job, seconds=10)
+    publish(jobs[0], seconds=10, batch=jobs[1:])
     return 1

@@ -201,7 +201,7 @@ def sync(upload, group):
                 return 0
             width = sheet.col_count
             values = sheet.get(f'A1:{get_column_letter(width)}{sheet.row_count}', value_render_option='UNFORMATTED_VALUE')
-            headers = sheet.row_values(service.header_row)
+            headers = list(sheet.row_values(service.header_row))
             from core.services.sheet_columns import NamedColumns, assert_columns_unchanged
             layout = NamedColumns(headers, sheet_name=sheet.title)
             normalized = [service.schema.normalize(h) for h in headers]
@@ -240,20 +240,10 @@ def sync(upload, group):
                 requests.append({'appendDimension': {'sheetId': sheet.id, 'dimension': 'ROWS', 'length': last-sheet.row_count}})
             for case, control, number, row, comment_runs in plans:
                 columns = [(i+1, value, 'RAW') for i, value in enumerate(row) if normalized[i] in projected]
-                for block in service._group_consecutive_columns(columns):
-                    cells = [{'userEnteredValue': {'numberValue': value} if isinstance(value, (int, float)) else {'stringValue': str(value)}} for _, value, _ in block]
-                    requests.append({'updateCells': {'range': {'sheetId': sheet.id, 'startRowIndex': number-1,
-                        'endRowIndex': number, 'startColumnIndex': block[0][0]-1, 'endColumnIndex': block[-1][0]},
-                        'rows': [{'values': cells}], 'fields': 'userEnteredValue'}})
-                if comment_runs:
-                    index = layout.column(service.schema.header('resolution_comments')) - 1
-                    requests.append({'updateCells': {
-                        'start': {'sheetId': sheet.id, 'rowIndex': number-1, 'columnIndex': index},
-                        'rows': [{'values': [{'textFormatRuns': comment_runs}]}], 'fields': 'textFormatRuns'}})
+                _, updates = service._case_requests(headers, number, columns, {'resolution_comments': comment_runs})
+                requests.extend(updates)
             assert_columns_unchanged(sheet, layout, header_row=service.header_row)
             sheet.spreadsheet.batch_update({'requests': requests})
-            service._format_complaint_date_rows([p[2] for p in plans])
-            service._format_complaint_status_rows([(p[2], p[0].complaint_status.upper()) for p in plans])
             readback = sheet.batch_get([f'A{p[2]}:{get_column_letter(len(headers))}{p[2]}' for p in plans], value_render_option='UNFORMATTED_VALUE')
             assert_columns_unchanged(sheet, layout, header_row=service.header_row)
             if len(readback) != len(plans): raise ValueError('Sheet readback is incomplete. Resume sync to verify saved rows.')

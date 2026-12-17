@@ -1584,6 +1584,7 @@ Mary Njeri njihia
                 self.requests.append(payload)
 
         class FakeSheet:
+            batch_get = FakeMasterDataSheet.batch_get
             def __init__(self):
                 self.id = 123
                 self.spreadsheet = FakeSpreadsheet()
@@ -1680,7 +1681,7 @@ Mary Njeri njihia
         self.assertEqual(sheet.values[4][2], 'DAVID MUGAMBI')
         self.assertEqual(str(sheet.values[4][6]), '5000')
         self.assertEqual(sheet.values[4][headers.index('Import Status')], 'created')
-        self.assertEqual(sheet.update_options, ['RAW', 'USER_ENTERED'])
+        self.assertEqual(sheet.update_options, ['RAW', 'USER_ENTERED', 'USER_ENTERED'])
         self.assertTrue(sheet.spreadsheet.requests)
 
     def test_farmup_master_system_headers_preserve_existing_named_columns(self):
@@ -2311,12 +2312,26 @@ class FakeMasterSpreadsheet:
 
     def batch_update(self, payload):
         self.requests.append(payload)
+        for request in payload['requests']:
+            change = request.get('updateCells', {})
+            if 'start' not in change:
+                continue
+            start = change['start']
+            cell = change['rows'][0]['values'][0]
+            value = next(iter(cell['userEnteredValue'].values()))
+            fmt = cell.get('userEnteredFormat', {}).get('numberFormat', {})
+            if fmt.get('type') in ('DATE','DATE_TIME') and isinstance(value, (int,float)):
+                from datetime import datetime, timedelta
+                stamp = datetime(1899,12,30) + timedelta(days=value)
+                value = stamp.strftime('%d-%b-%Y %H:%M' if fmt['type']=='DATE_TIME' else '%d-%b-%Y')
+            self.sheet.update_cell(start['rowIndex']+1, start['columnIndex']+1, value)
 
 
 class FakeMasterDataSheet:
     def __init__(self, headers, existing_row=None):
         self.id = 321
         self.spreadsheet = FakeMasterSpreadsheet()
+        self.spreadsheet.sheet = self
         self.col_count = len(headers)
         self.update_options = []
         self.values = [[], [], list(headers), [], list(existing_row or [])]
@@ -2349,6 +2364,16 @@ class FakeMasterDataSheet:
     def update_cells(self, cells, value_input_option=None):
         for cell in cells:
             self.update_cell(cell.row, cell.col, cell.value)
+
+    def batch_get(self, ranges, major_dimension='ROWS', value_render_option=None):
+        if major_dimension == 'ROWS':
+            return [[self.row_values(int(area.split(':')[0]), value_render_option)] for area in ranges]
+        from openpyxl.utils import coordinate_to_tuple
+        result = []
+        for area in ranges:
+            start, column = coordinate_to_tuple(area.split(':')[0])
+            result.append([[row[column-1] if column <= len(row) else '' for row in self.values[start-1:]]])
+        return result
 
     def get_all_values(self, value_render_option=None):
         return [list(row) for row in self.values]

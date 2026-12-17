@@ -50,12 +50,36 @@ def _claim_current(operation: IntegrationOperation) -> bool:
     ).exclude(pk=operation.pk).exists()
 
 
+def snapshot_values(current):
+    from core.services.complaint_cases import public_case_status, resolution_sheet_cells, verification_comments_text
+    days_open = elapsed_days(current)
+    resolution, runs = resolution_sheet_cells(current)
+    updates = {
+        'addressed_to': current.complaint_control.get_addressed_to_display(),
+        **{field: getattr(current, field) or '' for field in (
+            'customer_name', 'customer_phone', 'secondary_phone', 'customer_id',
+            'county', 'sub_county', 'village', 'branch_region',
+            'complaint_category', 'complaint_description',
+        )},
+        'date_reported': timezone.localtime(current.timestamp).strftime('%d/%m/%Y') if current.timestamp else '',
+        'status': public_case_status(current),
+        **resolution,
+        'jbl_verification_comments': verification_comments_text(current),
+        'gps_link': current.gps_link or '',
+        'date_resolved': timezone.localtime(current.date_resolved).strftime('%d/%m/%Y') if current.date_resolved else '',
+        'days_open': days_open if days_open is not None else '',
+    }
+    for field in ('jbl_verification_comments', *resolution):
+        if len(updates[field]) > 50000:
+            raise ValueError(f'{field} exceeds the Sheet cell limit; all history remains saved in Django.')
+    return updates, runs
+
+
 @guarded_publication
 def publish_case_snapshot(group_config, case: ParsedMessage, service) -> bool:
     from core.services.complaint_cases import complaint_sheet_projection_enabled
     if not complaint_sheet_projection_enabled(group_config, case):
         return False
-    from core.services.complaint_cases import public_case_status, resolution_sheet_cells, verification_comments_text
     for _ in range(2):
         with transaction.atomic():
             control = ComplaintCaseControl.objects.select_for_update().get(parsed_message_id=case.pk)
@@ -69,26 +93,7 @@ def publish_case_snapshot(group_config, case: ParsedMessage, service) -> bool:
 
         def publish():
             current = ParsedMessage.objects.get(pk=case.pk)
-            days_open = elapsed_days(current)
-            resolution, runs = resolution_sheet_cells(current)
-            updates = {
-                'addressed_to': current.complaint_control.get_addressed_to_display(),
-                **{field: getattr(current, field) or '' for field in (
-                    'customer_name', 'customer_phone', 'secondary_phone', 'customer_id',
-                    'county', 'sub_county', 'village', 'branch_region',
-                    'complaint_category', 'complaint_description',
-                )},
-                'date_reported': timezone.localtime(current.timestamp).strftime('%d/%m/%Y') if current.timestamp else '',
-                'status': public_case_status(current),
-                **resolution,
-                'jbl_verification_comments': verification_comments_text(current),
-                'gps_link': current.gps_link or '',
-                'date_resolved': timezone.localtime(current.date_resolved).strftime('%d/%m/%Y') if current.date_resolved else '',
-                'days_open': days_open if days_open is not None else '',
-            }
-            for field in ('jbl_verification_comments', *resolution):
-                if len(updates[field]) > 50000:
-                    raise ValueError(f'{field} exceeds the Sheet cell limit; all history remains saved in Django.')
+            updates, runs = snapshot_values(current)
             with external_call_budget(20):
                 if not service.update_case_row(control.reference_number, updates, **({'link_runs': runs} if runs else {})):
                     raise RuntimeError('Complaint Sheet publication is pending.')

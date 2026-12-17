@@ -126,7 +126,16 @@ class Book:
                     attr = 'row_count' if item['dimension'] == 'ROWS' else 'col_count'
                     setattr(sheet, attr, getattr(sheet, attr)+item['length'])
                 elif 'updateCells' in request:
-                    item = request['updateCells']; area = item['range']; sheet = self.get_worksheet_by_id(area['sheetId'])
+                    item = request['updateCells']
+                    if 'start' in item:
+                        start = item['start']
+                        area = {'sheetId': start['sheetId'], 'startRowIndex': start['rowIndex'],
+                                'endRowIndex': start['rowIndex'] + len(item['rows']),
+                                'startColumnIndex': start['columnIndex'],
+                                'endColumnIndex': start['columnIndex'] + len(item['rows'][0]['values'])}
+                    else:
+                        area = item['range']
+                    sheet = self.get_worksheet_by_id(area['sheetId'])
                     for row in range(area['startRowIndex']+1, area['endRowIndex']+1):
                         values = sheet.cells.setdefault(row, [])
                         values.extend([''] * max(0, area['endColumnIndex']-len(values)))

@@ -41,6 +41,79 @@ class ComplaintReliabilityTests(TestCase):
                 'branch_region': 'Nakuru', 'complaint_category': self.category.label,
                 'complaint_description': 'Synthetic reported problem.', **self.location_fields}
 
+    def test_verified_register_batches_edits_and_replays_uncertain_creation(self):
+        from unittest.mock import Mock
+        from requests.exceptions import ReadTimeout
+        from complaint_publications.services import queue_sheet
+        from complaint_publications.worker import publish
+        from core.services.sheets import GoogleSheetsService
+        from core.tests_correction_publication import Worksheet
+
+        service = GoogleSheetsService(sheet_schema={'schema_version': 2})
+        sheet = Worksheet(service.sheet_columns, [''] * len(service.sheet_columns))
+        service._sheet = sheet
+        service._initialized = True
+        sheet.rows.pop()
+        sheet.row_count = 1
+        sheet.get_all_values = Mock(side_effect=lambda: sheet.rows)
+        def read(ranges, **kwargs):
+            if ranges == ['1:1','B:B']:
+                return [[sheet.rows[0]], [[v] for v in sheet.col_values(2)]]
+            return [[sheet.rows[int(area[1:].split(':')[0])-1]] for area in ranges]
+        sheet.batch_get = Mock(side_effect=read)
+        def lost(body):
+            if len(sheet.rows) == 1:
+                self.assertEqual(body['requests'].pop(0)['appendDimension']['length'], 1)
+                sheet.rows.append([''] * len(service.sheet_columns))
+            Worksheet.batch_update(sheet, body)
+            raise ReadTimeout()
+        sheet.batch_update = Mock(side_effect=lost)
+        job = queue_sheet(self.config, self.case)
+        with patch.object(cases, 'get_sheets_service', return_value=service):
+            publish(job)
+            job.refresh_from_db()
+            self.assertEqual(job.status, IntegrationOperation.STATUS_RETRYABLE)
+            job.next_retry_at = None
+            job.save()
+            sheet.batch_update.side_effect = lambda body: Worksheet.batch_update(sheet, body)
+            publish(job)
+            job.refresh_from_db()
+            self.assertEqual(job.status, 'succeeded')
+            self.assertEqual(len(sheet.rows), 2)
+            self.case.refresh_from_db()
+            self.assertTrue(self.case.synced_to_sheets)
+            jobs = [queue_sheet(self.config, self.case, refresh_key='one')]
+            other = queue_sheet(self.config, self.case, refresh_key='two')
+            for i in range(9):
+                case = self.create_case(self.group.group_id, f'BATCH-{i}')
+                case.synced_to_sheets = True
+                case.save()
+                jobs.append(queue_sheet(self.config, case))
+                row = [''] * len(service.sheet_columns)
+                row[1] = cases.ensure_case_control(case).reference_number
+                sheet.rows.append(row)
+            sheet.batch_update.reset_mock()
+            sheet.batch_get.reset_mock()
+            sheet.get_all_values.reset_mock()
+            publish(jobs[0], batch=jobs[1:])
+            sheet.batch_update.assert_called_once()
+            self.assertEqual(sheet.batch_get.call_count, 2)
+            sheet.get_all_values.assert_not_called()
+            for item in [*jobs, other]:
+                item.refresh_from_db()
+                self.assertEqual(item.status, 'succeeded')
+
+            # Google applied both edits but the response was lost. Neither job is verified.
+            leader = queue_sheet(self.config, self.case, refresh_key='lost')
+            follower = queue_sheet(self.config, case, refresh_key='lost')
+            sheet.batch_update.side_effect = lost
+            publish(leader, batch=[follower])
+            leader.refresh_from_db()
+            follower.refresh_from_db()
+            self.assertEqual(leader.status, IntegrationOperation.STATUS_RETRYABLE)
+            self.assertEqual((follower.status, follower.attempts), ('pending', 0))
+            self.assertEqual(len(sheet.rows), 11)
+
     def test_native_resolution_retains_evidence_and_jobs_without_contacting_google(self):
         with patch('core.services.complaint_cases.GoogleDriveMediaStorage') as drive, patch(
                 'core.services.complaint_cases.get_sheets_service') as sheets:

@@ -117,10 +117,14 @@ def named_updates(columns: NamedColumns, row: int, values: Mapping[str, Any]) ->
 
 def verify_cells(sheet, row: int, expected: Mapping[int, Any]) -> None:
     """Check zero-based owned cells, including omitted trailing empty cells."""
-    from decimal import Decimal
     if not expected:
         return
     actual = sheet.row_values(row, value_render_option='UNFORMATTED_VALUE')
+    verify_values(actual, expected)
+
+
+def verify_values(actual, expected):
+    from decimal import Decimal
     for index, value in expected.items():
         current = actual[index] if index < len(actual) else ''
         if value is None:

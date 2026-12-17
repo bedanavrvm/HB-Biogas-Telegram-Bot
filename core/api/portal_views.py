@@ -4547,7 +4547,7 @@ def portal_publication_attempt(request):
 @csrf_exempt
 @require_http_methods(["POST"])
 def portal_publication_pump(request):
-    """Advance one durable Sheet operation on a visible Portal session.
+    """Advance one bounded Sheet batch on a visible Portal session.
 
     The caller supplies no case identifier and receives no case data. The
     operation was already reserved by an authorized canonical write; the
@@ -4591,7 +4591,7 @@ def portal_publication_pump(request):
         else:
             try:
                 before = operation.attempts
-                result = attempt_publication(operation)
+                result = attempt_publication(operation, batch_limit=10)
                 operation.refresh_from_db()
                 changed = operation.attempts > before or bool(result.get('superseded'))
             except ExternalCircuitOpen:
