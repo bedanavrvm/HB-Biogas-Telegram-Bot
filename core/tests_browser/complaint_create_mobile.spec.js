@@ -5,7 +5,7 @@ const {test, expect} = require('playwright/test');
 const root = path.resolve(__dirname, '../..');
 const asset = name => path.join(root, 'core/static/miniapp', name);
 
-async function openCreate(page, role = 'OFFICER') {
+async function openCreate(page, role = 'OFFICER', native = false) {
   const template = fs.readFileSync(path.join(root, 'core/templates/complaint_cases/app.html'), 'utf8')
     .replace('{% include "complaint_cases/lucide_icons.html" %}', fs.readFileSync(path.join(root, 'core/templates/complaint_cases/lucide_icons.html'), 'utf8'))
     .replace("{% static 'miniapp/jawabu-logo.png' %}", `data:image/png;base64,${fs.readFileSync(asset('jawabu-logo.png')).toString('base64')}`)
@@ -15,8 +15,12 @@ async function openCreate(page, role = 'OFFICER') {
   await page.setContent(template);
   for (const name of ['components.css', 'base.css', 'complaint_cases.css']) await page.addStyleTag({path: asset(name)});
   await page.addScriptTag({path: asset('utils.js')});
-  await page.evaluate(role => {
+  await page.evaluate(({role,native}) => {
     const webApp = {initData: 'synthetic-layout-only', BackButton: {onClick() {}, show() {}, hide() {}}, onEvent() {}};
+    if (native) webApp.MainButton = window.main = {
+      setText(text){this.text=text;}, show(){this.visible=true;}, hide(){this.visible=false;},
+      onClick(fn){this.click=fn;}, offClick(){this.click=null;},
+    };
     window.Telegram = {WebApp: webApp};
     Object.assign(window.MiniAppUtils, {initTelegram: () => webApp, setCloseProtection() {},
       bindCreationDraft(form, hooks) {window.__draftHooks = hooks; return {load() {}, clear() {}};}});
@@ -41,7 +45,7 @@ async function openCreate(page, role = 'OFFICER') {
       },
       async getJson() {return {data: locations};},
     };
-  }, role);
+  }, {role,native});
   if (role === 'IT') for (const name of ['table_layouts','miniapp_recovery','report_email_settings']) {
     await page.addStyleTag({path:asset(name+'.css')});
     await page.addScriptTag({path:asset(name+'.js')});
@@ -52,7 +56,7 @@ async function openCreate(page, role = 'OFFICER') {
 
 test.beforeEach(async ({page}, info) => {
   await page.setViewportSize({width: 390, height: 844});
-  await openCreate(page, info.title.includes('HB staff') ? 'HB_STAFF' : info.title.includes('IT settings') ? 'IT' : 'OFFICER');
+  await openCreate(page, info.title.includes('HB staff') ? 'HB_STAFF' : info.title.includes('IT settings') ? 'IT' : 'OFFICER', info.title.includes('Telegram action'));
 });
 
 for (const width of [320,390,768]) test('IT settings '+width,async ({page},info)=>{
@@ -197,6 +201,7 @@ test('creation sends originals with the save and retains the next comment draft'
     buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZcAAAAASUVORK5CYII=','base64')});
   await page.locator('#createSaveBtn').click();
   await expect(page.locator('#detailView')).toBeVisible();
+  await page.locator('#commentTab').click();
   await page.locator('#commentForm [name=comment_text]').fill('Keep my verification findings.');
   await expect(page.locator('#evidenceList')).toContainText('Saved; upload pending.');
   expect(await page.evaluate(() => window.__createWrites)).toEqual([{url:'cases/create/',files:1}]);
@@ -357,6 +362,8 @@ test('reported dates, verification, and repeat complaint at mobile width', async
   await expect(page.locator('.reported-date')).toHaveText(['23/11/2026','01/12/2026']);
   await expect(page.locator('[data-case-id=second]')).toContainText('Opened');
   await page.locator('[data-case-id=second]').click();
+  await expect(page.locator('#waitingForTeam')).toHaveText('Awaiting HB response');
+  await page.locator('#commentTab').click();
   await expect(page.locator('#commentHelp')).toContainText('HB must mark it Actioned before JBL can close');
   await expect(page.locator('#verifyFix')).toBeHidden();
   await page.locator('#detailView [data-back]').first().click();
@@ -369,6 +376,8 @@ test('reported dates, verification, and repeat complaint at mobile width', async
   await expect(page.locator('#returnReason')).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.screenshot({path:info.outputPath('verify-complaint.png'),fullPage:true});
+  await expect(page.locator('#verifyFix')).toBeHidden();
+  await page.locator('#returnPanel summary').click();
   await page.locator('#verifyFix').click();
   await expect(page.locator('#detailStatus')).toHaveText('Closed');
   expect(await page.evaluate(() => window.__verification.expected_revision)).toBe(3);
@@ -434,4 +443,63 @@ test('HB staff see the JBL sender and assigned officer',async ({page})=>{
   await page.locator('[data-case-id=test]').click();
   await expect(page.locator('#caseOwner')).toHaveText(/TEST OFFICER/);
   await expect(page.locator('#complaint-correction')).toBeHidden();
+});
+
+for (const [width,team] of [[320,'HB'],[390,'JBL'],[768,'HB']]) test('Telegram action '+width, async ({page},info)=>{
+  await page.setViewportSize({width,height:800});
+  await page.evaluate(team=>{
+    const api=window.ComplaintCasesMiniAppApi, post=api.postJson;
+    const item={case_id:'verify',reference_number:'CMP-TEST',customer_name:'TEST CLIENT',status:'ACTIONED',
+      workflow_version:2,revision:3,addressed_to:team,action_note:'Valve replaced',actions:{verify:true,verification_comment:true,comment:true}};
+    api.postJson=async (path,data)=>{
+      if(path==='cases/')return {cases:[item,{...item,case_id:'work'}]};
+      if(path==='cases/work/')return {case:{...item,case_id:'work',status:'ACKNOWLEDGED',actions:{action:true,comment:true}}};
+      if(path==='cases/verify/')return {case:item};
+      if(path==='cases/verify/verify/'){
+        window.closedRevision=data.expected_revision;
+        return {case:{...item,status:'CLOSED',actions:{}}};
+      }
+      return post(path,data);
+    };
+  },team);
+  const action=label=>expect.poll(()=>page.evaluate(()=>main.visible?main.text:'')).toBe(label);
+  await page.locator('#createView [data-back]').click();
+  await page.locator('[data-case-id=work]').click();
+  await action('Mark Actioned');
+  await page.locator('#detailBackBtn').click();
+  await action('');
+  await page.locator('[data-case-id=verify]').click();
+  await action('Verify and close');
+  await expect(page.locator('#fixTeam')).toHaveText('Actioned by '+team);
+  await expect(page.locator('#verifyFix')).toBeHidden();
+  await page.locator('#workflowPanel').scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('verification.png')});
+  await page.locator('#commentTab').click();
+  await action('Save comment');
+  await page.locator('#complaintResolutionComment').fill('Draft feedback');
+  await page.locator('#commentEvidenceInput').setInputFiles({name:'draft.png',mimeType:'image/png',
+    buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZcAAAAASUVORK5CYII=','base64')});
+  await expect(page.locator('#commentSelectedEvidence li')).toHaveCount(1);
+  await page.locator('#commentSelectedEvidence .view-file').click();
+  await action('');
+  await page.locator('#mediaViewerClose').click();
+  await action('Save comment');
+  await page.locator('#returnPanel summary').click();
+  await action('Return for action');
+  await expect(page.locator('#commentForm')).toBeHidden();
+  await page.locator('#returnReason').fill('Still leaking');
+  await page.locator('#commentTab').click();
+  await action('Save comment');
+  await expect(page.locator('#complaintResolutionComment')).toHaveValue('Draft feedback');
+  await expect(page.locator('#commentSelectedEvidence li')).toHaveCount(1);
+  await page.locator('#commentTab').click();
+  await action('Verify and close');
+  await page.locator('#returnPanel summary').click();
+  await expect(page.locator('#returnReason')).toHaveValue('Still leaking');
+  await page.locator('#returnPanel summary').click();
+  await action('Verify and close');
+  await page.evaluate(()=>main.click());
+  await expect(page.locator('#detailStatus')).toHaveText('Closed');
+  await action('');
+  expect(await page.evaluate(()=>window.closedRevision)).toBe(3);
 });

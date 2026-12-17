@@ -75,6 +75,8 @@ test('HB comments retain resolution drafts, keep cases open, and fit narrow scre
     }
   }
   await page.setViewportSize({ width: 320, height: 800 });
+  await expect(page.locator('#commentForm')).toBeHidden();
+  await page.locator('#commentTab').click();
   await expect(page.locator('#commentForm')).toBeVisible();
   await expect(page.locator('#commentForm h2')).toHaveText('Add Comment');
   await expect(page.locator('#commentHelp')).toHaveText('Comments do not close the complaint.');
@@ -100,6 +102,7 @@ test('HB comments retain resolution drafts, keep cases open, and fit narrow scre
   expect(badgeColors[1].green).toBeGreaterThan(badgeColors[1].red);
   await expect(page.locator('#activityList .history-item').filter({hasText:'Technician will visit tomorrow.'})).toHaveCount(1);
   await expect(page.locator('#detailStatus')).toHaveText('Opened');
+  await expect(page.locator('#commentForm')).toBeHidden();
   await expect(page.locator('#complaintResolutionComment')).toHaveValue('');
   await page.locator('#resolveTab').click();
   await expect(page.locator('#complaintResolutionNote')).toHaveValue('Unfinished resolution draft');
@@ -137,6 +140,10 @@ test('HB comments retain resolution drafts, keep cases open, and fit narrow scre
   await expect(page.locator('#activityList')).not.toContainText('Complaint recorded.');
   await expect(page.locator('#activityList .history-heading').filter({hasText:'Complaint recorded by'})).toHaveCount(1);
   await expect(page.locator('#activityList .history-heading').filter({hasText:'Updated by'})).toHaveCount(1);
+  const older = page.getByRole('button',{name:'View previous comments (1)'});
+  await expect(page.getByText('The customer has been contacted.',{exact:true})).toBeHidden();
+  await older.click();
+  await expect(page.getByText('The customer has been contacted.',{exact:true})).toBeVisible();
   await expect(page.locator('#activityList .history-heading').filter({hasText:'Comment by'})).toHaveCount(2);
   await page.setViewportSize({width:320,height:800});
   await page.locator('#activityList').scrollIntoViewIfNeeded();

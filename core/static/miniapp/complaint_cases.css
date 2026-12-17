@@ -2,7 +2,7 @@
 .hb-comment-count .lucide { width:14px; height:14px; }
 .hb-action-tabs { display:flex; gap:4px; padding:4px; border-radius:12px; background:var(--surface); }
 .hb-action-tabs button { flex:1; min-height:44px; border:0; }
-.hb-action-tabs button[aria-selected="true"] { background:var(--text); color:var(--surface); }
+.hb-action-tabs button[aria-expanded="true"] { background:var(--text); color:var(--surface); }
 .hb-comment { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 8px; }
 .hb-comment strong { overflow-wrap:anywhere; }
 .hb-comment p { grid-column:1 / -1; margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -314,3 +314,10 @@ button{transition:border-color .16s ease,background-color .16s ease,color .16s e
 #cameraOverlay #cameraCaptureBtn:focus-visible {outline-color:#5ee9a6}
 #cameraOverlay #cameraCaptureBtn:active {background:#5ee9a6}
 #cameraHelp {display:none}
+
+#commentTab svg {width:16px;height:16px;transform:rotate(90deg)}
+#commentTab[aria-expanded=true] svg {transform:rotate(-90deg)}
+#verifyPanel {display:grid;gap:10px}
+#verifyPanel .miniapp-native-action,.complaint-cases-app .sticky-action:has(> .miniapp-native-action) {position:absolute;width:1px;height:1px;overflow:hidden;padding:0;margin:0}
+#waitingForTeam {margin:0;padding:6px 12px;font-size:14px}
+#activityList .previous-comments {font-size:13px;min-height:40px;color:var(--accent)}

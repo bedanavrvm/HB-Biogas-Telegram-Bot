@@ -932,7 +932,10 @@
       $('saveAssignment').onclick = event => workflowAction(item, 'assign', {assigned_to_id:officer.value, routing_branch:branch.value}, event.currentTarget);
     }
     $('fixSummary').textContent = item.action_note || item.resolution_details || '';
-    $('verifyFix').onclick = event => workflowAction(item, 'verify', {}, event.currentTarget);
+    $('verifyFix').onclick = event => {
+      if (!$('returnPanel').open && $('commentForm').hidden && actions.verify)
+        return workflowAction(item, 'verify', {}, event.currentTarget);
+    };
     $('returnFix').onclick = event => {
       const reason = $('returnReason').value.trim();
       if (!reason) return $('returnReason').focus();
@@ -1183,16 +1186,18 @@
 
   function selectHbAction(action) {
     if (voiceRecorder?.state === 'recording') { notify('Finish your recording before switching actions.'); return; }
-    if (action === 'reopen' && $('reopenTab').hidden) action = 'comment';
-    state.hbAction = action;
-    const unavailable = $('hbActionTabs').hidden;
-    $('commentForm').hidden = unavailable || $('commentTab').hidden || action !== 'comment';
-    $('resolveForm').hidden = unavailable || $('resolveTab').hidden || action !== 'resolve';
-    $('commentTab').setAttribute('aria-selected', String(action === 'comment'));
-    $('resolveTab').setAttribute('aria-selected', String(action === 'resolve'));
-    $('reopenForm').hidden = unavailable || $('reopenTab').hidden || action !== 'reopen';
-    $('reopenTab').setAttribute('aria-selected', String(action === 'reopen'));
-    [$('commentTab'), $('resolveTab'), $('reopenTab')].forEach(tab => { tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1; });
+    const commenting = action === 'comment' && !$('commentTab').hidden;
+    const returning = action === 'return' && !$('verifyPanel').hidden;
+    const reopening = action === 'reopen' && !$('reopenTab').hidden;
+    state.hbAction = commenting ? 'comment' : returning ? 'return' : reopening ? 'reopen' : 'default';
+    $('returnPanel').open = returning;
+    $('verifyFix').hidden = commenting || returning;
+    $('commentForm').hidden = !commenting;
+    $('resolveForm').hidden = commenting || returning || !state.canResolve;
+    $('reopenForm').hidden = !reopening;
+    for (const key of ['comment','resolve','reopen'])
+      $(key+'Tab').setAttribute('aria-expanded', String(!$(key+'Form').hidden));
+    mainAction?.sync();
   }
 
   function renderDetail(item, preserveDraft) {
@@ -1318,25 +1323,30 @@
     $('completeDetailsForm').hidden = !item.needs_details || !actions.complete_details;
     const closed = ['Closed', 'CLOSED', 'Resolved'].includes(item.stored_status || item.status);
     const hbComment = actions.comment && !closed;
-    $('hbActionTabs').hidden = !(hbComment || actions.verification_comment || ((actions.close || actions.action) && !closed) || (actions.reopen && closed));
+    state.canResolve = !!(actions.close || actions.action) && !closed;
     $('commentTab').hidden = !(hbComment || actions.verification_comment);
-    $('resolveTab').hidden = !(actions.close || actions.action) || closed;
+    $('resolveTab').hidden = !actions.close || closed;
     $('reopenTab').hidden = !actions.reopen || !closed;
-    $('reopenTab').disabled = !closed;
-    $('reopenTab').title = closed ? 'Reopen this complaint with a reason' : 'Only closed complaints can be reopened';
-    if (!preserveDraft) state.hbAction = !$('commentTab').hidden ? 'comment' : !$('resolveTab').hidden ? 'resolve' : 'reopen';
+    $('hbActionTabs').hidden = ['commentTab','resolveTab','reopenTab'].every(id => $(id).hidden);
     $('commentTypeLabel').hidden = !(hbComment && actions.verification_comment);
-    if (!preserveDraft || !hbComment) $('commentType').value = actions.verification_comment ? 'jbl' : 'hb';
+    const commentType = actions.verification_comment && !(hbComment && actions.action) ? 'jbl' : 'hb';
+    if (!preserveDraft || !hbComment || !actions.verification_comment) $('commentType').value = commentType;
     $('commentOwner').textContent = $('commentType').value === 'jbl' ? 'Verification Comments' : 'Resolution Comments';
     $('commentTextLabel').textContent = $('commentType').value === 'jbl' ? 'Verification findings' : 'Resolution feedback';
     const receiver = item.addressed_to === 'JBL' ? 'JBL' : 'HB';
     $('commentHelp').textContent = item.workflow_version === 2 && ['OPEN','ACKNOWLEDGED'].includes(item.status)
       ? `Comments leave the case open. ${receiver} must mark it Actioned before ${receiver === 'HB' ? 'JBL' : 'HB'} can close it.`
       : 'Comments do not close the complaint.';
-    selectHbAction(state.hbAction || 'comment');
+    const reporter = receiver === 'HB' ? 'JBL' : 'HB';
+    $('fixTeam').textContent = 'Actioned by ' + receiver;
+    const waiting = $('waitingForTeam');
+    waiting.hidden = item.workflow_version !== 2 || closed || actions.verify || state.canResolve || item.needs_details;
+    waiting.textContent = item.status === 'ACTIONED' ? 'Awaiting ' + reporter + ' verification'
+      : 'Awaiting ' + receiver + (item.status === 'ACKNOWLEDGED' ? ' action' : ' response');
+    selectHbAction(preserveDraft ? state.hbAction : 'default');
     $('detailBackLabel').textContent = state.returnWorkspace === 'global' ? 'Overview' : 'Complaints';
     if (!preserveDraft) {
-      $('completeDetailsForm').reset(); $('resolveForm').reset(); $('commentForm').reset(); $('commentType').value = actions.verification_comment ? 'jbl' : 'hb'; $('reopenForm').reset();
+      $('completeDetailsForm').reset(); $('resolveForm').reset(); $('commentForm').reset(); $('commentType').value = commentType; $('reopenForm').reset();
       clearEvidence('resolve'); clearEvidence('comment'); clearEvidence('reopen'); $('conflictPanel').hidden = true;
       const complete = $('completeDetailsForm').elements;
       complete.customer_phone.value = item.customer_phone || '';
@@ -1477,6 +1487,7 @@
         if (key) groups.set(key, entry);
       }
     });
+    const comments = [];
     grouped.forEach(item => {
       const row = document.createElement('div'); row.className = 'item history-item';
       if (item.legacy_sections) {
@@ -1521,14 +1532,27 @@
         !['priority', 'status'].includes(change.field) && !(item.notes.length && change.field === 'resolution_details'));
       window.MiniAppActivityChanges?.append(content, changes, {title: action, detail: noteText});
       row.append(iconNode(item.status === 'Closed' ? 'circle-check' : 'history', 'item-icon'), content);
+      if (['commented','verification_commented'].includes(item.action)) comments.push(row);
       node.appendChild(row);
     });
+    if (comments.length > 1) {
+      const toggle = textNode('button', '', 'previous-comments');
+      toggle.type = 'button';
+      const expand = open => {
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.textContent = (open ? 'Hide' : 'View') + ' previous comments (' + (comments.length - 1) + ')';
+        for (const row of comments.slice(1)) row.hidden = !open;
+      };
+      toggle.onclick = () => expand(comments[1].hidden);
+      comments[0].after(toggle);
+      expand(false);
+    }
   }
 
   function showConflict(error) {
     const current = error.payload?.current_case;
     if (!current) { presentError(error); return; }
-    const draft = $('commentForm').elements.comment_text.value || $('resolveForm').elements.resolution_text.value || $('reopenForm').elements.reason.value || (current.needs_details ? 'Your entered complaint details remain in the form.' : '');
+    const draft = $('returnReason').value || $('commentForm').elements.comment_text.value || $('resolveForm').elements.resolution_text.value || $('reopenForm').elements.reason.value || (current.needs_details ? 'Your entered complaint details remain in the form.' : '');
     current.group_id = state.currentCase.group_id; current.global_read = state.currentCase.global_read;
     state.currentCase = current; $('conflictMessage').textContent = error.message;
     const resolution = current.resolution_comments?.[0] || current.latest_resolution;
@@ -1577,7 +1601,8 @@
       else { response.case.global_read = false; renderDetail(response.case); }
       if (action === 'comments') {
         $('commentForm').elements.comment_text.value = '';
-        utils.setCloseProtection?.('complaint-transition-draft', !!$('resolveForm').elements.resolution_text.value || state.evidence.resolve.length > 0);
+        selectHbAction('default');
+        utils.setCloseProtection?.('complaint-transition-draft', !!$('returnReason').value || !!$('resolveForm').elements.resolution_text.value || state.evidence.resolve.length > 0);
       }
     } catch (error) { settleWrite(writeKey, error); if (error.status === 409) showConflict(error); else presentError(error, () => formNode.requestSubmit()); }
     finally { state.submitting = false; setActionLoading(button, false); utils.setCloseProtection?.('complaint-operation', false); }
@@ -2802,16 +2827,19 @@
   $('completeDetailsForm').addEventListener('submit', submitCompleteDetails);
   $('resolveForm').addEventListener('submit', event => submitTransition(event, 'resolve'));
   $('commentForm').addEventListener('submit', event => submitTransition(event, 'comments'));
-  $('commentTab').addEventListener('click', () => { if (!state.submitting) selectHbAction('comment'); });
-  $('reopenTab').addEventListener('click', () => { if (!state.submitting) selectHbAction('reopen'); });
+  $('commentTab').addEventListener('click', () => { if (!state.submitting) selectHbAction(state.hbAction === 'comment' ? 'default' : 'comment'); });
+  $('reopenTab').addEventListener('click', () => { if (!state.submitting) selectHbAction(state.hbAction === 'reopen' ? 'default' : 'reopen'); });
   $('commentType').addEventListener('change', () => { $('commentOwner').textContent = $('commentType').value === 'jbl' ? 'Verification Comments' : 'Resolution Comments'; $('commentTextLabel').textContent = $('commentType').value === 'jbl' ? 'Verification findings' : 'Resolution feedback'; });
   $('resolveTab').addEventListener('click', () => { if (!state.submitting) selectHbAction('resolve'); });
-  $('hbActionTabs').addEventListener('keydown', event => {
-    if (state.submitting || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    const tabs = [$('commentTab'), $('resolveTab'), $('reopenTab')].filter(tab => !tab.hidden && !tab.disabled);
-    const index = tabs.indexOf(document.activeElement);
-    const next = event.key === 'Home' ? 0 : (event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length);
-    event.preventDefault(); tabs[next]?.focus(); tabs[next]?.click();
+  $('returnPanel').querySelector('summary').addEventListener('click', event => {
+    if (state.submitting || voiceRecorder?.state === 'recording') {
+      event.preventDefault();
+      if (!state.submitting) notify('Finish your recording before switching actions.');
+    }
+  });
+  $('returnPanel').addEventListener('toggle', () => {
+    if ($('returnPanel').open) selectHbAction('return');
+    else if (state.hbAction === 'return') selectHbAction('default');
   });
   $('reopenForm').addEventListener('submit', event => submitTransition(event, 'reopen'));
   $('copyConflictDraftBtn').addEventListener('click', copyConflictDraft);
@@ -2845,12 +2873,18 @@
   bindFilterDates($('globalFilters'));bindFilterDates($('complaintQueueFilters'));
   updateReportDateControls();
   bindCollapsingHeader();
-  utils.bindMainAction?.({telegram, resolve:() => {
+  const mainAction = utils.bindMainAction?.({telegram, resolve:() => {
     if ([...document.querySelectorAll('[role="dialog"]')].some(node => !node.hidden && node.getClientRects().length)
         || !$('cameraOverlay').hidden || !$('mediaViewerOverlay').hidden) return null;
+    if (!$('detailView').hidden) {
+      if (!$('conflictPanel').hidden || $('complaint-correction').open) return null;
+      if (!$('verifyPanel').hidden && $('commentForm').hidden)
+        return $('returnPanel').open ? $('returnFix') : $('verifyFix');
+    }
     return [...document.querySelectorAll('#createCaseForm button[type="submit"], #commentForm button[type="submit"], #completeDetailsForm button[type="submit"], #resolveForm button[type="submit"], #reopenForm button[type="submit"]')]
       .find(button => button.getClientRects().length && !button.closest('[hidden]')) || null;
   }});
+  $('complaint-correction').addEventListener('toggle', () => mainAction?.sync());
   bindReportGridZoom();
   utils.bindMiniAppTheme?.(telegram, refreshComplaintTheme);
   bootstrap();

@@ -2458,6 +2458,24 @@
       "sha256": "60f58e2abd3ec069b290dc2249e879a4b41fd34725c113260931d7e6e32eee0b",
       "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-settings.md",
       "reason": "Requested Complaints settings tabs, team roster and reminder controls. Playwright fixture checks. No Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.js",
+      "sha256": "fb8435cb6cd40966935779f84a7566491d23037676f93a6a51de3c5309f409f3",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-actions.md",
+      "reason": "Stage-aware Telegram actions and collapsible complaint comments using existing Mini App controls."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.css",
+      "sha256": "42413632b5309aa64b107a14a37827b3c0bb67ce2f6da78d4c415a90ce950e77",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-actions.md",
+      "reason": "Stage-aware Telegram actions and collapsible complaint comments using existing Mini App controls."
+    },
+    {
+      "path": "core/templates/complaint_cases/app.html",
+      "sha256": "ecd0667f6b6ab5b019284062fe01998f5bc8b2adf5ce2cb5e7ee34c096567e5b",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-actions.md",
+      "reason": "Stage-aware Telegram actions and collapsible complaint comments using existing Mini App controls."
     }
   ],
   "source_roots": [

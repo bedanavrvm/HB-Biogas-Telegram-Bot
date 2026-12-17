@@ -43,12 +43,17 @@ group, branch and the current stage.
 For a complaint reported by JBL, follow these steps.
 
 1. **Opened** — JBL records the complaint. An officer who creates it is assigned automatically.
-2. **Acknowledged** — HB opens the case, chooses **Comment**, enters **Resolution feedback** and taps **Save comment**. If both comment types appear, choose **Resolution Comment**. A verification comment does not acknowledge a complaint.
+2. **Acknowledged** — HB opens the case, expands **Add comment**, enters **Resolution feedback** and taps **Save comment**. If both comment types appear, choose **Resolution Comment**. A verification comment does not acknowledge a complaint.
 3. **Actioned** — HB chooses **Mark Actioned**, describes the fix and submits. HB can do this directly if the issue is already fixed. The five-day clock continues.
 4. **Closed** — The assigned JBL officer or a JBL manager checks the fix, confirms customer satisfaction and taps **Verify and close**. If the problem persists, expand **Return for action**, enter a **Reason** and tap **Return for action**. The stage returns to **Opened** and retains the original deadline and history.
 
 For HB-reported cases, JBL marks the fix **Actioned** and HB verifies and closes.
-Saving a comment never closes a complaint.
+Telegram shows **Mark Actioned** for the receiving team and **Verify and close**
+for the authorized reviewer once actioned. Expand **Add comment** or **Return
+for action** to switch the bottom button. Collapse the editor to return to the
+stage action. Drafts stay in the form while switching editors on the same case.
+Saving a comment never closes a complaint. In **Complaint History**, select
+**View previous comments** to show earlier comments in their original order.
 
 **Active** groups unfinished complaints. **Reopened** is retained for older records.
 For a new occurrence after verified closure, use **Repeat complaint**. It gets a
