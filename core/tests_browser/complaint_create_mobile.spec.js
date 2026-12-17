@@ -9,6 +9,7 @@ async function openCreate(page, role = 'OFFICER') {
   const template = fs.readFileSync(path.join(root, 'core/templates/complaint_cases/app.html'), 'utf8')
     .replace('{% include "complaint_cases/lucide_icons.html" %}', fs.readFileSync(path.join(root, 'core/templates/complaint_cases/lucide_icons.html'), 'utf8'))
     .replace("{% static 'miniapp/jawabu-logo.png' %}", `data:image/png;base64,${fs.readFileSync(asset('jawabu-logo.png')).toString('base64')}`)
+    .replace('{{ complaint_map|json_script:"complaintMapConfig" }}', '')
     .replace(/{#[\s\S]*?#}/g, '').replace(/{%[^%]+%}/g, '')
     .replace(/<script[^>]*>[\s\S]*?<\/script>/g, '').replace(/<link[^>]*>/g, '');
   await page.setContent(template);
@@ -25,9 +26,15 @@ async function openCreate(page, role = 'OFFICER') {
       location: i === 2 ? '' : 'Training County', matched_on: 'name', conflicts: i === 1 ? ['Different entered ID'] : []}));
     const selection = {fields: {portal_source_key: 'fixture-0', portal_source_label: 'JBL-TEST-0', client_name: 'Training Client', customer_id: '1234567', customer_phone: '0700000000', secondary_phone: '', branch_region: 'TRAINING', county: 'TEST', sub_county: 'TEST-SUB', village: 'Training Village'}, location_options: locations, field_issues: {}, warnings: []};
     window.__selection = selection;
+    const routing = role === 'IT' ? {edit:true, teams:[], managers:[{id:'1',name:'TEST MANAGER',scopes:['*']}],
+      officers:[{id:'2',name:'TRAINING OFFICER',scopes:['*']},{id:'3',name:'SECOND OFFICER',scopes:['Training Branch']}]} : null;
     window.ComplaintCasesMiniAppApi = {
       async postJson(url, data) {
-        if (url === 'bootstrap/') return {data: {actor: {name: 'Training Officer', role, capabilities: ['complaint.queue.view', 'complaint.case.create', 'complaint.case.sync.retry']}, counts: {}, branches: ['Training Branch'], categories: ['Product Issue'], location_options: locations}};
+        if (url === 'bootstrap/') return {data: {routing, legacy_import_allowed:role==='IT', actor: {name: 'Training Officer', role, capabilities: ['complaint.queue.view', 'complaint.case.create', 'complaint.case.sync.retry']}, counts: {}, table_catalogue:[{key:'complaints',label:'Complaints',numbering:'row',columns:[{id:'row',label:'#'},{id:'case',label:'Complaint'}]}], branches: routing ? ['Training Branch','Second Branch'] : ['Training Branch'], categories: ['Product Issue'], location_options: locations}};
+        if (url === 'settings/recovery/') return {items:[]};
+        if (url === 'settings/reports/') return {data:{enabled:true,presets:['complaints'],groups:[{id:1}],schedules:[]}};
+        if (url === 'settings/reminders/') return {counts:data.send?{sent:2}:{ready:2,missing_routing:1}};
+        if (url === 'settings/team/') return {routing:{...routing,teams:[data]}};
         if (url === 'customers/suggest/') return {data: data.source_key ? {selection} : {matches}};
         if (url === 'cases/') return {cases: [], pagination: {page: 1, pages: 1, total: 0}};
         return {data: {}};
@@ -35,13 +42,56 @@ async function openCreate(page, role = 'OFFICER') {
       async getJson() {return {data: locations};},
     };
   }, role);
+  if (role === 'IT') for (const name of ['table_layouts','miniapp_recovery','report_email_settings']) {
+    await page.addStyleTag({path:asset(name+'.css')});
+    await page.addScriptTag({path:asset(name+'.js')});
+  }
   await page.addScriptTag({path: asset('complaint_cases.js')});
   await page.locator('#newCaseBtn').click();
 }
 
 test.beforeEach(async ({page}, info) => {
   await page.setViewportSize({width: 390, height: 844});
-  await openCreate(page, info.title.includes('HB staff') ? 'HB_STAFF' : 'OFFICER');
+  await openCreate(page, info.title.includes('HB staff') ? 'HB_STAFF' : info.title.includes('IT settings') ? 'IT' : 'OFFICER');
+});
+
+for (const width of [320,390,768]) test('IT settings '+width,async ({page},info)=>{
+  await page.setViewportSize({width,height:800});
+  await page.locator('#complaintSettingsBtn').click();
+  const tabs=page.locator('.complaint-settings-nav button:visible');
+  await expect(tabs).toHaveCount(5);
+  await page.locator('#branchTeams summary').first().click();
+  await page.locator('#branchTeams select').first().selectOption('1');
+  await page.locator('#branchTeams input').first().check();
+  await page.screenshot({path:info.outputPath('roster.png')});
+  await page.getByRole('button',{name:'Save team'}).click();
+  await expect(page.locator('#branchTeams summary').first()).toContainText('TEST MANAGER');
+  await page.locator('#previewReminders').click();
+  await expect(page.locator('#reminderResult')).toContainText('Missing routing: 1');
+
+  await page.locator('#sendReminders').click();
+  await expect(page.locator('#reminderResult')).toHaveText('Sent: 2');
+  for(const tab of await tabs.all()){
+    await tab.click();
+    await expect(page.locator('.complaint-settings-sections > section:not([hidden])')).toHaveCount(1);
+    const panel = page.locator('#'+await tab.getAttribute('aria-controls'));
+    await expect(panel).toBeVisible();
+    if (await panel.getAttribute('id') === 'complaintReportEmailSettings') {
+      await panel.getByRole('button',{name:'Add report'}).click();
+      await expect(panel.locator('input[name="title"]')).toBeVisible();
+    }
+    if(width===320) await page.screenshot({path:info.outputPath((await tab.innerText())+'.png')});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await page.locator('#complaintSettingsClose').click();
+  await expect(page.locator('#createView')).toBeVisible();
+});
+
+test('officer settings hide restricted controls',async ({page})=>{
+  await page.locator('#complaintSettingsBtn').click();
+  await expect(page.locator('.complaint-settings-nav button:visible')).toHaveCount(2);
+  await expect(page.locator('#previewReminders')).toBeHidden();
+  await expect(page.locator('#complaintTableLayouts')).not.toHaveAttribute('hidden','');
 });
 
 test('selected PDF evidence renders visible pages without a native PDF plug-in', async ({page}, info) => {
@@ -294,6 +344,7 @@ test('reported dates, verification, and repeat complaint at mobile width', async
     const api = window.ComplaintCasesMiniAppApi, post = api.postJson;
     api.postJson = async (path, data) => {
       if (path === 'cases/') return {cases:[item, {...item, case_id:'second', status:'OPEN', reported_at:'01/12/2026 10:30'}]};
+      if (path === 'cases/second/') return {case:{...item,case_id:'second',status:'OPEN',addressed_to:'HB',actions:{verification_comment:true}}};
       if (path === 'cases/training-id/') return {case:item};
       if (path === 'cases/training-id/verify/') {
         window.__verification = data;
@@ -305,6 +356,10 @@ test('reported dates, verification, and repeat complaint at mobile width', async
   await page.locator('#createView [data-back]').click();
   await expect(page.locator('.reported-date')).toHaveText(['23/11/2026','01/12/2026']);
   await expect(page.locator('[data-case-id=second]')).toContainText('Opened');
+  await page.locator('[data-case-id=second]').click();
+  await expect(page.locator('#commentHelp')).toContainText('HB must mark it Actioned before JBL can close');
+  await expect(page.locator('#verifyFix')).toBeHidden();
+  await page.locator('#detailView [data-back]').first().click();
   await page.locator('[data-case-id=training-id]').click();
   await expect(page.locator('#detailStatus')).toHaveText('Actioned');
   await expect(page.locator('#fixSummary')).toHaveText('Valve replaced');

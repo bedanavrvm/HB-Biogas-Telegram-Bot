@@ -61,7 +61,7 @@ button{min-height:40px;padding-inline:12px;border-radius:9px}input,textarea,sele
 .date-filter{display:grid;grid-template-columns:1fr 1fr;gap:7px;min-width:0;margin:0;padding:0;border:0}.date-filter legend{margin-bottom:4px;padding:0;color:var(--text);font-size:12px;font-weight:800}.section-kicker{margin-bottom:5px}
 
 /* Mobile space recovery and predictable filter rows. */
-.app-top{position:sticky;min-height:50px;flex-wrap:nowrap;padding-block:6px;padding-right:56px;transition:transform .18s ease,box-shadow .18s ease;will-change:transform}.app-top.header-hidden{transform:translateY(calc(-100% - 2px));pointer-events:none;box-shadow:none}.app-brand{width:auto!important;min-width:0;flex:1}.app-brand>div{min-width:0}.app-logo{width:54px;height:30px;flex:0 0 54px}.app-top .icon-button{position:absolute;top:50%;right:8px;width:40px;min-width:40px;transform:translateY(-50%)}
+.app-top{position:sticky;min-height:50px;flex-wrap:nowrap;padding-block:6px;padding-right:10px;transition:transform .18s ease,box-shadow .18s ease;will-change:transform}.app-top.header-hidden{transform:translateY(calc(-100% - 2px));pointer-events:none;box-shadow:none}.app-brand{width:auto!important;min-width:0;flex:1}.app-brand>div{min-width:0}.app-logo{width:54px;height:30px;flex:0 0 54px}.app-top .icon-button{position:static;flex:0 0 40px;width:40px;min-width:40px;transform:none}
 @media(prefers-reduced-motion:reduce){.app-top{transition:none}}
 .register-filters .filter-search,.register-filters .date-filter,.register-filters .filter-actions{grid-column:1/-1}.filter-actions{display:grid;grid-template-columns:1fr 1fr}.filter-actions button{width:100%}
 @media(min-width:700px){.register-filters .filter-search,.register-filters .date-filter,.register-filters .filter-actions{grid-column:span 2}}
@@ -234,8 +234,39 @@ button{transition:border-color .16s ease,background-color .16s ease,color .16s e
 /* Existing compact fields and sections, shared receiving-team colors. */
 .team-jbl{background:#dcfce7!important;color:#166534!important;border-color:#86efac!important}
 .team-hb{background:#fee2e2!important;color:#991b1b!important;border-color:#fca5a5!important}
-.complaint-settings-nav{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.complaint-settings-nav a{color:var(--text);padding:8px 12px;border:1px solid var(--line);border-radius:8px;text-decoration:none}
-.complaint-settings-sections{display:grid;gap:24px}.complaint-settings-sections>section{min-width:0;scroll-margin-top:80px;border-top:1px solid var(--line);padding-top:16px}
+#settingsView {max-width:660px;margin:auto;color:var(--text)}
+.settings-bar {position:sticky;top:0;z-index:11;padding:8px 0;background:var(--surface);border-bottom:1px solid var(--line)}
+.settings-title,.team-heading {display:flex;align-items:center;gap:10px}
+.settings-title h2 {margin:0;font-size:20px}
+#settingsRole,#branchTeams .team-member small {background:var(--surface-dim,#f1f5f9);color:#475569;border-radius:18px;padding:4px 8px;font-size:11px;font-weight:600}
+#settingsRole,.team-heading small {margin-left:auto}
+#complaintSettingsClose {width:36px;min-width:36px;min-height:36px;padding:0;display:grid;place-items:center;flex:none}
+.complaint-settings-nav {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;margin-top:8px;background:var(--bg);border-radius:12px;padding:4px}
+#settingsView .complaint-settings-nav button {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:5px 0;min-width:0;min-height:50px;background:transparent;border:1px solid transparent;color:var(--muted);font-size:clamp(10px,3.1vw,12px);font-weight:600}
+#settingsView .complaint-settings-nav button[aria-pressed=true] {background:var(--surface);color:var(--text);border-color:var(--line);box-shadow:0 1px 3px #0f172a16}
+#settingsView [aria-pressed=true] svg,#branchTeams summary svg:first-child {color:#0284c7}
+.complaint-settings-sections {padding-block:14px}
+#settingsView h3 {font-size:16px;margin:0}
+#settingsView .team-heading {font-size:13px;font-weight:600}
+#settingsView small {font-size:12px;font-weight:500;color:var(--muted)}
+#reminderControls {margin-top:10px}
+#reminderControls button {display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:38px;font-size:13px}
+#reminderResult {margin:8px 0;font-size:13px}
+#reminderResult:empty {display:none}
+#branchTeams details,#complaintLegacySettings {background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-top:7px;overflow:hidden}
+#branchTeams details summary {cursor:pointer;display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:10px 12px;font-size:14px;overflow-wrap:anywhere}
+#branchTeams summary::-webkit-details-marker {display:none}
+#branchTeams summary small {display:block;margin-top:3px}
+#branchTeams details[open] summary {background:var(--bg);border-bottom:1px solid var(--line)}
+#branchTeams details[open] summary svg:last-child {transform:rotate(90deg)}
+#branchTeams form,#branchTeams details p,#complaintLegacySettings {padding:12px;margin-block:0}
+#branchTeams form label {font-size:13px}
+#branchTeams form select {min-height:38px;padding-block:6px}
+#branchTeams form .team-member {display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) minmax(0,36%);gap:8px;margin:0;padding:9px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;font-weight:500}
+#branchTeams .team-member small {justify-self:end;text-align:center}
+#branchTeams form input[type=checkbox] {width:17px;height:17px;min-height:17px;margin:0;accent-color:#0284c7}
+#branchTeams button,#complaintLegacySettings button {margin-top:12px;width:100%}
+#settingsView button.primary {background:#0369a1;color:white;border-color:#0369a1}
 .complaint-location-map{margin-top:12px;width:100%;overflow:hidden;border:1px solid var(--line);border-radius:12px}#createLocationCanvas{height:240px;z-index:0}.complaint-map-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px}.complaint-location-map p{margin:8px}.complaint-map-pin{color:#15803d;font-size:26px;text-shadow:0 0 3px white}
 
 #settingsView .miniapp-recovery{background:var(--surface);color:var(--text);border-color:var(--line)}#settingsView .miniapp-recovery button{background:var(--surface);color:var(--accent);border-color:var(--line)}
@@ -245,11 +276,9 @@ button{transition:border-color .16s ease,background-color .16s ease,color .16s e
 .complaint-cases-app .case-age .reported-date { color: #137442; font-weight: 700; margin-inline-start: .25rem; }
 .complaint-cases-app #verifyPanel > button { margin-block: .75rem; }
 .complaint-cases-app #workflowPanel p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
-.complaint-cases-app :is(#workflowPanel, #branchTeams) summary { cursor: pointer; padding: .75rem 0; font-weight: 650; }
-.complaint-cases-app :is(#workflowPanel, #branchTeams) details { border-top: 1px solid var(--border, #d8dee6); }
+.complaint-cases-app #workflowPanel summary { cursor: pointer; padding: .75rem 0; font-weight: 650; }
+.complaint-cases-app #workflowPanel details { border-top: 1px solid var(--border, #d8dee6); }
 .complaint-cases-app :is(#workflowPanel, #branchTeams) label { display: grid; gap: .35rem; margin-block-end: .75rem; }
-.complaint-cases-app #branchTeams .team-member { display: flex; align-items: center; gap: .6rem; }
-.complaint-cases-app #branchTeams input[type=checkbox] { width: 1.2rem; min-height: 1.2rem; height: 1.2rem; }
 .complaint-cases-app #relatedCases button { text-align: left; overflow-wrap: anywhere; }
 .complaint-cases-app :is(.status-pill,.report-status).acknowledged { background: #fff1c9; color: #784800; }
 .complaint-cases-app :is(.status-pill,.report-status).actioned { background: #e0edff; color: #174789; }

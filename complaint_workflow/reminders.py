@@ -16,14 +16,14 @@ from .models import BranchTeam, CaseWorkflow, Reminder
 from .services import eligible
 
 
-def due(now):
+def due(now, *, manual=False):
     local = now.astimezone(ZoneInfo('Africa/Nairobi'))
     receipts = Reminder.objects.filter(workflow_id=OuterRef('pk'))
     blocked = receipts.filter(day=local.date()).exclude(state='retry', attempts__lt=4,
         attempted_at__lte=now - timedelta(minutes=5))
     rows = CaseWorkflow.objects.filter(control__sla_due_at__lte=now, version=2,
         control__parsed_message__complaint_status__in=['Open', 'Acknowledged', 'Actioned']).exclude(Exists(blocked))
-    if local.hour < 9:
+    if not manual and local.hour < 9:
         rows = rows.exclude(Exists(receipts.filter(day__lt=local.date())))
     return rows.order_by('control__sla_due_at', 'pk')
 
@@ -56,16 +56,20 @@ def send(group_id, body):
     return str(response.json()['result']['message_id'])
 
 
-def dispatch(*, seconds=15, now=None, preview=False):
+def dispatch(*, seconds=15, now=None, preview=False, manual_group=None):
     now = now or timezone.now()
     day = now.astimezone(ZoneInfo('Africa/Nairobi')).date()
     deadline = time.monotonic() + seconds
     counts = defaultdict(int)
     batches = defaultdict(list)
-    if not preview:
-        Reminder.objects.filter(state='sending', attempted_at__lt=now-timedelta(minutes=10)).update(state='uncertain')
-    rows = due(now).select_related('control__parsed_message', 'control__branch_ref',
+    stale = Reminder.objects.filter(state='sending', attempted_at__lt=now-timedelta(minutes=10))
+    rows = due(now, manual=manual_group is not None).select_related('control__parsed_message', 'control__branch_ref',
         'control__assigned_to__staff_profile', 'routing_branch')
+    if manual_group is not None:
+        rows = rows.filter(control__parsed_message__group_id=manual_group)
+        stale = stale.filter(workflow__control__parsed_message__group_id=manual_group)
+    if not preview:
+        stale.update(state='uncertain')
     routes = {}
     for flow in rows.iterator():
         if not preview and time.monotonic() >= deadline:

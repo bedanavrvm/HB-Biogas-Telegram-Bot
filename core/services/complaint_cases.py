@@ -303,7 +303,9 @@ def actor_can(group_config, actor: ComplaintCaseActor, capability: str, case: Pa
         group_configuration=group_config,
     )
     return decision.allowed and (case is None or permits(
-        actor, capability, case, roles=decision.roles if actor.access is not None else None))
+        actor, capability, case,
+        # Active superusers receive their workflow roles from user_access, without grant rows.
+        roles=decision.roles if actor.access is not None and not actor.user.is_superuser else None))
 
 
 def actor_can_access_case(group_config, actor: ComplaintCaseActor, capability: str, case_id: str) -> bool:

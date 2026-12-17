@@ -556,6 +556,7 @@
     if (!$('mediaViewerOverlay').hidden) closeMediaViewer();
     ['queueView', 'globalView', 'createView', 'detailView', 'settingsView'].forEach(id => { $(id).hidden = id !== name; });
     $('loadingState').hidden = true;
+    $('appHeader').hidden = name === 'settingsView';
     const queueWorkspace = name === 'queueView';
     $('workspaceTabs').hidden = !queueWorkspace;
     if (queueWorkspace) state.workspace = 'queue';
@@ -769,11 +770,40 @@
     if (choosing) officerChoices(fields.assigned_to_id, branch, fields.assigned_to_id.value);
   }
 
-  function renderTeams() {
+  async function runReminders(send) {
+    const preview = $('previewReminders'), confirm = $('sendReminders'), result = $('reminderResult');
+    preview.disabled = confirm.disabled = true;
+    confirm.hidden = true;
+    result.textContent = send ? 'Sending…' : 'Checking overdue cases…';
+    try {
+      const {counts} = await json('settings/reminders/', {send, client_request_id:requestId('reminders')});
+      const missing = counts.missing_routing ? ' · Missing routing: ' + counts.missing_routing : '';
+      if (send) {
+        const attempted = ['sent','retry','failed','uncertain'].reduce((n,k)=>n+(counts[k]||0),0);
+        result.textContent = ['Sent: ' + (counts.sent || 0), counts.retry && 'Retrying: ' + counts.retry,
+          counts.failed && 'Failed: ' + counts.failed, counts.uncertain && 'Unconfirmed: ' + counts.uncertain,
+          counts.ready > attempted && 'Remaining: ' + (counts.ready-attempted)].filter(Boolean).join(' · ') + missing;
+      } else {
+        result.textContent = (counts.ready ? 'Overdue cases for this Telegram group: ' + counts.ready : 'No reminders ready') + missing;
+        confirm.hidden = !counts.ready;
+      }
+    } catch (error) {
+      result.textContent = send ? 'Delivery unconfirmed. Check the group.' : 'Preview unavailable.';
+      presentError(error);
+    } finally { preview.disabled = confirm.disabled = false; }
+  }
+  $('previewReminders').onclick = () => runReminders(false);
+  $('sendReminders').onclick = () => runReminders(true);
+
+  function renderTeams(expanded) {
     const routing = state.routing;
-    $('teamLink').hidden = $('complaintTeams').hidden = !(routing?.edit || routing?.manage);
+    $('teamLink').hidden = !(routing?.edit || routing?.manage);
+    $('reminderControls').hidden = !routing?.edit;
+    $('sendReminders').hidden = true;
+    $('reminderResult').textContent = '';
     if ($('teamLink').hidden) return;
     const container = $('branchTeams');
+    $('teamCount').textContent = state.branches.length + (state.branches.length === 1 ? ' team' : ' teams');
     container.replaceChildren();
     for (const branch of state.branches) {
       const team = routing.teams.find(row => row.branch === branch);
@@ -782,7 +812,12 @@
       const manager = managers.find(row => row.value === team?.manager);
       const officers = staffChoices('officers', branch);
       const members = officers.filter(row => team?.officers.includes(row.value));
-      box.append(textNode('summary', [branch, manager?.label || 'No manager', members.length + ' officers'].join(' · ')));
+      box.open = branch === expanded;
+      const summary = document.createElement('summary'), info = document.createElement('span');
+      info.append(textNode('strong', branch), textNode('small', (manager?.label || 'No manager') +
+        ' · ' + members.length + (members.length === 1 ? ' officer' : ' officers')));
+      summary.append(iconNode('map-pin'), info, iconNode('chevron-right'));
+      box.append(summary);
       if (!routing.edit) {
         for (const officer of members) box.append(textNode('p', officer.label));
       } else {
@@ -791,13 +826,17 @@
         selectOptions(select, managers, 'No manager');
         select.value = manager?.value || '';
         label.append(select); formNode.append(label);
+        const heading = textNode('div','Officers','team-heading');
+        heading.append(textNode('small','Branch access'));
+        formNode.append(heading);
         for (const person of officers) {
           const row = textNode('label', person.label, 'team-member');
           const input = document.createElement('input');
           input.type = 'checkbox'; input.name = 'officer'; input.value = person.value;
           input.checked = members.includes(person);
-          row.prepend(input); formNode.append(row);
-          formNode.append(textNode('small', 'Access · ' + person.scopes.map(s => s === '*' ? 'All branches' : s).join(', '), 'muted'));
+          row.prepend(input);
+          row.append(textNode('small', person.scopes.map(s => s === '*' ? 'All branches' : s).join(', ')));
+          formNode.append(row);
         }
         const save = textNode('button', 'Save team', 'primary');
         save.type = 'submit'; formNode.append(save);
@@ -808,7 +847,7 @@
               officers:new FormData(formNode).getAll('officer'), revision:team?.revision || 0,
               client_request_id:requestId('team')});
             state.routing = result.routing;
-            renderTeams(); refreshOwner(); notify('Team saved.');
+            renderTeams(branch); refreshOwner(); notify('Team saved.');
           } catch (error) { presentError(error); } finally { save.disabled = false; }
         };
         box.append(formNode);
@@ -952,7 +991,8 @@
       $('actorLine').textContent = [data.actor.name, ...actorRoles].join(' · ');
       if ($('complaintSettingsBtn')) $('complaintSettingsBtn').hidden = false;
       if ($('complaintLegacyImportBtn')) $('complaintLegacyImportBtn').hidden = !data.legacy_import_allowed;
-      $('complaintReportEmailSettings').hidden = !(data.report_email_allowed ?? actorRoles.some(role => ['IT', 'SUPERUSER'].includes(String(role).toUpperCase())));
+      $('settingsRole').textContent = data.routing?.edit ? 'IT' : String(data.actor.role || 'Staff').replaceAll('_',' ');
+      $('complaintReportSettingsLink').hidden = !(data.report_email_allowed ?? actorRoles.some(role => ['IT', 'SUPERUSER'].includes(String(role).toUpperCase())));
       updateCounts(data.counts || {});
       $('newCaseBtn').hidden = !can('complaint.case.create');
       $('workspaceTabs').classList.toggle('single-tab', !can('complaint.reports.view'));
@@ -1289,7 +1329,10 @@
     if (!preserveDraft || !hbComment) $('commentType').value = actions.verification_comment ? 'jbl' : 'hb';
     $('commentOwner').textContent = $('commentType').value === 'jbl' ? 'Verification Comments' : 'Resolution Comments';
     $('commentTextLabel').textContent = $('commentType').value === 'jbl' ? 'Verification findings' : 'Resolution feedback';
-    $('commentHelp').textContent = 'Comments do not close the complaint.';
+    const receiver = item.addressed_to === 'JBL' ? 'JBL' : 'HB';
+    $('commentHelp').textContent = item.workflow_version === 2 && ['OPEN','ACKNOWLEDGED'].includes(item.status)
+      ? `Comments leave the case open. ${receiver} must mark it Actioned before ${receiver === 'HB' ? 'JBL' : 'HB'} can close it.`
+      : 'Comments do not close the complaint.';
     selectHbAction(state.hbAction || 'comment');
     $('detailBackLabel').textContent = state.returnWorkspace === 'global' ? 'Overview' : 'Complaints';
     if (!preserveDraft) {
@@ -2673,21 +2716,36 @@
     setView(settingsReturnView); if(location.pathname!=='blank')try{history.replaceState(null,'','/complaints/'+location.search);}catch{}
     $('complaintSettingsBtn').focus();
   }
-  function openComplaintSettings(push=true) {
-    if(push)settingsReturnView=['queueView','globalView','createView','detailView'].find(id=>!$(id).hidden)||'queueView';
-    window.MiniAppTableLayouts?.mount($('complaintTableLayouts'), {
-      load: async () => (await json('bootstrap/')).data,
-      save: async payload => (await json('settings/personal/', payload)).data,
-    });
-    window.MiniAppRecovery?.mount($('complaintRecovery'), {
+  const settingsTabs = Array.from(document.querySelectorAll('.complaint-settings-nav button'));
+  function selectSettingsTab(tab) {
+    const target = tab.getAttribute('aria-controls');
+    for (const button of settingsTabs) {
+      button.setAttribute('aria-pressed', String(button === tab));
+      $(button.getAttribute('aria-controls')).hidden = button !== tab;
+    }
+    window.scrollTo(0,0);
+    if (target === 'complaintTableLayouts') {
+      const host = $(target);
+      window.MiniAppTableLayouts?.mount(host, {
+        load: async () => (await json('bootstrap/')).data,
+        save: async payload => (await json('settings/personal/', payload)).data,
+      });
+      const editor = host.querySelector('details');
+      if (editor) editor.open = true;
+    }
+    if (target === 'complaintRecovery') window.MiniAppRecovery?.mount($('complaintRecovery'), {
       prefix:'/api/complaints/',load:page=>json('settings/recovery/',{page}),
       request:(endpoint,payload)=>json(endpoint.slice('/api/complaints/'.length),payload),
       notify:(message,kind)=>notify(message,kind==='error','light'),
     });
-    if(!$('complaintReportEmailSettings').hidden)window.MiniAppReportEmailSettings?.mount($('complaintReportEmailSettings'),payload=>json('settings/reports/',payload));
-    $('complaintReportSettingsLink').hidden=$('complaintReportEmailSettings').hidden;
-    $('complaintLegacySettings').hidden=$('complaintLegacySettingsLink').hidden=$('complaintLegacyImportBtn').hidden;
+    if(target === 'complaintReportEmailSettings')window.MiniAppReportEmailSettings?.mount($('complaintReportEmailSettings'),payload=>json('settings/reports/',payload), {autoLoad:true});
+  }
+  for (const button of settingsTabs) button.onclick = () => selectSettingsTab(button);
+  function openComplaintSettings(push=true) {
+    if(push)settingsReturnView=['queueView','globalView','createView','detailView'].find(id=>!$(id).hidden)||'queueView';
+    $('complaintLegacySettingsLink').hidden=$('complaintLegacyImportBtn').hidden;
     setView('settingsView');
+    selectSettingsTab(settingsTabs.find(b=>!b.hidden && b.getAttribute('aria-pressed')==='true') || settingsTabs.find(b=>!b.hidden));
     if(push)try{history.pushState(null,'','/complaints/settings/'+location.search);}catch{}
     $('complaintSettingsTitle').focus();
   }

@@ -22,6 +22,11 @@ The Mini App can request a short publication pass while active. Schedule one
 independent Complaints worker every five minutes (`*/5 * * * *`) to cover
 closed sessions and delayed retries. Keep the TAT schedule separate.
 
+On the cron service alone, set `STAFF_BROWSER_AUTH_ENABLED=False` and
+`STAFF_BROWSER_COMPLAINTS_ENABLED=False`. Otherwise a Python-only build
+can fail with `staff_auth.E006` before processing the queue. Keep the web
+service's browser settings and artifact verification unchanged.
+
 Preview due publications and overdue reminder routing without provider calls.
 
 ```sh

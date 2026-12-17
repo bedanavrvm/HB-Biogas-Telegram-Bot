@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'miniapp/base.css' %}?v=15">
-  <link rel="stylesheet" href="{% static 'miniapp/complaint_cases.css' %}?v=56">
+  <link rel="stylesheet" href="{% static 'miniapp/complaint_cases.css' %}?v=57">
 </head>
 <body class="complaint-cases-app" data-initial-case="{{ initial_case|escape }}" data-group-id="{{ group_id|escape }}" data-initial-view="{{ initial_view|default:'queueView' }}">
   {% include "complaint_cases/lucide_icons.html" %}
@@ -26,11 +26,35 @@
     </header>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <section id="settingsView" hidden aria-labelledby="complaintSettingsTitle">
-      <button id="complaintSettingsClose" class="back-button" type="button"><svg class="lucide" aria-hidden="true"><use href="#lucide-arrow-left"></use></svg><span>Back</span></button>
-      <div class="queue-head"><div><h2 id="complaintSettingsTitle" tabindex="-1">Settings</h2></div></div>
-      <nav class="complaint-settings-nav" aria-label="Settings categories"><a id="teamLink" href="#complaintTeams" hidden>Teams</a><a href="#complaintTableLayouts">Table layouts</a><a href="#complaintRecovery">Recovery</a><a id="complaintReportSettingsLink" href="#complaintReportEmailSettings" hidden>Report delivery</a><a id="complaintLegacySettingsLink" href="#complaintLegacySettings" hidden>Legacy import</a></nav>
+      <div class="settings-bar">
+        <div class="settings-title">
+          <button id="complaintSettingsClose" type="button" aria-label="Back"><svg class="lucide" aria-hidden="true"><use href="#lucide-arrow-left"></use></svg></button>
+          <h2 id="complaintSettingsTitle" tabindex="-1">Settings</h2>
+          <span id="settingsRole"></span>
+        </div>
+        <nav class="complaint-settings-nav" aria-label="Settings sections">
+          <button type="button" id="teamLink" aria-controls="complaintTeams" hidden><svg class="lucide" aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 3a4 4 0 0 1 0 8m2 3a5 5 0 0 1 4 5v2"/></svg>Teams</button>
+          <button type="button" aria-controls="complaintTableLayouts"><svg class="lucide" aria-hidden="true"><use href="#lucide-layout-dashboard"></use></svg>Layouts</button>
+          <button type="button" aria-controls="complaintRecovery"><svg class="lucide" aria-hidden="true"><use href="#lucide-history"></use></svg>Recovery</button>
+          <button type="button" id="complaintReportSettingsLink" aria-controls="complaintReportEmailSettings" hidden><svg class="lucide" aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 6 10 7 10-7"/></svg>Reports</button>
+          <button type="button" id="complaintLegacySettingsLink" aria-controls="complaintLegacySettings" hidden><svg class="lucide" aria-hidden="true"><use href="#lucide-upload"></use></svg>Import</button>
+        </nav>
+      </div>
       <div class="complaint-settings-sections">
-        <section id="complaintTeams" hidden><h3>Team &amp; Escalation Map</h3><div id="branchTeams"></div></section><section id="complaintTableLayouts" aria-label="Personal table layouts"></section><section id="complaintRecovery" aria-label="Recovery updates"></section><section id="complaintReportEmailSettings" hidden></section><section id="complaintLegacySettings" hidden><h3>Legacy import</h3><button id="complaintLegacyImportBtn" type="button" hidden>Open legacy import</button></section></div>
+        <section id="complaintTeams" hidden>
+          <div class="team-heading"><h3>Team &amp; Escalation Map</h3><small id="teamCount"></small></div>
+          <div id="reminderControls" hidden>
+            <button type="button" id="previewReminders"><svg class="lucide" aria-hidden="true"><use href="#lucide-send"></use></svg>Preview reminders</button>
+            <p id="reminderResult" role="status"></p>
+            <button type="button" id="sendReminders" class="primary" hidden>Send reminders now</button>
+          </div>
+          <div id="branchTeams"></div>
+        </section>
+        <section id="complaintTableLayouts" aria-label="Personal table layouts" hidden></section>
+        <section id="complaintRecovery" aria-label="Recovery updates" hidden></section>
+        <section id="complaintReportEmailSettings" hidden></section>
+        <section id="complaintLegacySettings" hidden><h3>Legacy import</h3><button id="complaintLegacyImportBtn" class="primary" type="button" hidden>Open legacy import</button></section>
+      </div>
     </section>
     <section id="errorBanner" class="error-banner" role="alert" aria-live="assertive" hidden>
       <div class="error-banner-copy"><strong id="errorBannerTitle">Action needed</strong><p id="errorBannerMessage"></p><small id="errorBannerReference" hidden></small></div>
@@ -188,7 +212,7 @@
   <script src="{% static 'miniapp/complaint_cases_api.js' %}?v=9"></script>
   <script src="{% static 'miniapp/complaint_report_charts.js' %}?v=1010"></script>
   <link rel="stylesheet" href="{% static 'miniapp/report_email_settings.css' %}?v=3">
-  <script src="{% static 'miniapp/report_email_settings.js' %}?v=9"></script>
+  <script src="{% static 'miniapp/report_email_settings.js' %}?v=10"></script>
   <link rel="stylesheet" href="{% static 'miniapp/report_email_export.css' %}?v=1">
   <script src="{% static 'miniapp/report_email_export.js' %}?v=2"></script>
   <link rel="stylesheet" href="{% static 'miniapp/miniapp_recovery.css' %}?v=1">
@@ -197,6 +221,6 @@
   <script>window.PORTAL_CONFIG={leafletStyles:"{% static 'miniapp/vendor-leaflet-1.9.4.css' %}",leafletScript:"{% static 'miniapp/vendor-leaflet-1.9.4.js' %}"};</script>
   <script src="{% static 'miniapp/asset_loader.js' %}?v=1"></script>
   {{ complaint_map|json_script:"complaintMapConfig" }}
-  <script src="{% static 'miniapp/complaint_cases.js' %}?v=20261216-details"></script>
+  <script src="{% static 'miniapp/complaint_cases.js' %}?v=20261217-settings"></script>
 </body>
 </html>

@@ -57,6 +57,46 @@ class VerificationTests(TestCase):
         with self.assertRaises(cases.ComplaintCaseError):
             self.create('100', 'wrong-case', repeat_of=item['case_id'], customer_id='88888888')
 
+    def test_all_roles_can_verify_only_after_action(self):
+        from core.models import AccessGrant
+        for role in ('OFFICER', 'HB_STAFF', 'IT'):
+            AccessGrant.objects.create(user=self.manager, workflow='complaint_cases',
+                                       group_configuration=self.group, role=role)
+        with self.assertRaises(cases.ComplaintCaseError):
+            self.transition(self.item, '200', 'Closed')
+        fixed = self.transition(self.item, '300', 'Actioned', 'Fixed')
+        for superuser in (False, True):
+            self.manager.is_superuser = superuser
+            self.manager.save(update_fields=['is_superuser'])
+            item = cases.case_detail(self.config, fixed['case_id'], self.actor('200'))
+            self.assertTrue(item['actions']['verify'])
+        self.assertEqual(self.transition(fixed, '200', 'Closed')['status'], 'CLOSED')
+
+    @override_settings(TELEGRAM_BOT_TOKEN='test-bot-token', TELEGRAM_BOT_USERNAME='test',
+                       COMPLAINT_CASES_MINI_APP_SHORT_NAME='complaints', MINIAPP_ALLOW_INSECURE_DEV_AUTH=False)
+    @patch('complaint_workflow.reminders.send', return_value='123')
+    def test_manual_group_reminders(self, send):
+        from django.urls import reverse
+        from django.utils import timezone
+        control = CaseWorkflow.objects.get().control
+        control.sla_started_at = timezone.now() - timedelta(days=6)
+        control.sla_due_at = control.sla_started_at + timedelta(days=5)
+        control.save()
+        services.save_team(self.config, self.actor('400'), {'branch': 'Nakuru',
+            'officers': [self.officer.pk], 'manager': self.manager.pk, 'revision': 0})
+        def post(actor, send_now):
+            return self.client.post(reverse('complaint_workflow_reminders'),
+                {'group_id': self.group.group_id, 'client_request_id': f'manual-{actor}-{send_now}', 'send': send_now},
+                content_type='application/json', HTTP_X_TELEGRAM_INIT_DATA=self.signed_init_data(actor))
+        self.assertGreaterEqual(post('100', True).status_code, 400)
+        self.assertEqual(reminders.dispatch(manual_group='another-group'), {})
+        self.assertEqual(post('400', False).json()['counts'], {'ready': 1})
+        send.assert_not_called()
+        self.assertEqual(post('400', True).json()['counts']['sent'], 1)
+        post('400', True)
+        reminders.dispatch()
+        send.assert_called_once()
+
     def test_hb_verifies_jbl_fix(self):
         item = self.create('300', 'hb-native-case')
         fixed = self.transition(item, '100', 'Actioned', 'Repaired')

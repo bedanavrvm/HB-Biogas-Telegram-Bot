@@ -47,6 +47,9 @@ For a complaint reported by JBL, follow these steps.
 3. **Actioned** — HB chooses **Mark Actioned**, describes the fix and submits. HB can do this directly if the issue is already fixed. The five-day clock continues.
 4. **Closed** — The assigned JBL officer or a JBL manager checks the fix, confirms customer satisfaction and taps **Verify and close**. If the problem persists, expand **Return for action**, enter a **Reason** and tap **Return for action**. The stage returns to **Opened** and retains the original deadline and history.
 
+For HB-reported cases, JBL marks the fix **Actioned** and HB verifies and closes.
+Saving a comment never closes a complaint.
+
 **Active** groups unfinished complaints. **Reopened** is retained for older records.
 For a new occurrence after verified closure, use **Repeat complaint**. It gets a
 new reference and deadline. Historical imports can retain older controls.
@@ -64,6 +67,23 @@ For example, a complaint reported on 01/12/2026 at 14:20 reaches its deadline on
 manager in the complaint group. Further reminders are eligible from 09:00
 Nairobi time on subsequent days until closure. Messages group up to ten cases
 for the same recipients and contain case links. Missing routes are skipped.
+
+## Send overdue reminders from Settings
+
+In the Complaints Mini App, open **Settings → Teams → Preview reminders** with
+Complaints IT access. The preview counts eligible cases in the current Telegram
+group and flags missing routes. Check the branch manager, assigned officer
+and Telegram links before sending.
+
+Select **Send reminders now** to recheck eligibility and send to the group.
+Manual runs can start before 09:00 for cases already due. They share the
+scheduled job’s limit of one successful reminder per case per Nairobi day.
+Preview again to check for remaining cases. Check the chat before investigating
+an unconfirmed delivery. Keep the cron job enabled for automatic reminders.
+
+Settings shows one section at a time. **Layouts** manages personal columns,
+**Recovery** shows pending updates, **Reports** manages email schedules and
+**Import** opens historical intake. Access depends on Complaints permissions.
 
 ## Refresh existing Drive links
 
@@ -120,17 +140,32 @@ for scheduling, billing and manual runs.
 | Region | Same as the web service and database |
 | Root directory | Repository root, where `manage.py` lives. Leave blank for this repo. |
 | Runtime | Python, same version as the web service |
-| Build command | `pip install -r requirements.txt` |
+| Build command | `pip install -r requirements.txt && python manage.py check` |
 | Schedule | `*/5 * * * *` |
 | Command for preview | `python manage.py drain_complaint_publications --reminders` |
 
 Under **Environment**, link the relevant shared environment group or set
 the equivalent values from the web service. Keep secrets in Render.
 
+**Set these two overrides directly on the cron service**, even when using a
+shared environment group. Leave the web service and shared group unchanged.
+
+```dotenv
+STAFF_BROWSER_AUTH_ENABLED=False
+STAFF_BROWSER_COMPLAINTS_ENABLED=False
+```
+
+If the job fails with `staff_auth.E006` asking for a browser artifact, save
+these overrides, rebuild the cron and run the preview again. Django runs
+system checks before the command starts. The cron processes saved work from
+both channels without serving browser sign-in or browser assets. The web
+service builds and verifies those assets separately. Keep system checks on.
+
 | Setting | What to check |
 | --- | --- |
 | `DATABASE_URL`, `DJANGO_SECRET_KEY`, `DEBUG` | Same production PostgreSQL database and Django secret as the web service, with debug disabled. Missing database configuration can select local SQLite. |
 | `GOOGLE_SERVICE_ACCOUNT_FILE` | Make the service account JSON available to the cron under **Secret Files**. Point this setting to its actual path, for example `/etc/secrets/credentials.json`. The account needs access to the configured Sheet and Drive folder. |
+| `GOOGLE_DRIVE_MEDIA_FOLDER_ID` | Set the same parent folder ID as the web service. Use the ID alone. The cron's service account must be able to create files there. |
 | Group settings | Match the web service's group and Google configuration, including `GROUP_MAPPING_JSON` if used. Check that the Complaints group and its JBL Sheet projection are enabled. |
 | `TELEGRAM_BOT_TOKEN` | Same bot as the web service, with permission to post in the complaint group. |
 | `TELEGRAM_BOT_USERNAME`, `COMPLAINT_CASES_MINI_APP_SHORT_NAME` | Use the registered Telegram launcher. If that pair is unavailable, the app uses `APP_BASE_URL` for links. |
@@ -163,9 +198,36 @@ python manage.py drain_complaint_publications --apply --limit 10 --max-seconds 5
 
 Removing `--reminders` stops new scheduled reminders while publication continues.
 Removing `--apply` returns the job to preview and stops live processing by this cron.
-The Mini App heartbeat remains independent.
+The Mini App heartbeat processes Sheet updates only. Drive evidence waits for
+the cron even if the complaint row has already synced.
 
 ### 4. Verify and troubleshoot
+
+For **Saved; upload pending.**, check for a recent `APPLY` run. A preview
+or a failed Django system check cannot upload files. Refresh the complaint
+after the run. Avoid submitting the same evidence again.
+
+To inspect the queue without accessing file contents, run this in the web
+service Shell against the same database as the cron.
+
+```sh
+python manage.py shell -c "
+from django.db.models import Count
+from django.utils import timezone
+from complaint_publications.models import UploadFile
+from complaint_publications.services import RUNNER
+from core.models import DurableJobRunnerHeartbeat
+runner = DurableJobRunnerHeartbeat.objects.filter(pk=RUNNER).first()
+print('Last worker heartbeat', timezone.localtime(runner.heartbeat_at).strftime('%d/%m/%Y %H:%M'), runner.status) if runner else print('No worker heartbeat')
+rows = UploadFile.objects.filter(evidence__upload_status__in=['pending','failed'])
+print(list(rows.values('operation__status','operation__attempts','operation__last_error_code').annotate(files=Count('pk')).order_by('operation__status')))
+"
+```
+
+Zero attempts with a stale or absent heartbeat suggests the worker is not
+processing this database. For repeated attempts, check the error code and
+the cron's own folder and credential settings. For terminal failures use
+**Settings → Recovery** after correcting the cause.
 
 | What you see | What to do |
 | --- | --- |

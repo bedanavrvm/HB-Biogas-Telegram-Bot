@@ -362,6 +362,7 @@ urlpatterns = [
     path('complaints/', legacy_get_redirect('complaint_cases_app'), name='legacy_api_complaint_cases_app'),
     path('complaints/publication/pump/', complaint_workflow_action, {'action': 'pump'}, name='complaint_workflow_pump'),
     path('complaints/settings/team/', complaint_workflow_action, {'action': 'team'}, name='complaint_workflow_team'),
+    path('complaints/settings/reminders/', complaint_workflow_action, {'action': 'reminders'}, name='complaint_workflow_reminders'),
     path('complaints/cases/<str:case_id>/verify/', complaint_workflow_action, {'action': 'verify'}, name='complaint_workflow_verify'),
     path('complaints/cases/<str:case_id>/return/', complaint_workflow_action, {'action': 'return'}, name='complaint_workflow_return'),
     path('complaints/cases/<str:case_id>/assign/', complaint_workflow_action, {'action': 'assign'}, name='complaint_workflow_assign'),

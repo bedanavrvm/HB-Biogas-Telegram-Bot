@@ -1258,6 +1258,17 @@ def complaint_workflow_action(request, action, case_id=''):
     if error:
         return error
     try:
+        if action == 'reminders':
+            from complaint_workflow.reminders import dispatch
+            if not services.permitted(group, actor, 'IT'):
+                raise ComplaintCaseError('Only Complaints IT can trigger reminders.')
+            if not payload.get('client_request_id'):
+                raise ComplaintCaseError('A request ID is required.')
+            try:
+                counts = dispatch(manual_group=group.group_id, preview=payload.get('send') is not True)
+            except RuntimeError as exc:
+                raise ComplaintCaseError('Check the Telegram bot and Complaints launcher settings.') from exc
+            return JsonResponse({'ok': True, 'counts': counts})
         if action == 'team':
             services.save_team(group, actor, payload)
             return JsonResponse({'ok': True, 'routing': services.directory(group, actor)})

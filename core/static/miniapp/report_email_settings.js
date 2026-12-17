@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  function mount(host, request) {
+  function mount(host, request, {autoLoad = false} = {}) {
     if (!host || host.dataset.emailMounted) return;
     host.dataset.emailMounted = 'true';
     host.classList.add('report-email-settings');
@@ -63,6 +63,7 @@
       catch(error) { status.textContent=error.message || 'Could not save report settings. Try again.'; return null; }
       finally { busy=false; controls.forEach(([b,disabled])=>b.disabled=disabled); }
     }
+    if (autoLoad) void load();
     async function load() { const result=await call({action:'list'}); if(!result)return; data=result; content.hidden=false; manage.textContent='Refresh'; render();if(data.pending_delivery_ids?.length)watchDeliveries(data.pending_delivery_ids,'',++watchVersion); }
     async function send(s) {
       if(sending.has(s.id))return;

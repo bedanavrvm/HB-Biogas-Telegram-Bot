@@ -2434,6 +2434,30 @@
       "sha256": "edeb0e1fdf8b9b35e5f0555b4b425b676fd24cc14bb939f5bfcddd76282607a5",
       "review_reference": "docs/ui-standard/reviews/2026-12-16-complaints-detail.md",
       "reason": "Complaints detail, team badges, camera and wording changes using existing components. Playwright fixture checks only. No Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.js",
+      "sha256": "11a3a7dbfc53e2fb8ad07f9eaca651fa7509ca24fa8b2947a56584a718965be9",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-settings.md",
+      "reason": "Requested Complaints settings tabs, team roster and reminder controls. Playwright fixture checks. No Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.css",
+      "sha256": "784fa79d08c01bea64b518a7449e4ca8d92b102e8557f32c417180213bfb8d39",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-settings.md",
+      "reason": "Requested Complaints settings tabs, team roster and reminder controls. Playwright fixture checks. No Phase 6 migration."
+    },
+    {
+      "path": "core/templates/complaint_cases/app.html",
+      "sha256": "18620d995b68253ea89af9726d1c0a8d5669ad39cdf3067c06189f3386588544",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-settings.md",
+      "reason": "Requested Complaints settings tabs, team roster and reminder controls. Playwright fixture checks. No Phase 6 migration."
+    },
+    {
+      "path": "core/static/miniapp/report_email_settings.js",
+      "sha256": "60f58e2abd3ec069b290dc2249e879a4b41fd34725c113260931d7e6e32eee0b",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-settings.md",
+      "reason": "Requested Complaints settings tabs, team roster and reminder controls. Playwright fixture checks. No Phase 6 migration."
     }
   ],
   "source_roots": [
