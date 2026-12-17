@@ -93,7 +93,7 @@ Settings shows one section at a time. **Layouts** manages personal columns,
 ## Refresh existing Drive links
 
 New and updated JBL complaints link uploaded filenames in **Resolution
-Details** for the latest fix and **Resolution History** for individual
+Details** for the latest fix, **Resolution Comments** for feedback and **Resolution History** for individual
 updates. Drive access stays unchanged. Text copied from a workbook has no
 verified file association and stays plain.
 
@@ -110,6 +110,9 @@ ones marked **ready** and supply each approved reference explicitly.
 ```sh
 python manage.py refresh_complaint_links --group-id=GROUP_ID --reference CMP-123 --reference CMP-456 --apply
 ```
+
+To repair only **Resolution Comments**, add `--comments-only` to both commands.
+This leaves Resolution Details and Resolution History untouched.
 
 Apply rechecks each row and rewrites only the resolution cells with known links.
 Run in small batches while the register is idle. Avoid sorting or editing during

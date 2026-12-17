@@ -210,14 +210,14 @@ class SheetSchema:
         key = self.normalize(self.header(field))
         return str(values_by_header.get(key, '') or '').strip()
 
-    def row_for_message(self, parsed_message) -> list:
-        values = self.values_for_message(parsed_message)
+    def row_for_message(self, parsed_message, *, comment_runs=None) -> list:
+        values = self.values_for_message(parsed_message, comment_runs=comment_runs)
         return [
             values.get(self.normalize(header), '')
             for header in self.columns
         ]
 
-    def values_for_message(self, parsed_message) -> dict:
+    def values_for_message(self, parsed_message, *, comment_runs=None) -> dict:
         from django.utils import timezone
 
         def display_date(value) -> str:
@@ -284,7 +284,7 @@ class SheetSchema:
             'loan_at_risk': parsed_message.loan_at_risk,
             'risk_level': parsed_message.risk_level,
             'resolution_details': latest_resolution_text(parsed_message),
-            'resolution_comments': resolution_comments_text(parsed_message),
+            'resolution_comments': resolution_comments_text(parsed_message, runs=comment_runs),
             'jbl_verification_comments': verification_comments_text(parsed_message),
             'date_resolved': display_date(parsed_message.date_resolved),
             'days_open': projected_days_open,

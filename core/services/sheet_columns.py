@@ -7,6 +7,11 @@ from typing import Any
 import unicodedata
 
 
+# Display patterns for the Complaints and Portal Google registers.
+REGISTER_DATE_PATTERN = 'd-mmm-yyyy'
+REGISTER_DATETIME_PATTERN = REGISTER_DATE_PATTERN + ' HH:mm'
+
+
 class SheetColumnError(ValueError):
     """An unsafe worksheet schema; never retry using positional fallbacks."""
 

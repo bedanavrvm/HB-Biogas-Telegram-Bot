@@ -52,7 +52,7 @@ def preview(upload,actor,access):
     if 'caseid' not in {token(h) for h in headers}:new_headers.append('Case ID')
     if 'masterrecordid' not in {token(h) for h in headers}:new_headers.append('Master Record ID')
     upload.state.pop('sync_error',None)
-    upload.state['projection']={'spreadsheet':sheet.spreadsheet.id,'sheet':sheet.id,'name':sheet.title,'source_sheet':upload.source_sheet,
+    upload.state['projection']={'short_dates':True,'spreadsheet':sheet.spreadsheet.id,'sheet':sheet.id,'name':sheet.title,'source_sheet':upload.source_sheet,
         'header_row':header_row,'headers':headers,'new_headers':new_headers,'old_rows':sheet.row_count,'old_cols':sheet.col_count,
         'count':upload.drafts.count(),'offset':0,'snapshot_hashes':[],'snapshot_kind':'backup_'+str(upload.revision)}
     save(upload)
@@ -71,7 +71,8 @@ def confirm(upload,body):
     upload.frozen=True;upload.phase='backup';save(upload)
 
 
-def record_values(legacy,headers,ordinal,existing=None):
+def record_values(legacy,headers,ordinal,existing=None,*,short_dates=True):
+    from core.services.jawabu_master import _master_date_value
     from .services import effective_values
     values=effective_values(legacy)
     from core.services.jawabu_pipeline import MASTER_UPPERCASE_TEXT_FIELDS, _smart_sheet_label, master_projection_fields
@@ -84,7 +85,13 @@ def record_values(legacy,headers,ordinal,existing=None):
         if value is None:value=''
         if name in MASTER_UPPERCASE_TEXT_FIELDS:value=_smart_sheet_label(value)
         if name in {'county','sub_county','village','ward','branch','system_branch','landmark'}:value=str(value).upper()
-        if name.endswith('_date') and value:
+        # RAW staging uses exact text checksums. Resume existing snapshots in their original format.
+        if short_dates and name in {'hbg_visit_date','jbl_visit_date','hb_deposit_date','requisition_date',
+                                    'invoice_date','installation_date','commissioning_date','deferred_until',
+                                    'credit_decided_at','final_decided_at'} and value:
+            formatted=_master_date_value(value, with_time=name.endswith('_at'))
+            value=formatted[1:] if formatted.startswith('0') and formatted[2:3]=='-' else formatted
+        elif name.endswith('_date') and value:
             parsed=parse_business_date(value)
             if parsed:value=parsed.strftime('%d-%b-%Y')
         for alias in aliases:result[token(alias)]=str(value)
@@ -162,7 +169,7 @@ def advance(upload,actor,access):
                 for i,draft in enumerate(drafts):
                     services_group=upload.batch.group
                     authorize(actor,access,services_group,branch=draft.values.get('branch',''),product=draft.values.get('payment_product',''))
-                    rows.append(record_values(draft.legacy,p['new_headers'],offset+i+1))
+                    rows.append(record_values(draft.legacy,p['new_headers'],offset+i+1,short_dates=p.get('short_dates',False)))
                 staging=book.get_worksheet_by_id(p['staging_id'])
                 staging.update(range_name=f'A{offset+2}:{get_column_letter(width)}{offset+1+len(rows)}',values=rows,value_input_option='RAW')
                 actual=staging.get(f'A{offset+2}:{get_column_letter(width)}{offset+1+len(rows)}',value_render_option='FORMULA')
@@ -204,7 +211,7 @@ def advance(upload,actor,access):
                 if missing_internal:
                     p['new_headers'].append('Master Record ID');p['identity_upgrade']=True
                 width=len(p['new_headers'])
-                expected=[record_values(d.legacy,p['new_headers'],offset+i+1) for i,d in enumerate(drafts)]
+                expected=[record_values(d.legacy,p['new_headers'],offset+i+1,short_dates=p.get('short_dates',False)) for i,d in enumerate(drafts)]
                 start=p['header_row']+offset+1;end=start+len(drafts)-1
                 actual=sheet.get(f'A{start}:{get_column_letter(min(width,sheet.col_count))}{end}',value_render_option='FORMULA')
                 requests=[];normalized=[]

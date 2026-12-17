@@ -13,7 +13,9 @@ import logging
 from datetime import date, datetime
 from typing import Optional
 from urllib.parse import urlparse
+from requests.exceptions import Timeout
 from django.conf import settings
+from core.services.sheet_columns import REGISTER_DATE_PATTERN
 from core.services.sheet_schema import SheetSchema
 from core.services.miniapp_deletion_sheets import guarded_publication
 
@@ -30,7 +32,7 @@ COMPLAINT_UPPERCASE_FIELDS = frozenset({
     'village', 'branch_region', 'reported_by', 'complaint_category',
 })
 COMPLAINT_DATE_NUMBER_FORMAT = {
-    'numberFormat': {'type': 'DATE', 'pattern': 'dd/mm/yyyy'},
+    'numberFormat': {'type': 'DATE', 'pattern': REGISTER_DATE_PATTERN},
 }
 
 
@@ -781,8 +783,7 @@ class GoogleSheetsService:
                 )
                 return False
 
-            headers = self._header_values()
-            self._operation_headers = tuple(headers)
+            headers = self._operation_headers
             row_number = self._row_number_for_record_key(record_key)
             if not row_number:
                 logger.warning(
@@ -819,16 +820,34 @@ class GoogleSheetsService:
             plain, requests = [], []
             for column, value, option in columns:
                 field = self._canonical_field_for_header(self._normalize_header(headers[column - 1]))
-                runs = (link_runs or {}).get(field)
-                if runs and field in ('resolution_details', 'resolution_history'):
-                    requests.append({'updateCells': {
-                        'start': {'sheetId': self._sheet.id, 'rowIndex': row_number - 1, 'columnIndex': column - 1},
-                        'rows': [{'values': [{'userEnteredValue': {'stringValue': value}, 'textFormatRuns': runs}]}],
-                        'fields': 'userEnteredValue,textFormatRuns',
-                    }})
-                else:
+                runs = (link_runs or {}).get(field) if field in ('resolution_details', 'resolution_history', 'resolution_comments') else None
+                if not self._is_strict_complaint_register and not runs:
                     plain.append((column, value, option))
+                    continue
+                # One atomic write per snapshot, including dates, links and status colours.
+                entered = {'numberValue': value} if isinstance(value, (int, float)) else {'stringValue': '' if value is None else str(value)}
+                cell = {'userEnteredValue': entered}
+                fields = ['userEnteredValue']
+                if runs:
+                    cell['textFormatRuns'] = runs
+                    fields.append('textFormatRuns')
+                style = None
+                if field in self.schema.date_fields:
+                    style = COMPLAINT_DATE_NUMBER_FORMAT
+                elif field == 'status':
+                    style = COMPLAINT_STATUS_FORMATS.get(value)
+                elif field == 'gps_link' and value:
+                    cell['textFormatRuns'] = [{'startIndex': 0, 'format': {'link': {'uri': value}}}]
+                    fields.append('textFormatRuns')
+                if style:
+                    cell['userEnteredFormat'] = style
+                    fields.extend(f'userEnteredFormat.{key}' for key in style)
+                requests.append({'updateCells': {
+                    'start': {'sheetId': self._sheet.id, 'rowIndex': row_number - 1, 'columnIndex': column - 1},
+                    'rows': [{'values': [cell]}], 'fields': ','.join(fields),
+                }})
             if requests:
+                self._assert_header_freshness()
                 self._sheet.spreadsheet.batch_update({'requests': requests})
             for group in self._group_consecutive_columns(plain):
                 start_col = group[0][0]
@@ -845,15 +864,8 @@ class GoogleSheetsService:
                 )
 
             status_value = (updates or {}).get('status')
-            if status_value is not None:
+            if plain and status_value is not None:
                 self._format_complaint_status_rows([(row_number, status_value)])
-            updated_date_headers = {
-                self._normalize_header(column)
-                for column in self.date_columns
-                if self._normalize_header(column) in values_by_header
-            }
-            if updated_date_headers:
-                self._format_complaint_date_rows([row_number], only_headers=updated_date_headers)
 
             from core.services.sheet_columns import verify_cells
             verify_cells(self._sheet, row_number, {column - 1: value for column, value, _ in columns})
@@ -863,6 +875,9 @@ class GoogleSheetsService:
                 f"complaint_id={record_key}"
             )
             return True
+        except (Timeout, TimeoutError):
+            logger.warning("Complaint Sheet update timed out for %s. Publication remains unverified.", record_key)
+            return False
         except Exception as exc:
             logger.error(
                 f"Failed to update case {record_key} in sheet "
@@ -949,11 +964,13 @@ class GoogleSheetsService:
             return set()
 
     def _row_number_for_record_key(self, message_id: str) -> Optional[int]:
-        values = self._column_values_by_header(self.schema.header(self.schema.row_key_field))
-        for idx, value in enumerate(values, start=1):
-            if value == message_id:
-                return idx
-        return None
+        from core.services.sheet_columns import NamedColumns
+        key_column = NamedColumns(self._operation_headers).column(self.schema.header(self.schema.row_key_field))
+        keys = self._sheet.col_values(key_column)
+        matches = [i for i, key in enumerate(keys, 1) if i > self.header_row and key == message_id]
+        if len(matches) > 1:
+            raise ValueError('Duplicate Sheet reference. Review the register before publication.')
+        return matches[0] if matches else None
 
     @staticmethod
     def _normalize_header(header: str) -> str:
@@ -1137,7 +1154,7 @@ class GoogleSheetsService:
     def _format_complaint_date_rows(
         self, row_numbers: list[int], *, only_headers: set[str] | None = None,
     ) -> None:
-        """Display strict Complaint date values as 06-May-2026 style dates."""
+        """Match the Complaints register's unpadded day and abbreviated month."""
         if not self._is_strict_complaint_register or not row_numbers:
             return
         headers = self._header_values()

@@ -23,6 +23,7 @@ from django.utils import timezone
 from core.models import JawabuFarmerMaster, JawabuFarmerUploadBatch
 from core.services.jawabu_validation import normalize_date_text, parse_business_date
 from core.services.identifiers import validate_kenyan_national_id
+from core.services.sheet_columns import REGISTER_DATE_PATTERN, REGISTER_DATETIME_PATTERN
 from core.services.jawabu import (
     is_valid_phone,
     jawabu_duplicate_key,
@@ -982,7 +983,7 @@ def write_master_date_cells(
     text and formula-adjacent columns must not be reinterpreted.  Date columns
     are the exception: a RAW string is stored as text (often with a hidden
     leading apostrophe), so they are written in one USER_ENTERED batch and
-    formatted explicitly as ``dd-mmm-yyyy``.
+    formatted explicitly as ``d-mmm-yyyy``.
     """
     datetime_indexes = datetime_indexes or []
     if not updates or not (date_indexes or datetime_indexes):
@@ -1005,8 +1006,8 @@ def write_master_date_cells(
             sheet.update(item['range'], item['values'], value_input_option='USER_ENTERED')
 
     _format_master_columns(sheet, updates, [
-        *[(index, 'DATE', 'dd-mmm-yyyy') for index in date_indexes],
-        *[(index, 'DATE_TIME', 'dd-mmm-yyyy HH:mm') for index in datetime_indexes],
+        *[(index, 'DATE', REGISTER_DATE_PATTERN) for index in date_indexes],
+        *[(index, 'DATE_TIME', REGISTER_DATETIME_PATTERN) for index in datetime_indexes],
     ])
 
 
@@ -1191,11 +1192,18 @@ def append_master_import_log(*, service, log_sheet_name: str, batch: JawabuFarme
                  'Total Rows', 'Created', 'Updated', 'Conflicts', 'Errors']
         values = [
             str(batch.id), batch.source_filename, batch.group_id, batch.sender,
-            timezone.localtime().strftime('%d-%m-%Y %H:%M'), batch.total_rows,
+            _master_date_value(timezone.localtime(), with_time=True).lstrip('0'), batch.total_rows,
             result.get('created', 0), result.get('updated', 0), result.get('conflicts', 0),
             '; '.join(result.get('errors') or []),
         ]
-        append_named_rows(sheet, [dict(zip(names, values))])
+        response = append_named_rows(sheet, [dict(zip(names, values))])
+        # Format only the acknowledged append, even if another upload followed it.
+        area = (response or {}).get('updates', {}).get('updatedRange', '')
+        match = re.search(r'![A-Z]+(\d+)(?::[A-Z]+\d+)?$', area)
+        if match:
+            from core.services.sheet_columns import read_named_columns
+            index = read_named_columns(sheet).column('Committed At') - 1
+            _format_master_columns(sheet, [(int(match[1]), values)], [(index, 'DATE_TIME', REGISTER_DATETIME_PATTERN)])
     except Exception as exc:  # pragma: no cover - optional audit log
         logger.warning('Could not append Farmers Upload Log row: %s', exc, exc_info=True)
 
@@ -1446,8 +1454,8 @@ def write_master_typed_cells(
             sheet.update(item['range'], item['values'], value_input_option='USER_ENTERED')
     assert_columns_unchanged(sheet, columns, header_row=header_row)
     _format_master_columns(sheet, updates, [
-        *[(index, 'DATE', 'dd-mmm-yyyy') for index in date_indexes],
-        *[(index, 'DATE_TIME', 'dd-mmm-yyyy HH:mm') for index in datetime_indexes],
+        *[(index, 'DATE', REGISTER_DATE_PATTERN) for index in date_indexes],
+        *[(index, 'DATE_TIME', REGISTER_DATETIME_PATTERN) for index in datetime_indexes],
         *[(index, 'NUMBER', '0.00' if normalize_header(headers[index]) in {'deposit paid to jbl', 'deposit / jbl'} else '0') for index in money_indexes],
     ])
 

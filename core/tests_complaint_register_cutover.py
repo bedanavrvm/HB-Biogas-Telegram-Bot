@@ -117,6 +117,57 @@ class ComplaintRegisterCutoverTests(TestCase):
         self.assertNotIn('internal-uuid-like-id', row)
         self.assertNotIn('private source', row)
 
+    def test_resolution_comment_files_link_individually_and_refresh_only_comments(self):
+        from complaint_publications.management.commands.refresh_complaint_links import refresh
+        from core.services.complaint_cases import resolution_comments_text, resolution_sheet_cells
+
+        for index in (1, 2):
+            update = CaseUpdate.objects.create(
+                parsed_message=self.case, group_id=self.case.group_id, source='mini_app_comment',
+                updated_by='Resolver', old_status='Open', new_status='Open', resolution_text=f'🔧 Note {index}')
+            ComplaintCaseEvidence.objects.create(
+                parsed_message=self.case, case_update=update, group_id=self.case.group_id,
+                original_filename='photo 📷.jpg', upload_status='success',
+                drive_url=f'https://drive.google.com/file/d/{index}/view')
+        ComplaintCaseEvidence.objects.create(
+            parsed_message=self.case, case_update=update, group_id=self.case.group_id,
+            original_filename='pending.pdf', upload_status='pending')
+        values, runs = resolution_sheet_cells(self.case)
+        text = values['resolution_comments']
+        self.assertIn('pending.pdf (Publication pending)', text)
+        self.assertNotIn('https:', text)
+        links = list(runs['resolution_comments'])
+        if links[-1]['format']:
+            links.append({'startIndex': len(text.encode('utf-16-le')) // 2, 'format': {}})
+        self.assertEqual(len(links), 4)
+        for index, (start, end) in enumerate(zip(links[::2], links[1::2]), 1):
+            self.assertEqual(text.encode('utf-16-le')[start['startIndex']*2:end['startIndex']*2].decode('utf-16-le'), 'photo 📷.jpg')
+            self.assertEqual(start['format']['link']['uri'], f'https://drive.google.com/file/d/{index}/view')
+            self.assertEqual(end['format'], {})
+        service = GoogleSheetsService(sheet_id='test', sheet_name='Complaints', sheet_schema={'schema_version': 2})
+        sheet = Mock(id=12)
+        row = [''] * len(EXPECTED_HEADERS)
+        row[1], row[17], row[21] = 'CMP-897', resolution_comments_text(self.case), 'Keep history'
+        sheet.row_values.side_effect = lambda number, **kw: EXPECTED_HEADERS if number == 1 else row
+        sheet.col_values.return_value = ['Complaint ID', 'CMP-897']
+        sheet.batch_get.side_effect = lambda *args, **kw: [[[row[i]]] for i in (1,16,21,17)]
+        def write(body):
+            self.assertEqual(len(body['requests']), 1)
+            change = body['requests'][0]['updateCells']
+            self.assertEqual(change['start']['columnIndex'], 17)
+            cell = change['rows'][0]['values'][0]
+            self.assertEqual(cell['textFormatRuns'], runs['resolution_comments'])
+            row[17] = cell['userEnteredValue']['stringValue']
+        sheet.spreadsheet.batch_update.side_effect = write
+        with patch.object(service, 'is_available', return_value=True), patch.object(service, '_sheet', sheet):
+            self.assertEqual(refresh(self.case, service, False, comments_only=True), 'ready')
+            sheet.spreadsheet.batch_update.assert_not_called()
+            self.assertEqual(refresh(self.case, service, True, comments_only=True), 'refreshed')
+            self.assertEqual(row[17], text)
+            row[17] = 'Manual edit'
+            self.assertEqual(refresh(self.case, service, True, comments_only=True), 'review changed cell')
+            sheet.spreadsheet.batch_update.assert_called_once()
+
     def test_resolution_links_preserve_notes_and_refresh_only_matching_rows(self):
         from io import StringIO
         from django.core.management import call_command, CommandError
@@ -134,7 +185,9 @@ class ComplaintRegisterCutoverTests(TestCase):
                 drive_url=f'https://drive.google.com/file/d/{suffix}/view',
             )
         values, runs = resolution_sheet_cells(self.case)
-        for field, text in values.items():
+        self.assertEqual(values['resolution_comments'], '')
+        for field in ('resolution_details', 'resolution_history'):
+            text = values[field]
             self.assertNotIn('https:', text)
             self.assertEqual(text.count('photo 📷.jpg'), 2)
             self.assertEqual(len(runs[field]), 3 if field == 'resolution_details' else 4)
@@ -161,7 +214,7 @@ class ComplaintRegisterCutoverTests(TestCase):
                 self.assertTrue(cell['textFormatRuns'])
                 row[column] = cell['userEnteredValue']['stringValue']
         sheet.row_values.side_effect = read
-        sheet.batch_get.side_effect = lambda *args, **kwargs: [[sheet.col_values.return_value[1:]], [[row[16]]], [[row[21]]]]
+        sheet.batch_get.side_effect = lambda *args, **kwargs: [[sheet.col_values.return_value[1:]], [[row[16]]], [[row[21]]], [[row[17]]]]
         sheet.spreadsheet.batch_update.side_effect = write
         with patch.object(service, 'is_available', return_value=True), patch.object(service, '_sheet', sheet):
             command = 'complaint_publications.management.commands.refresh_complaint_links'

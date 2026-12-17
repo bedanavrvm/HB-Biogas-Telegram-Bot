@@ -37,6 +37,16 @@ class LiveImportedCasesTests(LegacyHTTPMixin, TestCase):
         row=LegacyRow.objects.select_related('farmer').get()
         return upload,row
 
+    def test_sheet_dates_match_live_register_and_old_snapshot_can_resume(self):
+        from datetime import date
+        from .projection import record_values
+        _, row = self.partial(sync=False)
+        row.farmer.jbl_visit_date = date(2026, 3, 9)
+        row.farmer.deferred_until = date(2026, 12, 1)
+        headers = ['JBL Visit Date', 'Deferred Until']
+        self.assertEqual(record_values(row, headers, 1), ['9-Mar-2026', '1-Dec-2026'])
+        self.assertEqual(record_values(row, headers, 1, short_dates=False), ['09-Mar-2026', '01-12-2026'])
+
     def post_case(self, name, body, **kwargs):
         return self.client.post(reverse(name,kwargs=kwargs),json.dumps(body),content_type='application/json',
             HTTP_X_REQUEST_ID=str(uuid.uuid4()),**self.headers)

@@ -2,7 +2,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from core.models import ParsedMessage
 from core.services.complaint_cases import (
-    latest_resolution_text, resolution_history_text, resolution_sheet_cells,
+    latest_resolution_text, resolution_comments_text, resolution_history_text, resolution_sheet_cells,
 )
 from core.services.group_config import GroupRegistry
 from core.services.miniapp_deletion_sheets import guarded_publication
@@ -12,7 +12,7 @@ from core.services.sheets import get_sheets_service
 
 def read_columns(service):
     headers = NamedColumns(service._header_values())
-    fields = ('complaint_id', 'resolution_details', 'resolution_history')
+    fields = ('complaint_id', 'resolution_details', 'resolution_history', 'resolution_comments')
     letters = [service._column_letter(headers.column(service.schema.header(field))) for field in fields]
     columns = service._sheet.batch_get([f'{col}{service.header_row + 1}:{col}' for col in letters],
                                        major_dimension='COLUMNS', value_render_option='FORMULA')
@@ -20,10 +20,12 @@ def read_columns(service):
 
 
 @guarded_publication
-def refresh(case, service, apply, preview=None):
+def refresh(case, service, apply, preview=None, *, comments_only=False):
     case.refresh_from_db()
     reference = case.complaint_control.reference_number
     values, runs = resolution_sheet_cells(case)
+    if comments_only:
+        runs = {key: links for key, links in runs.items() if key == 'resolution_comments'}
     if not runs:
         return 'no known links'
     columns = read_columns(service) if apply or preview is None else preview
@@ -31,7 +33,8 @@ def refresh(case, service, apply, preview=None):
     if not reference or ids.count(reference) != 1:
         return 'missing or duplicate row'
     row = ids.index(reference)
-    original = {'resolution_details': latest_resolution_text(case),
+    original = {'resolution_comments': resolution_comments_text(case),
+                'resolution_details': latest_resolution_text(case),
                 'resolution_history': resolution_history_text(case)}
     for field in runs:
         if row >= len(columns[field]) or columns[field][row] not in (original[field], values[field]):
@@ -52,6 +55,7 @@ class Command(BaseCommand):
         parser.add_argument('--group-id', required=True)
         parser.add_argument('--reference', action='append')
         parser.add_argument('--apply', action='store_true')
+        parser.add_argument('--comments-only', action='store_true', help='Only refresh Resolution Comments.')
 
     def handle(self, *args, **options):
         refs = options['reference']
@@ -74,5 +78,5 @@ class Command(BaseCommand):
             cases = cases.filter(complaint_control__reference_number__in=refs)
         preview = None if options['apply'] else read_columns(service)
         for case in cases:
-            result = refresh(case, service, options['apply'], preview)
+            result = refresh(case, service, options['apply'], preview, comments_only=options['comments_only'])
             self.stdout.write(f'{case.complaint_control.reference_number} {result or "paused"}')

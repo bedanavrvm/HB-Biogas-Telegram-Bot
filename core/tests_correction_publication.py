@@ -9,9 +9,19 @@ from core.models import GroupSheetConfiguration, JawabuFarmerMaster
 
 
 class Worksheet:
+    id = 1
+
     def __init__(self, headers, row):
         self.rows = [headers, row]
         self.writes = []
+        self.spreadsheet = self
+
+    def batch_update(self, body):
+        for item in body['requests']:
+            change = item['updateCells']
+            start = change['start']
+            value = change['rows'][0]['values'][0]['userEnteredValue']
+            self.rows[start['rowIndex']][start['columnIndex']] = next(iter(value.values()))
 
     def row_values(self, number, **kwargs):
         return list(self.rows[number - 1])

@@ -223,8 +223,9 @@ def sync(upload, group):
                 seen.add(case.pk)
                 number = positions.get(control.reference_number)
                 if not number: number = next_row; next_row += 1
+                comment_runs = []
                 projected = {service.schema.normalize(h): service._complaint_projection_value(service.schema.normalize(h), value)
-                             for h, value in zip(service.sheet_columns, service.schema.row_for_message(case))}
+                             for h, value in zip(service.sheet_columns, service.schema.row_for_message(case, comment_runs=comment_runs))}
                 projected[service.schema.normalize(service.schema.header('row_number'))] = str(number - service.header_row)
                 row = list(values[number-1]) if number <= len(values) else []
                 row += [''] * max(0, len(headers)-len(row))
@@ -232,18 +233,23 @@ def sync(upload, group):
                     if header in projected: row[column] = projected[header]
                 if any(len(str(value)) > 50000 for value in row):
                     raise ValueError('A projected cell exceeds the Sheet limit. All original history remains in Django; ask Complaints IT to review it.')
-                plans.append((case, control, number, row[:len(headers)]))
+                plans.append((case, control, number, row[:len(headers)], comment_runs))
             requests = []
             last = max(p[2] for p in plans)
             if last > sheet.row_count:
                 requests.append({'appendDimension': {'sheetId': sheet.id, 'dimension': 'ROWS', 'length': last-sheet.row_count}})
-            for case, control, number, row in plans:
+            for case, control, number, row, comment_runs in plans:
                 columns = [(i+1, value, 'RAW') for i, value in enumerate(row) if normalized[i] in projected]
                 for block in service._group_consecutive_columns(columns):
                     cells = [{'userEnteredValue': {'numberValue': value} if isinstance(value, (int, float)) else {'stringValue': str(value)}} for _, value, _ in block]
                     requests.append({'updateCells': {'range': {'sheetId': sheet.id, 'startRowIndex': number-1,
                         'endRowIndex': number, 'startColumnIndex': block[0][0]-1, 'endColumnIndex': block[-1][0]},
                         'rows': [{'values': cells}], 'fields': 'userEnteredValue'}})
+                if comment_runs:
+                    index = layout.column(service.schema.header('resolution_comments')) - 1
+                    requests.append({'updateCells': {
+                        'start': {'sheetId': sheet.id, 'rowIndex': number-1, 'columnIndex': index},
+                        'rows': [{'values': [{'textFormatRuns': comment_runs}]}], 'fields': 'textFormatRuns'}})
             assert_columns_unchanged(sheet, layout, header_row=service.header_row)
             sheet.spreadsheet.batch_update({'requests': requests})
             service._format_complaint_date_rows([p[2] for p in plans])
@@ -251,7 +257,7 @@ def sync(upload, group):
             readback = sheet.batch_get([f'A{p[2]}:{get_column_letter(len(headers))}{p[2]}' for p in plans], value_render_option='UNFORMATTED_VALUE')
             assert_columns_unchanged(sheet, layout, header_row=service.header_row)
             if len(readback) != len(plans): raise ValueError('Sheet readback is incomplete. Resume sync to verify saved rows.')
-            for (case, control, number, expected), actual in zip(plans, readback):
+            for (case, control, number, expected, _), actual in zip(plans, readback):
                 found = (list(actual[0]) if actual else [])
                 found += [''] * max(0, len(expected)-len(found))
                 if any(str(found[i]) != str(expected[i]) for i, header in enumerate(normalized) if header in projected):

@@ -92,6 +92,11 @@ class GoogleSheetsValidationTests(TestCase):
             '',
         )
 
+        for value, expected in [('9-Mar-2026', date(2026, 3, 9)), ('09/03/2026', date(2026, 3, 9)),
+                                ('23/11/2026', date(2026, 11, 23)), ('01/12/2026', date(2026, 12, 1))]:
+            with self.subTest(value=value):
+                self.assertEqual(service._complaint_date_serial(value), (expected - date(1899, 12, 30)).days)
+
         mock_sheet = Mock()
         mock_sheet.row_values.return_value = service.sheet_columns
         service._sheet = mock_sheet
@@ -103,7 +108,7 @@ class GoogleSheetsValidationTests(TestCase):
         self.assertEqual([item['range'] for item in formats],
                          [f'{column_letter(columns.column(name))}2' for name in ('Date Reported', 'Date Resolved')])
         self.assertTrue(all(
-            item['format']['numberFormat'] == {'type': 'DATE', 'pattern': 'dd/mm/yyyy'}
+            item['format']['numberFormat'] == {'type': 'DATE', 'pattern': 'd-mmm-yyyy'}
             for item in formats
         ))
 
@@ -115,7 +120,7 @@ class GoogleSheetsValidationTests(TestCase):
             'Customer Name': 'Jane McDoe', 'Customer National ID': '00123456',
             'Primary Phone Number': '254700000001', 'County': 'Nakuru County',
             'Constituency': 'Nakuru East', 'Village': 'Mwariki', 'Branch': 'Nakuru',
-            'JBL Reported By': 'Officer One', 'Complaint Type': 'Technical Support',
+            'Reported By': 'Officer One', 'Complaint Type': 'Technical Support',
             'Complaint Description': 'No Gas at eCitizen URL',
             'GPS Link': 'https://maps.example/AaBb',
             'Days Open': 4,
@@ -161,7 +166,7 @@ class GoogleSheetsValidationTests(TestCase):
         transport = Worksheet(service.sheet_columns, [''] * len(service.sheet_columns))
         transport.rows[1][service.sheet_columns.index('Complaint ID')] = 'CMP-12'
         mock_sheet.row_values.side_effect = transport.row_values
-        mock_sheet.update.side_effect = transport.update
+        mock_sheet.spreadsheet.batch_update.side_effect = transport.batch_update
         mock_sheet.col_values.return_value = ['Complaint ID', 'CMP-12']
         service._sheet = mock_sheet
 
@@ -173,22 +178,41 @@ class GoogleSheetsValidationTests(TestCase):
                 'days_open': 3,
             }))
 
-        updates = {call.args[0]: call.args[1] for call in mock_sheet.update.call_args_list}
+        mock_sheet.update.assert_not_called()
+        mock_sheet.spreadsheet.batch_update.assert_called_once()
+        requests = mock_sheet.spreadsheet.batch_update.call_args.args[0]['requests']
+        cells = {r['updateCells']['start']['columnIndex']: r['updateCells']['rows'][0]['values'][0] for r in requests}
         expected_serial = (date(2026, 5, 6) - date(1899, 12, 30)).days
-        self.assertEqual(updates['D2:D2'], [['CLOSED']])
-        self.assertEqual(updates['Q2:Q2'], [['Valve replaced by Jane']])
-        self.assertEqual(updates['T2:T2'], [[expected_serial]])
-        self.assertEqual(updates['U2:U2'], [[3]])
-        date_format_calls = [
-            call.args[0]
-            for call in mock_sheet.batch_format.call_args_list
-            if any(item['range'] == 'T2' for item in call.args[0])
-        ]
-        self.assertEqual(len(date_format_calls), 1)
+        self.assertEqual(transport.rows[1][3], 'CLOSED')
+        self.assertIn('backgroundColor', cells[3]['userEnteredFormat'])
+        self.assertEqual(transport.rows[1][16], 'Valve replaced by Jane')
+        self.assertEqual(transport.rows[1][19:21], [expected_serial, 3])
         self.assertEqual(
-            date_format_calls[0][0]['format']['numberFormat'],
-            {'type': 'DATE', 'pattern': 'dd/mm/yyyy'},
+            cells[19]['userEnteredFormat']['numberFormat'],
+            {'type': 'DATE', 'pattern': 'd-mmm-yyyy'},
         )
+
+    def test_timeout_after_write_replays_same_complaint_row(self):
+        from requests.exceptions import ReadTimeout
+        from core.tests_correction_publication import Worksheet
+        service = GoogleSheetsService(sheet_schema={'schema_version': 2})
+        sheet = Worksheet(service.sheet_columns, [''] * len(service.sheet_columns))
+        sheet.rows[1][1] = 'CMP-12'
+        service._sheet = sheet
+        write = sheet.batch_update
+        def lost_response(body):
+            write(body)
+            raise ReadTimeout()
+        with patch.object(service, 'is_available', return_value=True):
+            with patch.object(sheet, 'batch_update', side_effect=lost_response):
+                self.assertFalse(service.update_case_row('CMP-12', {'status': 'Closed'}))
+            self.assertTrue(service.update_case_row('CMP-12', {'status': 'Closed'}))
+        self.assertEqual(len(sheet.rows), 2)
+        self.assertEqual(sheet.rows[1][3], 'CLOSED')
+        sheet.rows.append(list(sheet.rows[1]))
+        with patch.object(service, 'is_available', return_value=True):
+            self.assertFalse(service.update_case_row('CMP-12', {'status': 'Open'}))
+        self.assertEqual(sheet.rows[1][3], 'CLOSED')
     
     def test_validate_sheet_structure_wrong_column_count(self):
         """Test validation fails with wrong column count."""

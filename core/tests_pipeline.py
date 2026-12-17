@@ -690,6 +690,30 @@ class JblPipelineServiceTestCase(TestCase):
                 self.assertEqual(sheet.values[2],['','','=IF(1=1,"","")'])
                 self.assertEqual(sheet.values[4],['2','','KEEP LAST','33333333'])
 
+    def test_single_case_and_upload_log_keep_short_date_format(self):
+        from unittest.mock import Mock
+        from core.services.jawabu_master import append_master_import_log, write_master_typed_cells
+
+        sheet = Mock(id=4)
+        sheet.row_values.return_value = ['Date Visited', 'Last Updated At', 'Preferred Repayment Date']
+        write_master_typed_cells(sheet, [(2, ['09/03/2026', '01-12-2026 14:30', '5th'])],
+                                 [0], [1], [], headers=sheet.row_values.return_value, header_row=1)
+        requests = sheet.spreadsheet.batch_update.call_args.args[0]['requests']
+        self.assertEqual([r['repeatCell']['cell']['userEnteredFormat']['numberFormat'] for r in requests],
+                         [{'type': 'DATE', 'pattern': 'd-mmm-yyyy'},
+                          {'type': 'DATE_TIME', 'pattern': 'd-mmm-yyyy HH:mm'}])
+        service = Mock()
+        service._client.open_by_key.return_value.worksheet.return_value = sheet
+        sheet.row_values.return_value = ['Committed At', 'Batch ID', 'Source Filename', 'Group ID', 'Uploaded By',
+                                         'Total Rows', 'Created', 'Updated', 'Conflicts', 'Errors']
+        sheet.append_rows.return_value = {'updates': {'updatedRange': "'Upload Log'!A9:J9"}}
+        sheet.spreadsheet.batch_update.reset_mock()
+        append_master_import_log(service=service, log_sheet_name='Upload Log', batch=Mock(), result={})
+        request = sheet.spreadsheet.batch_update.call_args.args[0]['requests'][0]['repeatCell']
+        self.assertEqual(request['range']['startColumnIndex'], 0)
+        self.assertEqual(request['range']['startRowIndex'], 8)
+        self.assertEqual(request['cell']['userEnteredFormat']['numberFormat']['pattern'], 'd-mmm-yyyy HH:mm')
+
     def test_master_and_eco_date_columns_use_short_month_and_keep_time(self):
         from core.tests import FakeMasterDataSheet
         from core.services.jawabu_master import (
@@ -698,7 +722,7 @@ class JblPipelineServiceTestCase(TestCase):
 
         headers = ['No.', 'Customer Name', 'Sign Date', 'Installation Date / Scheduled / Estimated Date',
                    'Commissioning Date', 'Invoice Date', 'Deferred Until', 'Last Updated At']
-        for tab_name in ('Master Data', 'Eco-conserve'):
+        for tab_name in ('Master Data', 'Eco-conserve', 'Orders'):
             with self.subTest(tab=tab_name):
                 sheet = FakeMasterDataSheet(headers)
                 formats = []
@@ -713,8 +737,8 @@ class JblPipelineServiceTestCase(TestCase):
                 requests = [request['repeatCell'] for payload in sheet.spreadsheet.requests
                             for request in payload.get('requests', []) if 'repeatCell' in request]
                 patterns = [item['cell']['userEnteredFormat']['numberFormat']['pattern'] for item in requests]
-                self.assertIn('dd-mmm-yyyy', patterns)
-                self.assertIn('dd-mmm-yyyy HH:mm', patterns)
+                self.assertIn('d-mmm-yyyy', patterns)
+                self.assertIn('d-mmm-yyyy HH:mm', patterns)
                 self.assertEqual(len(sheet.spreadsheet.requests), 1)
 
     def test_eco_salesperson_variants_route_at_intake(self):

@@ -774,22 +774,32 @@ def resolve_case(group_config, actor, case_id: str, fields: dict[str, Any], uplo
     )
 
 
-def _feedback_text(case, source):
-    entries = []
-    for update in case.case_updates.filter(source=source).prefetch_related('evidence').order_by('created_at', 'pk'):
-        files = [f'{item.original_filename}: {item.drive_url or "Publication pending"}' for item in update.evidence.all()]
-        entries.append('\n'.join([update.resolution_text, f'{timezone.localtime(update.created_at):%d/%m/%Y %H:%M} — {update.updated_by}', *files]))
-    return '\n────────────────────\n'.join(entries)
-
-
-def resolution_comments_text(case):
+def _feedback_text(case, source, *, runs=None):
     from complaint_legacy.services import historical_notes
-    return '\n\n'.join(filter(None, (historical_notes(case,'resolution_comments'), _feedback_text(case, 'mini_app_comment'))))
+    field = 'resolution_comments' if source == 'mini_app_comment' else 'jbl_verification_comments'
+    text = historical_notes(case, field) or ''
+    separator = '\n\n'
+    for update in case.case_updates.filter(source=source).prefetch_related('evidence').order_by('created_at', 'pk'):
+        if text:
+            text += separator
+        separator = '\n────────────────────\n'
+        text += f'{update.resolution_text}\n{timezone.localtime(update.created_at):%d/%m/%Y %H:%M} — {update.updated_by}'
+        if runs is not None:
+            text = _sheet_files(case, text, update.evidence.all(), runs)
+        else:
+            for item in update.evidence.all():
+                text += f'\n{item.original_filename}: {item.drive_url or "Publication pending"}'
+    if runs and runs[-1]['startIndex'] == len(text.encode('utf-16-le')) // 2:
+        runs.pop()
+    return text
+
+
+def resolution_comments_text(case, *, runs=None):
+    return _feedback_text(case, 'mini_app_comment', runs=runs)
 
 
 def verification_comments_text(case):
-    from complaint_legacy.services import historical_notes
-    return '\n\n'.join(filter(None, (historical_notes(case,'jbl_verification_comments'), _feedback_text(case, 'mini_app_verification_comment'))))
+    return _feedback_text(case, 'mini_app_verification_comment')
 
 
 def verification_comment_case(group_config, actor, case_id, fields, uploaded_files=()):
@@ -2033,10 +2043,11 @@ def resolution_history_text(case: ParsedMessage, *, runs=None) -> str:
 
 
 def resolution_sheet_cells(case):
-    runs = {'resolution_details': [], 'resolution_history': []}
+    runs = {'resolution_details': [], 'resolution_history': [], 'resolution_comments': []}
     values = {
         'resolution_details': latest_resolution_text(case, runs=runs['resolution_details']),
         'resolution_history': resolution_history_text(case, runs=runs['resolution_history']),
+        'resolution_comments': resolution_comments_text(case, runs=runs['resolution_comments']),
     }
     return values, {field: links for field, links in runs.items() if links}
 
