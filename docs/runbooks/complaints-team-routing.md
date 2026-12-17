@@ -32,7 +32,7 @@ Telegram download links expire and recheck the user's current Complaint access.
 | --- | --- | --- |
 | Opened | A complaint was reported or returned with a reason. | The receiving team comments or records a fix. |
 | Acknowledged | The receiving team has commented. | Record the fix and its details. |
-| Actioned | The receiving team has recorded a fix. The five-day clock still runs. | The reporting team verifies the result or returns it for action. |
+| Actioned | The receiving team has recorded a fix. The original deadline still applies. | The reporting team verifies the result or returns it for action. |
 | Closed | The reporting team accepted the result. | For a recurrence, create a linked repeat complaint with a fresh reference and deadline. |
 
 **Active** groups all unfinished complaints. Reopened remains available for
@@ -57,13 +57,13 @@ officers they supervise. Managers can review the map and reassign active cases.
 The map provides notification routing only. The assigned officer and manager
 both need current Complaints access and linked Telegram accounts.
 
-An officer creating a complaint takes responsibility by default. HB can use
-the branch from Master Data or select a responsible branch for routing when
-the customer branch is unknown. This routing choice leaves customer biodata
-unchanged. County is required. Constituency and nearest landmark are optional
-for HB.
+JBL managers choose an officer alongside Branch. Other JBL officers own their
+new cases by default. A repeat retains the previous eligible officer. HB reports
+require neither a JBL officer nor routing branch and never enter escalation.
+County is required. Constituency and nearest landmark remain optional for HB.
 
-The target is 120 elapsed hours from reporting, including weekends. The
+Complaints IT can set the group target for new complaints in Settings > Teams.
+The default is 120 elapsed hours, including weekends. The
 [publication worker](complaints-browser-publications.md) checks for overdue
 cases even when the Mini App is closed. Missing routes are skipped and counted.
 Check the branch, assignment, team map and Telegram links before retrying.

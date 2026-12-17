@@ -5657,6 +5657,8 @@ class GroupSheetConfiguration(models.Model):
         default=False,
         help_text='Publish the canonical TAT register to Google Sheets for this group.',
     )
+    complaint_resolution_days = models.PositiveSmallIntegerField(
+        default=5, db_comment='Completed days allowed for future Complaints Mini App cases.')
     complaint_sheet_projection_enabled = models.BooleanField(
         default=True,
         help_text=(

@@ -762,13 +762,12 @@
 
   function refreshOwner() {
     const fields = customerForm.elements;
-    const choosing = state.routing && (state.hbIntake || state.routing.manage);
+    const choosing = state.routing?.manage && !state.hbIntake;
     $('ownerField').hidden = !choosing;
     fields.assigned_to_id.disabled = !choosing;
-    const route = choosing && state.hbIntake && !fields.branch_region.value;
-    $('routingField').hidden = !route;
-    fields.routing_branch.disabled = !route;
-    const branch = fields.branch_region.value ? fields.branch_region.selectedOptions[0].text : fields.routing_branch.value;
+    $('createBranchField').classList.toggle('full', !choosing);
+    fields.routing_branch.disabled = true;
+    const branch = fields.branch_region.selectedOptions[0]?.text || '';
     if (choosing) officerChoices(fields.assigned_to_id, branch, fields.assigned_to_id.value);
   }
 
@@ -801,6 +800,22 @@
     const routing = state.routing;
     $('teamLink').hidden = !(routing?.edit || routing?.manage);
     $('reminderControls').hidden = !routing?.edit;
+    const target = $('targetForm');
+    target.hidden = !routing?.edit;
+    if (routing?.edit) {
+      target.elements.days.value = routing.resolution_days || 5;
+      target.onsubmit = async event => {
+        event.preventDefault();
+        const button = target.querySelector('button');
+        button.disabled = true;
+        try {
+          const result = await json('settings/team/', {resolution_days:target.elements.days.valueAsNumber,
+            previous_days:state.routing.resolution_days, client_request_id:requestId('target')});
+          state.routing = result.routing;
+          notify('Resolution target saved.');
+        } catch (error) { presentError(error); } finally { button.disabled = false; }
+      };
+    }
     $('sendReminders').hidden = true;
     $('reminderResult').textContent = '';
     if ($('teamLink').hidden) return;
@@ -890,9 +905,13 @@
     label.dataset.reference = reference;
     label.replaceChildren();
     if (!key) return;
-    const remove = textNode('button', 'Remove link', 'secondary');
+    const remove = document.createElement('button');
+    remove.className = 'icon-button';
+    remove.setAttribute('aria-label', 'Remove link');
+    remove.append(iconNode('x'));
     remove.type = 'button';
     remove.onclick = () => {
+      if (!window.confirm('Are you sure you want to unlink ' + reference + '? The copied details will stay.')) return;
       linkRepeat();
       customerForm.dispatchEvent(new Event('input', {bubbles:true}));
     };
@@ -916,13 +935,25 @@
     for (const key of ['customer_phone','customer_id','secondary_phone','village']) f[key].value = item[key] || '';
     f.client_name.value = item.customer_name;
     linkRepeat(item.case_id, item.reference_number);
-    refreshOwner(); setView('createView');
+    f.complaint_description.value = item.description || '';
+    pick(f.complaint_category, item.category);
+    updateCategoryGuidance();
+    refreshOwner();
+    if (!f.assigned_to_id.disabled && item.assigned_to_id &&
+        [...f.assigned_to_id.options].some(option => option.value === String(item.assigned_to_id))) {
+      f.assigned_to_id.value = item.assigned_to_id;
+    }
+    setView('createView');
+    setCreationLocation(item.location, 'repeat');
     customerForm.dispatchEvent(new Event('input',{bubbles:true}));
   }
 
   function renderWorkflow(item, actions, preserveDraft) {
     const local = !item.global_read;
     $('workflowPanel').hidden = !(actions.verify || (local && actions.repeat));
+    $('returnedSummary').hidden = !item.return_note;
+    $('returnedNote').textContent = item.return_note || '';
+    $('returnedTime').textContent = [item.returned_by, item.returned_at].filter(Boolean).join(' / ');
     $('caseOwner').hidden = !item.assigned_to;
     $('caseOwner').textContent = item.assigned_to ? 'JBL officer · ' + item.assigned_to : '';
     $('assignPanel').hidden = !(local && actions.assign);
@@ -1132,7 +1163,7 @@
       if (selected && ![...select.options].some(option=>option.value===selected)) select.add(new Option(`${selected} (no matches)`, selected));
       select.value = selected;
     }
-    const count = (state.queueFilters.date_mode&&state.queueFilters.date_mode!=='all'?1:0)+Object.entries(state.queueFilters).filter(([name,value])=>['branch','county','category','stage'].includes(name)&&value).length;
+    const count = (state.queueFilters.date_mode&&state.queueFilters.date_mode!=='all'?1:0)+Object.entries(state.queueFilters).filter(([name,value])=>['branch','county','category','stage','reporting_team'].includes(name)&&value).length;
     $('complaintQueueFilterCount').textContent = String(count);
     $('complaintQueueFilterCount').hidden = !count;
   }
@@ -1354,21 +1385,18 @@
     const commentType = actions.verification_comment && !(hbComment && actions.action) ? 'jbl' : 'hb';
     if (!preserveDraft || !hbComment || !actions.verification_comment) $('commentType').value = commentType;
     $('commentOwner').hidden = true;
-    const acknowledge = $('commentForm').elements.acknowledge;
-    $('commentType').onchange = () => {
-      const available = hbComment && $('commentType').value === 'hb' && item.workflow_version === 2 && item.status === 'OPEN';
-      $('acknowledgeLabel').hidden = acknowledge.disabled = !available;
-      if (!available) acknowledge.checked = false;
-    };
-    acknowledge.checked = false;
-    $('commentType').onchange();
     const receiver = item.addressed_to === 'JBL' ? 'JBL' : 'HB';
     $('commentType').options[0].textContent = receiver === 'HB' ? 'JBL' : 'HB';
     $('commentType').options[1].textContent = receiver;
-    $('commentHelp').textContent = item.workflow_version === 2 && ['OPEN','ACKNOWLEDGED'].includes(item.status)
-      ? `Comments leave the case open. ${receiver} must mark it Actioned before ${receiver === 'HB' ? 'JBL' : 'HB'} can close it.`
-      : 'Comments do not close the complaint.';
     const reporter = receiver === 'HB' ? 'JBL' : 'HB';
+    $('commentType').onchange = () => {
+      const pending = item.workflow_version === 2 && ['OPEN', 'ACKNOWLEDGED'].includes(item.status);
+      $('commentHelp').textContent = pending && $('commentType').value === 'jbl'
+        ? `${receiver} must mark it Actioned before ${reporter} can close it.`
+        : pending && item.status === 'OPEN' ? `The first comment from ${receiver} acknowledges the complaint.`
+        : 'Comments do not close the complaint.';
+    };
+    $('commentType').onchange();
     $('fixTeam').textContent = 'Actioned by ' + receiver;
     const waiting = $('waitingForTeam');
     waiting.hidden = item.workflow_version !== 2 || closed || actions.verify || state.canResolve || item.needs_details;
@@ -1529,7 +1557,7 @@
     $('mediaViewerNext').disabled = index < 0 || index >= entries.length - 1;
     const selected = state.mediaViewerMode === 'selected';
     $('mediaViewerActions').dataset.mode = selected
-      ? (String(item?.file?.type || '').startsWith('image/') ? 'selected-image' : 'selected-file')
+      ? (localImage ? (entries.length === 1 ? 'single-image' : 'selected-image') : 'selected-file')
       : 'persisted';
     $('mediaViewerDelete').hidden = !selected;
     $('mediaViewerRetake').hidden = !selected || !String(item?.file?.type || '').startsWith('image/');
@@ -2169,14 +2197,14 @@
     const labels = [
       ['total', 'Total', metrics.total || 0], ['pending', 'Active', metrics.pending || 0],
       ['resolved', 'Closed', metrics.resolved || 0],
-      ['resolution', 'Resolution · app workflow', window.ComplaintReportCharts.hours(timing.median_resolution_hours)],
-      ['on-time', 'On time · app workflow', timing.on_time_percent == null ? '—' : timing.on_time_percent + '%'],
+      ['resolution', 'Resolution Time', window.ComplaintReportCharts.hours(timing.median_resolution_hours)],
+      ['on-time', 'On Time', timing.on_time_percent == null ? '—' : timing.on_time_percent + '%'],
     ];
     const node = $('globalMetrics'); node.replaceChildren();
     labels.forEach(([key, label, value]) => {
       const card = document.createElement('div'); card.className = 'metric-card metric-' + key;
       card.title = key === 'resolution' ? `Median resolution: ${window.ComplaintReportCharts.readableHours(timing.median_resolution_hours)}`
-        : key === 'on-time' ? `Closed within target: ${value}` : `${label}: ${value}`;
+        : key === 'on-time' ? `App complaints closed within their original target: ${value}` : `${label}: ${value}`;
       card.setAttribute('aria-label', card.title);
       card.append(textNode('strong', value), textNode('span', label)); node.appendChild(card);
     });
@@ -2217,7 +2245,7 @@
   }
   function renderReportCharts(summary) {
     window.ComplaintReportCharts.render(summary, {
-      categoryType: state.categoryChartType, onSelect: selectComplaintChart,
+      categoryType: state.categoryChartType, onSelect: selectComplaintChart, onCase: openGlobalCase,
       formatPeriod: formatChartPeriodDate,
       onStateChange: saveComplaintReportState,
     });

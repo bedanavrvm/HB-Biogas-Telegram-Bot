@@ -486,6 +486,7 @@ def complaint_cases_list(request):
     try:
         result = list_cases_page(
             group_config, actor,
+            reporting_team=payload.get('reporting_team') or '',
             query=str(payload.get('query') or ''), status=str(payload.get('status') or 'pending'),
             branch=str(payload.get('branch') or ''), category=str(payload.get('category') or ''),
             county=str(payload.get('county') or ''), date_from=payload.get('date_from'), date_to=payload.get('date_to'),
@@ -520,6 +521,7 @@ def complaint_cases_list_fragment(request):
     try:
         result = list_cases_page(
             group_config, actor,
+            reporting_team=payload.get('reporting_team') or '',
             query=str(payload.get('query') or ''), status=str(payload.get('status') or 'pending'),
             branch=str(payload.get('branch') or ''), category=str(payload.get('category') or ''),
             county=str(payload.get('county') or ''), date_from=payload.get('date_from'), date_to=payload.get('date_to'),
@@ -592,7 +594,7 @@ def _global_target_actions(actor, item: dict) -> dict[str, bool]:
     from core.services.complaint_cases import case_evidence
     if actor_can(target_config, target_actor, 'complaint.queue.view', case):
         info = detail(target_config, target_actor, case)
-        for key in ('workflow_version', 'action_note', 'actioned_at', 'actioned_by'):
+        for key in ('workflow_version', 'action_note', 'actioned_at', 'actioned_by', 'return_note', 'returned_by', 'returned_at'):
             item[key] = info[key]
         if actor_can(target_config, target_actor, 'complaint.case.evidence.view', case):
             item['evidence'] = case_evidence(target_config, target_actor, case)
@@ -1282,7 +1284,10 @@ def complaint_workflow_action(request, action, case_id=''):
                 raise ComplaintCaseError('Check the Telegram bot and Complaints launcher settings.') from exc
             return JsonResponse({'ok': True, 'counts': counts})
         if action == 'team':
-            services.save_team(group, actor, payload)
+            if 'resolution_days' in payload:
+                services.set_target(group, actor, payload)
+            else:
+                services.save_team(group, actor, payload)
             return JsonResponse({'ok': True, 'routing': services.directory(group, actor)})
         if action == 'pump':
             from complaint_publications.worker import pump

@@ -30,7 +30,7 @@ async function openCreate(page, role = 'OFFICER', native = false) {
       location: i === 2 ? '' : 'Training County', matched_on: 'name', conflicts: i === 1 ? ['Different entered ID'] : []}));
     const selection = {fields: {portal_source_key: 'fixture-0', portal_source_label: 'JBL-TEST-0', client_name: 'Training Client', customer_id: '1234567', customer_phone: '0700000000', secondary_phone: '', branch_region: 'TRAINING', county: 'TEST', sub_county: 'TEST-SUB', village: 'Training Village'}, location_options: locations, field_issues: {}, warnings: []};
     window.__selection = selection;
-    const routing = role === 'IT' ? {edit:true, teams:[], managers:[{id:'1',name:'TEST MANAGER',scopes:['*']}],
+    const routing = role === 'IT' || role === 'MANAGER' ? {edit:role==='IT', manage:role==='MANAGER', resolution_days:5, teams:[], managers:[{id:'1',name:'TEST MANAGER',scopes:['*']}],
       officers:[{id:'2',name:'TRAINING OFFICER',scopes:['*']},{id:'3',name:'SECOND OFFICER',scopes:['Training Branch']}]} : null;
     window.ComplaintCasesMiniAppApi = {
       async postJson(url, data) {
@@ -38,6 +38,11 @@ async function openCreate(page, role = 'OFFICER', native = false) {
         if (url === 'settings/recovery/') return {items:[]};
         if (url === 'settings/reports/') return {data:{enabled:true,presets:['complaints'],groups:[{id:1}],schedules:[]}};
         if (url === 'settings/reminders/') return {counts:data.send?{sent:2}:{ready:2,missing_routing:1}};
+        if (url === 'settings/team/' && data.resolution_days) {
+          window.targetRequest = data;
+          routing.resolution_days = data.resolution_days;
+          return {routing};
+        }
         if (url === 'settings/team/') return {routing:{...routing,teams:[data]}};
         if (url === 'customers/suggest/') return {data: data.source_key ? {selection} : {matches}};
         if (url === 'cases/') return {cases: [], pagination: {page: 1, pages: 1, total: 0}};
@@ -56,7 +61,7 @@ async function openCreate(page, role = 'OFFICER', native = false) {
 
 test.beforeEach(async ({page}, info) => {
   await page.setViewportSize({width: 390, height: 844});
-  await openCreate(page, info.title.includes('HB staff') ? 'HB_STAFF' : info.title.includes('IT settings') ? 'IT' : 'OFFICER', info.title.includes('Telegram action'));
+  await openCreate(page, info.title.includes('HB staff') ? 'HB_STAFF' : info.title.includes('IT settings') ? 'IT' : info.title.includes('Manager intake') ? 'MANAGER' : 'OFFICER', info.title.includes('Telegram action'));
 });
 
 for (const width of [320,390,768]) test('IT settings '+width,async ({page},info)=>{
@@ -64,6 +69,10 @@ for (const width of [320,390,768]) test('IT settings '+width,async ({page},info)
   await page.locator('#complaintSettingsBtn').click();
   const tabs=page.locator('.complaint-settings-nav button:visible');
   await expect(tabs).toHaveCount(5);
+  await expect(page.locator('#targetForm input')).toHaveValue('5');
+  await page.locator('#targetForm input').fill('7');
+  await page.locator('#targetForm button').click();
+  expect(await page.evaluate(()=>window.targetRequest)).toMatchObject({previous_days:5,resolution_days:7});
   await page.locator('#branchTeams summary').first().click();
   await page.locator('#branchTeams select').first().selectOption('1');
   await page.locator('#branchTeams input').first().check();
@@ -206,6 +215,12 @@ test('creation sends originals with the save and retains the next comment draft'
   await form.locator('[name=complaint_description]').fill('Synthetic problem requiring field feedback.');
   await page.locator('#createEvidenceInput').setInputFiles({name:'synthetic.png',mimeType:'image/png',
     buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZcAAAAASUVORK5CYII=','base64')});
+  await page.locator('#createSelectedEvidence .view-file').click();
+  const widths = await page.locator('#mediaViewerActions button:visible').evaluateAll(all=>all.map(el=>el.offsetWidth));
+  expect(widths).toHaveLength(2);
+  expect(widths[0]).toBeGreaterThan(110);
+  expect(Math.abs(widths[0]-widths[1])).toBeLessThan(2);
+  await page.locator('#mediaViewerClose').click();
   await page.locator('#createSaveBtn').click();
   await expect(page.locator('#detailView')).toBeVisible();
   await page.locator('#commentTab').click();
@@ -353,14 +368,14 @@ test('reported dates, verification, and repeat complaint at mobile width', async
   await page.setViewportSize({width:320, height:800});
   await page.evaluate(() => {
     const item = {case_id:'training-id', reference_number:'CMP-TEST', status:'ACTIONED', age_label:'Open for 5 days',
-      reported_at:'23/11/2026 09:00', revision:3, workflow_version:2, action_note:'Valve replaced',
+      reported_at:'23/11/2026 09:00', revision:3, workflow_version:2, action_note:'Valve replaced', description:'Valve leak', category:'Product Issue',
       customer_name:'TRAINING CLIENT', customer_id:'1234567', customer_phone:'0700000000',
       branch:'Training Branch', county:'Training County', constituency:'Training Constituency',
       actions:{verify:true}, related_cases:[], updates:[], evidence:[]};
     const api = window.ComplaintCasesMiniAppApi, post = api.postJson;
     api.postJson = async (path, data) => {
       if (path === 'cases/') return {cases:[item, {...item, case_id:'second', status:'OPEN', reported_at:'01/12/2026 10:30'}]};
-      if (path === 'cases/second/') return {case:{...item,case_id:'second',status:'OPEN',addressed_to:'HB',actions:{verification_comment:true}}};
+      if (path === 'cases/second/') return {case:{...item,case_id:'second',status:'OPEN',addressed_to:'HB',return_note:'Valve still leaking',returned_by:'TEST OFFICER',returned_at:'01/12/2026 10:30',actions:{verification_comment:true}}};
       if (path === 'cases/training-id/') return {case:item};
       if (path === 'cases/training-id/verify/') {
         window.__verification = data;
@@ -373,6 +388,9 @@ test('reported dates, verification, and repeat complaint at mobile width', async
   await expect(page.locator('.reported-date')).toHaveText(['23/11/2026','01/12/2026']);
   await expect(page.locator('[data-case-id=second]')).toContainText('Opened');
   await page.locator('[data-case-id=second]').click();
+  await expect(page.locator('#returnedSummary')).toContainText('Valve still leaking');
+  await expect(page.locator('#returnedTime')).toContainText('01/12/2026 10:30');
+  await expect(page.locator('#acknowledgeLabel')).toHaveCount(0);
   await expect(page.locator('#waitingForTeam')).toHaveText('Awaiting HB response');
   await page.locator('#commentTab').click();
   await expect(page.locator('#commentHelp')).toContainText('HB must mark it Actioned before JBL can close');
@@ -397,9 +415,14 @@ test('reported dates, verification, and repeat complaint at mobile width', async
   await page.locator('#repeatComplaint').click();
   await expect(page.locator('#createCaseForm [name=client_name]')).toHaveValue('TRAINING CLIENT');
   await expect(page.locator('#createCaseForm [name=repeat_of]')).toHaveValue('training-id');
+  await expect(page.locator('#createCaseForm [name=complaint_category]')).toHaveValue('Product Issue');
+  page.once('dialog', dialog=>dialog.dismiss());
+  await page.getByRole('button',{name:'Remove link'}).click();
+  await expect(page.locator('#createCaseForm [name=repeat_of]')).toHaveValue('training-id');
+  page.once('dialog', dialog=>dialog.accept());
   await page.getByRole('button',{name:'Remove link'}).click();
   await expect(page.locator('#createCaseForm [name=repeat_of]')).toHaveValue('');
-  await expect(page.locator('#createCaseForm [name=complaint_description]')).toHaveValue('');
+  await expect(page.locator('#createCaseForm [name=complaint_description]')).toHaveValue('Valve leak');
 });
 
 for (const width of [320,390,768,1280]) test('complaint layout '+width,async ({page},info)=>{
@@ -539,4 +562,18 @@ test('frozen range compresses in portrait and restores in landscape', async ({pa
       return cols.length===3 && sum<=innerWidth/2 && (innerWidth<900 || sum===357);
     })).toBe(true);
   }
+});
+
+test('Manager intake pairs officer and branch', async ({page},info)=>{
+  await page.setViewportSize({width:320,height:800});
+  await page.locator('#createBranchField select').selectOption({label:'Training Branch'});
+  await page.locator('#ownerField select').selectOption('3');
+  expect((await page.locator('#ownerField').boundingBox()).y).toBe((await page.locator('#createBranchField').boundingBox()).y);
+  await page.screenshot({path:info.outputPath('manager.png')});
+});
+
+test('HB staff can report without officer routing',async({page})=>{
+  await expect(page.locator('#ownerField')).toBeHidden();
+  await expect(page.locator('#ownerField select')).toBeDisabled();
+  await expect(page.locator('#routingField')).toBeHidden();
 });

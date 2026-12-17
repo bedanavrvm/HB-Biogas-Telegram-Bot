@@ -68,6 +68,19 @@ class ComplaintTimingTests(TestCase):
                 deduplication_key=f'timing-{update.pk}', metadata={'actor_affiliation': affiliation})
         return update
 
+    def test_returned_cases_and_individual_points(self):
+        from core.services.complaint_timing import matches_timing
+        case = self.make_case(closed=True, duration=12)
+        self.update(case, 3, 'Actioned', 'Open')
+        self.update(case, 5, 'Actioned', 'Open')
+        hydrate_timing([case], now=self.now)
+        summary = timing_summary([case], now=self.now, granularity='year')
+        self.assertEqual([row['count'] for row in summary['returns']], [1])
+        self.assertEqual(summary['reopenings'], [])
+        self.assertTrue(matches_timing(case, {'metric':'returned', 'date_basis':'returned'}, None, None))
+        self.assertEqual(summary['resolution_points'][0]['hours'], 12)
+        self.assertEqual(summary['resolution_points'][0]['target'], 24)
+
     def test_closed_timer_freezes_and_exact_deadline_is_on_time(self):
         case = self.make_case(closed=True)
         early = case_timing(case.complaint_control, case, now=self.now)

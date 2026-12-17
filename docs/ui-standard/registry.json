@@ -2500,6 +2500,30 @@
       "sha256": "2c9091016077b8af8f5031bbb5456b5d8b606225577b39a6966d70e39257d5b7",
       "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-officer.md",
       "reason": "Fit the requested complaint grid freeze range in portrait."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.js",
+      "sha256": "682f215afb5009ac85bbb61e0fe4e909eb525f4caa763a48d2761e613902d955",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-routing.md",
+      "reason": "Repeat, team assignment, target settings and comment guidance."
+    },
+    {
+      "path": "core/templates/complaint_cases/app.html",
+      "sha256": "e4ad620a46192c930094f76b946571432c600db85f1ed637bdf6b020ed2b249b",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-routing.md",
+      "reason": "Reuse team, queue filter and action summary controls."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.css",
+      "sha256": "72a3981cb8bfad1bc4f4b137b37285758f7a9fc8fc67680f37d12a5746ea25f0",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-routing.md",
+      "reason": "Compact labels, references, unlink and single-photo actions."
+    },
+    {
+      "path": "core/static/miniapp/complaint_report_charts.js",
+      "sha256": "15f926ca9e58563c230fdb873671bb136a24916eae322577c87465e53e5364cd",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-routing.md",
+      "reason": "Resolution dots, time units, return events and separate historical colours."
     }
   ],
   "source_roots": [

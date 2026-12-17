@@ -41,8 +41,8 @@ reminders. Use the following scheduled command for both functions.
 python manage.py drain_complaint_publications --apply --reminders --limit 10 --max-seconds 50
 ```
 
-Omit `--reminders` for publication alone. The first reminder is due after
-120 hours. Subsequent reminders run from 09:00 Nairobi time each day while
+Omit `--reminders` for publication alone. Only JBL reports receive reminders, starting at the captured deadline
+(default 120 hours). Subsequent reminders run from 09:00 Nairobi time each day while
 the case stays active. Each group message mentions the assigned officer
 and branch manager and links up to ten complaints. A daily reservation per
 complaint prevents duplicate sends. An uncertain delivery waits until the

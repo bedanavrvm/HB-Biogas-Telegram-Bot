@@ -66,10 +66,10 @@ def hydrate_timing(cases, *, now=None):
     ).values_list('source_event_id', 'metadata'))
     histories = defaultdict(list)
     targets = {}
-    for case_id, snapshot, version in ComplaintCaseEvent.objects.filter(
+    for case_id, snapshot, version, hours in ComplaintCaseEvent.objects.filter(
             case__parsed_message_id__in=[case.pk for case in cases], action='created'
-    ).order_by('created_at', 'pk').values_list('case__parsed_message_id', 'after_values', 'case__workflow__version'):
-        targets.setdefault(case_id, 120 if version == 2 else snapshot.get('sla_target_hours'))
+    ).order_by('created_at', 'pk').values_list('case__parsed_message_id', 'after_values', 'case__workflow__version', 'case__sla_target_hours'):
+        targets.setdefault(case_id, hours if version == 2 else snapshot.get('sla_target_hours'))
     for item in updates:
         histories[item['parsed_message_id']].append(item)
     for case in cases:
@@ -85,7 +85,7 @@ def hydrate_timing(cases, *, now=None):
             facts.update(target_hours=target, target_basis='captured' if captured else 'current_target_estimate' if target else 'unavailable',
                 on_time=comparison if captured else None, estimated_on_time=comparison if not captured else None,
                 timing_note='Recorded workflow timing; captured target' if captured else 'App estimate — target not retained at intake; current target comparison.')
-        closures, reopened, responses, seen = [], [], [], set()
+        closures, reopened, returned, responses, seen = [], [], [], [], set()
         for item in histories[case.pk]:
             stamp = item['created_at']
             if not start or stamp < start or stamp > now:
@@ -99,6 +99,8 @@ def hydrate_timing(cases, *, now=None):
                 closures.append(stamp)
             if item['old_status'] == 'Closed' and item['new_status'] == 'Reopened':
                 reopened.append(stamp)
+            if item['source'] == 'mini_app' and item['old_status'] == 'Actioned' and item['new_status'] == 'Open':
+                returned.append(stamp)
             metadata = evidence.get(str(item['id']), {}) or {}
             hb = metadata.get('actor_affiliation') == 'HB' or (
                 'actor_affiliation' not in metadata and metadata.get('actor_role') == 'HB_STAFF')
@@ -110,7 +112,7 @@ def hydrate_timing(cases, *, now=None):
             closures.append(case.date_resolved)
         facts.update({
             'reported_at': case.timestamp if facts['historical'] else case.timestamp or case.created_at, 'resolved_at': case.date_resolved,
-            'closures': closures, 'reopened': reopened,
+            'closures': closures, 'reopened': reopened, 'returned': returned,
             'first_resolution_hours': (closures[0] - start).total_seconds() / 3600 if closures else None,
             'response_at': responses[0] if responses else None,
             'first_response_hours': (responses[0] - start).total_seconds() / 3600 if responses else None,
@@ -162,7 +164,7 @@ def matches_timing(case, filters, date_from, date_to):
         return False
     dates = {
         'reported': [facts['reported_at']], 'resolved': [facts['resolved_at']] if case.complaint_status == 'Closed' else [],
-        'response': [facts['response_at']], 'closures': facts['closures'], 'reopened': facts['reopened'],
+        'response': [facts['response_at']], 'closures': facts['closures'], 'reopened': facts['reopened'], 'returned': facts['returned'],
     }[basis]
     return any(stamp is not None and (date_from is None or stamp >= date_from)
                and (date_to is None or stamp <= date_to) for stamp in dates)
@@ -178,6 +180,7 @@ def timing_summary(cases, *, date_from=None, date_to=None, granularity='month', 
     categories, ages = defaultdict(list), {key: 0 for key, *_ in AGE_BUCKETS}
     on_time = late = resolution_excluded = response_excluded = age_excluded = 0
     resolution_values, response_values = [], []
+    points, returns = [], defaultdict(set)
     for case in cases:
         facts = case.complaint_timing
         if within(facts['reported_at']):
@@ -194,6 +197,9 @@ def timing_summary(cases, *, date_from=None, date_to=None, granularity='month', 
         # Deduplicate at the requested granularity, not by summing daily counts.
         for bucket in {period_bucket(stamp, granularity) for stamp in facts['closures'] if within(stamp)}:
             activity[bucket]['resolved'] += 1
+        for stamp in facts['returned']:
+            if within(stamp):
+                returns[period_bucket(stamp, granularity)].add(case.pk)
         for stamp in facts['reopened']:
             if within(stamp):
                 reopenings[period_bucket(stamp, granularity)].add(case.pk)
@@ -203,6 +209,8 @@ def timing_summary(cases, *, date_from=None, date_to=None, granularity='month', 
                 resolution_excluded += 1
             else:
                 resolution_values.append(value)
+                points.append({'id': str(case.pk), 'reference': case.complaint_control.reference_number,
+                    'date': period_bucket(facts['resolved_at'], 'day'), 'hours': value, 'target': facts['target_hours']})
                 resolutions[period_bucket(facts['resolved_at'], granularity)].append(value)
                 label = case.complaint_control.category.label if case.complaint_control.category_id else case.complaint_category or 'Not provided'
                 categories[label].append(value)
@@ -246,5 +254,7 @@ def timing_summary(cases, *, date_from=None, date_to=None, granularity='month', 
         'resolution_trend': trend(resolutions), 'response_trend': trend(responses),
         'resolution_by_category': [{'label': label, 'hours': median_hours(values), 'count': len(values)}
             for label, values in sorted(categories.items(), key=lambda item: (-median(item[1]), item[0]))],
+        'resolution_points': points,
+        'returns': [{'label': label, 'count': len(ids)} for label, ids in sorted(returns.items())],
         'reopenings': [{'label': label, 'count': len(ids)} for label, ids in sorted(reopenings.items())],
     }

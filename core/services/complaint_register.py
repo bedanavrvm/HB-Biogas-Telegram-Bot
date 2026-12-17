@@ -374,16 +374,16 @@ def _apply_report_filters(queryset, filters: dict[str, Any], *, timing=True):
         return queryset
     basis = str(filters.get('date_basis') or 'reported')
     metric = str(filters.get('metric') or '')
-    if basis not in {'reported', 'resolved', 'response', 'closures', 'reopened'}:
+    if basis not in {'reported', 'resolved', 'response', 'closures', 'reopened', 'returned'}:
         raise ComplaintCaseError('Select Reported or Closed dates.')
-    if metric not in {'', 'received', 'reported_closed', 'reported_open', 'closures', 'open_age', 'resolution', 'on_time', 'late', 'hb_response', 'first_response', 'reopened'}:
+    if metric not in {'', 'received', 'reported_closed', 'reported_open', 'closures', 'open_age', 'resolution', 'on_time', 'late', 'hb_response', 'first_response', 'reopened', 'returned'}:
         raise ComplaintCaseError('This chart selection is unavailable.')
     if metric == 'open_age' and filters.get('metric_value') not in {'under_3', '3_7', '8_14', 'over_14'}:
         raise ComplaintCaseError('This age selection is unavailable.')
     expected_basis = {'received': 'reported', 'closures': 'closures', 'open_age': 'reported',
                       'reported_closed': 'reported', 'reported_open': 'reported',
                       'resolution': 'resolved', 'on_time': 'resolved', 'late': 'resolved',
-                      'hb_response': 'response', 'first_response': 'response', 'reopened': 'reopened'}
+                      'hb_response': 'response', 'first_response': 'response', 'reopened': 'reopened', 'returned': 'returned'}
     if metric and expected_basis[metric] != basis:
         raise ComplaintCaseError('The chart and date selection do not match.')
     if not metric and basis in {'reported', 'resolved'}:
@@ -508,10 +508,10 @@ def _timing_summary(queryset, filters, granularity):
         native = timing_summary(timed_cases(scoped.filter(report_historical=False), now=now),
             date_from=_parse_filter_date(filters.get('date_from'), 'Start date'),
             date_to=_parse_filter_date(filters.get('date_to'), 'End date', end=True), granularity=granularity, now=now)
-        for key in ('timing', 'resolution_trend', 'response_trend', 'resolution_by_category'):
+        for key in ('timing', 'resolution_points', 'resolution_trend', 'response_trend', 'resolution_by_category'):
             result[key] = native[key]
         result['historical'] = historical
-    for key in ('activity', 'reported_outcomes', 'resolution_trend', 'response_trend', 'reopenings'):
+    for key in ('activity', 'reported_outcomes', 'resolution_trend', 'response_trend', 'reopenings', 'returns'):
         if len(result[key]) > REPORT_MAX_TIME_BUCKETS:
             raise ComplaintCaseError('Narrow the date range or choose a broader time grouping.')
     return result

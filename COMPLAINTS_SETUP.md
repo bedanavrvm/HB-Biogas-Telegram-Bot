@@ -29,7 +29,7 @@ group, branch and the current stage.
 | Change the responsible officer | As a manager, open an active case → **pencil → Assign officer** → choose **Responsible branch** if editable → **JBL officer → Save assignment**. |
 | Set up managers and officers | **Settings → Teams → Team & Escalation Map**. Complaints IT edits the map. Managers can view it. |
 | Find previous complaints | Open the case and follow a related complaint by its reference and date. A matching customer alone does not make an issue a repeat. |
-| Report the same issue again | **Closed → open the original case → Repeat complaint**. Check the prefilled details and enter the new complaint. **Remove link** detaches the draft from the original. |
+| Report the same issue again | **Closed → open the original case → Repeat complaint**. Check the prefilled details and enter the new complaint. Tap the **x** beside the repeat reference and confirm to unlink it while keeping the copied details. |
 | Download a register | **Data Overview → JBL complaints** or **HB complaints → Download Excel**. Each download uses the selected team. The Google Sheet contains JBL-reported complaints only. |
 | Check a delayed update | Open the case and check **Sheet Sync**. Authorized staff can use the **Retry publication** icon at the right of Sheet Sync or review **Settings → Recovery**. Do not submit the complaint again. |
 
@@ -43,8 +43,8 @@ group, branch and the current stage.
 For a complaint reported by JBL, follow these steps.
 
 1. **Opened** — JBL records the complaint. An officer who creates it is assigned automatically.
-2. **Acknowledged** — HB opens the case, expands **Add comment**, enters **Resolution feedback** and taps **Save comment**. If both comment types appear, choose **Resolution Comment**. A verification comment does not acknowledge a complaint.
-3. **Actioned** — HB chooses **Mark Actioned**, describes the fix and submits. HB can do this directly if the issue is already fixed. The five-day clock continues.
+2. **Acknowledged** follows the receiving team's first comment automatically. Reporting-team comments leave the stage unchanged.
+3. **Actioned** — HB chooses **Mark Actioned**, describes the fix and submits. HB can do this directly if the issue is already fixed. The original deadline still applies.
 4. **Closed** — The assigned JBL officer or a JBL manager checks the fix, confirms customer satisfaction and taps **Verify and close**. If the problem persists, expand **Return for action**, enter a **Reason** and tap **Return for action**. The stage returns to **Opened** and retains the original deadline and history.
 
 For HB-reported cases, JBL marks the fix **Actioned** and HB verifies and closes.
@@ -59,14 +59,18 @@ Saving a comment never closes a complaint. In **Complaint History**, select
 For a new occurrence after verified closure, use **Repeat complaint**. It gets a
 new reference and deadline. Historical imports can retain older controls.
 
+Use **Reported by** in queue filters to choose All, From JBL or From HB. In Data Overview each reporting team has a separate view. **Resolution Time** is the median for timed app closures. Choose **All cases** on the resolution chart for individual dots and **Median** to switch back. **On Time** counts eligible app closures at or before their recorded deadlines. **Returned for action** counts a complaint once per period even if returned multiple times.
+
 ## Prepare the team map
 
 1. Sign in with Complaints IT access. Open **Settings → Teams**, expand a branch, select its **Manager**, tick the officers who report to that manager and select **Save team**. Repeat for each branch.
 2. Check that both the manager and each officer have active Complaints grants covering that group and branch, and linked Telegram accounts. Resolve any **Telegram missing** labels. The map itself grants no access.
 3. Have a manager assign outstanding cases using **Stage → Unassigned**. Also check that assigned officers belong to the right branch team. A case can have an officer and still lack a valid reminder route.
-4. For HB intake, check **JBL officer**. If Master Data did not supply the customer branch, use **Responsible branch** to route the complaint without changing the customer's biodata.
+4. HB reports require no JBL officer or responsible branch. They never trigger manual or scheduled escalation.
 
-The first reminder is eligible **120 hours after reporting**, including weekends.
+Under **Settings > Teams**, Complaints IT can set the resolution target for the current group (1 to 365 whole days). The default is five completed days, including weekends. Each new case or repeat keeps the target set when it was created. Changing the setting leaves existing deadlines unchanged. Only active JBL reports are eligible for reminders.
+
+At the default target the first reminder is eligible after 120 hours.
 For example, a complaint reported on 01/12/2026 at 14:20 reaches its deadline on
 06/12/2026 at 14:20 Nairobi time. The next eligible run mentions the officer and
 manager in the complaint group. Further reminders are eligible from 09:00

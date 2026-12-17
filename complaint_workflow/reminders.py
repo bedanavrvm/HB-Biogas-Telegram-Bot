@@ -21,7 +21,7 @@ def due(now, *, manual=False):
     receipts = Reminder.objects.filter(workflow_id=OuterRef('pk'))
     blocked = receipts.filter(day=local.date()).exclude(state='retry', attempts__lt=4,
         attempted_at__lte=now - timedelta(minutes=5))
-    rows = CaseWorkflow.objects.filter(control__sla_due_at__lte=now, version=2,
+    rows = CaseWorkflow.objects.filter(control__addressed_to='HB', control__sla_due_at__lte=now, version=2,
         control__parsed_message__complaint_status__in=['Open', 'Acknowledged', 'Actioned']).exclude(Exists(blocked))
     if not manual and local.hour < 9:
         rows = rows.exclude(Exists(receipts.filter(day__lt=local.date())))

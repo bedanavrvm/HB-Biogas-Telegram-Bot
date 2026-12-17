@@ -5,8 +5,18 @@
   const chosenTypes = {};
   const hidden = {};
   const drillChoices = {};
-  const hours = value => value == null ? '—' : value < 24 ? `${Number(value.toFixed(1))}h` : `${Number((value / 24).toFixed(1))}d`;
-  const readableHours = value => value == null ? 'Unavailable' : `${Number(Number(value).toFixed(2))} hrs (${Number((value / 24).toFixed(1))} days)`;
+  function durationUnit(value) {
+    if (value >= 24) return ['Days', 'd', 1/24];
+    if (value >= 1) return ['Hours', 'h', 1];
+    if (value >= 1/60) return ['Minutes', 'min', 60];
+    return ['Seconds', 's', 3600];
+  }
+  function hours(value) {
+    if (value == null) return '\u2014';
+    const [, unit, scale] = durationUnit(value);
+    return Number((value * scale).toFixed(1)) + unit;
+  }
+  const readableHours = value => value == null ? 'Unavailable' : hours(value);
   function period(label, grouping) {
     const start = new Date(`${label.length === 4 ? label + '-01-01' : label.length === 7 ? label + '-01' : label}T00:00:00Z`);
     const end = new Date(start);
@@ -43,7 +53,7 @@
         select:row=>({date_basis:'reported',metric:'open_age',metric_value:row.key}),help:'How long unresolved complaints have been open, from their original reporting date. Includes reopened complaints reported in the selected dates.',note:timing.age_unavailable ? `${timing.age_unavailable} Complaint(s) without timing` : ''},
       {key:'resolution',rows:summary.resolution_trend || [],type:'line',hours:true,
         select:row=>({...period(row.label,grouping),date_basis:'resolved',metric:'resolution'}),help:'Typical time from reporting to final resolution. Uses the median of complaints currently closed, grouped by resolution date.',note:timing.resolution_excluded ? `${timing.resolution_excluded} Complaint(s) without timing` : ''},
-      {key:'target',rows:[{label:'On time',count:timing.on_time || 0},{label:'Late',count:timing.late || 0}],colors:[green,red],
+      {key:'target',rows:[{label:'On time',count:timing.on_time || 0},{label:'Late',count:timing.late || 0}],colors:[green,red,blue,'#d69118'],
         select:row=>({date_basis:'resolved',metric:row.label==='On time'?'on_time':'late'}),help:'Complaints closed within their recorded time target versus those closed late. Uses resolution dates; complaints without a target are excluded.',note:timing.target_unavailable ? `${timing.target_unavailable} Complaint(s) without a target` : ''},
       {key:'category',rows:summary.by_category || [],horizontal:categoryType!=='pie',type:categoryType,
         select:row=>({category:row.label,date_basis:'reported'}),help:'Complaint(s) reported in the selected dates, grouped by type.'},
@@ -51,8 +61,8 @@
         select:row=>({category:row.label,date_basis:'resolved',metric:'resolution'}),help:'Compare typical resolution time across complaint types. Uses the median for complaints currently closed in the selected resolution dates.'},
       {key:'response',rows:summary.response_trend || [],hours:true,type:'line',
         select:row=>({...period(row.label,grouping),date_basis:'response',metric:'first_response'}),help:'Typical wait from reporting to the first recorded receiving-team comment or resolution. Grouped by that first response date; complaints with no recorded response are excluded.',note:timing.response_unavailable ? `${timing.response_unavailable} Complaint(s) without a recorded response` : ''},
-      {key:'reopened',rows:summary.reopenings || [],type:'line',
-        select:row=>({...period(row.label,grouping),date_basis:'reopened',metric:'reopened'}),help:'Complaints returned to open after being resolved. Grouped by reopening date; repeated reopenings of one complaint count once per period.'},
+      {key:'reopened',rows:summary.returns || [],type:'line',
+        select:row=>({...period(row.label,grouping),date_basis:'returned',metric:'returned'}),help:'Distinct complaints returned for action in each period.'},
     ];
     for (const spec of specifications) {
       const h=summary.historical;
@@ -66,6 +76,15 @@
       const slide = document.querySelector(`[data-complaint-chart="${spec.key}"]`);
       if (!slide) continue;
       const canvas = slide.querySelector('canvas'), status = slide.querySelector('.chart-state');
+      const dots = spec.key === 'resolution' && drillChoices.resolution?.dots;
+      if (dots) {
+        spec.rows = [...(summary.resolution_points || []),
+          ...(h?.resolution_points || []).map(row=>({...row,historical:true}))]
+          .sort((a,b)=>a.date.localeCompare(b.date))
+          .map(row=>({...row,label:row.date,displayLabel:[row.reference, row.date.split('-').reverse().join('/'),
+            row.historical ? 'Historical estimate' : 'App', row.target ? 'Target ' + hours(row.target) : 'No target'].join(' / ')}));
+        spec.help = 'Each dot represents a closed complaint. Select a dot to open it.';
+      }
       const temporal = spec.type === 'line';
       const presentation = window.MiniAppReportControls.chartPresentation({ id: spec.key, temporal,
         composition: spec.key === 'target', count: spec.rows.length });
@@ -73,9 +92,23 @@
       const requested = chosenTypes[spec.key] || (spec.key === 'category' ? categoryType : presentation.defaultType);
       if (['bar','line','doughnut','pie','stacked_bar'].includes(chosenTypes[spec.key]) && !types.includes(chosenTypes[spec.key])) types.push(chosenTypes[spec.key]);
       spec.type = types.includes(requested) ? requested : presentation.defaultType;
+      if (dots) spec.type = 'line';
       const pie = ['pie', 'doughnut'].includes(spec.type);
       spec.horizontal = !pie && (spec.horizontal || spec.key === 'category');
       const head = slide.querySelector('.report-chart-head');
+      if (spec.key === 'resolution') {
+        let toggle = head.querySelector('.case-dots');
+        if (!toggle) {
+          toggle = document.createElement('button');
+          toggle.type = 'button'; toggle.className = 'case-dots secondary';
+          head.append(toggle);
+        }
+        toggle.textContent = dots ? 'Median' : 'All cases';
+        toggle.onclick = () => {
+          drillChoices.resolution = {dots:!dots};
+          render(summary, options); options.onStateChange?.();
+        };
+      }
       let menu = head.querySelector('.miniapp-chart-options');
       if (!menu) {
         menu = document.createElement('details'); menu.className = 'miniapp-chart-options';
@@ -84,6 +117,7 @@
         head.querySelector('.chart-toggle')?.remove();
         const grouping = head.querySelector('.chart-granularity'); if (grouping) menu.appendChild(grouping);
       }
+      menu.hidden = !!dots;
       menu.querySelector('.miniapp-chart-types')?.remove();
       const typeGroup = document.createElement('div'); typeGroup.className = 'miniapp-chart-types';
       types.forEach(type => {
@@ -98,7 +132,7 @@
       menu.appendChild(typeGroup);
       window.MiniAppReportControls.prepareChartMenu(menu);
       window.MiniAppReportControls.setChartHelp(slide.querySelector('.chart-context'),
-        `${spec.help || (spec.key === 'age' ? 'Current age of open Complaint(s), grouped by reporting date.' : 'Closed Complaint(s) compared with their recorded resolution target.')} Select to filter cases.`, spec.note || '');
+        `${spec.help || (spec.key === 'age' ? 'Current age of open Complaint(s), grouped by reporting date.' : 'Closed Complaint(s) compared with their recorded resolution target.')}${dots ? '' : ' Select to filter cases.'}`, spec.note || '');
       canvas.setAttribute('role','img'); canvas.setAttribute('aria-label',slide.querySelector('h3').textContent);
       slide.querySelector('.chart-drill-controls')?.remove();
       const hasData = spec.rows.some(row => spec.hours ? row.hours != null : (row.count || row.received || row.resolved));
@@ -107,24 +141,33 @@
       if (!hasData) continue;
       const rows = spec.horizontal ? spec.rows.slice(0,10) : spec.rows;
       const timeChart = temporal;
-      const datasets = spec.datasets || [{label:spec.hours?'Hours':'Complaint(s)',data:rows.map(row=>spec.hours?row.hours:row.count),
+      const [axis, , scale] = durationUnit(rows.reduce((max,r)=>Math.max(max,r.hours || 0),0));
+      const dates = dots ? [...new Set(rows.map(r=>r.date.split('-').reverse().join('/')))] : [];
+      const dateIndex = new Map(dates.map((day,i)=>[day,i]));
+      const datasets = spec.datasets || [{label:spec.hours?axis:'Complaint(s)',data:rows.map(row=>dots
+        ? {x:dateIndex.get(row.date.split('-').reverse().join('/')), y:row.hours*scale}
+        : spec.hours && row.hours!=null ? row.hours*scale : spec.hours ? null : row.count),
         backgroundColor:spec.colors || rows.map((_row,i)=>`hsl(${(i*137.508)%360} 60% 42%)`),borderColor:spec.type==='line'?blue:(spec.colors || rows.map((_row,i)=>`hsl(${(i*137.508)%360} 60% 42%)`)),borderWidth:spec.type==='line'?2:0,pointBackgroundColor:blue,pointRadius:2,tension:.2}];
       datasets.forEach(dataset => {
         dataset.borderWidth = spec.type === 'line' ? 2 : 0;
         if (!dataset.backgroundColor) dataset.backgroundColor = dataset.borderColor;
         if (!dataset.pointBackgroundColor) dataset.pointBackgroundColor = dataset.borderColor;
       });
+      if (dots) Object.assign(datasets[0], {showLine:false,pointRadius:4,pointHitRadius:6,
+        pointBackgroundColor:rows.map(row=>row.historical?'#d69118':blue)});
       const choices = document.createElement('div'); choices.className='chart-drill-controls';
       const select = document.createElement('select'); select.setAttribute('aria-label',`Select ${slide.querySelector('h3').textContent} cases`);
       const placeholder=document.createElement('option'); placeholder.textContent='Choose cases…'; placeholder.value=''; select.appendChild(placeholder);
       spec.rows.forEach((row,index)=>{
         const option=document.createElement('option'); option.value=String(index);
         option.textContent=`${timeChart ? row.displayLabel || formatPeriod(row.label,grouping) : row.displayLabel || row.label}${row.hours != null ? ` · ${readableHours(row.hours)} · ${row.count} Complaint(s)` : ''}`;
+        if (dots) option.textContent = row.displayLabel + ' / ' + hours(row.hours);
         option.title = option.textContent;
         select.appendChild(option);
       });
       const applySelection = () => {
         if (select.value === '') return;
+        if (dots) return options.onCase(rows[Number(select.value)].id);
         const series = choices.querySelector('[aria-label="Activity type"]');
         onSelect(spec.select(spec.rows[Number(select.value)],Number(series?.value || 0)),`${series?.selectedOptions[0].textContent || slide.querySelector('h3').textContent} · ${select.selectedOptions[0].textContent}`);
       };
@@ -151,10 +194,11 @@
           applySelection();
         },
         plugins:{legend:{display:!!spec.datasets || pie,position:'bottom',labels:{color:text,boxWidth:10}},
-          tooltip:{callbacks:{title:items=>items.length?(rows[items[0].dataIndex].displayLabel||(timeChart?formatPeriod(rows[items[0].dataIndex].label,grouping):rows[items[0].dataIndex].label)):'',afterLabel:context=>spec.hours?`${rows[context.dataIndex].count} Complaint(s)`:''}}},
+          tooltip:{callbacks:{title:items=>items.length?(rows[items[0].dataIndex].displayLabel||(timeChart?formatPeriod(rows[items[0].dataIndex].label,grouping):rows[items[0].dataIndex].label)):'',afterLabel:context=>spec.hours && !dots?`${rows[context.dataIndex].count} Complaint(s)`:''}}},
         scales:pie?{}:{x:{beginAtZero:true,ticks:{color:text,maxRotation:0,autoSkip:true,maxTicksLimit:innerWidth<480?4:8},grid:{color:grid}},y:{beginAtZero:true,ticks:{color:text,precision:spec.hours?undefined:0},grid:{color:grid}}},
-      }, {unit:spec.hours?'hours':'complaints', label:spec.hours?'Hours':'Complaint(s)', horizontal:spec.horizontal, color:text});
-      chartOptions.plugins.tooltip.callbacks.label = context => spec.hours ? readableHours(context.raw)
+      }, {unit:spec.hours?'hours':'complaints', label:spec.hours?axis:'Complaint(s)', horizontal:spec.horizontal, color:text});
+      if (dots) chartOptions.scales.x.offset = true;
+      chartOptions.plugins.tooltip.callbacks.label = context => spec.hours ? readableHours(rows[context.dataIndex].hours)
         : `${context.dataset.label}: ${new Intl.NumberFormat('en-KE').format(context.raw)} Complaint(s)`;
       chartOptions.plugins.legend.onClick = (_event,item,legend) => {
         const chart=legend.chart;
@@ -165,7 +209,7 @@
         options.onStateChange?.();
       };
       const chart=new window.Chart(canvas,{
-        type:spec.type || 'bar',data:{labels:rows.map(row=>{
+        type:spec.type || 'bar',data:{labels:dots ? dates : rows.map(row=>{
           if(row.displayLabel)return row.displayLabel;
           if(timeChart)return formatPeriod(row.label,grouping);
           const limit=innerWidth<480?20:32;

@@ -350,3 +350,13 @@ button{transition:border-color .16s ease,background-color .16s ease,color .16s e
 #evidenceList .evidence-item strong {overflow-wrap:anywhere; flex:1 1 130px; min-width:0}
 .evidence-item > svg {color:var(--success, #15803d)}
 #complaintReportGrid .ag-pinned-left-cols-container .ag-cell {padding-inline:4px}
+
+.case-summary .case-title .case-reference, #caseList .case-reference, #detailCaseId {color:var(--tg-theme-link-color,#1674d1);font-weight:700}
+#repeatLabel:not([hidden]) {display:flex;align-items:center;gap:6px;margin:0;font-size:13px}
+#repeatLabel button {width:32px;height:32px;padding:6px}
+#mediaViewerActions[data-mode="single-image"] {grid-template-columns:repeat(2,minmax(0,1fr))}
+#targetForm:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;margin-bottom:12px}
+#targetForm small {grid-column:1/-1}
+#returnedNote {white-space:pre-wrap;overflow-wrap:anywhere}
+#globalMetrics .metric-card span {font-size:clamp(10px,2.8vw,12px);white-space:normal;line-height:1.15}
+.report-chart-head .case-dots {width:auto;flex:none;padding:6px 10px;min-height:34px;font-size:12px}

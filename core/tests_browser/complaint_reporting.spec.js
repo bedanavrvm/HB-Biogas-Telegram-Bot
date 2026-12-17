@@ -34,10 +34,11 @@ async function openReport(page, {entry='', reportAccess=true}={}) {
       reported_outcomes:[{label:'2026-09',closed:4,open:8}],
       open_age:[{key:'under_3',label:'Under 3 days',count:8}],
       timing:{median_resolution_hours:30,on_time_percent:75,resolution_count:4,on_time:3,late:1,response_count:3,response_unavailable:9},
+      resolution_points:[{id:'one',reference:'CMP-1',date:'2026-09-23',hours:0.2,target:120}],
       resolution_trend:[{label:'2026-09',hours:30,count:4}],
       response_trend:[{label:'2026-09',hours:184.53,count:3}],
       resolution_by_category:[{label:'A long synthetic complaint category used to check wrapping',hours:30,count:4}],
-      reopenings:[{label:'2026-09',count:2}] };
+      returns:[{label:'2026-09',count:2}] };
     window.ComplaintCasesMiniAppApi = {
       async postJson(route, payload) {
         if (route === 'bootstrap/') return { data: { actor:{name:'Training IT',role:'IT',capabilities:['complaint.queue.view','complaint.reports.view','complaint.case.export']},counts:{},branches:[],categories:[],category_catalogue:[] } };
@@ -104,7 +105,7 @@ test('JBL and HB report sources stay separate and HB exports from Data Overview'
         by_category:result.by_category.map(row=>({...row,count:2})),activity:[{label:'2026-09',received:2,resolved:0}],
         reported_outcomes:[{label:'2026-09',closed:0,open:2}],open_age:[{key:'under_3',label:'Under 3 days',count:2}],
         timing:{median_resolution_hours:null,on_time_percent:null,resolution_count:0,on_time:0,late:0,response_count:0,response_unavailable:2},
-        resolution_trend:[],response_trend:[],resolution_by_category:[],reopenings:[]};
+        resolution_trend:[],response_trend:[],resolution_by_category:[],returns:[]};
       return {...result,count:2,results:result.results.slice(0,2).map(row=>({...row,status:'OPEN',resolution_hours:null,first_response_hours:null,hb_response_hours:null,customer_name:'HB reported customer',addressed_to_label:'JBL'}))};
     };
     api.postJson=async(route,payload)=>{
@@ -287,7 +288,7 @@ test('complaint report controls use compact icons, a Quarter filter and one KPI 
   await expect(activity.locator('.miniapp-chart-help-content')).not.toContainText('Reported vs resolved');
   const kpis=await page.locator('#globalMetrics .metric-card').evaluateAll(nodes=>nodes.map(node=>({text:node.textContent,y:node.getBoundingClientRect().top})));
   expect(kpis).toHaveLength(5); expect(new Set(kpis.map(item=>item.y)).size).toBe(1);
-  expect(kpis.map(item=>item.text).join(' ')).toMatch(/Resolution.*On time/);
+  expect(kpis.map(item=>item.text).join(' ')).toMatch(/Resolution Time.*On Time/);
   await page.locator('#openComplaintReportFilters').click();
   await page.locator('#globalFilters [name=date_mode]').selectOption('quarter');
   await page.locator('#globalFilters [name=report_year]').fill('2026'); await page.locator('#globalFilters [name=report_quarter]').selectOption('3');
@@ -308,10 +309,10 @@ test('complaint charts show their units on the value axis and in tooltips', asyn
   }));
   for (const item of units) {
     const duration = ['resolution','category_time','response'].includes(item.key);
-    expect(item.axis).toBe(duration ? 'Hours' : 'Complaint(s)');
-    expect(item.tooltip).toMatch(duration ? /hrs \([\d.]+ days\)/ : /Complaint\(s\)/);
+    expect(item.axis).toBe(duration ? 'Days' : 'Complaint(s)');
+    expect(item.tooltip).toMatch(duration ? /[\d.]+d/ : /Complaint\(s\)/);
   }
-  expect(units.find(item=>item.key==='response').tooltip).toBe('184.53 hrs (7.7 days)');
+  expect(units.find(item=>item.key==='response').tooltip).toBe('7.7d');
 });
 
 test('actual chart points and series changes immediately select the correct cohort', async ({page}) => {
@@ -424,4 +425,17 @@ test('routing and first response keep the existing report column identity', asyn
   await expect(page.locator('[data-complaint-chart="response"]')).toHaveAttribute('aria-label','First response time');
   await page.locator('#complaintReportGrid').scrollIntoViewIfNeeded();
   await page.screenshot({path:info.outputPath('complaint-report-routing.png')});
+});
+
+test('individual resolution dots show the date, target and scaled minutes', async ({page},info)=>{
+  await page.setViewportSize({width:320,height:800});
+  await openReport(page);
+  for (let i=0;i<2;i++) await page.locator('#complaintChartNext').click();
+  const slide=page.locator('[data-complaint-chart="resolution"]');
+  await slide.locator('.case-dots').click();
+  await expect(slide.locator('.chart-drill-controls option').last()).toContainText('CMP-1 / 23/09/2026 / App / Target 5d / 12min');
+  expect(await page.evaluate(()=>Chart.getChart(document.getElementById('resolutionChart')).options.scales.y.title.text)).toBe('Minutes');
+  await page.screenshot({path:info.outputPath('dots.png')});
+  await slide.locator('.case-dots').click();
+  await expect(slide.locator('.case-dots')).toHaveText('All cases');
 });

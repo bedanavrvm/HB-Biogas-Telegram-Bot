@@ -30,13 +30,13 @@ class VerificationTests(TestCase):
             'resolution_text': note, 'status': status}, [],
             required_capability='complaint.case.close' if status == 'Actioned' else services.VERIFY)
 
-    def test_both_teams_can_comment_without_changing_status(self):
+    def test_only_receiving_team_comment_acknowledges(self):
         item = self.item
         for kind, user in [('jbl', '100'), ('hb', '300')]:
             item = cases.comment_case(self.config, self.actor(user), item['case_id'], {
                 'client_request_id': 'note-' + kind, 'expected_revision': item['revision'],
                 'comment_text': 'Checking'}, kind=kind)
-            self.assertEqual(item['status'], 'OPEN')
+            self.assertEqual(item['status'], 'OPEN' if kind == 'jbl' else 'ACKNOWLEDGED')
         page = cases.list_cases_page(self.config, self.actor('100'), query=item['reference_number'], page=1)
         self.assertEqual(page['counts'], {'pending': 1, 'resolved': 0, 'total': 1})
         self.assertEqual(page['items'][0]['comment_count'], 2)
@@ -58,6 +58,7 @@ class VerificationTests(TestCase):
         with self.assertRaises(cases.ComplaintCaseError):
             self.transition(fix, '100', 'Open')
         returned = self.transition(fix, '100', 'Open', 'Still broken')
+        self.assertEqual(returned['return_note'], 'Still broken')
         fixed = self.transition(returned, '300', 'Actioned', 'Replaced')
         closed = self.transition(fixed, '200', 'Closed')
         self.assertEqual(closed['status'], 'CLOSED')
@@ -108,6 +109,26 @@ class VerificationTests(TestCase):
         post('400', True)
         reminders.dispatch()
         send.assert_called_once()
+
+    def test_target_is_prospective_and_hb_never_escalates(self):
+        from django.utils import timezone
+        from core.services.complaint_timing import hydrate_timing
+        data = {'resolution_days': 2, 'previous_days': 5, 'client_request_id': 'target-test'}
+        with self.assertRaises(cases.ComplaintCaseError):
+            services.set_target(self.config, self.actor('200'), data)
+        services.set_target(self.config, self.actor('400'), data)
+        services.set_target(self.config, self.actor('400'), data)
+        hb = self.create('300', 'target-hb')
+        self.assertFalse(hb['assigned_to_id'])
+        new = self.create('100', 'target-jbl')
+        for item, hours in [(self.item, 120), (new, 48), (hb, 48)]:
+            case = cases.ParsedMessage.objects.get(message_id=item['case_id'])
+            self.assertEqual(hydrate_timing([case])[0].complaint_timing['target_hours'], hours)
+        for manual in (True, False):
+            due = reminders.due(timezone.now()+timedelta(days=3), manual=manual)
+            self.assertEqual(list(due.values_list('control__parsed_message__message_id', flat=True)), [new['case_id']])
+        page = cases.list_cases_page(self.config, self.actor('100'), reporting_team='HB', page=1)
+        self.assertEqual([row['case_id'] for row in page['items']], [hb['case_id']])
 
     def test_hb_verifies_jbl_fix(self):
         item = self.create('300', 'hb-native-case')

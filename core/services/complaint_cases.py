@@ -405,9 +405,13 @@ def list_cases_page(
     branch: str = '', priority: str = '', assignment: str = '', sla: str = '', cursor: str = '', limit: int = 40,
     page: int | str | None = None, page_size: int = 10, category: str = '',
     stage: str = '', search_mode: str = 'default', order: str = '', focus_key: str = '',
-    county: str = '', date_from: str = '', date_to: str = '',
+    county: str = '', date_from: str = '', date_to: str = '', reporting_team: str = '',
 ) -> dict[str, Any]:
     cases = _case_queryset(group_config.group_id, actor=actor)
+    if reporting_team:
+        if reporting_team not in ('JBL', 'HB'):
+            raise ComplaintCaseError('Choose JBL or HB.')
+        cases = cases.filter(complaint_control__addressed_to='HB' if reporting_team == 'JBL' else 'JBL')
     if stage in ('open', 'acknowledged', 'actioned', 'reopened'):
         cases = _filter_status(cases, stage)
     if stage == 'unassigned':
@@ -863,9 +867,6 @@ def comment_case(group_config, actor: ComplaintCaseActor, case_id: str, fields: 
         content = upload.read(); upload.seek(0)
         files.append({'name': upload.name, 'sha256': hashlib.sha256(content).hexdigest()})
     action = 'verification_commented' if kind == 'jbl' else 'commented'
-    acknowledge = kind == 'hb' and str(fields.get('acknowledge', '')).lower() in {'1', 'true', 'on'}
-    if acknowledge:
-        action = 'acknowledged'
     digest = mutation_payload_hash({'action': action, 'note': note, 'actor': str(actor.user.pk), 'files': files})
     control = ensure_case_control(case, group_config)
     with transaction.atomic():
@@ -874,6 +875,10 @@ def comment_case(group_config, actor: ComplaintCaseActor, case_id: str, fields: 
         existing = control.events.filter(request_id=request_id).first()
         if existing:
             legacy_digest = mutation_payload_hash({'action':'commented','note':note,'actor':str(actor.user.pk)}) if kind == 'hb' and not files else ''
+            # Older clients hashed the explicit acknowledgement checkbox as an action.
+            if kind == 'hb' and existing.action == 'acknowledged':
+                legacy_digest = mutation_payload_hash({'action': 'acknowledged', 'note': note,
+                    'actor': str(actor.user.pk), 'files': files})
             if existing.action not in {action, 'acknowledged'} or existing.payload_hash not in {digest, legacy_digest}:
                 raise ComplaintCaseError('That retry identifier was already used for another action or comment.')
             return case_detail(group_config, case_id, actor)
@@ -892,9 +897,7 @@ def comment_case(group_config, actor: ComplaintCaseActor, case_id: str, fields: 
                                           field_name=voice_field, case=case)
         projection_enabled = complaint_sheet_projection_enabled(group_config, case)
         before = control_snapshot(control, case)
-        if acknowledge and (case.source != 'complaint_mini_app' or case.complaint_status != 'Open'):
-            raise ComplaintCaseError('Only an opened complaint can be acknowledged.')
-        if acknowledge:
+        if kind == 'hb' and case.source == 'complaint_mini_app' and case.complaint_status == 'Open':
             case.complaint_status = 'Acknowledged'
             case.save(update_fields=['complaint_status'])
             action = 'acknowledged'
@@ -1270,7 +1273,8 @@ def validate_new_case_fields(
 
 def create_case_control(case: ParsedMessage, values: dict[str, Any], group_config=None) -> ComplaintCaseControl:
     priority = values['category'].default_priority
-    target = 120 if case.source == 'complaint_mini_app' else {'high': 24, 'normal': 72, 'low': 120}[priority]
+    from complaint_workflow.services import resolution_days
+    target = 24 * resolution_days(case.group_id) if case.source == 'complaint_mini_app' else {'high': 24, 'normal': 72, 'low': 120}[priority]
     started = case.timestamp or timezone.now()
     control = ComplaintCaseControl.objects.create(
         parsed_message=case, addressed_to=values.get('addressed_to', 'HB'),

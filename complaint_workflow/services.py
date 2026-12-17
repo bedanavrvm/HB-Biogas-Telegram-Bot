@@ -28,11 +28,47 @@ def permitted(group, actor, role, branch=''):
     return result.allowed and role in (result.roles or actor.roles or (actor.role,))
 
 
+def resolution_days(group_id):
+    return GroupSheetConfiguration.objects.filter(group_id=group_id).values_list(
+        'complaint_resolution_days', flat=True).first() or 5
+
+
+@transaction.atomic
+def set_target(group, actor, data):
+    from core.services.compliance_audit import record_event
+    if not permitted(group, actor, 'IT'):
+        raise cases.ComplaintCaseError('Only Complaints IT can change the resolution target.')
+    from core.models import ComplianceAuditEvent
+    request_id = str(data.get('client_request_id') or '').strip()
+    if not request_id or len(request_id) > 128:
+        raise cases.ComplaintCaseError('A valid request ID is required.')
+    days = data.get('resolution_days')
+    if type(days) is not int or not 1 <= days <= 365:
+        raise cases.ComplaintCaseError('Enter 1 to 365 whole days.')
+    row = GroupSheetConfiguration.objects.select_for_update().get(group_id=group.group_id)
+    key = f'complaint-target:{row.pk}:{actor.user.pk}:{request_id}'
+    if ComplianceAuditEvent.objects.filter(deduplication_key=key).exists():
+        return
+    old = row.complaint_resolution_days
+    if old == days:
+        return
+    if old != data.get('previous_days'):
+        raise cases.ComplaintCaseError('Target changed. Refresh settings.')
+    row.complaint_resolution_days = days
+    row.save(update_fields=['complaint_resolution_days'])
+    record_event(workflow='complaint_cases', action='complaint.target.updated', actor=actor.user,
+        subject_type='group', subject_id=str(row.pk), source_model='GroupSheetConfiguration',
+        source_event_id=request_id, deduplication_key=key,
+        before_values={'days': old}, after_values={'days': days})
+
+
 def directory(group, actor):
     admin = permitted(group, actor, 'IT')
     manager = permitted(group, actor, 'MANAGER')
     result = {'edit': admin, 'manage': manager, 'officers': [], 'managers': [], 'teams': []}
-    if not (admin or manager or (actor.role == 'HB_STAFF' and cases.actor_can(group, actor, 'complaint.case.create'))):
+    if admin:
+        result['resolution_days'] = resolution_days(group.group_id)
+    if not (admin or manager):
         return result
     for role, key in [('OFFICER', 'officers'), ('MANAGER', 'managers')]:
         if role == 'MANAGER' and not (admin or manager):
@@ -82,9 +118,10 @@ def save_team(group, actor, data):
         after_values={'branch': branch.name, 'manager': manager, 'officers': officers})
 
 
-def owner(group, actor, branch, fields, *, creating=False):
+def owner(group, actor, branch, fields, *, creating=False, preferred=None):
     officer = str(fields.get('assigned_to_id') or '')
-    if creating and actor.role == 'OFFICER':
+    auto = creating and actor.role == 'OFFICER' and not permitted(group, actor, 'MANAGER', branch.name if branch else '')
+    if auto:
         officer = str(actor.user.pk)
     if not branch:
         branch = cases.resolve_branch(fields.get('routing_branch'))
@@ -94,6 +131,8 @@ def owner(group, actor, branch, fields, *, creating=False):
             if len(teams) == 1:
                 branch = teams[0].branch
     available = {str(g.user_id): g.user for g in eligible(group, 'OFFICER', branch.name if branch else '')}
+    if creating and (auto or not officer) and str(preferred) in available:
+        officer = str(preferred)
     if creating and not officer and len(available) == 1:
         officer = next(iter(available))
     if officer not in available:
@@ -117,16 +156,19 @@ def related(group, actor, customer_id, customer, match):
 
 
 def initialize(group, actor, case, control, fields):
-    officer, branch = owner(group, actor, control.branch_ref, fields, creating=True)
+    branch = control.branch_ref
     previous = None
     if fields.get('repeat_of'):
         previous = related(group, actor, case.customer_id, control.customer, control.customer_match_status).filter(
             message_id=fields['repeat_of'], complaint_status='Closed', complaint_control__addressed_to=control.addressed_to).first()
         if not previous:
             raise cases.ComplaintCaseError('Select a closed complaint for this customer and reporting team.')
-    control.assigned_to = officer
-    control.assigned_at = timezone.now()
-    control.save(update_fields=['assigned_to', 'assigned_at'])
+    if control.addressed_to == 'HB':
+        preferred = previous.complaint_control.assigned_to_id if previous else None
+        officer, branch = owner(group, actor, branch, fields, creating=True, preferred=preferred)
+        control.assigned_to = officer
+        control.assigned_at = timezone.now()
+        control.save(update_fields=['assigned_to', 'assigned_at'])
     CaseWorkflow.objects.create(control=control, routing_branch=branch if not control.branch_ref_id else None,
         repeat_of=previous.complaint_control if previous else None)
 
@@ -152,7 +194,12 @@ def detail(group, actor, case):
     action = (case.case_updates.filter(source='mini_app', new_status='Actioned').exclude(
         old_status='Actioned').order_by('-created_at', '-pk').values('resolution_text', 'updated_by').first()
         if case.complaint_status == 'Actioned' else None)
+    returned = (case.case_updates.filter(source='mini_app', old_status='Actioned', new_status='Open')
+                .order_by('-created_at', '-pk').first() if case.complaint_status in ('Open', 'Acknowledged') else None)
     return {'workflow_version': flow.version if flow else 1,
+        'return_note': returned.resolution_text if returned else '',
+        'returned_by': cases.display_name(returned.updated_by) if returned else '',
+        'returned_at': cases.format_datetime(returned.created_at) if returned else '',
         'assigned_to_id': str(control.assigned_to_id or ''),
         'assigned_to': cases.display_name(control.assigned_to.get_full_name() or control.assigned_to.get_username()) if control.assigned_to else '',
         'routing_branch': case.branch_region or (flow.routing_branch.name if flow and flow.routing_branch else ''),
