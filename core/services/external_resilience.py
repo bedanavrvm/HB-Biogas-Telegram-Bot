@@ -227,7 +227,8 @@ def _record_circuit_success(integration: str, *, now) -> None:
 def _record_circuit_failure(integration: str, error: Exception, *, now) -> None:
     with transaction.atomic():
         circuit, _ = IntegrationCircuitState.objects.select_for_update().get_or_create(integration=integration)
-        if not circuit.failure_window_started_at or now - circuit.failure_window_started_at > FAILURE_WINDOW:
+        if (integration != IntegrationOperation.INTEGRATION_GOOGLE_SHEETS or circuit.status != circuit.STATUS_HALF_OPEN) and (
+                not circuit.failure_window_started_at or now - circuit.failure_window_started_at > FAILURE_WINDOW):
             circuit.failure_window_started_at = now
             circuit.consecutive_failures = 0
         circuit.consecutive_failures += 1
@@ -235,7 +236,11 @@ def _record_circuit_failure(integration: str, error: Exception, *, now) -> None:
         if circuit.status == IntegrationCircuitState.STATUS_HALF_OPEN or circuit.consecutive_failures >= CIRCUIT_FAILURE_THRESHOLD:
             circuit.status = IntegrationCircuitState.STATUS_OPEN
             circuit.opened_at = now
-            circuit.next_probe_at = now + CIRCUIT_OPEN_FOR
+            cooldown = CIRCUIT_OPEN_FOR
+            if integration == IntegrationOperation.INTEGRATION_GOOGLE_SHEETS:
+                step = min(4, max(0, circuit.consecutive_failures - CIRCUIT_FAILURE_THRESHOLD))
+                cooldown = timedelta(seconds=(30, 60, 120, 300, 600)[step])
+            circuit.next_probe_at = now + cooldown
         circuit.save()
 
 
@@ -335,11 +340,19 @@ def _mark_failure(operation_id, error: Exception, *, now, retryable: bool, attem
         operation.last_error = _safe_error(error)
         if retryable and operation.attempts < operation.max_attempts:
             operation.status = IntegrationOperation.STATUS_RETRYABLE
-            operation.next_retry_at = now + timedelta(seconds=retry_after_seconds(error, attempt=operation.attempts))
+            delay = retry_after_seconds(error, attempt=operation.attempts)
+            if operation.integration == IntegrationOperation.INTEGRATION_GOOGLE_SHEETS:
+                from requests.exceptions import Timeout
+                minimum = 10 if isinstance(error, (TimeoutError, Timeout)) or isinstance(error.__cause__, (TimeoutError, Timeout)) else 15
+                delay = max(delay, min(300, minimum * 2 ** (operation.attempts-1)) + random.random()*3)
+            operation.next_retry_at = now + timedelta(seconds=delay)
         else:
             operation.status = IntegrationOperation.STATUS_DEAD_LETTER
             operation.next_retry_at = None
         operation.save()
+        if operation.integration == IntegrationOperation.INTEGRATION_GOOGLE_SHEETS:
+            from sheet_publications.quota import pause_invalid_target
+            pause_invalid_target(operation)
         return operation
 
 
@@ -391,22 +404,39 @@ def execute_operation(
         # Callbacks retaining the originally reserved object can fence their
         # own auxiliary evidence against this exact claim as well.
         operation.metadata = current.metadata
+        until = None
         try:
+            if operation.integration == IntegrationOperation.INTEGRATION_GOOGLE_SHEETS:
+                from sheet_publications.quota import destination_wait
+                until = destination_wait(operation)
+                if until:
+                    raise ExternalCircuitOpen('Waiting for Sheet configuration review.')
             _claim_circuit(operation.integration, now=now)
             result = action()
         except Exception as error:  # external SDK errors are intentionally normalized below
             last_error = error
             transient = is_transient_external_error(error)
             # A circuit cooldown is not an exhausted workflow failure.
-            if isinstance(error, ExternalCircuitOpen):
+            if operation.integration == IntegrationOperation.INTEGRATION_GOOGLE_SHEETS:
+                from sheet_publications.quota import deferred_until
+                until = until or deferred_until()
+            if until or isinstance(error, ExternalCircuitOpen):
                 with transaction.atomic():
                     saved = IntegrationOperation.objects.select_for_update().get(pk=operation.pk)
                     if saved.status == IntegrationOperation.STATUS_RUNNING and saved.metadata.get('attempt_token') == attempt_token:
-                        circuit = IntegrationCircuitState.objects.get(integration=operation.integration)
+                        if not until:
+                            circuit = IntegrationCircuitState.objects.get(integration=operation.integration)
+                            until = circuit.next_probe_at or timezone.now() + CIRCUIT_OPEN_FOR
+                        elif not isinstance(error, ExternalCircuitOpen):
+                            saved.last_error_code = 'sheet_capacity'
+                        else:
+                            saved.last_error_code = 'sheet_configuration'
                         saved.status = IntegrationOperation.STATUS_RETRYABLE
                         saved.attempts -= 1
-                        saved.next_retry_at = circuit.next_probe_at or timezone.now() + CIRCUIT_OPEN_FOR
+                        saved.next_retry_at = until
                         saved.save()
+                if not isinstance(error, ExternalCircuitOpen):
+                    raise ExternalCircuitOpen('Waiting for available Sheet capacity.') from None
                 raise
             saved = _mark_failure(operation.pk, error, now=timezone.now(), retryable=transient, attempt_token=attempt_token)
             if not getattr(saved, 'outcome_accepted', False):

@@ -2,6 +2,7 @@
 from datetime import timedelta
 import uuid
 
+from sheet_publications.quota import metered
 from django.db import transaction
 from django.utils import timezone
 
@@ -75,6 +76,7 @@ def snapshot_values(current):
     return updates, runs
 
 
+@metered()
 @guarded_publication
 def publish_case_snapshot(group_config, case: ParsedMessage, service) -> bool:
     from core.services.complaint_cases import complaint_sheet_projection_enabled

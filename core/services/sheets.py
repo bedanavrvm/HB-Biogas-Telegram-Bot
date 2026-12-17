@@ -42,6 +42,10 @@ COMPLAINT_DATE_NUMBER_FORMAT = {
 _sheet_calls = ContextVar('sheet_calls', default=None)
 
 
+class InvalidBatch(ValueError):
+    """Rejected before submitting a write."""
+
+
 def measure_sheet_calls(function):
     @wraps(function)
     def measured(operation, *args, **kwargs):
@@ -50,7 +54,9 @@ def measure_sheet_calls(function):
         counts = {'reads': 0, 'writes': 0}
         token = _sheet_calls.set(counts)
         try:
-            return function(operation, *args, **kwargs)
+            from sheet_publications.quota import metered
+            with metered():
+                return function(operation, *args, **kwargs)
         finally:
             _sheet_calls.reset(token)
             if any(counts.values()):
@@ -77,10 +83,15 @@ def _set_google_client_timeout(client) -> None:
                 from core.services.external_resilience import remaining_external_seconds
                 kwargs['timeout'] = remaining_external_seconds(timeout)
                 counts = _sheet_calls.get()
+                from sheet_publications.quota import reserve, record_response
+                method = kwargs.get('method', args[0] if args else '')
+                mode = 'reads' if str(method).upper() == 'GET' else 'writes'
+                reserve(mode)
                 if counts is not None:
-                    method = kwargs.get('method', args[0] if args else '')
-                    counts['reads' if str(method).upper() == 'GET' else 'writes'] += 1
-                return request(*args, **kwargs)
+                    counts[mode] += 1
+                response = request(*args, **kwargs)
+                record_response(response)
+                return response
             session.request = budgeted_request
             session._portal_budget_wrapped = True
     except (AttributeError, TypeError):
@@ -823,15 +834,17 @@ class GoogleSheetsService:
         return plain, requests
 
     def write_complaint_snapshots(self, snapshots):
-        """One validated register, at most one new row, one verified write."""
+        """One validated register and a single verified write per batch."""
         from core.services.sheet_columns import NamedColumns, assert_columns_unchanged, verify_values
-        if not self._is_strict_complaint_register or not 1 <= len(snapshots) <= 10:
+        if not self._is_strict_complaint_register or not 1 <= len(snapshots) <= 25:
             raise ValueError('Invalid complaint batch.')
         headers = self._operation_headers
         layout = NamedColumns(headers)
         key = layout.column(self.schema.header('complaint_id')) - 1
         create = any(initial is not None for _, _, initial in snapshots.values())
         if create:
+            if len(snapshots) > 10:
+                raise ValueError('Too many new complaints.')
             rows = self._sheet.get_all_values()
             keys = [row[key] if key < len(row) else '' for row in rows]
             next_row = self._next_case_row_from_values(headers, rows)
@@ -845,24 +858,20 @@ class GoogleSheetsService:
         for number, ref in enumerate(keys[self.header_row:], self.data_start_row):
             if ref in snapshots:
                 if ref in positions:
-                    raise ValueError('Duplicate Complaint ID.')
+                    raise InvalidBatch('Duplicate Complaint ID.')
                 positions[ref] = number
         requests, expected = [], {}
         for ref, (updates, runs, initial) in snapshots.items():
             if not ref:
-                raise ValueError('Missing Complaint ID.')
+                raise InvalidBatch('Missing Complaint ID.')
             number = positions.get(ref)
             allowed = list(self.case_update_writable_columns)
             values = {}
             if number is None:
                 if initial is None or next_row in expected:
-                    raise ValueError('Missing published Complaint row.')
+                    raise InvalidBatch('Missing published Complaint row.')
                 number = next_row
-                capacity = getattr(self._sheet, 'row_count', number)
-                if number > capacity:
-                    requests.append({'appendDimension': {
-                        'sheetId': self._sheet.id, 'dimension': 'ROWS', 'length': number - capacity,
-                    }})
+                next_row += 1
                 allowed.extend(self.bot_writable_columns)
                 values.update(initial)
                 values[self.schema.normalize(self.schema.header('row_number'))] = str(number - self.header_row)
@@ -875,7 +884,16 @@ class GoogleSheetsService:
             expected[number] = {i-1: value for i, value, _ in columns}
             expected[number][key] = ref
         if create:
+            capacity = max(len(rows), getattr(self._sheet, 'row_count', next_row))
+            if len(positions) < len(snapshots) and next_row - 1 > capacity:
+                requests.insert(0, {'appendDimension': {
+                    'sheetId': self._sheet.id, 'dimension': 'ROWS', 'length': next_row - 1 - capacity,
+                }})
             assert_columns_unchanged(self._sheet, layout, header_row=self.header_row)
+        if len(snapshots) > 1:
+            import json
+            if len(json.dumps(requests).encode()) > 1_800_000:
+                raise InvalidBatch('Split oversized register batch.')
         self._sheet.spreadsheet.batch_update({'requests': requests})
         pages = self._sheet.batch_get([f'A{n}:{self._column_letter(len(headers))}{n}' for n in expected],
                                       value_render_option='UNFORMATTED_VALUE')

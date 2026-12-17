@@ -70,6 +70,12 @@
             node.querySelector('[data-guide]')?.remove();
           });
         }
+        if (payload.sheets) {
+          const s = payload.sheets;
+          const details = [s.last_sync && `Last sync ${s.last_sync}`, s.next_retry && `Next retry ${s.next_retry}`,
+            `Shared calls in 60s \u00b7 ${s.reads} reads \u00b7 ${s.writes} writes`];
+          content.insertAdjacentHTML('afterbegin', `<details class="recovery-details"><summary>Sheets &middot; ${escape(s.waiting)} waiting${s.waiting ? ' &middot; oldest ' + escape(s.oldest_minutes) + ' min' : ''}</summary>${details.filter(Boolean).map(line => `<div>${escape(line)}</div>`).join('')}</details>`);
+        }
         if (rows.some(row=>row.batch_retry) || selected.size) {
           content.insertAdjacentHTML('afterbegin', `<div class="recovery-batch"><label class="recovery-select"><input type="checkbox" data-select-page aria-label="Select displayed Sheet updates">Select displayed</label><button type="button" data-retry-selected ${selected.size?'':'disabled'}>Retry selected (${selected.size})</button><button type="button" data-stop-retry hidden>Stop retrying</button><small data-batch-progress role="status">${escape(progress)}</small></div>`);
           updateSelection();

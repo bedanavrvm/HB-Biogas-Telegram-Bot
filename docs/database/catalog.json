@@ -60,6 +60,7 @@
         "complaint_legacy/reconciliation.py",
         "complaint_legacy/services.py",
         "complaint_legacy/tests.py",
+        "complaint_legacy/tests_projection.py",
         "complaint_legacy/tests_reconciliation.py",
         "core/services/database_catalog.py",
         "core/services/group_reset.py",
@@ -106,6 +107,76 @@
         "complaint_legacy/views.py",
         "core/services/database_catalog.py",
         "core/services/group_reset.py"
+      ]
+    },
+    {
+      "application_area": "Complaints",
+      "children": [],
+      "classification": "authoritative_record",
+      "column_count": 5,
+      "cross_domain_parents": [
+        "auth.User",
+        "core.GroupSheetConfiguration",
+        "core.OperationalLocation"
+      ],
+      "direct_orm_writers": [
+        "complaint_workflow/services.py"
+      ],
+      "django_model": "complaint_workflow.BranchTeam",
+      "domain": "complaints",
+      "explicit_indexes": [],
+      "lifecycle": "active",
+      "parents": [
+        "auth.User",
+        "core.GroupSheetConfiguration",
+        "core.OperationalLocation"
+      ],
+      "purpose": "Escalation roster independent of grants.",
+      "retention": "Retain until owning group deletion.",
+      "source_of_truth": true,
+      "table": "complaints_branch_team",
+      "used_by": [
+        "complaint_workflow/catalogue.py",
+        "complaint_workflow/migrations/0001_initial.py",
+        "complaint_workflow/models.py",
+        "complaint_workflow/reminders.py",
+        "complaint_workflow/services.py"
+      ]
+    },
+    {
+      "application_area": "Complaints",
+      "children": [
+        "complaint_workflow.Reminder"
+      ],
+      "classification": "authoritative_record",
+      "column_count": 5,
+      "cross_domain_parents": [
+        "core.OperationalLocation"
+      ],
+      "direct_orm_writers": [
+        "complaint_workflow/services.py",
+        "complaint_workflow/tests.py"
+      ],
+      "django_model": "complaint_workflow.CaseWorkflow",
+      "domain": "complaints",
+      "explicit_indexes": [],
+      "lifecycle": "active",
+      "parents": [
+        "core.ComplaintCaseControl",
+        "core.OperationalLocation"
+      ],
+      "purpose": "Native verification policy, fix time and explicit repeat relationship.",
+      "retention": "Retain with owning case and audit history.",
+      "source_of_truth": true,
+      "table": "complaints_case_workflow",
+      "used_by": [
+        "complaint_workflow/catalogue.py",
+        "complaint_workflow/migrations/0001_initial.py",
+        "complaint_workflow/migrations/0002_verified_closure.py",
+        "complaint_workflow/models.py",
+        "complaint_workflow/reminders.py",
+        "complaint_workflow/services.py",
+        "complaint_workflow/tests.py"
       ]
     },
     {
@@ -201,6 +272,36 @@
         "complaint_conversations/models.py",
         "complaint_conversations/services.py",
         "core/services/miniapp_deletion_registry.py"
+      ]
+    },
+    {
+      "application_area": "Complaints",
+      "children": [],
+      "classification": "authoritative_record",
+      "column_count": 7,
+      "cross_domain_parents": [],
+      "direct_orm_writers": [
+        "complaint_workflow/reminders.py"
+      ],
+      "django_model": "complaint_workflow.Reminder",
+      "domain": "complaints",
+      "explicit_indexes": [],
+      "lifecycle": "active",
+      "parents": [
+        "complaint_workflow.CaseWorkflow"
+      ],
+      "purpose": "Daily Telegram reminder reservations and receipts.",
+      "retention": "Retain with owning case. No automatic purge.",
+      "source_of_truth": true,
+      "table": "complaints_reminder_delivery",
+      "used_by": [
+        "complaint_publications/management/commands/drain_complaint_publications.py",
+        "complaint_workflow/catalogue.py",
+        "complaint_workflow/migrations/0001_initial.py",
+        "complaint_workflow/models.py",
+        "complaint_workflow/reminders.py",
+        "complaint_workflow/tests.py",
+        "sheet_publications/management/commands/drain_sheet_publications.py"
       ]
     },
     {
@@ -425,6 +526,7 @@
       "table": "core_accesscontrolpolicystate",
       "used_by": [
         "complaint_legacy/migrations/0002_it_capability.py",
+        "complaint_workflow/migrations/0002_verified_closure.py",
         "core/services/access_control.py",
         "core/services/fresh_database_baseline.py",
         "core/services/staff_lifecycle.py",
@@ -451,6 +553,7 @@
       ],
       "direct_orm_writers": [
         "complaint_legacy/tests.py",
+        "complaint_workflow/tests.py",
         "core/services/product_catalog_full_reset.py",
         "core/services/product_deletion.py",
         "core/services/staff_access_readiness.py",
@@ -472,6 +575,7 @@
         "report_delivery/tests_one_off.py",
         "report_delivery/tests_settings.py",
         "requisitions/tests_operations_api.py",
+        "requisitions/tests_repairs.py",
         "staff_auth/local_complaints_review.py",
         "staff_auth/tests_complaints_operations_transport.py",
         "staff_auth/tests_complaints_tasks_transport.py",
@@ -495,6 +599,9 @@
         "complaint_conversations/services.py",
         "complaint_legacy/services.py",
         "complaint_legacy/tests.py",
+        "complaint_workflow/migrations/0002_verified_closure.py",
+        "complaint_workflow/services.py",
+        "complaint_workflow/tests.py",
         "core/api/portal_fca_views.py",
         "core/api/portal_views.py",
         "core/management/commands/check_portal_role_separation.py",
@@ -553,6 +660,7 @@
         "report_delivery/tests_one_off.py",
         "report_delivery/tests_settings.py",
         "requisitions/tests_operations_api.py",
+        "requisitions/tests_repairs.py",
         "staff_auth/local_complaints_review.py",
         "staff_auth/tests_complaints_operations_transport.py",
         "staff_auth/tests_complaints_tasks_transport.py",
@@ -659,6 +767,7 @@
       "direct_orm_writers": [
         "complaint_conversations/services.py",
         "complaint_publications/worker.py",
+        "complaint_workflow/services.py",
         "core/services/case_updates.py",
         "core/services/complaint_cases.py",
         "core/services/complaint_corrections.py",
@@ -690,6 +799,7 @@
         "complaint_legacy/tests_reconciliation.py",
         "complaint_publications/services.py",
         "complaint_publications/worker.py",
+        "complaint_workflow/services.py",
         "core/services/case_updates.py",
         "core/services/complaint_cases.py",
         "core/services/complaint_corrections.py",
@@ -706,6 +816,7 @@
     {
       "application_area": "Complaints",
       "children": [
+        "complaint_workflow.CaseWorkflow",
         "core.ComplaintCaseEvent"
       ],
       "classification": "authoritative_record",
@@ -756,6 +867,9 @@
         "complaint_legacy/tests_projection.py",
         "complaint_publications/services.py",
         "complaint_publications/worker.py",
+        "complaint_workflow/migrations/0002_verified_closure.py",
+        "complaint_workflow/models.py",
+        "complaint_workflow/services.py",
         "core/services/complaint_cases.py",
         "core/services/complaint_corrections.py",
         "core/services/complaint_publication.py",
@@ -766,7 +880,8 @@
         "core/services/miniapp_deletion_registry.py",
         "core/services/portal_full_reset.py",
         "report_delivery/tests_complaint_reports.py",
-        "report_delivery/tests_settings.py"
+        "report_delivery/tests_settings.py",
+        "sheet_publications/reconcile.py"
       ]
     },
     {
@@ -780,6 +895,7 @@
       "direct_orm_writers": [
         "complaint_legacy/reconciliation.py",
         "complaint_legacy/services.py",
+        "complaint_workflow/services.py",
         "core/services/case_updates.py",
         "core/services/complaint_cases.py",
         "core/services/complaint_corrections.py",
@@ -804,6 +920,7 @@
         "complaint_legacy/services.py",
         "complaint_legacy/tests.py",
         "complaint_legacy/tests_reconciliation.py",
+        "complaint_workflow/services.py",
         "core/services/case_updates.py",
         "core/services/complaint_cases.py",
         "core/services/complaint_corrections.py",
@@ -1045,9 +1162,11 @@
         "origination/tests_phone_identity.py",
         "origination/tests_signing_plans.py",
         "origination/tests_unsigned_applications.py",
+        "payments/tests.py",
         "portal_fca/tests.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/tests.py",
+        "report_delivery/tests_complaint_reports.py",
         "report_delivery/tests_one_off.py",
         "staff_auth/tests_complaints_transport.py",
         "staff_auth/tests_enrollment.py",
@@ -1081,9 +1200,11 @@
         "origination/tests_phone_identity.py",
         "origination/tests_signing_plans.py",
         "origination/tests_unsigned_applications.py",
+        "payments/tests.py",
         "portal_fca/tests.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/tests.py",
+        "report_delivery/tests_complaint_reports.py",
         "report_delivery/tests_one_off.py",
         "staff_auth/tests_complaints_transport.py",
         "staff_auth/tests_enrollment.py",
@@ -1235,6 +1356,7 @@
         "core/services/portal_full_reset.py",
         "hb_operations/tests.py",
         "requisitions/tests.py",
+        "requisitions/tests_archive.py",
         "requisitions/tests_operations_api.py"
       ],
       "django_model": "core.DocumentPhysicalSignoff",
@@ -1267,9 +1389,12 @@
         "payments/services.py",
         "payments/tests_signed_scan_upload.py",
         "portal_legacy/fence.py",
+        "portal_legacy/tests_order_handover.py",
         "requisitions/services.py",
         "requisitions/tests.py",
-        "requisitions/tests_operations_api.py"
+        "requisitions/tests_archive.py",
+        "requisitions/tests_operations_api.py",
+        "requisitions/tests_repairs.py"
       ]
     },
     {
@@ -1308,7 +1433,10 @@
       "cross_domain_parents": [],
       "direct_orm_writers": [
         "core/services/access_control.py",
-        "payments/tests_signed_scan_upload.py"
+        "payments/tests_signed_scan_upload.py",
+        "portal_legacy/tests_order_handover.py",
+        "requisitions/tests_archive.py",
+        "requisitions/tests_repairs.py"
       ],
       "django_model": "core.DocumentSignoffPolicy",
       "domain": "integration",
@@ -1325,7 +1453,10 @@
         "core/services/miniapp_deletion_registry.py",
         "hb_operations/services.py",
         "payments/tests.py",
-        "payments/tests_signed_scan_upload.py"
+        "payments/tests_signed_scan_upload.py",
+        "portal_legacy/tests_order_handover.py",
+        "requisitions/tests_archive.py",
+        "requisitions/tests_repairs.py"
       ]
     },
     {
@@ -1441,6 +1572,7 @@
       "children": [
         "complaint_legacy.ImportUpload",
         "complaint_publications.UploadAttempt",
+        "complaint_workflow.BranchTeam",
         "core.AccessGrant",
         "core.ComplaintCategoryAvailability",
         "core.EmergencyAccessGrant",
@@ -1475,6 +1607,7 @@
         "complaint_legacy/tests.py",
         "complaint_publications/worker.py",
         "core/services/fca.py",
+        "core/services/portal_publication.py",
         "core/services/staff_telegram_onboarding.py",
         "core/services/tat_reporting.py",
         "core/services/tat_setup.py",
@@ -1484,6 +1617,7 @@
         "hb_operations/tests_deposits.py",
         "origination/tests.py",
         "payments/tests.py",
+        "payments/tests_delivery_allocation.py",
         "payments/tests_invoice_agreements.py",
         "payments/tests_signed_scan_upload.py",
         "portal_fca/services.py",
@@ -1520,6 +1654,9 @@
         "complaint_publications/models.py",
         "complaint_publications/services.py",
         "complaint_publications/worker.py",
+        "complaint_workflow/migrations/0002_verified_closure.py",
+        "complaint_workflow/models.py",
+        "complaint_workflow/services.py",
         "core/api/browser_complaint_operations.py",
         "core/api/browser_complaint_views.py",
         "core/api/complaint_case_views.py",
@@ -1552,6 +1689,7 @@
         "core/services/portal_dashboard.py",
         "core/services/portal_full_reset.py",
         "core/services/portal_imports.py",
+        "core/services/portal_publication.py",
         "core/services/sheet_analyzer.py",
         "core/services/sheet_publication.py",
         "core/services/spin_credit.py",
@@ -1586,6 +1724,7 @@
         "payments/receipt_batches.py",
         "payments/services.py",
         "payments/tests.py",
+        "payments/tests_delivery_allocation.py",
         "payments/tests_invoice_agreements.py",
         "payments/tests_signed_scan_upload.py",
         "portal_fca/services.py",
@@ -1608,6 +1747,7 @@
         "requisitions/tests.py",
         "requisitions/tests_number_concurrency.py",
         "requisitions/tests_operations_api.py",
+        "sheet_publications/reconcile.py",
         "staff_auth/tests_complaints_transport.py",
         "staff_auth/tests_production_transport.py",
         "staff_auth/tests_transport.py",
@@ -1674,7 +1814,8 @@
         "portal_lafs/publication.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/tests.py",
-        "portal_legacy/tests_live_cases.py"
+        "portal_legacy/tests_live_cases.py",
+        "sheet_publications/management/commands/drain_sheet_publications.py"
       ],
       "django_model": "core.IntegrationOperation",
       "domain": "integration",
@@ -1699,6 +1840,8 @@
         "complaint_publications/models.py",
         "complaint_publications/services.py",
         "complaint_publications/worker.py",
+        "complaint_workflow/migrations/0002_verified_closure.py",
+        "complaint_workflow/tests.py",
         "core/api/portal_views.py",
         "core/api/views.py",
         "core/management/commands/drain_portal_publications.py",
@@ -1706,6 +1849,7 @@
         "core/services/complaint_cases.py",
         "core/services/complaint_imports.py",
         "core/services/complaint_publication.py",
+        "core/services/complaint_recovery.py",
         "core/services/external_resilience.py",
         "core/services/group_reset.py",
         "core/services/invoice_cleanup.py",
@@ -1741,7 +1885,11 @@
         "portal_legacy/tests_live_cases.py",
         "portal_legacy/tests_previsit.py",
         "portal_legacy/tests_updates.py",
-        "portal_legacy/updates.py"
+        "portal_legacy/updates.py",
+        "sheet_publications/health.py",
+        "sheet_publications/management/commands/drain_sheet_publications.py",
+        "sheet_publications/reconcile.py",
+        "sheet_publications/tests.py"
       ]
     },
     {
@@ -1770,6 +1918,7 @@
       "used_by": [
         "core/services/invoice_identity.py",
         "core/services/miniapp_deletion_registry.py",
+        "core/services/payment_documents.py",
         "core/services/portal_dashboard.py",
         "payments/tests_invoice_agreements.py"
       ]
@@ -1839,6 +1988,7 @@
         "core/api/portal_views.py",
         "core/services/invoice_identity.py",
         "core/services/miniapp_deletion_registry.py",
+        "core/services/payment_documents.py",
         "core/services/portal_dashboard.py",
         "core/services/portal_full_reset.py",
         "payments/invoice_agreements.py"
@@ -1922,6 +2072,7 @@
         "core/services/portal_full_reset.py",
         "hb_operations/tests.py",
         "payments/tests.py",
+        "payments/tests_delivery_allocation.py",
         "requisitions/tests_operations_api.py"
       ],
       "django_model": "core.InvoiceUploadBatch",
@@ -1951,6 +2102,7 @@
         "hb_operations/tests.py",
         "payments/models.py",
         "payments/tests.py",
+        "payments/tests_delivery_allocation.py",
         "portal_legacy/fence.py",
         "requisitions/tests_operations_api.py"
       ]
@@ -2322,7 +2474,6 @@
       "direct_orm_writers": [
         "core/api/portal_views.py",
         "core/services/fca.py",
-        "core/services/invoice_parser.py",
         "core/services/jawabu_master.py",
         "core/services/jawabu_pipeline.py",
         "core/services/portal_full_reset.py",
@@ -2332,6 +2483,7 @@
         "origination/tests.py",
         "payments/receipt_batches.py",
         "payments/tests.py",
+        "payments/tests_delivery_allocation.py",
         "payments/tests_signed_scan_upload.py",
         "portal_fca/services.py",
         "portal_fca/tests.py",
@@ -2341,7 +2493,9 @@
         "portal_legacy/services.py",
         "portal_legacy/tests.py",
         "portal_legacy/tests_browser.py",
+        "portal_legacy/tests_continuation_stages.py",
         "portal_legacy/tests_live_cases.py",
+        "portal_legacy/tests_order_handover.py",
         "portal_legacy/tests_reconciliation.py",
         "portal_legacy/tests_report_reads.py",
         "portal_legacy/tests_review.py",
@@ -2350,7 +2504,9 @@
         "report_delivery/tests.py",
         "report_delivery/tests_one_off.py",
         "requisitions/tests.py",
-        "requisitions/tests_operations_api.py"
+        "requisitions/tests_archive.py",
+        "requisitions/tests_operations_api.py",
+        "sheet_publications/management/commands/drain_sheet_publications.py"
       ],
       "django_model": "core.JawabuFarmerMaster",
       "domain": "jawabu",
@@ -2376,6 +2532,7 @@
       "source_of_truth": true,
       "table": "core_jawabufarmermaster",
       "used_by": [
+        "core/api/portal_fca_views.py",
         "core/api/portal_views.py",
         "core/management/commands/backfill_jbl_schedule_status.py",
         "core/management/commands/drain_portal_publications.py",
@@ -2433,6 +2590,7 @@
         "payments/receipt_batches.py",
         "payments/services.py",
         "payments/tests.py",
+        "payments/tests_delivery_allocation.py",
         "payments/tests_signed_scan_upload.py",
         "portal_fca/services.py",
         "portal_fca/tests.py",
@@ -2441,6 +2599,7 @@
         "portal_lafs/tests.py",
         "portal_lafs/tests_deletion.py",
         "portal_lafs/views.py",
+        "portal_legacy/continuation.py",
         "portal_legacy/fence.py",
         "portal_legacy/importer.py",
         "portal_legacy/models.py",
@@ -2451,7 +2610,9 @@
         "portal_legacy/tests.py",
         "portal_legacy/tests_browser.py",
         "portal_legacy/tests_completion.py",
+        "portal_legacy/tests_continuation_stages.py",
         "portal_legacy/tests_live_cases.py",
+        "portal_legacy/tests_order_handover.py",
         "portal_legacy/tests_reconciliation.py",
         "portal_legacy/tests_report_reads.py",
         "portal_legacy/tests_review.py",
@@ -2464,7 +2625,10 @@
         "requisitions/migrations/0004_bind_order_workspaces.py",
         "requisitions/services.py",
         "requisitions/tests.py",
-        "requisitions/tests_operations_api.py"
+        "requisitions/tests_archive.py",
+        "requisitions/tests_operations_api.py",
+        "sheet_publications/management/commands/drain_sheet_publications.py",
+        "sheet_publications/reconcile.py"
       ]
     },
     {
@@ -2635,6 +2799,7 @@
         "core/services/portal_dashboard.py",
         "core/services/portal_full_reset.py",
         "core/services/portal_payment_candidates.py",
+        "core/services/portal_permissions.py",
         "core/services/portal_recognition.py",
         "core/services/portal_report_insights.py",
         "core/services/workflow_recognition.py",
@@ -2643,6 +2808,7 @@
         "payments/services.py",
         "portal_fca/services.py",
         "portal_fca/tests.py",
+        "portal_legacy/continuation.py",
         "portal_legacy/tests_reconciliation.py",
         "portal_legacy/updates.py"
       ]
@@ -2721,6 +2887,7 @@
         "core/services/group_reset.py",
         "core/services/jawabu_pipeline.py",
         "core/services/portal_full_reset.py",
+        "core/services/portal_publication.py",
         "core/services/tat_tracker.py"
       ],
       "django_model": "core.LiveSheetRecordChange",
@@ -2741,6 +2908,7 @@
         "core/services/group_reset.py",
         "core/services/jawabu_pipeline.py",
         "core/services/portal_full_reset.py",
+        "core/services/portal_publication.py",
         "core/services/portal_recovery.py",
         "core/services/tat_full_reset.py",
         "core/services/tat_tracker.py"
@@ -3128,6 +3296,8 @@
     {
       "application_area": "Catalog",
       "children": [
+        "complaint_workflow.BranchTeam",
+        "complaint_workflow.CaseWorkflow",
         "core.AccessGrant",
         "core.BranchServiceArea",
         "core.ComplaintCaseControl",
@@ -3165,6 +3335,7 @@
       "source_of_truth": true,
       "table": "core_operationallocation",
       "used_by": [
+        "complaint_workflow/models.py",
         "core/services/complaint_cases.py",
         "core/services/database_catalog.py",
         "core/services/fresh_database_baseline.py",
@@ -4443,6 +4614,7 @@
         "core/services/invoice_parser.py",
         "hb_operations/tests.py",
         "payments/tests.py",
+        "payments/tests_delivery_allocation.py",
         "portal_legacy/fence.py"
       ],
       "django_model": "core.ParsedInvoice",
@@ -4479,6 +4651,7 @@
         "payments/models.py",
         "payments/receipt_batches.py",
         "payments/tests.py",
+        "payments/tests_delivery_allocation.py",
         "portal_legacy/fence.py",
         "portal_legacy/reconciliation.py",
         "portal_legacy/updates.py"
@@ -4531,6 +4704,7 @@
         "complaint_legacy/services.py",
         "complaint_legacy/tests_browser.py",
         "complaint_legacy/tests_projection.py",
+        "complaint_publications/worker.py",
         "core/api/browser_complaint_operations.py",
         "core/api/views.py",
         "core/services/complaint_cases.py",
@@ -4567,10 +4741,13 @@
         "complaint_legacy/tests_projection.py",
         "complaint_legacy/tests_reconciliation.py",
         "complaint_publications/admin.py",
+        "complaint_publications/management/commands/refresh_complaint_links.py",
         "complaint_publications/models.py",
         "complaint_publications/services.py",
         "complaint_publications/views.py",
         "complaint_publications/worker.py",
+        "complaint_workflow/reminders.py",
+        "complaint_workflow/services.py",
         "core/api/browser_complaint_operations.py",
         "core/api/browser_complaint_views.py",
         "core/api/complaint_case_views.py",
@@ -4617,7 +4794,8 @@
         "core/services/portal_full_reset.py",
         "payments/tests.py",
         "payments/tests_signed_scan_upload.py",
-        "requisitions/tests.py"
+        "requisitions/tests.py",
+        "requisitions/tests_repairs.py"
       ],
       "django_model": "core.PaymentDocument",
       "domain": "jawabu",
@@ -4650,7 +4828,8 @@
         "payments/tests.py",
         "payments/tests_signed_scan_upload.py",
         "portal_legacy/fence.py",
-        "requisitions/tests.py"
+        "requisitions/tests.py",
+        "requisitions/tests_repairs.py"
       ]
     },
     {
@@ -5437,10 +5616,13 @@
         "portal_lafs/tests_deletion.py",
         "portal_legacy/fence.py",
         "portal_legacy/tests_live_cases.py",
+        "portal_legacy/tests_order_handover.py",
         "portal_legacy/tests_reconciliation.py",
         "requisitions/services.py",
         "requisitions/tests.py",
-        "requisitions/tests_operations_api.py"
+        "requisitions/tests_archive.py",
+        "requisitions/tests_operations_api.py",
+        "requisitions/tests_repairs.py"
       ],
       "django_model": "core.RequisitionBatch",
       "domain": "jawabu",
@@ -5478,13 +5660,16 @@
         "portal_legacy/fence.py",
         "portal_legacy/reconciliation.py",
         "portal_legacy/tests_live_cases.py",
+        "portal_legacy/tests_order_handover.py",
         "portal_legacy/tests_reconciliation.py",
         "portal_legacy/updates.py",
         "requisitions/migrations/0004_bind_order_workspaces.py",
         "requisitions/models.py",
         "requisitions/services.py",
         "requisitions/tests.py",
-        "requisitions/tests_operations_api.py"
+        "requisitions/tests_archive.py",
+        "requisitions/tests_operations_api.py",
+        "requisitions/tests_repairs.py"
       ]
     },
     {
@@ -6836,6 +7021,7 @@
       "table": "core_workflowrolecapability",
       "used_by": [
         "complaint_legacy/migrations/0002_it_capability.py",
+        "complaint_workflow/migrations/0002_verified_closure.py",
         "core/management/commands/repair_portal_operations_policy.py",
         "core/services/access_control.py",
         "core/services/access_control_reporting.py",
@@ -6886,6 +7072,7 @@
       "table": "core_workflowrolecapabilityauditevent",
       "used_by": [
         "complaint_legacy/migrations/0002_it_capability.py",
+        "complaint_workflow/migrations/0002_verified_closure.py",
         "core/services/access_control.py",
         "hb_operations/tests_deposits.py",
         "portal_fca/migrations/0002_fca_capabilities.py",
@@ -7487,6 +7674,8 @@
         "hb_operations/services.py",
         "portal_legacy/fence.py",
         "portal_legacy/services.py",
+        "portal_legacy/tests_continuation_stages.py",
+        "portal_legacy/tests_order_handover.py",
         "portal_legacy/tests_updates.py"
       ],
       "django_model": "hb_operations.HomeBiogasAction",
@@ -7524,8 +7713,11 @@
         "hb_operations/services.py",
         "hb_operations/tests.py",
         "hb_operations/views.py",
+        "portal_legacy/continuation.py",
         "portal_legacy/fence.py",
         "portal_legacy/services.py",
+        "portal_legacy/tests_continuation_stages.py",
+        "portal_legacy/tests_order_handover.py",
         "portal_legacy/tests_updates.py",
         "portal_legacy/updates.py"
       ]
@@ -7703,6 +7895,8 @@
         "core/services/portal_full_reset.py",
         "payments/services.py",
         "payments/tests.py",
+        "payments/tests_delivery_allocation.py",
+        "payments/tests_delivery_allocation_postgres.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/fence.py",
         "requisitions/tests.py"
@@ -7742,6 +7936,8 @@
         "payments/receipt_batches.py",
         "payments/services.py",
         "payments/tests.py",
+        "payments/tests_delivery_allocation.py",
+        "payments/tests_delivery_allocation_postgres.py",
         "payments/tests_signed_scan_upload.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/fence.py",
@@ -7762,6 +7958,7 @@
       "direct_orm_writers": [
         "core/services/portal_full_reset.py",
         "payments/services.py",
+        "payments/tests_delivery_allocation.py",
         "portal_lafs/tests_deletion.py"
       ],
       "django_model": "payments.PaymentBatchCase",
@@ -7791,7 +7988,10 @@
         "payments/migrations/0001_initial.py",
         "payments/migrations/0002_case_specific_payment_mode.py",
         "payments/models.py",
+        "payments/receipt_batches.py",
         "payments/services.py",
+        "payments/tests_delivery_allocation.py",
+        "payments/tests_delivery_allocation_postgres.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/reconciliation.py",
         "portal_legacy/updates.py",
@@ -7952,6 +8152,7 @@
         "core/services/portal_full_reset.py",
         "payments/receipt_batches.py",
         "payments/tests.py",
+        "payments/tests_delivery_allocation.py",
         "requisitions/tests.py",
         "requisitions/tests_operations_api.py"
       ],
@@ -7981,6 +8182,7 @@
         "payments/receipt_batches.py",
         "payments/services.py",
         "payments/tests.py",
+        "payments/tests_delivery_allocation.py",
         "requisitions/tests.py",
         "requisitions/tests_operations_api.py"
       ]
@@ -8000,6 +8202,7 @@
         "core/services/invoice_parser.py",
         "core/services/portal_full_reset.py",
         "payments/receipt_batches.py",
+        "payments/tests_delivery_allocation.py",
         "requisitions/tests_operations_api.py"
       ],
       "django_model": "payments.PaymentReceiptItem",
@@ -8030,6 +8233,7 @@
         "payments/receipt_batches.py",
         "payments/services.py",
         "payments/tests.py",
+        "payments/tests_delivery_allocation.py",
         "requisitions/tests_operations_api.py"
       ]
     },
@@ -8368,9 +8572,12 @@
         "core/services/portal_full_reset.py",
         "portal_legacy/importer.py",
         "portal_legacy/services.py",
+        "portal_legacy/tests_continuation_stages.py",
+        "portal_legacy/tests_order_handover.py",
         "portal_legacy/tests_reconciliation.py",
         "portal_legacy/tests_review.py",
-        "portal_legacy/tests_updates.py"
+        "portal_legacy/tests_updates.py",
+        "requisitions/tests_repairs.py"
       ],
       "django_model": "portal_legacy.LegacyBatch",
       "domain": "portal_legacy",
@@ -8392,10 +8599,13 @@
         "portal_legacy/migrations/0001_initial.py",
         "portal_legacy/models.py",
         "portal_legacy/services.py",
+        "portal_legacy/tests_continuation_stages.py",
+        "portal_legacy/tests_order_handover.py",
         "portal_legacy/tests_reconciliation.py",
         "portal_legacy/tests_review.py",
         "portal_legacy/tests_updates.py",
-        "portal_legacy/views.py"
+        "portal_legacy/views.py",
+        "requisitions/tests_repairs.py"
       ]
     },
     {
@@ -8502,6 +8712,7 @@
         "core/services/database_catalog.py",
         "core/services/miniapp_deletion_registry.py",
         "core/services/portal_full_reset.py",
+        "portal_legacy/continuation.py",
         "portal_legacy/management/commands/bind_portal_legacy.py",
         "portal_legacy/migrations/0001_initial.py",
         "portal_legacy/models.py",
@@ -8532,11 +8743,14 @@
         "portal_legacy/row_sync.py",
         "portal_legacy/services.py",
         "portal_legacy/tests.py",
+        "portal_legacy/tests_continuation_stages.py",
+        "portal_legacy/tests_order_handover.py",
         "portal_legacy/tests_reconciliation.py",
         "portal_legacy/tests_review.py",
         "portal_legacy/tests_sync.py",
         "portal_legacy/tests_updates.py",
-        "portal_legacy/updates.py"
+        "portal_legacy/updates.py",
+        "requisitions/tests_repairs.py"
       ],
       "django_model": "portal_legacy.LegacyRow",
       "domain": "portal_legacy",
@@ -8559,6 +8773,7 @@
         "core/services/portal_publication.py",
         "core/services/report_provenance.py",
         "hb_operations/models.py",
+        "portal_legacy/continuation.py",
         "portal_legacy/fence.py",
         "portal_legacy/importer.py",
         "portal_legacy/management/commands/bind_portal_legacy.py",
@@ -8569,7 +8784,9 @@
         "portal_legacy/services.py",
         "portal_legacy/tests.py",
         "portal_legacy/tests_browser.py",
+        "portal_legacy/tests_continuation_stages.py",
         "portal_legacy/tests_live_cases.py",
+        "portal_legacy/tests_order_handover.py",
         "portal_legacy/tests_previsit.py",
         "portal_legacy/tests_reconciliation.py",
         "portal_legacy/tests_review.py",
@@ -8577,7 +8794,8 @@
         "portal_legacy/tests_sync.py",
         "portal_legacy/tests_updates.py",
         "portal_legacy/updates.py",
-        "portal_legacy/views.py"
+        "portal_legacy/views.py",
+        "requisitions/tests_repairs.py"
       ]
     },
     {
@@ -8975,8 +9193,10 @@
       ],
       "direct_orm_writers": [
         "requisitions/tests.py",
+        "requisitions/tests_archive.py",
         "requisitions/tests_number_concurrency.py",
-        "requisitions/tests_operations_api.py"
+        "requisitions/tests_operations_api.py",
+        "requisitions/tests_repairs.py"
       ],
       "django_model": "requisitions.OrderSequenceState",
       "domain": "requisitions",
@@ -9001,8 +9221,10 @@
         "requisitions/models.py",
         "requisitions/services.py",
         "requisitions/tests.py",
+        "requisitions/tests_archive.py",
         "requisitions/tests_number_concurrency.py",
-        "requisitions/tests_operations_api.py"
+        "requisitions/tests_operations_api.py",
+        "requisitions/tests_repairs.py"
       ]
     },
     {
@@ -9075,6 +9297,39 @@
         "requisitions/migrations/0003_ordernumberclaim_orderworkbookversion_and_more.py",
         "requisitions/models.py",
         "requisitions/services.py"
+      ]
+    },
+    {
+      "application_area": "Sheets",
+      "children": [],
+      "classification": "derived_cache",
+      "column_count": 3,
+      "cross_domain_parents": [],
+      "direct_orm_writers": [
+        "sheet_publications/health.py",
+        "sheet_publications/management/commands/drain_sheet_publications.py",
+        "sheet_publications/quota.py",
+        "sheet_publications/reconcile.py",
+        "sheet_publications/tests.py"
+      ],
+      "django_model": "sheet_publications.PublicationState",
+      "domain": "sheets",
+      "explicit_indexes": [],
+      "lifecycle": "active",
+      "parents": [],
+      "purpose": "Coordinate Google Sheets capacity, recovery and reconciliation between processes.",
+      "retention": "Rolling counters expire after 60 seconds. Replace runner and destination checkpoints in place.",
+      "source_of_truth": false,
+      "table": "sheets_publication_state",
+      "used_by": [
+        "sheet_publications/catalogue.py",
+        "sheet_publications/health.py",
+        "sheet_publications/management/commands/drain_sheet_publications.py",
+        "sheet_publications/migrations/0001_initial.py",
+        "sheet_publications/models.py",
+        "sheet_publications/quota.py",
+        "sheet_publications/reconcile.py",
+        "sheet_publications/tests.py"
       ]
     },
     {

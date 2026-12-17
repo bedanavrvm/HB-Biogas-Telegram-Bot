@@ -261,7 +261,7 @@ class ExternalResilienceTests(TestCase):
 class PortalPublicationReservationTests(TestCase):
     @patch('core.services.portal_publication._targets_for_farmer', return_value=[MASTER_OPERATION])
     def test_zero_revision_publication_is_visible_and_new_revision_needs_new_work(self, _targets):
-        farmer = SimpleNamespace(pk='case-zero-revision', workflow_revision=0)
+        farmer = JawabuFarmerMaster.objects.create(customer_name='SYNTHETIC', workflow_revision=0)
         operation = reserve_farmer_publication(farmer)[0]
         self.assertEqual(publication_payload(farmer)['status'], 'pending')
         operation.status = IntegrationOperation.STATUS_SUCCEEDED
@@ -272,7 +272,7 @@ class PortalPublicationReservationTests(TestCase):
 
     @patch('core.services.portal_publication._targets_for_farmer', return_value=[MASTER_OPERATION, INTERNAL_ORDER_OPERATION])
     def test_same_case_revision_reserves_one_durable_operation_per_register(self, _targets):
-        farmer = SimpleNamespace(pk='case-opaque-1', workflow_revision=7)
+        farmer = JawabuFarmerMaster.objects.create(customer_name='SYNTHETIC', workflow_revision=7)
 
         first = reserve_farmer_publication(farmer, request_id='portal-publication-test-001')
         second = reserve_farmer_publication(farmer, request_id='portal-publication-test-001')
@@ -387,6 +387,9 @@ class PortalPublicationEndpointTests(TestCase):
     @patch('core.services.portal_publication.attempt_publication')
     @patch('core.services.portal_publication.publication_payload', return_value={'status': 'pending', 'pending_operation_ids': []})
     def test_scoped_reader_can_read_reserved_publication_but_not_manual_retry(self, _payload, mocked_attempt):
+        from core.models import WorkflowRoleCapability
+        WorkflowRoleCapability.objects.get_or_create(workflow='jawabu_portal', role='HB_STAFF',
+            capability_key='portal.case.read', defaults={'effect': 'allow'})
         user = get_user_model().objects.create_user(username='publication-hb-reader', is_active=True)
         AccessGrant.objects.create(
             user=user, workflow='jawabu_portal', role='HB_STAFF', branch='EMBU',
@@ -429,7 +432,7 @@ class PortalPublicationEndpointTests(TestCase):
     @patch('core.services.portal_publication._targets_for_farmer', return_value=[MASTER_OPERATION])
     @patch('core.services.portal_publication.attempt_publication')
     @patch('core.api.portal_views._portal_capability_error', return_value=None)
-    def test_manual_retry_queues_replacement_without_google(self, _scope, mocked_attempt, _targets):
+    def test_manual_retry_attempts_replacement_once(self, _scope, mocked_attempt, _targets):
         self.operation.status = IntegrationOperation.STATUS_DEAD_LETTER
         self.operation.save(update_fields=['status', 'updated_at'])
         request = self.factory.post(
@@ -443,7 +446,8 @@ class PortalPublicationEndpointTests(TestCase):
         self.assertEqual(response.status_code, 202)
         self.assertTrue(json.loads(response.content)['requeued'])
         self.assertEqual(IntegrationOperation.objects.count(), 2)
-        mocked_attempt.assert_not_called()
+        replacement = IntegrationOperation.objects.exclude(pk=self.operation.pk).get()
+        mocked_attempt.assert_called_once_with(replacement, max_seconds=15)
 
 
 class ReadinessTests(TestCase):

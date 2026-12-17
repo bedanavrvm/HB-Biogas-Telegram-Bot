@@ -18,8 +18,9 @@ from django.db import connection
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOGUE_APP_LABELS = ('complaint_legacy', 'portal_legacy', 'origination', 'core', 'requisitions', 'payments', 'credit_assessments', 'hb_operations', 'tat_recognition', 'portal_recognition', 'report_delivery', 'ui_review', 'staff_auth', 'complaint_workflow', 'complaint_conversations', 'complaint_publications', 'portal_lafs')
-CATALOGUE_APP_LABELS += ('portal_fca',)
+CATALOGUE_APP_LABELS += ('portal_fca', 'sheet_publications')
 USAGE_ROOTS = (
+    ROOT / 'sheet_publications',
     ROOT / 'portal_fca',
     ROOT / 'complaint_legacy',
     ROOT / 'portal_legacy',
@@ -563,3 +564,6 @@ from complaint_publications.catalogue import MODEL_METADATA as COMPLAINT_PUBLICA
 MODEL_OVERRIDES.update(COMPLAINT_PUBLICATION_METADATA)
 from portal_lafs.catalogue import MODEL_METADATA as PORTAL_LAF_METADATA
 MODEL_OVERRIDES.update(PORTAL_LAF_METADATA)
+
+from sheet_publications.catalogue import MODEL_METADATA as SHEET_METADATA
+MODEL_OVERRIDES.update(SHEET_METADATA)

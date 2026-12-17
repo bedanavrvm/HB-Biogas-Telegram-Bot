@@ -232,7 +232,8 @@ def queue_sheet(group, case, *, evidence=None, refresh_key=''):
     job, _ = reserve_operation(integration='google_sheets', operation_type=SHEET_OPERATION,
         deduplication_key=f'complaint-browser-sheet:{control.pk}:{control.revision}' + (f':refresh:{refresh_key}' if refresh_key else f':evidence:{evidence.pk}' if evidence else ''),
         source_model='ComplaintCaseControl', source_id=str(control.pk), max_attempts=8,
-        metadata={'group_id': group.group_id, 'revision': control.revision})
+        metadata={'group_id': group.group_id, 'revision': control.revision,
+                  'priority': 1 if refresh_key else 2 if case.synced_to_sheets else 3})
     if job.status not in {'succeeded', 'dead_letter'}:
         ComplaintCaseControl.objects.filter(pk=control.pk).update(sync_status='pending', sync_error='')
     return job
@@ -270,12 +271,17 @@ def defer_evidence(group, case, evidence):
 
 
 def queued_operations():
+    from django.db.models import Case, When, Value
     now = timezone.now()
     return IntegrationOperation.objects.filter(operation_type__in=[DRIVE_OPERATION, SHEET_OPERATION]).filter(
         Q(status__in=[IntegrationOperation.STATUS_PENDING, IntegrationOperation.STATUS_RETRYABLE], next_retry_at__isnull=True)
         | Q(status__in=[IntegrationOperation.STATUS_PENDING, IntegrationOperation.STATUS_RETRYABLE], next_retry_at__lte=now)
         | Q(status='running', last_attempt_at__lte=now - timedelta(seconds=operation_lease_seconds()))
-    ).exclude(metadata__has_key='legacy_import').order_by('created_at', 'pk')
+    ).exclude(metadata__has_key='legacy_import').annotate(priority=Case(
+        When(created_at__lte=now - timedelta(minutes=15), then=Value(0)),
+        When(Q(metadata__priority=1) | Q(metadata__has_key='retry_of'), then=Value(1)),
+        When(metadata__priority=3, then=Value(3)), default=Value(2),
+    )).order_by('priority', 'created_at', 'pk')
 
 
 def cleanup():
@@ -413,7 +419,9 @@ def recovery_detail(state):
     sheet = state['sheet']
     diagnostic = sheet.get('diagnostic', {})
     code = diagnostic.get('code') or sheet.get('error_code', '')
-    causes = {'sheet_columns_missing': 'Required Sheet columns are missing.',
+    causes = {'sheet_capacity': 'Waiting for shared Sheet capacity.',
+              'sheet_configuration': 'Waiting for the Sheet configuration check.',
+              'sheet_columns_missing': 'Required Sheet columns are missing.',
               'sheet_columns_duplicate': 'Sheet column names are duplicated.',
               'sheet_header_empty': 'The configured Sheet header row is empty.',
               'sheet_unavailable': 'The Sheet connection is unavailable. Check its configuration and access.',

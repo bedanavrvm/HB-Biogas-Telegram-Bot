@@ -95,7 +95,9 @@ class PortalRefreshTests(TestCase):
         self.assertFalse(IntegrationOperation.objects.filter(source_id=str(case.pk)).exists())
 
     def test_refresh_after_success_coalesces_and_keeps_case_revision(self):
+        from core.models import ComplianceAuditChainState
         from core.services.portal_publication import reserve_farmer_publication, refresh_farmer_publication
+        ComplianceAuditChainState.objects.get_or_create(singleton=1)
         actor = get_user_model().objects.create_superuser(username='synthetic-refresh')
         group = GroupSheetConfiguration.objects.create(group_id='synthetic-refresh', sheet_id='synthetic',
             workflow={'type':'jawabu', 'master_sync_enabled':True})

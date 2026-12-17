@@ -1,4 +1,10 @@
 erDiagram
+  complaints_branch_team {
+    string id
+  }
+  complaints_case_workflow {
+    string id
+  }
   complaints_comment_context {
     string id
   }
@@ -6,6 +12,9 @@ erDiagram
     string id
   }
   complaints_reaction_state {
+    string id
+  }
+  complaints_reminder_delivery {
     string id
   }
   complaints_upload_attempt {
@@ -53,9 +62,11 @@ erDiagram
   core_rawmessage {
     string id
   }
+  core_complaintcasecontrol ||--o{ complaints_case_workflow : contains
   core_caseupdate ||--o{ complaints_comment_context : contains
   complaints_comment_context ||--o{ complaints_mention_link : contains
   core_caseupdate ||--o{ complaints_reaction_state : contains
+  complaints_case_workflow ||--o{ complaints_reminder_delivery : contains
   core_parsedmessage ||--o{ complaints_upload_attempt : contains
   complaints_upload_attempt ||--o{ complaints_upload_file : contains
   core_complaintcaseevidence ||--o{ complaints_upload_file : contains

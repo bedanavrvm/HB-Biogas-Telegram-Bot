@@ -47,30 +47,30 @@ def _blocked_source_ids():
 
 
 def _master_blocker(operation):
-    if operation.operation_type != MASTER_OPERATION:
+    if operation.operation_type not in (MASTER_OPERATION, INTERNAL_ORDER_OPERATION):
         return None
     key = (operation.metadata or {}).get('destination_key', '__legacy__')
     older = _with_destination(IntegrationOperation.objects.filter(
-        integration=operation.integration, source_model=SOURCE_MODEL, operation_type=MASTER_OPERATION,
+        integration=operation.integration, source_model=SOURCE_MODEL, operation_type=operation.operation_type,
         status__in=(IntegrationOperation.STATUS_PENDING, IntegrationOperation.STATUS_RETRYABLE, IntegrationOperation.STATUS_RUNNING),
     )).exclude(source_id__in=_blocked_source_ids()).filter(destination_fifo_key=key).filter(
         Q(created_at__lt=operation.created_at) | Q(created_at=operation.created_at, pk__lt=operation.pk)
     )
-    if _updates_existing_row(operation):
+    if operation.operation_type == INTERNAL_ORDER_OPERATION or _updates_existing_row(operation):
         older = older.filter(source_id=operation.source_id)
     return older.order_by('created_at', 'pk').first()
 
 
 def _published_rows():
     return _with_destination(IntegrationOperation.objects.filter(
-        operation_type=MASTER_OPERATION, status=IntegrationOperation.STATUS_SUCCEEDED,
-        metadata__result__action=MASTER_OPERATION,
+        operation_type__in=(MASTER_OPERATION, INTERNAL_ORDER_OPERATION), status=IntegrationOperation.STATUS_SUCCEEDED,
+        metadata__result__action__in=(MASTER_OPERATION, INTERNAL_ORDER_OPERATION),
     ))
 
 
 def _updates_existing_row(operation):
-    return operation.operation_type == MASTER_OPERATION and _published_rows().filter(
-        source_model=SOURCE_MODEL, source_id=operation.source_id,
+    return _published_rows().filter(
+        source_model=SOURCE_MODEL, source_id=operation.source_id, operation_type=operation.operation_type,
         destination_fifo_key=(operation.metadata or {}).get('destination_key', '__legacy__'),
         created_at__lt=operation.created_at,
     ).exists()
@@ -97,6 +97,10 @@ def publication_deferral(operation, *, farmer=None):
         elif operation.next_retry_at and operation.next_retry_at > now:
             reason = 'pacing' if operation.status == IntegrationOperation.STATUS_PENDING and not operation.last_error_code else 'provider_backoff'
             message = 'Waiting for the Sheet write interval.' if reason == 'pacing' else 'Waiting for the scheduled retry after the last Google failure.'
+            if operation.last_error_code == 'sheet_capacity':
+                reason, message = 'sheet_capacity', 'Waiting for shared Sheet capacity.'
+            elif operation.last_error_code == 'sheet_configuration':
+                reason, message = 'sheet_configuration', 'Waiting for the Sheet configuration check.'
             due = operation.next_retry_at
         elif operation.status == IntegrationOperation.STATUS_RUNNING:
             reason, message = 'active_worker', 'Another worker is processing this update.'
@@ -123,19 +127,19 @@ def queued_publication_operations():
     lease_seconds = operation_lease_seconds()
     masters = _with_destination(IntegrationOperation.objects.filter(
         integration=IntegrationOperation.INTEGRATION_GOOGLE_SHEETS,
-        source_model=SOURCE_MODEL, operation_type=MASTER_OPERATION,
+        source_model=SOURCE_MODEL, operation_type__in=(MASTER_OPERATION, INTERNAL_ORDER_OPERATION),
         status__in=(IntegrationOperation.STATUS_PENDING, IntegrationOperation.STATUS_RETRYABLE,
                     IntegrationOperation.STATUS_RUNNING),
     ))
     masters = masters.exclude(source_id__in=_blocked_source_ids())
-    older = masters.filter(destination_fifo_key=OuterRef('destination_fifo_key')).filter(
+    older = masters.filter(operation_type=OuterRef('operation_type'), destination_fifo_key=OuterRef('destination_fifo_key')).filter(
         Q(created_at__lt=OuterRef('created_at')) | Q(created_at=OuterRef('created_at'), pk__lt=OuterRef('pk'))
     )
     due = (Q(status__in=(IntegrationOperation.STATUS_PENDING, IntegrationOperation.STATUS_RETRYABLE))
            & (Q(next_retry_at__isnull=True) | Q(next_retry_at__lte=now)))
     stale_running = Q(status=IntegrationOperation.STATUS_RUNNING,
                       last_attempt_at__lte=now - timedelta(seconds=lease_seconds))
-    previous_row = _published_rows().filter(source_model=SOURCE_MODEL, source_id=OuterRef('source_id'),
+    previous_row = _published_rows().filter(source_model=SOURCE_MODEL, source_id=OuterRef('source_id'), operation_type=OuterRef('operation_type'),
         destination_fifo_key=OuterRef('destination_fifo_key'), created_at__lt=OuterRef('created_at'))
     same_case_older = older.filter(source_id=OuterRef('source_id'))
     return _with_destination(IntegrationOperation.objects.filter(
@@ -145,9 +149,14 @@ def queued_publication_operations():
     )).exclude(source_id__in=_blocked_source_ids()).annotate(
         has_earlier=Exists(older), has_case_earlier=Exists(same_case_older), existing_row=Exists(previous_row),
     ).filter(due | stale_running).filter(
-        Q(operation_type=INTERNAL_ORDER_OPERATION) | Q(has_earlier=False)
+        Q(operation_type=INTERNAL_ORDER_OPERATION, has_case_earlier=False) | Q(has_earlier=False)
         | Q(existing_row=True, has_case_earlier=False)
-    ).annotate(update_priority=Case(When(existing_row=True, then=Value(0)), default=Value(1), output_field=IntegerField())
+    ).annotate(update_priority=Case(
+        When(created_at__lte=now-timedelta(minutes=15), then=Value(0)),
+        When(metadata__has_key='retry_of_operation_id', then=Value(1)),
+        When(existing_row=True, then=Value(2)),
+        When(metadata__has_key='farmup_worklist_id', then=Value(4)),
+        default=Value(3), output_field=IntegerField())
     ).order_by('update_priority', 'created_at', 'pk')
 
 
@@ -484,10 +493,12 @@ def _batch_existing(leader, limit):
     from portal_legacy.models import LegacyRow
 
     dest = leader.metadata.get('destination')
+    kind = leader.operation_type
+    orders = kind == INTERNAL_ORDER_OPERATION
     limit = min(limit, settings.SHEET_PUBLICATION_BATCH_SIZE)
     if limit < 2 or leader.attempts or not dest or not _updates_existing_row(leader):
         return 0
-    others = list(queued_publication_operations().filter(operation_type=MASTER_OPERATION,
+    others = list(queued_publication_operations().filter(operation_type=kind,
         existing_row=True, attempts=0, metadata__destination_key=leader.metadata.get('destination_key'))
         .exclude(source_id=leader.source_id)[:limit-1])
     if not others:
@@ -501,20 +512,23 @@ def _batch_existing(leader, limit):
     records = [farmers[UUID(key)] for key in ids]
     for job, farmer in zip(jobs, records):
         if (job.metadata.get('workflow_revision') != farmer.workflow_revision or
-                job.metadata.get('destination') != dest or _destination_for_farmer(farmer, MASTER_OPERATION) != dest):
+                job.metadata.get('destination') != dest or _destination_for_farmer(farmer, kind) != dest):
             return 0
     group = _jawabu_group_config(records[0])
-    if not group.workflow.get('master_sync_enabled'):
+    if kind not in _targets_for_farmer(records[0]):
+        return 0
+    keys = [f.duplicate_key for f in records] if orders else ids
+    if not all(keys) or len(set(keys)) != len(keys):
         return 0
     pointers = {}
     for key, tab, number in LiveSheetRecordChange.objects.filter(sheet_id=dest['spreadsheet'],
-            record_key__in=ids, status='success').order_by('-created_at').values_list('record_key','sheet_tab','row_number'):
+            group_id=group.group_id, record_key__in=keys, status='success').order_by('-created_at').values_list('record_key','sheet_tab','row_number'):
         if tab != dest['tab']:
             return 0
         pointers.setdefault(key, number)
     if len(set(pointers.values())) != len(ids) or not all(pointers.values()):
         return 0
-    count = guarded_publication(_write_existing)(group, dest, records, jobs, [pointers[key] for key in ids])
+    count = guarded_publication(_write_existing)(group, dest, records, jobs, [pointers[key] for key in keys])
     return count if type(count) is int else 0
 
 
@@ -526,38 +540,59 @@ def _write_existing(group, dest, records, jobs, numbers):
     from core.services.jawabu_pipeline import _project_master_changes
     from core.services.sheet_columns import NamedColumns, verify_values
     from core.services.sheets import GoogleSheetsService
+    kind = jobs[0].operation_type
+    orders = kind == INTERNAL_ORDER_OPERATION
     if any(job.metadata.get('workflow_revision') != farmer.workflow_revision or
-           _destination_for_farmer(farmer, MASTER_OPERATION) != dest for job, farmer in zip(jobs, records)):
+           _destination_for_farmer(farmer, kind) != dest for job, farmer in zip(jobs, records)):
         return 0
     service = GoogleSheetsService.get_instance(sheet_id=dest['spreadsheet'], sheet_name=dest['tab'])
     if not service.is_available():
         raise PortalPublicationError('Google register is temporarily unavailable.')
     sheet = service._sheet
-    header_row, start, headers = resolve_master_sheet_layout(sheet, group.workflow)
+    if orders:
+        header_row = max(1, int(group.workflow.get('internal_order_header_row') or 2))
+        start = max(header_row+1, int(group.workflow.get('internal_order_data_start_row') or header_row+1))
+        headers = list(sheet.row_values(header_row))
+        required = ['Duplicate Key', 'Order Record ID']
+    else:
+        header_row, start, headers = resolve_master_sheet_layout(sheet, group.workflow)
+        required = ['No.', 'Customer Name', 'Case ID', 'HB Deposit Date', 'Unit Number', *MASTER_SYSTEM_HEADERS]
     layout = NamedColumns(headers)
-    if min(numbers) < start or not all(layout.column(h, required=False) for h in
-            ['No.', 'Customer Name', 'Case ID', 'HB Deposit Date', 'Unit Number', *MASTER_SYSTEM_HEADERS]):
+    if min(numbers) < start or not all(layout.column(h, required=False) for h in required):
         return 0
-    owner = layout.column('Master Record ID') - 1
+    owner = layout.column('Duplicate Key' if orders else 'Master Record ID') - 1
     ranges = [f'{n}:{n}' for n in numbers]
     pages = sheet.batch_get(ranges)
     lookup = header_lookup_from_headers(headers)
     plans, requests = [], []
     for farmer, number, page in zip(records, numbers, pages, strict=True):
-        if not page or len(page[0]) <= owner or str(page[0][owner]).lower() != str(farmer.pk):
+        key = farmer.duplicate_key if orders else str(farmer.pk)
+        if not page or len(page[0]) <= owner or str(page[0][owner]) != key:
             return 0
         row = list(page[0]) + [''] * (len(headers)-len(page[0]))
-        changes = {}
-        dates, times = _project_master_changes(farmer, headers, lookup, row, changes)
-        if not changes:
-            return 0
-        set_header_value(row, lookup, 'Last Updated At', timezone.localtime().strftime('%d-%m-%Y %H:%M'))
-        updates, expected = master_cell_requests(sheet.id, number, row, headers, [*changes, 'Last Updated At'],
+        now_text = timezone.localtime().strftime('%d-%m-%Y %H:%M')
+        if orders:
+            from core.services.jawabu_pipeline import project_order_changes
+            from core.services.jawabu_master import master_date_column_indexes, master_datetime_column_indexes
+            record_id = row[layout.column('Order Record ID')-1]
+            if not record_id:
+                return 0
+            changes = project_order_changes(farmer, row, lookup, record_id, now_text)
+            dates, times = master_date_column_indexes(headers), master_datetime_column_indexes(headers)
+            fields = list(changes)
+        else:
+            changes = {}
+            dates, times = _project_master_changes(farmer, headers, lookup, row, changes)
+            fields = [*changes, 'Last Updated At'] if changes else []
+            set_header_value(row, lookup, 'Last Updated At', now_text)
+        updates, expected = master_cell_requests(sheet.id, number, row, headers, fields,
                                                 dates, times, master_hbg_deposit_column_indexes(headers))
-        expected[owner] = str(farmer.pk)
+        expected[owner] = key
         requests.extend(updates)
         plans.append((farmer, number, changes, expected))
 
+    if len(json.dumps(requests).encode()) > 1_800_000:
+        return 0
     with transaction.atomic():
         claimed = []
         for job in jobs[1:]:
@@ -573,16 +608,19 @@ def _write_existing(group, dest, records, jobs, numbers):
         if not IntegrationOperation.objects.filter(pk=jobs[0].pk, status='running',
                 metadata__attempt_token=jobs[0].metadata['attempt_token']).exists():
             raise PortalPublicationError('The publication lease changed.')
-        sheet.spreadsheet.batch_update({'requests': requests})
+        if requests:
+            sheet.spreadsheet.batch_update({'requests': requests})
         result = sheet.batch_get(ranges, value_render_option='UNFORMATTED_VALUE')
         config = GroupSheetConfiguration.objects.filter(group_id=group.group_id).first()
         for (farmer, number, changes, expected), page in zip(plans, result, strict=True):
             verify_values(page[0] if page else [], expected)
+            if not changes:
+                continue
             LiveSheetRecordChange.objects.create(group_configuration=config, group_id=group.group_id,
-                sheet_id=dest['spreadsheet'], sheet_tab=dest['tab'], row_number=number, record_key=str(farmer.pk),
+                sheet_id=dest['spreadsheet'], sheet_tab=dest['tab'], row_number=number, record_key=farmer.duplicate_key if orders else str(farmer.pk),
                 action='update', changed_by='portal', changes=changes, status='success')
         for job in claimed:
-            if not _mark_success(job.pk, now=timezone.now(), result={'action': MASTER_OPERATION},
+            if not _mark_success(job.pk, now=timezone.now(), result={'action': kind},
                                  attempt_token=job.metadata['attempt_token']):
                 raise PortalPublicationError('The publication lease changed.')
     return len(plans)
@@ -671,6 +709,14 @@ def attempt_publication(operation: IntegrationOperation, *, max_seconds=20, batc
                 _record_master_failure_context(operation, farmer, failure_context)
         else:
             with external_call_budget(max_seconds):
+                if batch_limit > 1:
+                    try:
+                        count = _batch_existing(operation, batch_limit)
+                    except Exception as exc:
+                        raise PortalPublicationError('Orders register temporarily unavailable.') from exc
+                    if count:
+                        batch_size = count
+                        return {'action': INTERNAL_ORDER_OPERATION}
                 completed = sync_farmer_to_internal_order_sheet(farmer)
         if not completed:
             if operation.operation_type == MASTER_OPERATION and failure_context.get('phase') == 'identity':

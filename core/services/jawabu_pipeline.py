@@ -2702,6 +2702,11 @@ def _project_master_changes(farmer, headers, header_lookup, row_values, changes,
             idx = header_lookup[normalize_header(header)] - 1
             current_val = row_values[idx] if idx < len(row_values) else ''
             is_date_field = idx in date_indexes or idx in datetime_indexes
+            if is_date_field and not force_date_columns and current_val and new_val:
+                from core.services.jawabu_master import _master_date_value
+                timed = idx in datetime_indexes
+                if _master_date_value(current_val, with_time=timed) == _master_date_value(new_val, with_time=timed):
+                    continue
             if force_date_columns and is_date_field and new_val:
                 # A text-looking date may already compare equal while still
                 # being stored as text in Sheets.  Force a USER_ENTERED
@@ -3279,6 +3284,27 @@ def internal_order_projection_fields(farmer, *, record_id='', now_text=''):
     return fields
 
 
+def project_order_changes(farmer, row_values, header_lookup, record_id, now_text):
+    from core.services.jawabu_master import first_existing_header, normalize_header, set_header_value
+    changes = {}
+
+    def put(candidates: list[str], value):
+        header = first_existing_header(header_lookup, candidates)
+        if not header:
+            return
+        value = _sheet_cell_value(value)
+        idx = header_lookup[normalize_header(header)] - 1
+        current = row_values[idx] if 0 <= idx < len(row_values) else ''
+        if str(current or '').strip() != str(value or '').strip():
+            set_header_value(row_values, header_lookup, header, value)
+            changes[header] = {'before': current, 'after': value}
+
+    for field_headers, value in internal_order_projection_fields(farmer, record_id=record_id, now_text=now_text).values():
+        put(field_headers, value)
+
+    return changes
+
+
 @guarded_publication
 def sync_farmer_to_internal_order_sheet(farmer: JawabuFarmerMaster) -> bool:
     """
@@ -3385,22 +3411,7 @@ def sync_farmer_to_internal_order_sheet(farmer: JawabuFarmerMaster) -> bool:
             values = sheet.get_all_values()
         record_id = current_record_id or _next_internal_order_record_id(values or [], header_lookup, workflow)
         now_text = timezone.localtime().strftime('%d-%m-%Y %H:%M')
-        changes = {}
-
-        def put(candidates: list[str], value):
-            header = first_existing_header(header_lookup, candidates)
-            if not header:
-                return
-            value = _sheet_cell_value(value)
-            idx = header_lookup[normalize_header(header)] - 1
-            current = row_values[idx] if 0 <= idx < len(row_values) else ''
-            if str(current or '').strip() != str(value or '').strip():
-                set_header_value(row_values, header_lookup, header, value)
-                changes[header] = {'before': current, 'after': value}
-
-        for field_headers, value in internal_order_projection_fields(farmer, record_id=record_id, now_text=now_text).values():
-            put(field_headers, value)
-
+        changes = project_order_changes(farmer, row_values, header_lookup, record_id, now_text)
         if changes:
             update_master_sheet_row(
                 sheet, row_number, row_values,

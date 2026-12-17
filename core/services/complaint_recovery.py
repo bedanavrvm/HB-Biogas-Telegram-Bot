@@ -23,4 +23,11 @@ def status_payload(group, actor, *, page=1):
                 'Changes are saved; retry publication only.']))
     from report_delivery.recovery import recovery_rows
     rows.extend(recovery_rows(actor.user, 'complaint_cases', group=group))
-    return page_payload(rows, page)
+    payload = page_payload(rows, page)
+    from complaint_publications.services import SHEET_OPERATION, is_it
+    if is_it(actor):
+        from core.models import IntegrationOperation
+        from sheet_publications.health import summary
+        payload['sheets'] = summary(IntegrationOperation.objects.filter(
+            operation_type=SHEET_OPERATION, metadata__group_id=group.group_id))
+    return payload

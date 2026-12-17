@@ -181,4 +181,8 @@ def status_payload(actor, access, *, page=1):
         if operation:
             row.update(publication_issue(operation, case_map[operation.source_id], actor=actor, access=access))
             row.update(publication_changes(operation, case_map[operation.source_id]))
+    if workflow_access_decision(actor, 'jawabu_portal', 'portal.settings.operations.view', access=access).allowed:
+        from sheet_publications.health import summary
+        payload['sheets'] = summary(IntegrationOperation.objects.filter(source_model=SOURCE_MODEL,
+            source_id__in=revisions, operation_type__in=[MASTER_OPERATION, INTERNAL_ORDER_OPERATION]))
     return {**payload, 'summary': counts}

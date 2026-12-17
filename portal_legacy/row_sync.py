@@ -1,5 +1,6 @@
 """FIFO upserts of committed cases; unimported Sheet rows are preserved."""
 import uuid,json,time
+from sheet_publications.quota import metered
 from django.db import transaction
 from django.db.models import Q, Count
 from django.utils import timezone
@@ -48,6 +49,7 @@ def _check_identity(draft,values,headers):
         raise ValueError(f'Source row {draft.source_row}: Sheet name/ID/phone do not confirm the source. Expected {original.get("customer_name","")} / {original.get("national_id","")} / {original.get("primary_phone","")}; found {name} / {national_id} / {phone}. No row was overwritten.')
 
 
+@metered()
 def advance(upload,actor,access):
     authorize(actor,access,upload.batch.group,branch='')
     if not upload.frozen:raise ValueError('The cutover hold was released. Refresh before syncing.')

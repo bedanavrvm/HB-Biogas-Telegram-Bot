@@ -733,9 +733,9 @@
     },
     {
       "path": "core/static/miniapp/miniapp_recovery.js",
-      "sha256": "8ea85841fd5c52182525a30dab93841d91d39c28876bb56bc0ea2acfb01f6c2c",
-      "review_reference": "docs/ui-standard/reviews/2026-11-06-personal-table-layouts-and-publication.md",
-      "reason": "User-authorized personal table layouts, retained report presentation, deposit filters and publication countdown recovery; existing source-bound controls and synthetic browser evidence. No Phase 6 migration or access expansion."
+      "sha256": "5f33f22f79b9a0378b750305591c8f75d1952f2f8f3d50361a788c3e4b846083",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-sheets-recovery.md",
+      "reason": "Existing recovery disclosure for authorized Sheet diagnostics."
     },
     {
       "path": "core/static/miniapp/portal_curated_reports.js",
@@ -2317,9 +2317,9 @@
     },
     {
       "path": "core/templates/base_shell.html",
-      "sha256": "258983a2fc28320b6ca2622398e47d5c27620884cf4bd09d40a63bfd49c68f54",
-      "review_reference": "docs/ui-standard/reviews/2026-12-14-portal-history-revisit.md",
-      "reason": "User-supplied compact Document History and Revisit guides; reuse shared tabs, filter binder, compact icons and uppercase names. Preserve preview, download, signed-copy and stage-action boundaries. Native signed-shell mobile evidence; asset versions advanced together."
+      "sha256": "a71467a067ed0498496f40667f42f033057852bf5017bced9c184d697d5077e2",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-sheets-recovery.md",
+      "reason": "Nonvisual recovery script version bump."
     },
     {
       "path": "browser/src/complaints-operations-reports.tsx",
@@ -2473,9 +2473,9 @@
     },
     {
       "path": "core/templates/complaint_cases/app.html",
-      "sha256": "ecd0667f6b6ab5b019284062fe01998f5bc8b2adf5ce2cb5e7ee34c096567e5b",
-      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-actions.md",
-      "reason": "Stage-aware Telegram actions and collapsible complaint comments using existing Mini App controls."
+      "sha256": "26edeacf53ffcbd6d7f14bd4f271b8405a349686df1db80c337b5c34e644f9b2",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-sheets-recovery.md",
+      "reason": "Nonvisual recovery script version bump."
     }
   ],
   "source_roots": [

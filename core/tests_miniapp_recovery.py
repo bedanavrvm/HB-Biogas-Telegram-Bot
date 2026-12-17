@@ -163,9 +163,9 @@ class RecoveryTests(TestCase):
         case = ParsedMessage.objects.create(processed_message=processed, message_id='recovery-cmp-1',
             group_id=self.group.group_id, customer_name='Training complainant', complaint_status='Open', synced_to_sheets=True)
         control = ComplaintCaseControl.objects.create(parsed_message=case,
-            reference_number='CMP-RECOVERY-TEST', revision=1, sync_status='failed')
+            reference_number='CMP-12345', revision=1, sync_status='failed')
         actor = ComplaintCaseActor(self.actor, 'Training actor', '', '', 'MANAGER', frozenset({'complaint.case.sync.retry'}))
-        with patch('core.services.complaint_recovery.actor_can', return_value=True):
+        with patch('core.services.complaint_cases.actor_can', return_value=True):
             rows = complaint_status(self.group, actor)['items']
             self.assertEqual(len(rows), 1)
             self.assertIn('/api/complaints/', rows[0]['action']['endpoint'])

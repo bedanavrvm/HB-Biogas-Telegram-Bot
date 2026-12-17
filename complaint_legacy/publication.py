@@ -5,6 +5,7 @@ import json
 import time
 import zlib
 
+from sheet_publications.quota import metered
 from django.core import signing
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -186,6 +187,7 @@ def pending_rows(owner=None):
         Q(case__synced_to_sheets=False) | ~Q(case__complaint_control__sync_status='success'))
 
 
+@metered()
 def sync(upload, group):
     """Use the existing register projection, with atomic writes and full-cell readback."""
     try:

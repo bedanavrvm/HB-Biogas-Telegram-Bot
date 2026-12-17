@@ -7,7 +7,6 @@ from copy import copy
 from datetime import timedelta
 from email.utils import parsedate_to_datetime
 
-from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -50,11 +49,12 @@ def _publish_register(group, service, leader, records, candidates):
         parsed_message__in=records, parsed_message__group_id=group.group_id, addressed_to='HB')}
     if leader.source_id not in controls:
         raise PublicationUnavailable('Complaint ownership changed.')
+    existing = controls[leader.source_id].parsed_message.synced_to_sheets
     jobs = [leader]
     selected = {leader.source_id}
     for job in candidates:
         control = controls.get(job.source_id)
-        if not control or job.source_id in selected or not control.parsed_message.synced_to_sheets:
+        if not control or job.source_id in selected or control.parsed_message.synced_to_sheets != existing:
             continue
         claimed = _mark_attempt(job.pk, now=now, claim_guard=_claim)
         if claimed:
@@ -73,7 +73,16 @@ def _publish_register(group, service, leader, records, candidates):
         updates, runs = snapshot_values(case)
         initial = None if case.synced_to_sheets else service.schema.values_for_message(case)
         snapshots[control.reference_number] = (updates, runs, initial)
-    validate_publication_target(service)
+    from sheet_publications.quota import headers_for_tick
+    cache = headers_for_tick()
+    key = (group.group_id, group.sheet_id, group.sheet_name)
+    # Both create and edit recheck the fingerprint immediately before mutation.
+    if cache is not None and key in cache:
+        service._operation_headers = cache[key]
+    else:
+        validate_publication_target(service)
+        if cache is not None:
+            cache[key] = service._operation_headers
     if not IntegrationOperation.objects.filter(pk=leader.pk, status='running',
             metadata__attempt_token=leader.metadata['attempt_token']).exists():
         raise PublicationUnavailable('The publication lease changed.')
@@ -185,16 +194,28 @@ def publish(operation, *, seconds=40, batch=()):
                                                sheet_schema=group.sheet_schema_config)
             if getattr(service, '_is_strict_complaint_register', False) is True:
                 # Retry failed batches individually so one bad row cannot block the others.
+                from sheet_publications.quota import batch_size
+                limit = batch_size(len(batch)+1, new=not case.synced_to_sheets)
                 candidates = [j for j in batch if j.operation_type == SHEET_OPERATION and
                     j.metadata.get('group_id') == group.group_id and j.source_id != operation.source_id
-                    and j.attempts == 0][:settings.SHEET_PUBLICATION_BATCH_SIZE - 1] if not operation.attempts and case.synced_to_sheets else []
+                    and j.attempts == 0][:limit - 1] if not operation.attempts else []
                 records = [case] + list(ParsedMessage.objects.filter(group_id=group.group_id,
-                    complaint_control__pk__in=[j.source_id for j in candidates], synced_to_sheets=True))
+                    complaint_control__pk__in=[j.source_id for j in candidates], synced_to_sheets=case.synced_to_sheets))
                 # Initialize the shared client before copying per-attempt header state.
                 if not service.is_available():
                     raise PublicationUnavailable('Complaint Sheet unavailable.')
-                if _publish_register(group, copy(service), operation, records, candidates) is not True:
-                    raise PublicationUnavailable('Complaint publication paused.')
+                while True:
+                    try:
+                        if _publish_register(group, copy(service), operation, records, candidates) is not True:
+                            raise PublicationUnavailable('Complaint publication paused.')
+                        break
+                    except Exception as exc:
+                        # Shrink only deterministic row failures. Never replay an uncertain remote write here.
+                        from core.services.sheets import InvalidBatch
+                        invalid = isinstance(exc.__cause__ or exc, InvalidBatch)
+                        if not candidates or not (invalid or getattr(getattr(exc, 'response', None), 'status_code', None) == 400):
+                            raise
+                        candidates = candidates[:len(candidates)//2]
                 return {'action': 'published'}
             validate_publication_target(service)
             succeeded = case.synced_to_sheets or cases.sync_new_case_to_sheet(group, case)
@@ -262,8 +283,8 @@ def publish(operation, *, seconds=40, batch=()):
         return execute_operation(operation, call, attempt_budget=1, claim_guard=_claim)
     except Exception as error:
         operation.refresh_from_db()
-        if operation.status == IntegrationOperation.STATUS_RETRYABLE and not isinstance(error, ExternalCircuitOpen):
-            delay = min(3600, 60 * 2 ** max(0, operation.attempts - 1) + random.uniform(0, 5))
+        if operation.status == IntegrationOperation.STATUS_RETRYABLE and not isinstance(error, ExternalCircuitOpen) and (file or retry_not_before):
+            delay = min(3600, 60 * 2 ** max(0, operation.attempts - 1) + random.uniform(0, 5)) if file else 0
             due = max(operation.next_retry_at or timezone.now(), timezone.now() + timedelta(seconds=delay), retry_not_before or timezone.now())
             IntegrationOperation.objects.filter(pk=operation.pk, status=IntegrationOperation.STATUS_RETRYABLE).update(next_retry_at=due)
         if operation.status == 'dead_letter':
