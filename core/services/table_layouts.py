@@ -23,7 +23,7 @@ def definitions(workflow):
         labels = {'row_number': '#', 'source_row': 'Row', 'selected': 'Select', 'approval': 'Approve',
                   'clean_status': 'Imported Status', 'clean_date_reported': 'Imported Reported Date',
                   'addressed_to_label': 'Addressed To', 'hb_response_hours': 'First Response',
-                  'jbl_verification_comments': 'Verification Comments'}
+                  'jbl_verification_comments': 'JBL Comments'}
         return {'key': key, 'label': label, 'numbering': numbering, 'capability': capability,
                 'columns': [{'id': key, 'label': labels.get(key, key.replace('_', ' ').title())} for key in columns]}
     if workflow == 'jawabu_portal':

@@ -32,7 +32,7 @@ EXPECTED_HEADERS = [
     'Customer National ID', 'Primary Phone Number', 'Secondary Phone No',
     'County', 'Constituency', 'Village', 'Branch', 'Reported By',
     'Complaint Type', 'Complaint Description', 'GPS Link',
-    'Resolution Details', 'Resolution Comments', 'Verification Comments', 'Date Resolved', 'Days Open', 'Resolution History', 'Addressed To',
+    'Resolution Details', 'Resolution Comments', 'JBL Comments', 'Date Resolved', 'Days Open', 'Resolution History', 'Addressed To',
 ]
 
 
@@ -117,6 +117,18 @@ class ComplaintRegisterCutoverTests(TestCase):
         self.assertNotIn('internal-uuid-like-id', row)
         self.assertNotIn('private source', row)
 
+    def test_reporting_team_evidence_is_linked_in_jbl_comments(self):
+        from core.services.complaint_publication import snapshot_values
+        update = CaseUpdate.objects.create(parsed_message=self.case, group_id=self.case.group_id,
+            source='mini_app_verification_comment', updated_by='Officer', old_status='Open',
+            new_status='Open', resolution_text='Follow-up')
+        url = 'https://drive.google.com/file/d/synthetic/view'
+        ComplaintCaseEvidence.objects.create(parsed_message=self.case, case_update=update,
+            group_id=self.case.group_id, original_filename='note.pdf', upload_status='success', drive_url=url)
+        values, runs = snapshot_values(self.case)
+        self.assertTrue(values['jbl_verification_comments'].endswith('note.pdf'))
+        self.assertEqual(runs['jbl_verification_comments'][0]['format']['link']['uri'], url)
+
     def test_resolution_comment_files_link_individually_and_refresh_only_comments(self):
         from complaint_publications.management.commands.refresh_complaint_links import refresh
         from core.services.complaint_cases import resolution_comments_text, resolution_sheet_cells
@@ -150,7 +162,7 @@ class ComplaintRegisterCutoverTests(TestCase):
         row[1], row[17], row[21] = 'CMP-897', resolution_comments_text(self.case), 'Keep history'
         sheet.row_values.side_effect = lambda number, **kw: EXPECTED_HEADERS if number == 1 else row
         sheet.col_values.return_value = ['Complaint ID', 'CMP-897']
-        sheet.batch_get.side_effect = lambda *args, **kw: [[[row[i]]] for i in (1,16,21,17)]
+        sheet.batch_get.side_effect = lambda *args, **kw: [[[row[i]]] for i in (1,16,21,17,18)]
         def write(body):
             self.assertEqual(len(body['requests']), 1)
             change = body['requests'][0]['updateCells']
@@ -214,7 +226,7 @@ class ComplaintRegisterCutoverTests(TestCase):
                 self.assertTrue(cell['textFormatRuns'])
                 row[column] = cell['userEnteredValue']['stringValue']
         sheet.row_values.side_effect = read
-        sheet.batch_get.side_effect = lambda *args, **kwargs: [[sheet.col_values.return_value[1:]], [[row[16]]], [[row[21]]], [[row[17]]]]
+        sheet.batch_get.side_effect = lambda *args, **kwargs: [[sheet.col_values.return_value[1:]], [[row[16]]], [[row[21]]], [[row[17]]], [[row[18]]]]
         sheet.spreadsheet.batch_update.side_effect = write
         with patch.object(service, 'is_available', return_value=True), patch.object(service, '_sheet', sheet):
             command = 'complaint_publications.management.commands.refresh_complaint_links'

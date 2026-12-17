@@ -1860,7 +1860,7 @@ class ComplaintCaseGlobalRegisterTests(TestCase):
             'Customer National ID', 'Primary Phone Number', 'Secondary Phone No',
             'County', 'Constituency', 'Village', 'Branch', 'Reported By',
             'Complaint Type', 'Complaint Description', 'GPS Link',
-            'Resolution Details', 'Resolution Comments', 'Verification Comments', 'Date Resolved', 'Days Open', 'Resolution History', 'Addressed To',
+            'Resolution Details', 'Resolution Comments', 'JBL Comments', 'Date Resolved', 'Days Open', 'Resolution History', 'Addressed To',
             'Resolution Time (hours)', 'First Response Time (hours)', 'Data origin', 'Timing basis', 'SLA target basis',
         ))
         customer_column = rows[0].index('Customer Name')

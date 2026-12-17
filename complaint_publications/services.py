@@ -229,6 +229,13 @@ def queue_sheet(group, case, *, evidence=None, refresh_key=''):
     if not cases.complaint_sheet_projection_enabled(group, case):
         return None
     control = cases.ensure_case_control(case, group)
+    if evidence:
+        # An unclaimed job reads the latest links. A running writer may already have its snapshot.
+        queued = IntegrationOperation.objects.filter(operation_type=SHEET_OPERATION, source_id=str(control.pk),
+            metadata__revision=control.revision, status=IntegrationOperation.STATUS_PENDING,
+            attempts=0).exclude(metadata__has_key='legacy_import').first()
+        if queued:
+            return queued
     job, _ = reserve_operation(integration='google_sheets', operation_type=SHEET_OPERATION,
         deduplication_key=f'complaint-browser-sheet:{control.pk}:{control.revision}' + (f':refresh:{refresh_key}' if refresh_key else f':evidence:{evidence.pk}' if evidence else ''),
         source_model='ComplaintCaseControl', source_id=str(control.pk), max_attempts=8,
@@ -261,7 +268,7 @@ def defer_evidence(group, case, evidence):
                 row.operation, _ = reserve_operation(integration='google_drive', operation_type=DRIVE_OPERATION,
                     deduplication_key=f'complaint-browser-drive:{evidence.pk}',
                     source_model='complaint_publications.UploadFile', source_id=str(row.pk), max_attempts=8,
-                    metadata={'group_id': group.group_id, 'evidence_id': str(evidence.pk)})
+                    metadata={'group_id': group.group_id, 'evidence_id': str(evidence.pk), 'link_viewer': True})
         row.save(update_fields=['evidence', 'operation', 'published_at', 'purge_after', 'published_bytes', 'updated_at'])
     if evidence.upload_status == 'success':
         now = timezone.now()

@@ -322,14 +322,14 @@ class ComplaintHeaderUpgradeTests(TestCase):
             self.assertEqual(service.validate_sheet_structure(), (True, ''))
             self.assertEqual(service.validate_sheet_structure(), (True, ''))
         self.assertEqual(headers[12], 'Reported By')
-        self.assertEqual(headers[18], 'Verification Comments')
+        self.assertEqual(headers[18], 'JBL Comments')
         self.assertEqual(headers[-1], 'Addressed To')
         self.assertEqual(sheet.batch_update.call_count, 1)
         self.assertTrue(all(item['range'].endswith('1') for item in sheet.batch_update.call_args.args[0]))
 
     def test_ambiguous_headers_are_never_mutated(self):
         service, sheet, headers = self.sheet()
-        headers.extend(['Reported By', 'Verification Comments', 'Addressed To'])
+        headers.extend(['Reported By', 'JBL Comments', 'Addressed To'])
         with patch.object(service, 'is_available', return_value=True):
             self.assertFalse(service.validate_sheet_structure()[0])
         sheet.batch_update.assert_not_called()

@@ -2,7 +2,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from core.models import ParsedMessage
 from core.services.complaint_cases import (
-    latest_resolution_text, resolution_comments_text, resolution_history_text, resolution_sheet_cells,
+    latest_resolution_text, resolution_comments_text, resolution_history_text, resolution_sheet_cells, verification_comments_text,
 )
 from core.services.group_config import GroupRegistry
 from core.services.miniapp_deletion_sheets import guarded_publication
@@ -12,7 +12,7 @@ from core.services.sheets import get_sheets_service
 
 def read_columns(service):
     headers = NamedColumns(service._header_values())
-    fields = ('complaint_id', 'resolution_details', 'resolution_history', 'resolution_comments')
+    fields = ('complaint_id', 'resolution_details', 'resolution_history', 'resolution_comments', 'jbl_verification_comments')
     letters = [service._column_letter(headers.column(service.schema.header(field))) for field in fields]
     columns = service._sheet.batch_get([f'{col}{service.header_row + 1}:{col}' for col in letters],
                                        major_dimension='COLUMNS', value_render_option='FORMULA')
@@ -33,7 +33,8 @@ def refresh(case, service, apply, preview=None, *, comments_only=False):
     if not reference or ids.count(reference) != 1:
         return 'missing or duplicate row'
     row = ids.index(reference)
-    original = {'resolution_comments': resolution_comments_text(case),
+    original = {'jbl_verification_comments': verification_comments_text(case),
+                'resolution_comments': resolution_comments_text(case),
                 'resolution_details': latest_resolution_text(case),
                 'resolution_history': resolution_history_text(case)}
     for field in runs:

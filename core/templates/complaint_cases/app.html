@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'miniapp/base.css' %}?v=15">
-  <link rel="stylesheet" href="{% static 'miniapp/complaint_cases.css' %}?v=58">
+  <link rel="stylesheet" href="{% static 'miniapp/complaint_cases.css' %}?v=59">
 </head>
 <body class="complaint-cases-app" data-initial-case="{{ initial_case|escape }}" data-group-id="{{ group_id|escape }}" data-initial-view="{{ initial_view|default:'queueView' }}">
   {% include "complaint_cases/lucide_icons.html" %}
@@ -168,8 +168,8 @@
       <section id="workflowPanel" class="panel action-panel" hidden>
         <button type="button" id="repeatComplaint" hidden>Repeat complaint</button>
         <div id="verifyPanel" hidden>
-          <strong id="fixTeam"></strong>
-          <p id="fixSummary"></p>
+          <div class="action-summary"><strong id="fixTeam"></strong>
+          <p id="fixSummary"></p><small id="fixTime"></small></div>
           <p>Has the issue been fixed and has the customer confirmed they’re satisfied?</p>
           <button class="primary" type="button" id="verifyFix">Verify and close</button>
           <details id="returnPanel"><summary>Return for action</summary>
@@ -185,8 +185,9 @@
       </div>
       <form id="commentForm" class="panel action-panel" aria-labelledby="commentTab" hidden novalidate>
         <div class="panel-heading"><p id="commentOwner" class="eyebrow">Receiving Team</p><h2>Add Comment</h2><p id="commentHelp" class="muted">Comments do not close the complaint.</p></div>
-        <label class="voice-enabled-field"><span id="commentTextLabel">Comment</span><textarea id="complaintResolutionComment" name="comment_text" rows="3" maxlength="5000" placeholder="Record your findings..." aria-describedby="commentHelp" required></textarea><div class="voice-input-slot" data-voice-field="complaint_resolution_comment" data-input-id="complaintResolutionComment" hidden></div></label>
-        <label id="commentTypeLabel" hidden>Comment type<select name="comment_type" id="commentType"><option value="jbl">Verification Comment</option><option value="hb">Resolution Comment</option></select></label>
+        <label class="voice-enabled-field"><span id="commentTextLabel">Comment</span><textarea id="complaintResolutionComment" name="comment_text" rows="3" maxlength="5000" placeholder="Write a comment..." aria-describedby="commentHelp" required></textarea><div class="voice-input-slot" data-voice-field="complaint_resolution_comment" data-input-id="complaintResolutionComment" hidden></div></label>
+        <label id="acknowledgeLabel" hidden><input type="checkbox" name="acknowledge" value="1"> Acknowledge complaint</label>
+        <label id="commentTypeLabel" hidden>Comment as<select name="comment_type" id="commentType"><option value="jbl">Reporting team</option><option value="hb">Receiving team</option></select></label>
         <section class="evidence-picker" aria-labelledby="commentEvidenceTitle"><div><p id="commentEvidenceTitle" class="field-label">Attachments (Optional)</p><p id="commentEvidenceHint" class="muted">Photos or PDF</p></div><div class="evidence-actions"><button type="button" data-camera-target="comment"><svg class="lucide" aria-hidden="true"><use href="#lucide-camera"></use></svg><span>Take Photos</span></button><button type="button" data-files-target="comment"><svg class="lucide" aria-hidden="true"><use href="#lucide-upload"></use></svg><span>Upload Files</span></button></div><input id="commentEvidenceInput" class="sr-only" type="file" multiple accept="image/jpeg,image/png,image/webp,.pdf"></section><ul id="commentSelectedEvidence" class="file-list"></ul>
         <div class="sticky-action"><button class="primary" type="submit">Save comment</button></div>
       </form>
@@ -195,7 +196,7 @@
       <form id="resolveForm" class="panel action-panel" hidden novalidate><div class="panel-heading"><p class="eyebrow">Receiving Team</p><h2>Resolve Complaint</h2></div><label class="resolution-note-field voice-enabled-field"><span>Resolution Note</span><textarea id="complaintResolutionNote" name="resolution_text" rows="4" maxlength="5000" placeholder="Describe the action taken and the outcome for the customer..." required></textarea><div class="voice-input-slot" data-voice-field="complaint_resolution_note" data-input-id="complaintResolutionNote" hidden></div></label><section class="evidence-picker" aria-labelledby="resolveEvidenceTitle"><div><p id="resolveEvidenceTitle" class="field-label">Attachments (Optional)</p><p id="resolveEvidenceHint" class="muted">Photos or PDF</p></div><div class="evidence-actions"><button type="button" data-camera-target="resolve"><svg class="lucide" aria-hidden="true"><use href="#lucide-camera"></use></svg><span>Take Photos</span></button><button type="button" data-files-target="resolve"><svg class="lucide" aria-hidden="true"><use href="#lucide-upload"></use></svg><span>Upload Files</span></button></div><input id="resolveEvidenceInput" class="sr-only" type="file" multiple accept="image/jpeg,image/png,image/webp,.pdf"></section><ul id="resolveSelectedEvidence" class="file-list"></ul><div class="sticky-action"><button class="primary" type="submit"><svg class="lucide" aria-hidden="true"><use href="#lucide-circle-check"></use></svg><span>Resolve Complaint</span></button></div></form>
       <form id="reopenForm" class="panel action-panel" aria-labelledby="reopenTab" hidden novalidate><div class="panel-heading"><h2>Reopen Complaint</h2></div><label class="voice-enabled-field">Reason for Reopening<textarea id="complaintReopenReason" name="reason" rows="4" maxlength="5000" required></textarea><div class="voice-input-slot" data-voice-field="complaint_reopen_reason" data-input-id="complaintReopenReason" hidden></div></label><section class="evidence-picker" aria-labelledby="reopenEvidenceTitle"><div><p id="reopenEvidenceTitle" class="field-label">Attachments (Optional)</p><p id="reopenEvidenceHint" class="muted">Photos or PDF</p></div><div class="evidence-actions"><button type="button" data-camera-target="reopen"><svg class="lucide" aria-hidden="true"><use href="#lucide-camera"></use></svg><span>Take Photos</span></button><button type="button" data-files-target="reopen"><svg class="lucide" aria-hidden="true"><use href="#lucide-upload"></use></svg><span>Upload Files</span></button></div><input id="reopenEvidenceInput" class="sr-only" type="file" multiple accept="image/jpeg,image/png,image/webp,.pdf"></section><ul id="reopenSelectedEvidence" class="file-list"></ul><div class="sticky-action"><button class="primary" type="submit">Reopen Complaint</button></div></form>
       <section id="evidencePanel" class="panel"><div class="panel-heading icon-heading"><svg class="lucide" aria-hidden="true"><use href="#lucide-paperclip"></use></svg><h2>Attachments</h2></div><div id="evidenceList" class="item-list"></div></section>
-      <section id="activityPanel" class="panel"><div class="panel-heading icon-heading"><svg class="lucide" aria-hidden="true"><use href="#lucide-history"></use></svg><h2>Complaint History</h2></div><div id="relatedCases" class="item-list"></div><div id="activityList" class="item-list"></div></section>
+      <section id="activityPanel" class="panel"><div class="panel-heading icon-heading"><svg class="lucide" aria-hidden="true"><use href="#lucide-history"></use></svg><h2>Complaint History</h2></div><div id="activityList" class="item-list"></div><div id="relatedCases" class="item-list"></div></section>
     </section>
 
     <div id="cameraOverlay" class="sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="cameraTitle" hidden>
@@ -209,7 +210,7 @@
   <script src="{% static 'miniapp/secure_media_viewer.js' %}?v=6"></script>
 
   <link rel="stylesheet" href="{% static 'miniapp/table_layouts.css' %}?v=1">
-  <script src="{% static 'miniapp/table_layouts.js' %}?v=1"></script>
+  <script src="{% static 'miniapp/table_layouts.js' %}?v=2"></script>
   <script src="{% static 'miniapp/ag_grid_zoom.js' %}?v=3"></script>
   <script src="{% static 'miniapp/complaint_cases_api.js' %}?v=9"></script>
   <script src="{% static 'miniapp/complaint_report_charts.js' %}?v=1010"></script>
@@ -223,6 +224,6 @@
   <script>window.PORTAL_CONFIG={leafletStyles:"{% static 'miniapp/vendor-leaflet-1.9.4.css' %}",leafletScript:"{% static 'miniapp/vendor-leaflet-1.9.4.js' %}"};</script>
   <script src="{% static 'miniapp/asset_loader.js' %}?v=1"></script>
   {{ complaint_map|json_script:"complaintMapConfig" }}
-  <script src="{% static 'miniapp/complaint_cases.js' %}?v=20261217-actions"></script>
+  <script src="{% static 'miniapp/complaint_cases.js' %}?v=20261217-officer"></script>
 </body>
 </html>

@@ -52,7 +52,7 @@ def _claim_current(operation: IntegrationOperation) -> bool:
 
 
 def snapshot_values(current):
-    from core.services.complaint_cases import public_case_status, resolution_sheet_cells, verification_comments_text
+    from core.services.complaint_cases import public_case_status, resolution_sheet_cells
     days_open = elapsed_days(current)
     resolution, runs = resolution_sheet_cells(current)
     updates = {
@@ -65,12 +65,11 @@ def snapshot_values(current):
         'date_reported': timezone.localtime(current.timestamp).strftime('%d/%m/%Y') if current.timestamp else '',
         'status': public_case_status(current),
         **resolution,
-        'jbl_verification_comments': verification_comments_text(current),
         'gps_link': current.gps_link or '',
         'date_resolved': timezone.localtime(current.date_resolved).strftime('%d/%m/%Y') if current.date_resolved else '',
         'days_open': days_open if days_open is not None else '',
     }
-    for field in ('jbl_verification_comments', *resolution):
+    for field in resolution:
         if len(updates[field]) > 50000:
             raise ValueError(f'{field} exceeds the Sheet cell limit; all history remains saved in Django.')
     return updates, runs

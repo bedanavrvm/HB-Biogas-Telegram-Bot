@@ -503,7 +503,8 @@ class GoogleSheetsService:
         headers = self._header_values()
         if not self._is_strict_complaint_register or 'addressed_to' not in self.schema.field_headers:
             return headers
-        aliases = {'jbl reported by': 'Reported By', 'jbl verification comments': 'Verification Comments'}
+        aliases = {'jbl reported by': 'Reported By', 'jbl verification comments': 'JBL Comments',
+                   'verification comments': 'JBL Comments'}
 
         def proposed(current):
             renamed = [aliases.get(str(value).strip().lower(), value) for value in current]
@@ -805,7 +806,7 @@ class GoogleSheetsService:
         plain, requests = [], []
         for column, value, option in columns:
             field = self._canonical_field_for_header(self._normalize_header(headers[column - 1]))
-            runs = (link_runs or {}).get(field) if field in ('resolution_details', 'resolution_history', 'resolution_comments') else None
+            runs = (link_runs or {}).get(field) if field in ('resolution_details', 'resolution_history', 'resolution_comments', 'jbl_verification_comments') else None
             if not self._is_strict_complaint_register and not runs:
                 plain.append((column, value, option))
                 continue

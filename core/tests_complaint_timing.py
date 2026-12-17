@@ -30,6 +30,16 @@ class ComplaintTimingTests(TestCase):
         # Table drill-down uses the same clock as the synthetic timing facts.
         self.enterContext(patch('django.utils.timezone.now', return_value=self.now))
 
+    def test_age_uses_complete_days_across_month_boundary_and_stops_on_closure(self):
+        from core.services.complaint_timing import elapsed_days
+        case = self.make_case()
+        case.timestamp = datetime(2026, 11, 30, 23, 30, tzinfo=ZoneInfo('Africa/Nairobi'))
+        for hours, expected in [(1, 0), (23, 0), (24, 1), (119, 4), (120, 5)]:
+            self.assertEqual(elapsed_days(case, now=case.timestamp + timedelta(hours=hours)), expected)
+        case.complaint_status = 'Closed'
+        case.date_resolved = case.timestamp + timedelta(hours=25)
+        self.assertEqual(elapsed_days(case, now=case.timestamp + timedelta(days=5)), 1)
+
     def make_case(self, *, hours=48, closed=False, duration=24, target=24):
         index = ParsedMessage.objects.count() + 1
         raw = RawMessage.objects.create(telegram_message_id=f'timing-{index}', content='Synthetic training fixture')

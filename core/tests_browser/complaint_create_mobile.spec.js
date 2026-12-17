@@ -178,12 +178,19 @@ test('a failed PDF preview keeps the selected original and shows the error', asy
 test('creation sends originals with the save and retains the next comment draft', async ({page}, info) => {
   await page.evaluate(() => {
     window.__createWrites = [];
+    const post = window.ComplaintCasesMiniAppApi.postJson;
+    window.ComplaintCasesMiniAppApi.postJson = async (url, data) => {
+      if (url === 'cases/CMP-SYNTHETIC/') return {case:{sync_status:'success', evidence:[
+        {id:'synthetic-evidence', name:'synthetic.png', status:'success', preview_url:'/preview', drive_link:'https://drive.google.com/file/d/example/view'}]}};
+      return post(url,data);
+    };
     window.ComplaintCasesMiniAppApi.postForm = async (url, data) => {
       window.__createWrites.push({url, files:data.getAll('evidence').length});
       return {ok:true, publication_deferred:true, message:'Complaint saved. Publication pending.', case:{
         id:'synthetic-created', case_id:'CMP-SYNTHETIC', customer_name:'SYNTHETIC CLIENT', status:'OPEN',
         revision:1, addressed_to:'HB', sheet_projection_enabled:true, sync_status:'pending',
-        actions:{verification_comment:true}, updates:[], evidence:[{id:'synthetic-evidence',name:'synthetic.png',status:'pending'}],
+        actions:{verification_comment:true}, updates:[{action:'created',updated_by:'TEST',evidence:[{id:'synthetic-evidence',name:'synthetic.png'}]}],
+        evidence:[{id:'synthetic-evidence',name:'synthetic.png',status:'pending',preview_url:'/preview'}],
       }};
     };
   });
@@ -203,7 +210,10 @@ test('creation sends originals with the save and retains the next comment draft'
   await expect(page.locator('#detailView')).toBeVisible();
   await page.locator('#commentTab').click();
   await page.locator('#commentForm [name=comment_text]').fill('Keep my verification findings.');
-  await expect(page.locator('#evidenceList')).toContainText('Saved; upload pending.');
+  await expect(page.locator('#evidenceList .file-state')).toHaveAttribute('aria-label','Saved. Upload pending');
+  await expect(page.locator('#evidenceList button')).toHaveText('View');
+  await expect(page.locator('#activityList a.history-file')).toHaveAttribute('href','https://drive.google.com/file/d/example/view');
+  await expect(page.locator('#evidenceList .file-state')).toHaveCount(0);
   expect(await page.evaluate(() => window.__createWrites)).toEqual([{url:'cases/create/',files:1}]);
   await expect(page.locator('#commentForm [name=comment_text]')).toHaveValue('Keep my verification findings.');
   await expect(page.locator('body')).not.toContainText('evidence uploaded');
@@ -263,7 +273,8 @@ test('inline clear removes copied biodata, retains complaint details and survive
   expect(draft.portal_source_key).toBe('');
   await clear.click();
   await expect(page.locator('#createCaseForm [name=customer_id]')).toHaveValue('');
-  await page.evaluate(async draft => window.__draftHooks.restore(draft), draft);
+  await page.evaluate(async draft => window.__draftHooks.restore({...draft, complaint_category:'product issue'}), draft);
+  await expect(page.locator('#createCaseForm [name=complaint_category]')).toHaveValue('Product Issue');
   await expect(clear).toBeVisible();
   await clear.click();
   await page.evaluate(async () => window.__draftHooks.restore({portal_source_key: 'fixture-0', portal_source_label: 'JBL-TEST-0', branch_region: 'TRAINING', county: 'TEST', sub_county: 'TEST-SUB'}));
@@ -353,7 +364,7 @@ test('reported dates, verification, and repeat complaint at mobile width', async
       if (path === 'cases/training-id/') return {case:item};
       if (path === 'cases/training-id/verify/') {
         window.__verification = data;
-        return {case:{...item, status:'CLOSED', revision:4, actions:{repeat:true}}};
+        Object.assign(item, {status:'CLOSED', revision:4, actions:{repeat:true}}); return {case:item};
       }
       return post(path, data);
     };
@@ -379,6 +390,8 @@ test('reported dates, verification, and repeat complaint at mobile width', async
   await expect(page.locator('#verifyFix')).toBeHidden();
   await page.locator('#returnPanel summary').click();
   await page.locator('#verifyFix').click();
+  await expect(page.locator('#queueView')).toBeVisible();
+  await page.locator('[data-case-id=training-id]').click();
   await expect(page.locator('#detailStatus')).toHaveText('Closed');
   expect(await page.evaluate(() => window.__verification.expected_revision)).toBe(3);
   await page.locator('#repeatComplaint').click();
@@ -499,7 +512,31 @@ for (const [width,team] of [[320,'HB'],[390,'JBL'],[768,'HB']]) test('Telegram a
   await page.locator('#returnPanel summary').click();
   await action('Verify and close');
   await page.evaluate(()=>main.click());
-  await expect(page.locator('#detailStatus')).toHaveText('Closed');
+  await expect(page.locator('#queueView')).toBeVisible();
   await action('');
   expect(await page.evaluate(()=>window.closedRevision)).toBe(3);
+});
+
+test('frozen range compresses in portrait and restores in landscape', async ({page}) => {
+  await page.addScriptTag({path:asset('table_layouts.js')});
+  await page.addScriptTag({path:asset('vendor-ag-grid-community-36.1.0.min.js')});
+  await page.evaluate(() => {
+    const grid = document.createElement('div');
+    grid.style.cssText='width:100vw;height:250px';
+    document.body.append(grid);
+    window.agGrid.ModuleRegistry.registerModules([window.agGrid.AllCommunityModule]);
+    window.testGrid = window.agGrid.createGrid(grid, {defaultColDef:{minWidth:48},columnDefs:[
+      {colId:'row_number',width:52,pinned:'left'}, {field:'first',width:125}, {field:'second',width:180}, {field:'other',width:400}
+    ]});
+    MiniAppTableLayouts.configure([],{report:{freeze_through:'second'}});
+    MiniAppTableLayouts.attach('report',testGrid,grid,{compactFrozen:true});
+  });
+  for (const width of [320,360,390,430,900]) {
+    await page.setViewportSize({width,height:800});
+    await expect.poll(() => page.evaluate(() => {
+      const cols = testGrid.getColumnState().filter(c=>c.pinned==='left');
+      const sum = cols.reduce((n,c)=>n+c.width,0);
+      return cols.length===3 && sum<=innerWidth/2 && (innerWidth<900 || sum===357);
+    })).toBe(true);
+  }
 });

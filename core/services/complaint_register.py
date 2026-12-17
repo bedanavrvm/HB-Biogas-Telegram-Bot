@@ -10,7 +10,7 @@ from io import BytesIO
 from typing import Any
 from urllib.parse import urlparse
 
-from django.db.models import Case, Count, IntegerField, OuterRef, Subquery, Q, Value, When
+from django.db.models import Case, Count, DateTimeField, F, IntegerField, OuterRef, Subquery, Q, Value, When
 from django.db.models.functions import Coalesce, TruncDay, TruncMonth, TruncWeek, TruncYear
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -27,7 +27,7 @@ EXPORT_FIELDS = (
     'Customer National ID', 'Primary Phone Number', 'Secondary Phone No',
     'County', 'Constituency', 'Village', 'Branch', 'Reported By',
     'Complaint Type', 'Complaint Description', 'GPS Link', 'Resolution Details',
-    'Resolution Comments', 'Verification Comments', 'Date Resolved', 'Days Open', 'Resolution History', 'Addressed To',
+    'Resolution Comments', 'JBL Comments', 'Date Resolved', 'Days Open', 'Resolution History', 'Addressed To',
     'Resolution Time (hours)', 'First Response Time (hours)',
 )
 
@@ -205,11 +205,8 @@ def _sync_state(case: ParsedMessage, groups: dict[str, GroupSheetConfiguration])
 
 
 def _days_open(case: ParsedMessage) -> int | None:
-    started = case.timestamp or case.created_at
-    ended = case.date_resolved if case.complaint_status == 'Closed' else timezone.now()
-    if not started or not ended or ended < started or ended > timezone.now():
-        return None
-    return int((ended - started).total_seconds() // 86400)
+    from core.services.complaint_timing import elapsed_days
+    return elapsed_days(case)
 
 
 def _report_datetime(value) -> str:
@@ -452,8 +449,15 @@ def complaint_report_page(
     except (TypeError, ValueError):
         raise ComplaintCaseError('The requested report page is invalid.')
     if sort_key == 'days_open':
-        # Days open is the inverse of the start timestamp for every open case.
-        ordering = 'report_date' if descending else '-report_date'
+        now = timezone.now()
+        queryset = queryset.annotate(age_end=Case(
+            When(complaint_status='Closed', then=F('date_resolved')),
+            default=Value(now), output_field=DateTimeField(),
+        )).annotate(open_duration=Case(
+            When(age_end__gte=F('report_date'), age_end__lte=now, then=F('age_end') - F('report_date')),
+        ))
+        duration = F('open_duration')
+        ordering = duration.desc(nulls_last=True) if descending else duration.asc(nulls_last=True)
     elif sort_key == 'status':
         queryset = queryset.annotate(report_status_order=Case(
             When(complaint_status='Closed', then=Value(1)),

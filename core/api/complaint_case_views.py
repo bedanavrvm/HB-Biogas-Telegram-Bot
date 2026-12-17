@@ -498,6 +498,7 @@ def complaint_cases_list(request):
     return JsonResponse({
         'ok': True,
         'cases': result['items'],
+        'counts': result.get('counts', {}),
         'next_cursor': result['next_cursor'],
         'pagination': result.get('pagination'),
         'filter_options': result.get('filter_options', {}),
@@ -528,6 +529,7 @@ def complaint_cases_list_fragment(request):
         return _complaint_error(request, exc)
     return render(request, 'complaint_cases/partials/case_list.html', {
         'cases': result['items'],
+        'counts': result.get('counts', {}),
         'next_cursor': result['next_cursor'],
         'start_index': result.get('start_index', 0),
         'pagination': result.get('pagination'),
@@ -586,7 +588,14 @@ def _global_target_actions(actor, item: dict) -> dict[str, bool]:
         return {'close': False, 'reopen': False, 'complete_details': False, 'sync_retry': False}
     from core.models import ParsedMessage
     case = ParsedMessage.objects.get(pk=item['id'], group_id=row.group_id)
-    from complaint_workflow.services import actions
+    from complaint_workflow.services import actions, detail
+    from core.services.complaint_cases import case_evidence
+    if actor_can(target_config, target_actor, 'complaint.queue.view', case):
+        info = detail(target_config, target_actor, case)
+        for key in ('workflow_version', 'action_note', 'actioned_at', 'actioned_by'):
+            item[key] = info[key]
+        if actor_can(target_config, target_actor, 'complaint.case.evidence.view', case):
+            item['evidence'] = case_evidence(target_config, target_actor, case)
     return {
         'close': actor_can(target_config, target_actor, 'complaint.case.close', case),
         'comment': actor_can(target_config, target_actor, 'complaint.case.comment', case),
@@ -893,6 +902,9 @@ def complaint_cases_detail(request, case_id: str):
     if capability_error:
         return capability_error
     try:
+        if payload.get('publication_only') is True:
+            from core.services.complaint_cases import publication_status
+            return JsonResponse({'ok': True, 'case': publication_status(group_config, actor, case_id)})
         detail = case_detail(group_config, case_id, actor)
     except ComplaintCaseError as exc:
         return _complaint_error(request, exc, status=404)
@@ -1162,7 +1174,7 @@ def complaint_cases_evidence_access(request, evidence_id: str):
     except ComplaintCaseError as exc:
         return _complaint_error(request, exc, status=404)
     try:
-        content = GoogleDriveMediaStorage().download(evidence.drive_file_id)
+        content = getattr(evidence, 'preview_content', None) or GoogleDriveMediaStorage().download(evidence.drive_file_id)
     except Exception:
         logger.exception('Could not stream complaint evidence %s.', evidence.pk)
         return JsonResponse({

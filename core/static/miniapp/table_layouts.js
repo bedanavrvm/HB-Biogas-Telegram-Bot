@@ -14,7 +14,8 @@
       ...(discovered.get(table.key)||[]).filter(column=>!table.columns.some(known=>known.id===column.id))]})), layouts: layouts || {}};
     grids.forEach(grid => grid.refresh());
   }
-  function attach(key, api, element) {
+  function attach(key, api, element, {compactFrozen = false} = {}) {
+    const preferred = new Map(), applied = new Map();
     let disposed = false, applying = false, frame = 0;
     const original = api.getColumnState();
     const first = config.tables.find(table => table.key === key)?.numbering || (original.some(c => c.colId === 'row_number') ? 'row_number' : 'source_row');
@@ -35,21 +36,40 @@
       const order = [first, ...new Set([...(preference?.order || defaults), ...ids].filter(id => id !== first && ids.includes(id)))];
       const frozen = preference?.freeze_through || defaultFrozen;
       const end = Math.max(0, order.indexOf(frozen));
+      const sizes = new Map();
+      if (compactFrozen) {
+        // Preserve manual widths across rotation and layout changes.
+        const byId = new Map(columns.map(c => [c.getColId(), c]));
+        for (const [id, column] of byId) {
+          const actual = column.getActualWidth();
+          if (applied.get(id) !== actual) preferred.set(id, actual);
+          sizes.set(id, preferred.get(id));
+        }
+        let budget = Math.floor(width / 2) - sizes.get(first);
+        const prefix = order.slice(1, end + 1).filter(id => byId.get(id)?.isVisible());
+        const minimum = 48;
+        prefix.length = Math.min(prefix.length, Math.max(0, Math.floor(budget / minimum)));
+        const extra = prefix.reduce((sum,id) => sum + Math.max(0, sizes.get(id) - minimum), 0);
+        const ratio = Math.min(1, (budget - minimum * prefix.length) / (extra || 1));
+        for (const id of prefix) sizes.set(id, minimum + Math.floor((sizes.get(id) - minimum) * ratio));
+        for (const [id, size] of sizes) applied.set(id, size);
+      }
       let used = 0, fits = true, shortened = false;
       const state = order.map((colId, index) => {
         const column = columns.find(c => c.getColId() === colId);
         const visible = colId === first || column?.isVisible();
         const requested = index <= end && visible;
-        if (requested && used + column.getActualWidth() > width / 2 && index > 0) fits = false;
+        const size = sizes.get(colId) ?? column?.getActualWidth();
+        if (requested && used + size > width / 2 && index > 0) fits = false;
         const pinned = requested && (index === 0 || fits) ? 'left' : null;
-        if (pinned) used += column.getActualWidth();
+        if (pinned) used += size;
         if (requested && !pinned) shortened = true;
-        return {colId, pinned, ...(colId === first ? {hide: false} : {})};
+        return {colId, pinned, ...(compactFrozen ? {width:size} : {}), ...(colId === first ? {hide: false} : {})};
       });
       notice.hidden = !shortened;
       notice.textContent = shortened ? 'Frozen columns reduced to fit half the table. Your saved range is retained.' : '';
       const next = JSON.stringify(state);
-      const current = api.getColumnState().map(column => ({colId:column.colId,pinned:column.pinned||null,...(column.colId===first?{hide:Boolean(column.hide)}:{})}));
+      const current = api.getColumnState().map(column => ({colId:column.colId,pinned:column.pinned||null,...(compactFrozen?{width:column.width}:{}),...(column.colId===first?{hide:Boolean(column.hide)}:{})}));
       if (next === JSON.stringify(current)) return;
       applying = true;
       try { api.applyColumnState({state, applyOrder: true}); } finally { applying = false; }

@@ -30,16 +30,28 @@ class VerificationTests(TestCase):
             'resolution_text': note, 'status': status}, [],
             required_capability='complaint.case.close' if status == 'Actioned' else services.VERIFY)
 
+    def test_both_teams_can_comment_without_changing_status(self):
+        item = self.item
+        for kind, user in [('jbl', '100'), ('hb', '300')]:
+            item = cases.comment_case(self.config, self.actor(user), item['case_id'], {
+                'client_request_id': 'note-' + kind, 'expected_revision': item['revision'],
+                'comment_text': 'Checking'}, kind=kind)
+            self.assertEqual(item['status'], 'OPEN')
+        page = cases.list_cases_page(self.config, self.actor('100'), query=item['reference_number'], page=1)
+        self.assertEqual(page['counts'], {'pending': 1, 'resolved': 0, 'total': 1})
+        self.assertEqual(page['items'][0]['comment_count'], 2)
+
     def test_verified_fix_and_repeat(self):
         item = self.item
         self.assertEqual(item['assigned_to_id'], str(self.officer.pk))
-        fields = {'expected_revision': item['revision'], 'client_request_id': 'comment-first', 'comment_text': 'Checking'}
+        fields = {'expected_revision': item['revision'], 'acknowledge': '1', 'client_request_id': 'comment-first', 'comment_text': 'Checking'}
         ack = cases.comment_case(self.config, self.actor('300'), item['case_id'], fields)
         self.assertEqual(ack['status'], 'ACKNOWLEDGED')
         fix = cases.resolve_case(self.config, self.actor('300'), item['case_id'], {
             'client_request_id': 'fix-first', 'expected_revision': ack['revision'], 'resolution_text': 'Repair'}, [])
         self.assertEqual(fix['status'], 'ACTIONED')
         self.assertFalse(fix['actions']['verify'])
+        self.assertFalse(any(row['id'].startswith('legacy-resolution:') for row in fix['updates']))
         for user in ['300', '400']:
             with self.assertRaises(cases.ComplaintCaseError):
                 self.transition(fix, user, 'Closed')
@@ -158,7 +170,7 @@ class VerificationTests(TestCase):
         job = queue_sheet(self.config, CaseWorkflow.objects.get().control.parsed_message)
         self.assertEqual(pump(self.config), 1)
         self.assertEqual(pump(self.config), 0)
-        publish.assert_called_once_with(job, seconds=10)
+        publish.assert_called_once_with(job, seconds=10, batch=[])
 
     def test_migration_preserves_feedback_and_queues_current_snapshot_once(self):
         from django.apps import apps

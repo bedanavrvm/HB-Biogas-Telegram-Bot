@@ -205,6 +205,38 @@ class ComplaintReliabilityTests(TestCase):
         self.assertIsNotNone(UploadFile.objects.get().content)
         self.assertEqual(CaseUpdate.objects.filter(parsed_message=case).count(), 1)
 
+    def test_preview_and_permission_retry_do_not_depend_on_sheet_or_reupload(self):
+        from complaint_publications.worker import publish
+        response = self.post('complaint_cases_create', self.creation(), actor=100, file=True)
+        self.assertEqual(response.status_code, 201, response.content)
+        receipt = UploadFile.objects.get()
+        url = response.json()['case']['evidence'][0]['preview_url']
+        self.assertTrue(url)
+        with patch('core.api.complaint_case_views.GoogleDriveMediaStorage.download') as download:
+            opened = self.client.post(url, json.dumps({'group_id':self.group.group_id, 'client_request_id':'synthetic-evidence-preview-1'}),
+                content_type='application/json', HTTP_X_TELEGRAM_INIT_DATA=signed_init_data(user={'id':100}),
+                HTTP_X_REQUEST_ID='synthetic-evidence-preview-1', HTTP_IDEMPOTENCY_KEY='synthetic-evidence-preview-1')
+            self.assertEqual(opened.status_code, 200, opened.content)
+            self.assertEqual(opened.content, bytes(receipt.content))
+            download.assert_not_called()
+        with patch('core.services.order_approval.GoogleDriveMediaStorage') as storage:
+            storage.return_value.upload.return_value = ('fixture', 'https://drive.google.com/file/d/fixture/view')
+            permissions = storage.return_value.service.permissions.return_value
+            permissions.list.return_value.execute.return_value = {}
+            permissions.create.return_value.execute.side_effect = [TimeoutError(), {'id':'shared'}]
+            job = receipt.operation
+            publish(job)
+            job.refresh_from_db()
+            self.assertEqual(job.status, 'retryable_failure')
+            job.next_retry_at = timezone.now() - timedelta(seconds=1)
+            job.save(update_fields=['next_retry_at'])
+            publish(job)
+            storage.return_value.upload.assert_called_once()
+            self.assertEqual(permissions.create.call_args.kwargs['body'],
+                {'type':'anyone', 'role':'reader', 'allowFileDiscovery':False})
+            receipt.refresh_from_db()
+            self.assertIsNotNone(receipt.published_at)
+
     def test_publisher_failure_retains_original_and_later_success_reuses_the_receipt(self):
         from complaint_publications.worker import publish
         response = self.post('complaint_cases_resolve', {'resolution_text': 'Synthetic repair.'}, file=True)

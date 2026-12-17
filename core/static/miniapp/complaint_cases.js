@@ -527,9 +527,10 @@
     showTeam(badge, item);
     stack.appendChild(badge);
     if (item.source_attribution?.type === 'legacy_workbook') stack.append(textNode('span','Legacy','legacy-flag'));
-    if (item.hb_comment_count > 0) {
-      const badge = textNode('span', String(item.hb_comment_count), 'hb-comment-count');
-      badge.setAttribute('aria-label', `${item.hb_comment_count} resolution comments`);
+    const comments = item.comment_count ?? item.hb_comment_count;
+    if (comments > 0) {
+      const badge = textNode('span', String(comments), 'hb-comment-count');
+      badge.setAttribute('aria-label', `${comments} comment${comments === 1 ? '' : 's'}`);
       badge.prepend(iconNode('message-circle'));
       stack.appendChild(badge);
     }
@@ -551,6 +552,7 @@
   }
 
   function setView(name) {
+    if (name !== 'detailView') clearTimeout(publicationTimer);
     if (name !== 'globalView' && state.reportFilterSheetOpen) closeComplaintReportFilters({ restoreFocus: false });
     if (!$('cameraOverlay').hidden) closeCamera();
     if (!$('mediaViewerOverlay').hidden) closeMediaViewer();
@@ -856,6 +858,13 @@
     }
   }
 
+  function returnAfterDecision() {
+    const global = state.returnWorkspace === 'global';
+    setView(global ? 'globalView' : 'queueView');
+    if (global) { void refreshGlobal(); void refreshCounts(); }
+    else void loadCases();
+  }
+
   async function workflowAction(item, action, data, button) {
     if (state.submitting) return;
     const key = action + ':' + item.case_id + ':' + item.revision;
@@ -864,7 +873,8 @@
       const response = await json('cases/' + encodeURIComponent(item.case_id) + '/' + action + '/',
         {...data, group_id:item.group_id || state.groupId, expected_revision:item.revision, client_request_id:pendingWriteId(key, action)});
       settleWrite(key);
-      if (item.global_read) { await refreshGlobal(); await openGlobalCase(item.id); }
+      if (action === 'verify') { wakePublication(item.group_id || state.groupId); returnAfterDecision(); }
+      else if (item.global_read) { await refreshGlobal(); await openGlobalCase(item.id); }
       else { renderDetail(response.case); void refreshCounts(); }
       notify({verify:'Complaint closed.', return:'Returned for action.', assign:'Officer assigned.'}[action]);
     } catch (error) {
@@ -931,6 +941,7 @@
       branch.onchange();
       $('saveAssignment').onclick = event => workflowAction(item, 'assign', {assigned_to_id:officer.value, routing_branch:branch.value}, event.currentTarget);
     }
+    $('fixTime').textContent = [item.actioned_by, item.actioned_at].filter(Boolean).join(' \u00b7 ');
     $('fixSummary').textContent = item.action_note || item.resolution_details || '';
     $('verifyFix').onclick = event => {
       if (!$('returnPanel').open && $('commentForm').hidden && actions.verify)
@@ -1013,6 +1024,12 @@
         workflow: 'complaint_create', contextKey: state.groupId, initData: () => state.initData, status: $('createSaveState'),
         collect: () => ({repeat_of:customerForm.elements.repeat_of.value,repeat_reference:$('repeatLabel').dataset.reference||'',latitude:state.latitude,longitude:state.longitude,location_source:state.locationSource,master_data_biodata:hasMasterDataBiodata?'1':'',portal_source_key:customerForm.elements.portal_source_key.value,portal_source_label:customerForm.elements.portal_source_label.value}),
         restore: async payload => {
+          const category = customerForm.elements.complaint_category;
+          if (payload.complaint_category) {
+            const saved = String(payload.complaint_category).trim().toLowerCase();
+            category.value = [...category.options].find(o => o.value.trim().toLowerCase() === saved)?.value || '';
+            if (!category.value) notify('Choose an available complaint type.', true);
+          }
           const sequence=++customerSequence,locationSequence=++state.locationOptionsSequence;
           setCreationLocation(payload.latitude&&payload.longitude?payload:null, payload.location_source||'device');
           hasMasterDataBiodata=!!(payload.master_data_biodata==='1'||payload.portal_source_key);
@@ -1084,6 +1101,7 @@
     try {
       const response = await json('cases/', { status: state.status, query: state.query, page: state.page, ...state.queueFilters }, {signal:controller.signal});
       if (sequence !== state.queueSequence) return;
+      if (response.counts) updateCounts(response.counts);
       syncQueueFilterOptions(response.filter_options || {});
       const pagination = response.pagination || { page: 1, pages: 1, total: response.cases.length };
       state.page = pagination.page; state.pages = pagination.pages;
@@ -1298,6 +1316,7 @@
       item.branch ? `Branch: ${item.branch}` : 'Branch not provided',
       item.reported_at ? `Reported: ${item.reported_at}` : '',
     ].filter(Boolean).forEach(value => meta.appendChild(textNode('span', value)));
+    if (item.category) meta.firstElementChild.classList.add('complaint-type');
     const source = item.source_attribution || {};
     $('detailSource').textContent = ['officer','legacy_workbook'].includes(source.type) ? ''
       : (source.type === 'batch' ? `${source.label} · Uploaded by ${source.actor} · ${source.created_at}` : (source.label || ''));
@@ -1312,14 +1331,17 @@
     }
 
     renderEvidence(item.evidence || []); renderActivity(item.updates || []);
-    $('evidencePanel').hidden = !!item.global_read; $('activityPanel').hidden = false;
+    $('evidencePanel').hidden = !!item.global_read && !item.evidence?.length; $('activityPanel').hidden = false;
     const actions = item.actions || {
       close: can('complaint.case.close'), reopen: can('complaint.case.reopen'),
       comment: can('complaint.case.comment'), verification_comment: can('complaint.case.verification.comment'),
       complete_details: can('complaint.case.details.complete'),
     };
     renderWorkflow(item, actions, preserveDraft);
-    if (item.sync_status === 'pending') wakePublication(item.group_id || state.groupId);
+    if (publicationPending(item)) {
+      wakePublication(item.group_id || state.groupId);
+      watchPublication(item);
+    }
     $('completeDetailsForm').hidden = !item.needs_details || !actions.complete_details;
     const closed = ['Closed', 'CLOSED', 'Resolved'].includes(item.stored_status || item.status);
     const hbComment = actions.comment && !closed;
@@ -1331,9 +1353,18 @@
     $('commentTypeLabel').hidden = !(hbComment && actions.verification_comment);
     const commentType = actions.verification_comment && !(hbComment && actions.action) ? 'jbl' : 'hb';
     if (!preserveDraft || !hbComment || !actions.verification_comment) $('commentType').value = commentType;
-    $('commentOwner').textContent = $('commentType').value === 'jbl' ? 'Verification Comments' : 'Resolution Comments';
-    $('commentTextLabel').textContent = $('commentType').value === 'jbl' ? 'Verification findings' : 'Resolution feedback';
+    $('commentOwner').hidden = true;
+    const acknowledge = $('commentForm').elements.acknowledge;
+    $('commentType').onchange = () => {
+      const available = hbComment && $('commentType').value === 'hb' && item.workflow_version === 2 && item.status === 'OPEN';
+      $('acknowledgeLabel').hidden = acknowledge.disabled = !available;
+      if (!available) acknowledge.checked = false;
+    };
+    acknowledge.checked = false;
+    $('commentType').onchange();
     const receiver = item.addressed_to === 'JBL' ? 'JBL' : 'HB';
+    $('commentType').options[0].textContent = receiver === 'HB' ? 'JBL' : 'HB';
+    $('commentType').options[1].textContent = receiver;
     $('commentHelp').textContent = item.workflow_version === 2 && ['OPEN','ACKNOWLEDGED'].includes(item.status)
       ? `Comments leave the case open. ${receiver} must mark it Actioned before ${receiver === 'HB' ? 'JBL' : 'HB'} can close it.`
       : 'Comments do not close the complaint.';
@@ -1366,18 +1397,76 @@
     };
     return friendlyLegacyNotes[value.trim().toLowerCase()] || value;
   }
+  let publicationTimer;
+  function publicationPending(item) {
+    return item.sync_status === 'pending' || item.evidence?.some(file => file.status === 'pending');
+  }
+  function watchPublication(item, delay = 3000) {
+    clearTimeout(publicationTimer);
+    publicationTimer = setTimeout(async () => {
+      const current = () => state.currentCase === item && !$('detailView').hidden;
+      if (!current()) return;
+      if (!document.hidden && navigator.onLine) {
+        try {
+          const path = item.global_read ? 'global/cases/' + encodeURIComponent(item.id) : 'cases/' + encodeURIComponent(item.case_id);
+          const {case: fresh} = await json(path + '/', item.global_read ? {} : {group_id:item.group_id || state.groupId, publication_only:true});
+          if (!current()) return;
+          // Only merge publication facts. Never advance the revision under an unsaved form.
+          const files = new Map((fresh.evidence || []).map(file => [file.id, file]));
+          const updated = (item.evidence || []).map(file => files.get(file.id) || file);
+          const changed = JSON.stringify(updated) !== JSON.stringify(item.evidence);
+          item.evidence = updated;
+          item.sync_status = fresh.sync_status;
+          $('detailSync').firstChild.textContent = 'Sheet Sync: ' + syncLabel(item.sync_status);
+          if (changed) {
+            renderEvidence(item.evidence);
+            const expanded = $('activityList').querySelector('[aria-expanded="true"]');
+            renderActivity(item.updates || []);
+            if (expanded) $('activityList').querySelector('.previous-comments')?.click();
+          }
+        } catch { /* A later read can recover without resubmitting the change. */ }
+      }
+      if (current() && publicationPending(item)) watchPublication(item, Math.min(delay * 2, 30000));
+    }, delay);
+  }
+
   function renderEvidence(items) {
     const node = $('evidenceList'); node.replaceChildren();
     state.persistedEvidence = (items || []).filter(item => item.preview_url);
     if (!items.length) { node.appendChild(textNode('p', 'No attachments available.', 'muted')); return; }
     items.forEach(item => {
       const row = document.createElement('div'); row.className = 'item evidence-item'; row.appendChild(textNode('strong', item.name));
+      if (item.status !== 'success') {
+        const failed = item.status === 'failed';
+        const label = item.sharing_pending ? (failed ? 'Drive sharing restricted' : 'Sharing pending')
+          : failed ? 'Upload needs attention' : item.uploading ? 'Uploading' : 'Upload pending';
+        const status = textNode('small', failed ? label : 'Saved', 'file-state');
+        status.title = label; status.setAttribute('aria-label', 'Saved. ' + label);
+        status.append(iconNode(failed || item.uploading ? 'refresh-cw' : 'clock', item.uploading ? 'uploading' : ''));
+        row.append(status);
+        if (failed && (state.currentCase.global_read ? state.currentCase.actions?.sync_retry : can('complaint.case.sync.retry'))) {
+          const retry = buttonWithIcon('Retry', 'refresh-cw', 'media-link');
+          retry.onclick = async () => {
+            retry.disabled = true;
+            const current = state.currentCase;
+            try {
+              await json('cases/' + encodeURIComponent(current.case_id) + '/sync-retry/',
+                {group_id:current.group_id || state.groupId, client_request_id:requestId('retry')});
+              if (state.currentCase === current) { wakePublication(current.group_id || state.groupId); watchPublication(current); }
+            } catch (error) { presentError(error); }
+            finally { retry.disabled = false; }
+          };
+          row.append(retry);
+        }
+      } else {
+        const done = iconNode('circle-check'); done.setAttribute('title', 'Published'); row.append(done);
+      }
       if (item.preview_url) {
-        const button = buttonWithIcon('View in app', 'eye', 'media-link');
+        const button = buttonWithIcon('View', 'eye', 'media-link');
         button.addEventListener('click', () => openPersistedEvidence(item, button));
         row.appendChild(button);
-      } else {
-        row.appendChild(textNode('small', item.status === 'success' ? 'In-app preview unavailable for this older file.' : item.status === 'failed' ? 'Upload needs attention. Ask Complaints IT to review it.' : 'Saved; upload pending.', 'muted'));
+      } else if (item.status === 'success') {
+        row.appendChild(textNode('small', 'Preview unavailable', 'muted'));
       }
       node.appendChild(row);
     });
@@ -1433,7 +1522,9 @@
     $('mediaViewerSub').textContent = index >= 0
       ? `${index + 1} of ${entries.length} · ${item?.file?.name || item?.name || 'Attachment'}`
       : (item?.file?.name || item?.name || 'Attachment');
-    $('mediaViewerActions').hidden = entries.length === 0;
+    const localImage = state.mediaViewerMode === 'selected' && item?.file?.type.startsWith('image/');
+    $('mediaViewerActions').hidden = state.mediaViewerMode !== 'selected';
+    $('mediaViewerPrevious').hidden = $('mediaViewerNext').hidden = !localImage || entries.length < 2;
     $('mediaViewerPrevious').disabled = index <= 0;
     $('mediaViewerNext').disabled = index < 0 || index >= entries.length - 1;
     const selected = state.mediaViewerMode === 'selected';
@@ -1505,14 +1596,14 @@
         node.append(row);
         return;
       }
-      const actions = {verification_enabled:'Verification enabled by', acknowledged:'Acknowledged by', actioned:'Actioned by', verified:'Verified and closed by', returned:'Returned for action by', assigned:'Assigned by', fields_corrected:'Complaint fields corrected by IT', legacy_imported:'Historical complaint imported by', created:'Complaint recorded by', commented:'Resolution comment by', verification_commented:'Verification comment by', resolved:'Closed by', reopened:'Reopened by', details_completed:'Details completed by', updated:'Updated by'};
+      const actions = {legacy_resolution:'Historical resolution', verification_enabled:'Verification enabled by', acknowledged:'Acknowledged by', actioned:'Actioned by', verified:'Verified and closed by', returned:'Returned for action by', assigned:'Assigned by', fields_corrected:'Complaint fields corrected by IT', legacy_imported:'Historical complaint imported by', created:'Complaint recorded by', commented:'Comment by', verification_commented:'Comment by', staff_commented:'Comment by', resolved:'Closed by', reopened:'Reopened by', details_completed:'Details completed by', updated:'Updated by'};
       const action = actions[item.action] || (item.status === 'Closed' ? 'Closed by' : item.status === 'Reopened' ? 'Reopened by' : !item.old_status && item.status === 'Open' ? 'Complaint recorded by' : 'Updated by');
       const creation = action === 'Complaint recorded by';
       const content = document.createElement('div');
       const affiliation = ['JBL', 'HB'].includes(item.actor_affiliation) ? item.actor_affiliation : 'Role unknown';
       const heading = document.createElement('div'); heading.className = 'history-heading';
       const affiliationClass = affiliation === 'Role unknown' ? 'unknown' : affiliation.toLowerCase();
-      heading.append(textNode('strong', `${action} ${item.updated_by || 'Unknown actor'}`), textNode('span', affiliation, `history-affiliation history-affiliation-${affiliationClass}`));
+      heading.append(textNode('strong', item.updated_by ? `${action} ${item.updated_by}` : action.replace(/ by$/, '')), textNode('span', affiliation, `history-affiliation history-affiliation-${affiliationClass}`));
       content.append(heading);
       const noteText = item.notes.filter(note => !/^(complaint recorded|complaint (marked as )?resolved|the case (is now fully|was) resolved)[.!]?$/i.test(String(note).trim())).join('\n');
       if (noteText) {
@@ -1523,8 +1614,16 @@
       }
       (item.evidence || []).forEach(file => {
         const found = state.currentCase.evidence?.find(e => e.id === file.id);
-        const link = textNode(found?.preview_url ? 'a' : 'p', file.name + (file.status === 'success' ? '' : ' (publication pending)'));
-        if (found?.preview_url) { link.href = '#'; link.onclick = event => { event.preventDefault(); openPersistedEvidence(found, link); }; }
+        const url = found?.drive_link;
+        const linked = /^https:\/\/(drive|docs)\.google\.com\//.test(url || '');
+        const link = textNode(linked ? 'a' : 'span', file.name, 'history-file');
+        link.prepend(iconNode('paperclip'));
+        if (linked) {
+          link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+          if (window.Telegram?.WebApp?.openLink) link.onclick = event => {
+            event.preventDefault(); window.Telegram.WebApp.openLink(url);
+          };
+        }
         content.append(link);
       });
       content.append(textNode('small', item.created_at || '', 'muted'));
@@ -1532,7 +1631,7 @@
         !['priority', 'status'].includes(change.field) && !(item.notes.length && change.field === 'resolution_details'));
       window.MiniAppActivityChanges?.append(content, changes, {title: action, detail: noteText});
       row.append(iconNode(item.status === 'Closed' ? 'circle-check' : 'history', 'item-icon'), content);
-      if (['commented','verification_commented'].includes(item.action)) comments.push(row);
+      if (['commented','verification_commented','staff_commented'].includes(item.action)) comments.push(row);
       node.appendChild(row);
     });
     if (comments.length > 1) {
@@ -1591,7 +1690,11 @@
       settleWrite(writeKey);
       resetVoiceField(voiceField, false);
       response.case.group_id = targetGroup; notify(response.message); clearEvidence(evidenceTarget);
-      utils.setCloseProtection?.('complaint-transition-draft', false); await refreshCounts();
+      utils.setCloseProtection?.('complaint-transition-draft', false);
+      if (action === 'resolve' && state.currentCase.actions?.action) {
+        formNode.reset(); wakePublication(targetGroup); returnAfterDecision(); return;
+      }
+      void refreshCounts();
       if (action === 'comments') {
         response.case.global_read = state.currentCase.global_read;
         response.case.actions ||= state.currentCase.actions;
@@ -1632,7 +1735,11 @@
   }
 
   async function refreshCounts() {
-    try { const response = await json('bootstrap/'); updateCounts(response.data.counts || {}); }
+    const sequence = state.queueSequence;
+    try {
+      const response = await json('cases/', {status:state.status, query:state.query, page:state.page, ...state.queueFilters});
+      if (sequence === state.queueSequence && response.counts) updateCounts(response.counts);
+    }
     catch (_) { /* Keep the last confirmed counts. */ }
   }
   async function submitCreate(event) {
@@ -2385,7 +2492,8 @@
       theme: 'legacy', rowData: [], animateRows: false, suppressMultiSort: true,
       suppressMovableColumns: true, suppressColumnMoveAnimation: true,
       suppressCellFocus: false, ensureDomOrder: true, overlayNoRowsTemplate: 'No complaints match these filters.',
-      defaultColDef: { sortable: true, resizable: !touchManagedColumns, suppressHeaderMenuButton: true, unSortIcon: true },
+      tooltipShowDelay: 350, tooltipShowMode: 'whenTruncated',
+      defaultColDef: { minWidth:48, tooltipValueGetter:p => p.valueFormatted ?? p.value, sortable: true, resizable: !touchManagedColumns, suppressHeaderMenuButton: true, unSortIcon: true },
       columnDefs: [
         { headerName: '#', colId: 'row_number', width: 52, minWidth: 52, maxWidth: 52, sortable: false, resizable: false, pinned: 'left', valueGetter: p => ((state.globalPage - 1) * state.globalPageSize) + p.node.rowIndex + 1 },
         { headerName: 'Complaint ID', field: 'complaint_id', width: 125, sortable: false, cellRenderer: p => { const link=textNode('button',formatReportUppercase(p.value),'report-case-link');link.type='button';link.setAttribute('aria-label',`Open complaint ${p.value}`);link.onclick=()=>openGlobalCase(p.data.record_id);return link;} },
@@ -2406,7 +2514,7 @@
         { headerName: 'GPS Link', field: 'gps_link', width: 105, sortable: false, cellRenderer: reportGpsRenderer },
         { headerName: 'Resolution Details', field: 'resolution_details', width: 260, sortable: false },
         { headerName: 'Resolution Comments', field: 'resolution_comments', width: 300, sortable: false },
-        { headerName: 'Verification Comments', field: 'jbl_verification_comments', width: 300, sortable: false },
+        { headerName: 'JBL Comments', field: 'jbl_verification_comments', width: 300, sortable: false },
         { headerName: 'Date Closed', field: 'date_resolved', width: 130, valueFormatter: p => formatReportDate(p.value) },
         { headerName: 'Days Open', field: 'days_open', width: 105, type: 'numericColumn' },
         { headerName: 'Resolution time', field: 'resolution_hours', width: 130, sortable: false, valueFormatter: p => window.ComplaintReportCharts.hours(p.value) },
@@ -2424,7 +2532,7 @@
       },
     });
     bindReportGridCopy();
-    window.MiniAppTableLayouts?.attach('report', state.reportGridApi, $('complaintReportGrid'));
+    window.MiniAppTableLayouts?.attach('report', state.reportGridApi, $('complaintReportGrid'), {compactFrozen:true});
     state.reportGridZoom?.refresh();
   }
   async function loadGlobalCases(filters, {reveal = false} = {}) {
@@ -2788,7 +2896,7 @@
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('settingsView').hidden&&!document.querySelector('.recovery-dialog[open]')){event.preventDefault();closeComplaintSettings();}});
   $('refreshBtn').addEventListener('click', () => {
     if(!$('settingsView').hidden){openComplaintSettings(false);return;}
-    if (!$('queueView').hidden) { state.page = 1; loadCases(); refreshCounts(); }
+    if (!$('queueView').hidden) { state.page = 1; loadCases(); }
     else if (!$('globalView').hidden) refreshGlobal();
     else if (state.currentCase?.global_read) openGlobalCase(state.currentCase.id);
     else if (state.currentCase) openCase(state.currentCase.case_id);
@@ -2819,7 +2927,7 @@
   $('categorySuggestion').addEventListener('click', () => {
     if (!state.suggestedCategory) return;
     $('createCaseForm').elements.complaint_category.value = state.suggestedCategory.label;
-    updateCategoryGuidance();
+    $('createCaseForm').elements.complaint_category.dispatchEvent(new Event('change', {bubbles:true}));
     $('categorySuggestion').textContent = `${state.suggestedCategory.label} selected`;
     $('categorySuggestion').disabled = true;
   });
@@ -2829,7 +2937,6 @@
   $('commentForm').addEventListener('submit', event => submitTransition(event, 'comments'));
   $('commentTab').addEventListener('click', () => { if (!state.submitting) selectHbAction(state.hbAction === 'comment' ? 'default' : 'comment'); });
   $('reopenTab').addEventListener('click', () => { if (!state.submitting) selectHbAction(state.hbAction === 'reopen' ? 'default' : 'reopen'); });
-  $('commentType').addEventListener('change', () => { $('commentOwner').textContent = $('commentType').value === 'jbl' ? 'Verification Comments' : 'Resolution Comments'; $('commentTextLabel').textContent = $('commentType').value === 'jbl' ? 'Verification findings' : 'Resolution feedback'; });
   $('resolveTab').addEventListener('click', () => { if (!state.submitting) selectHbAction('resolve'); });
   $('returnPanel').querySelector('summary').addEventListener('click', event => {
     if (state.submitting || voiceRecorder?.state === 'recording') {

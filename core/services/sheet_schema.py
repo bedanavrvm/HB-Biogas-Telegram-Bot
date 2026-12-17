@@ -27,7 +27,7 @@ COMPLAINT_REGISTER_FIELD_HEADERS = {
     'complaint_description': 'Complaint Description',
     'gps_link': 'GPS Link',
     'resolution_details': 'Resolution Details',
-    'resolution_comments': 'Resolution Comments', 'jbl_verification_comments': 'Verification Comments',
+    'resolution_comments': 'Resolution Comments', 'jbl_verification_comments': 'JBL Comments',
     'date_resolved': 'Date Resolved',
     'days_open': 'Days Open',
     'resolution_history': 'Resolution History',

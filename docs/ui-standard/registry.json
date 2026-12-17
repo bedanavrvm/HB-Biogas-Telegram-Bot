@@ -2476,6 +2476,30 @@
       "sha256": "26edeacf53ffcbd6d7f14bd4f271b8405a349686df1db80c337b5c34e644f9b2",
       "review_reference": "docs/ui-standard/reviews/2026-12-17-sheets-recovery.md",
       "reason": "Nonvisual recovery script version bump."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.js",
+      "sha256": "0eba402c58de8195419901cd4505625a63d178ac64c0cba58d3e93c2543ac945",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-officer.md",
+      "reason": "Officer draft, queue, activity, attachment status and workflow navigation."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.css",
+      "sha256": "05b0ef8653701f3c46e06ae84eb21baf8fda2acd75b27bc13c12efeb222a9c2d",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-officer.md",
+      "reason": "Reuse existing complaint detail, status and evidence patterns."
+    },
+    {
+      "path": "core/templates/complaint_cases/app.html",
+      "sha256": "83eb0862498aa582103abd7109104c1a538d4598fa7e73770a477b3d7a1bbcb8",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-officer.md",
+      "reason": "Officer comment and verification controls and asset versions."
+    },
+    {
+      "path": "core/static/miniapp/table_layouts.js",
+      "sha256": "2c9091016077b8af8f5031bbb5456b5d8b606225577b39a6966d70e39257d5b7",
+      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-officer.md",
+      "reason": "Fit the requested complaint grid freeze range in portrait."
     }
   ],
   "source_roots": [

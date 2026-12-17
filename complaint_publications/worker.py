@@ -113,6 +113,19 @@ def _publish_register(group, service, leader, records, candidates):
     return True
 
 
+def ensure_link_viewer(service, file_id):
+    permissions = service.permissions()
+    result = permissions.list(fileId=file_id, supportsAllDrives=True,
+                              fields='permissions(type,role,allowFileDiscovery)').execute()
+    for permission in result.get('permissions', []):
+        if permission.get('type') == 'anyone':
+            if permission.get('role') != 'reader' or permission.get('allowFileDiscovery'):
+                raise PublicationUnavailable('Unexpected existing Drive permissions.')
+            return
+    permissions.create(fileId=file_id, supportsAllDrives=True,
+                       body={'type': 'anyone', 'role': 'reader', 'allowFileDiscovery': False}).execute()
+
+
 @measure_sheet_calls
 def publish(operation, *, seconds=40, batch=()):
     row = GroupSheetConfiguration.objects.filter(group_id=operation.metadata.get('group_id')).first()
@@ -164,12 +177,25 @@ def publish(operation, *, seconds=40, batch=()):
                 if len(file.content) != file.size or hashlib.sha256(bytes(file.content)).hexdigest() != file.content_hash:
                     raise ValueError('The retained payload does not match its verified receipt.')
                 from core.services.order_approval import GoogleDriveMediaStorage
-                file_id, url = GoogleDriveMediaStorage().upload(data=bytes(file.content),
-                    filename=file.evidence.storage_filename, mime_type=file.mime_type,
-                    id_number=f'CASE_{file.evidence.parsed_message.message_id}', received_at=file.evidence.created_at,
-                    group_config=group, workflow_key='Complaint Cases', record_type='Case',
-                    record_key=file.evidence.parsed_message.message_id, publication_key=f'complaint-evidence:{file.evidence_id}',
-                    progress_callback=progress, resumable_uri=file.resumable_uri)
+                storage = GoogleDriveMediaStorage()
+                file_id, url = file.evidence.drive_file_id, file.evidence.drive_url
+                if not file_id:
+                    file_id, url = storage.upload(data=bytes(file.content),
+                        filename=file.evidence.storage_filename, mime_type=file.mime_type,
+                        id_number=f'CASE_{file.evidence.parsed_message.message_id}', received_at=file.evidence.created_at,
+                        group_config=group, workflow_key='Complaint Cases', record_type='Case',
+                        record_key=file.evidence.parsed_message.message_id, publication_key=f'complaint-evidence:{file.evidence_id}',
+                        progress_callback=progress, resumable_uri=file.resumable_uri)
+                    # Checkpoint the verified upload before granting access. A retry only reconciles permissions.
+                    with transaction.atomic():
+                        job = IntegrationOperation.objects.select_for_update().get(pk=operation.pk)
+                        if job.status != 'running' or job.metadata.get('attempt_token') != operation.metadata.get('attempt_token'):
+                            raise PublicationUnavailable('The publication lease changed.')
+                        file.evidence.drive_file_id = file_id
+                        file.evidence.drive_url = url
+                        file.evidence.save(update_fields=['drive_file_id', 'drive_url'])
+                if operation.metadata.get('link_viewer') is True:
+                    ensure_link_viewer(storage.service, file_id)
                 with transaction.atomic():
                     job = IntegrationOperation.objects.select_for_update().get(pk=operation.pk)
                     if job.status != 'running' or job.metadata.get('attempt_token') != operation.metadata.get('attempt_token'):
@@ -304,14 +330,19 @@ def publish(operation, *, seconds=40, batch=()):
 
 
 def pump(group):
-    """One eligible Sheet write per group and throttle interval. Cron owns large files."""
+    """One bounded job per interval. Cron owns large files and disconnected sessions."""
     from django.core.cache import cache
     from .services import queued_operations
     if not cache.add(f'complaints:pump:{group.group_id}', 1, 12):
         return 0
     jobs = list(queued_operations().filter(operation_type=SHEET_OPERATION,
         metadata__group_id=str(group.group_id))[:10])
-    if not jobs:
+    small = queued_operations().filter(operation_type=DRIVE_OPERATION, metadata__group_id=str(group.group_id),
+        complaint_upload_files__size__lte=1024 * 1024, complaint_upload_files__attempt__committed_at__isnull=False).first()
+    if small and (not jobs or (small.priority, small.created_at) < (jobs[0].priority, jobs[0].created_at)):
+        publish(small, seconds=10)
+    elif jobs:
+        publish(jobs[0], seconds=10, batch=jobs[1:])
+    else:
         return 0
-    publish(jobs[0], seconds=10, batch=jobs[1:])
     return 1

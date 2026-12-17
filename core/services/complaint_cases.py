@@ -397,6 +397,9 @@ def filter_county(rows, county):
     return rows
 
 
+COMMENT_SOURCES = ('mini_app_comment', 'mini_app_verification_comment', 'browser_staff_comment')
+
+
 def list_cases_page(
     group_config, actor: ComplaintCaseActor | None = None, query: str = '', status: str = 'pending',
     branch: str = '', priority: str = '', assignment: str = '', sla: str = '', cursor: str = '', limit: int = 40,
@@ -405,7 +408,6 @@ def list_cases_page(
     county: str = '', date_from: str = '', date_to: str = '',
 ) -> dict[str, Any]:
     cases = _case_queryset(group_config.group_id, actor=actor)
-    cases = _filter_status(cases, status)
     if stage in ('open', 'acknowledged', 'actioned', 'reopened'):
         cases = _filter_status(cases, stage)
     if stage == 'unassigned':
@@ -456,6 +458,12 @@ def list_cases_page(
 
     # Facets are drawn only from this actor's queue, before pagination. Each
     # facet keeps its alternatives while respecting the other selected facet.
+    counts = {}
+    if page not in (None, ''):
+        counts = county_filter(category_filter(branch_filter(cases))).aggregate(
+            total=Count('pk', distinct=True), resolved=Count('pk', filter=Q(complaint_status='Closed'), distinct=True))
+        counts['pending'] = counts['total'] - counts['resolved']
+    cases = _filter_status(cases, status)
     filter_options = {
         'branches': options(county_filter(category_filter(cases)), 'complaint_control__branch_ref__name', 'branch_region'),
         'categories': options(county_filter(branch_filter(cases)), 'complaint_control__category__label', 'complaint_category'),
@@ -464,7 +472,8 @@ def list_cases_page(
     cases = county_filter(category_filter(branch_filter(cases)))
     cases = cases.annotate(hb_comment_count=Count(
         'case_updates', filter=Q(case_updates__source='mini_app_comment'),
-    ), queue_reported_at=Coalesce('timestamp', 'created_at'),
+    ), comment_count=Count('case_updates', filter=Q(case_updates__source__in=COMMENT_SOURCES), distinct=True),
+        queue_reported_at=Coalesce('timestamp', 'created_at'),
         queue_resolved_at=Coalesce('date_resolved', 'timestamp', 'created_at'))
     if status in {'pending', 'active'}:
         cases = cases.exclude(complaint_status='Closed').order_by('queue_reported_at', 'pk')
@@ -502,7 +511,7 @@ def list_cases_page(
             bounded_page_size = max(1, min(int(page_size or 10), 10))
         except (TypeError, ValueError):
             raise ComplaintCaseError('The requested case-list page is invalid. Refresh the queue.')
-        total = cases.count()
+        total = counts[status] if status in ('pending', 'resolved') else cases.count()
         pages = max(1, (total + bounded_page_size - 1) // bounded_page_size)
         current_page = min(requested_page, pages)
         offset = (current_page - 1) * bounded_page_size
@@ -531,7 +540,7 @@ def list_cases_page(
         return {
             'items': [serialize_case(case) for case in rows],
             **({'navigation': navigation} if order else {}),
-            'filter_options': filter_options,
+            'filter_options': filter_options, 'counts': counts,
             'next_cursor': '',
             'start_index': offset + 1 if rows else 0,
             'pagination': {
@@ -628,9 +637,38 @@ def case_detail(group_config, case_id: str, actor: ComplaintCaseActor | None = N
         reopen = next((item for item in updates if item.new_status == 'Reopened' and item.source not in ('mini_app_comment', 'mini_app_verification_comment', 'browser_staff_comment', 'mini_app_correction')), None)
     payload['latest_resolution'] = serialize_update(resolution) if resolution else None
     payload['latest_reopen'] = serialize_update(reopen) if reopen else None
-    payload['evidence'] = [serialize_evidence(evidence) for evidence in case.complaint_evidence.all()]
+    payload['evidence'] = case_evidence(group_config, actor, case)
     payload['location'] = location_for_case(case)
     return payload
+
+
+def publication_status(group_config, actor, case_id):
+    case = _case_for_group(group_config.group_id, case_id, actor=actor, prefetch_updates=False)
+    status = case.complaint_control.sync_status
+    if case.complaint_control.addressed_to == 'JBL':
+        status = 'not_required'
+    elif status in {'failed', 'pending'} and not complaint_sheet_projection_enabled(group_config, case):
+        status = 'suspended'
+    return {'sync_status': status, 'evidence': case_evidence(group_config, actor, case)}
+
+
+def case_evidence(group_config, actor, case):
+    files = [file for file in case.complaint_evidence.all() if str(file.group_id) == str(case.group_id)]
+    items = [serialize_evidence(evidence) for evidence in files]
+    if files and actor and actor_can(group_config, actor, 'complaint.case.evidence.view', case):
+        from complaint_publications.models import UploadFile
+        staged = dict(UploadFile.objects.filter(evidence__parsed_message=case, received_at__isnull=False,
+            attempt__group__group_id=case.group_id, content__isnull=False).values_list('evidence_id', 'operation__status'))
+        for evidence, data in zip(files, items):
+            if evidence.upload_status == 'success':
+                if evidence.drive_url.startswith(('https://drive.google.com/', 'https://docs.google.com/')):
+                    data['drive_link'] = evidence.drive_url
+            elif evidence.pk in staged:
+                data['previewable'] = True
+                data['preview_url'] = f'/api/complaints/evidence/{evidence.pk}/open/'
+                data['uploading'] = staged[evidence.pk] == 'running'
+                data['sharing_pending'] = bool(evidence.drive_file_id)
+    return items
 
 
 def case_history_page(group_config, case_id: str, actor: ComplaintCaseActor, *, cursor=''):
@@ -798,8 +836,8 @@ def resolution_comments_text(case, *, runs=None):
     return _feedback_text(case, 'mini_app_comment', runs=runs)
 
 
-def verification_comments_text(case):
-    return _feedback_text(case, 'mini_app_verification_comment')
+def verification_comments_text(case, *, runs=None):
+    return _feedback_text(case, 'mini_app_verification_comment', runs=runs)
 
 
 def verification_comment_case(group_config, actor, case_id, fields, uploaded_files=()):
@@ -825,6 +863,9 @@ def comment_case(group_config, actor: ComplaintCaseActor, case_id: str, fields: 
         content = upload.read(); upload.seek(0)
         files.append({'name': upload.name, 'sha256': hashlib.sha256(content).hexdigest()})
     action = 'verification_commented' if kind == 'jbl' else 'commented'
+    acknowledge = kind == 'hb' and str(fields.get('acknowledge', '')).lower() in {'1', 'true', 'on'}
+    if acknowledge:
+        action = 'acknowledged'
     digest = mutation_payload_hash({'action': action, 'note': note, 'actor': str(actor.user.pk), 'files': files})
     control = ensure_case_control(case, group_config)
     with transaction.atomic():
@@ -851,7 +892,9 @@ def comment_case(group_config, actor: ComplaintCaseActor, case_id: str, fields: 
                                           field_name=voice_field, case=case)
         projection_enabled = complaint_sheet_projection_enabled(group_config, case)
         before = control_snapshot(control, case)
-        if kind == 'hb' and case.source == 'complaint_mini_app' and case.complaint_status == 'Open':
+        if acknowledge and (case.source != 'complaint_mini_app' or case.complaint_status != 'Open'):
+            raise ComplaintCaseError('Only an opened complaint can be acknowledged.')
+        if acknowledge:
             case.complaint_status = 'Acknowledged'
             case.save(update_fields=['complaint_status'])
             action = 'acknowledged'
@@ -1942,17 +1985,38 @@ def finish_created_case(
     return case_detail(group_config, case_id, actor)
 
 
+def retained_preview(evidence):
+    from complaint_publications.models import UploadFile
+    row = UploadFile.objects.filter(
+        evidence=evidence, attempt__case_id=evidence.parsed_message_id,
+        attempt__group__group_id=evidence.group_id, attempt__committed_at__isnull=False,
+        received_at__isnull=False, content__isnull=False, content_hash=evidence.content_hash,
+        mime_type=evidence.mime_type, size=evidence.size,
+    ).only('content').first()
+    if row is not None:
+        content = bytes(row.content)
+        if len(content) == evidence.size and hashlib.sha256(content).hexdigest() == evidence.content_hash:
+            return content
+    return None
+
+
 def evidence_for_preview(group_config, actor: ComplaintCaseActor, evidence_id: str, *, original_download=False) -> ComplaintCaseEvidence:
     evidence = ComplaintCaseEvidence.objects.select_related('parsed_message').filter(
         pk=evidence_id, parsed_message__group_id=group_config.group_id,
     ).first()
-    if not evidence or evidence.upload_status != 'success' or not evidence.drive_file_id:
+    if not evidence or str(evidence.group_id) != str(group_config.group_id):
         raise ComplaintCaseError('Evidence is unavailable.')
     case = _case_for_group(group_config.group_id, evidence.parsed_message.message_id, actor=actor)
     if not actor_can(group_config, actor, 'complaint.case.evidence.view', case):
         raise ComplaintCaseError('Your role cannot view evidence for this case.')
     if not original_download and evidence.mime_type not in {'image/jpeg', 'image/png', 'image/webp', 'application/pdf'}:
         raise ComplaintCaseError('This older evidence type cannot be previewed inside the Mini App.')
+    if evidence.upload_status != 'success' or not evidence.drive_file_id:
+        if original_download:
+            raise ComplaintCaseError('Evidence is unavailable.')
+        evidence.preview_content = retained_preview(evidence)
+        if evidence.preview_content is None:
+            raise ComplaintCaseError('Evidence is unavailable.')
     return evidence
 
 
@@ -2043,10 +2107,11 @@ def resolution_history_text(case: ParsedMessage, *, runs=None) -> str:
 
 
 def resolution_sheet_cells(case):
-    runs = {'resolution_details': [], 'resolution_history': [], 'resolution_comments': []}
+    runs = {'resolution_details': [], 'resolution_history': [], 'resolution_comments': [], 'jbl_verification_comments': []}
     values = {
         'resolution_details': latest_resolution_text(case, runs=runs['resolution_details']),
         'resolution_history': resolution_history_text(case, runs=runs['resolution_history']),
+        'jbl_verification_comments': verification_comments_text(case, runs=runs['jbl_verification_comments']),
         'resolution_comments': resolution_comments_text(case, runs=runs['resolution_comments']),
     }
     return values, {field: links for field, links in runs.items() if links}
@@ -2315,7 +2380,8 @@ def serialize_case(case: ParsedMessage) -> dict[str, Any]:
     elif resolved:
         age_label = f'Closed after {age_days} day' + ('s' if age_days != 1 else '')
     else:
-        age_label = 'Opened today' if age_days == 0 else f'Open for {age_days} day' + ('s' if age_days != 1 else '')
+        age_label = ('Reported date unavailable' if age_days is None else 'Open under 24h' if age_days == 0
+                     else f'Open for {age_days} day' + ('s' if age_days != 1 else ''))
     # Keep the existing wire code for older clients. Staff surfaces use Opened.
     public_status = public_case_status(case)
     if public_status == 'OPENED':
@@ -2351,6 +2417,8 @@ def serialize_case(case: ParsedMessage) -> dict[str, Any]:
         'sla': sla_payload(control, case),
         'revision': control.revision,
         'customer_match_status': control.customer_match_status,
+        'comment_count': (case.comment_count if hasattr(case, 'comment_count') else
+                          case.case_updates.filter(source__in=COMMENT_SOURCES).count()),
         'hb_comment_count': (case.hb_comment_count if hasattr(case, 'hb_comment_count') else
                              case.case_updates.filter(source='mini_app_comment').count()),
         'sync_status': control.sync_status,
@@ -2447,6 +2515,7 @@ def complaint_history(case: ParsedMessage, updates=None, *, include_legacy_resol
         row = serialize_update(update)
         event = recorded.get(update.client_request_id) if update.client_request_id else None
         if event:
+            row['updated_by'] = row['updated_by'] or display_name(event.actor_label)
             row['action'] = event.action
             row['action_group'] = str(event.pk)
         elif not row['action']:
@@ -2483,9 +2552,9 @@ def complaint_history(case: ParsedMessage, updates=None, *, include_legacy_resol
             rows.append({'id': f'legacy-import:{case.pk}', 'action': 'legacy_imported', 'legacy_sections': sections, 'status': imported.proposal['fields']['status'],
                          'note': '\n\n'.join(filter(None, notes)), 'updated_by': display_name(event.actor_label) if event else '',
                          'created_at': format_datetime(imported.committed_at), 'actor_affiliation': ''})
-    elif include_legacy_resolution and case.resolution_details and not any(update.new_status == 'Closed' and update.source not in ('mini_app_comment', 'mini_app_verification_comment', 'browser_staff_comment', 'mini_app_correction') for update in updates):
+    elif include_legacy_resolution and case.source != 'complaint_mini_app' and case.date_resolved and case.resolution_details and not any(update.new_status == 'Closed' and update.source not in ('mini_app_comment', 'mini_app_verification_comment', 'browser_staff_comment', 'mini_app_correction') for update in updates):
         # Some imported complaints predate CaseUpdate; do not lose their note.
-        rows.append({'id': f'legacy-resolution:{case.pk}', 'status': 'Closed',
+        rows.append({'id': f'legacy-resolution:{case.pk}', 'action': 'legacy_resolution', 'status': case.complaint_status,
                      'note': case.resolution_details, 'updated_by': '',
                      'created_at': format_datetime(case.date_resolved), 'actor_affiliation': ''})
     codes = {change.get(f'{side}_value') for row in rows for change in row.get('changes', [])

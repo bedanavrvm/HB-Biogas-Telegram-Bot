@@ -149,13 +149,15 @@ def detail(group, actor, case):
     flow = getattr(control, 'workflow', None)
     rows = related(group, actor, case.customer_id, control.customer, control.customer_match_status).exclude(
         pk=case.pk).select_related('complaint_control__workflow')
+    action = (case.case_updates.filter(source='mini_app', new_status='Actioned').exclude(
+        old_status='Actioned').order_by('-created_at', '-pk').values('resolution_text', 'updated_by').first()
+        if case.complaint_status == 'Actioned' else None)
     return {'workflow_version': flow.version if flow else 1,
         'assigned_to_id': str(control.assigned_to_id or ''),
         'assigned_to': cases.display_name(control.assigned_to.get_full_name() or control.assigned_to.get_username()) if control.assigned_to else '',
         'routing_branch': case.branch_region or (flow.routing_branch.name if flow and flow.routing_branch else ''),
-        'action_note': case.case_updates.filter(source='mini_app', new_status='Actioned').exclude(
-            old_status='Actioned').order_by('-created_at', '-pk').values_list('resolution_text', flat=True).first()
-            if case.complaint_status == 'Actioned' else '',
+        'action_note': action['resolution_text'] if action else '',
+        'actioned_by': cases.display_name(action['updated_by']) if action else '',
         'actioned_at': cases.format_datetime(flow.actioned_at) if flow else '',
         'related_cases': [{'case_id': item.message_id, 'reference': item.complaint_control.reference_number,
             'date': cases.format_datetime(item.timestamp)[:10], 'status': item.complaint_status,
