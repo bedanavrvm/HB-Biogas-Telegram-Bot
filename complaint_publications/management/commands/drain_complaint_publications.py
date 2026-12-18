@@ -19,10 +19,10 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if not 1 <= options['limit'] <= 25 or not 1 <= options['max_seconds'] <= 240:
             raise CommandError('Use --limit 1-25 and --max-seconds 1-240.')
-        from complaint_workflow.reminders import dispatch
+        from complaint_workflow.reminders import dispatch, write_missing_route
         if not options['apply']:
             if options['reminders']:
-                self.stdout.write(f'Reminder routing: {dispatch(preview=True)}')
+                self.stdout.write(f'Reminder routing: {dispatch(preview=True, on_missing=write_missing_route(self.stdout.write))}')
             from complaint_legacy.publication import pending_rows
             self.stdout.write(f'DRY RUN: {queued_operations().count()} due publication(s); {pending_rows().values("case_id").distinct().count()} imported case(s) awaiting verified Sheet sync. No outbound calls or cleanup.')
             return
@@ -32,7 +32,7 @@ class Command(BaseCommand):
         try:
             if options['reminders']:
                 try:
-                    self.stdout.write(f'Reminders: {dispatch(seconds=options["max_seconds"] / 4)}')
+                    self.stdout.write(f'Reminders: {dispatch(on_missing=write_missing_route(self.stdout.write), seconds=options["max_seconds"] / 4)}')
                 except Exception as exc:
                     self.stderr.write(f'Reminders failed ({type(exc).__name__}). Continuing Sheet publication.')
             cleanup()

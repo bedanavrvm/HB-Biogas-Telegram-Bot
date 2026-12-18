@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'miniapp/base.css' %}?v=15">
-  <link rel="stylesheet" href="{% static 'miniapp/complaint_cases.css' %}?v=60">
+  <link rel="stylesheet" href="{% static 'miniapp/complaint_cases.css' %}?v=62">
 </head>
 <body class="complaint-cases-app" data-initial-case="{{ initial_case|escape }}" data-group-id="{{ group_id|escape }}" data-initial-view="{{ initial_view|default:'queueView' }}">
   {% include "complaint_cases/lucide_icons.html" %}
@@ -40,6 +40,11 @@
           <button type="button" id="complaintLegacySettingsLink" aria-controls="complaintLegacySettings" hidden><svg class="lucide" aria-hidden="true"><use href="#lucide-upload"></use></svg>Import</button>
         </nav>
       </div>
+      <details id="personalAlerts" hidden>
+        <summary>My reminder preferences</summary>
+        <button type="button" id="connectReminderBot" hidden>Allow Telegram DMs</button>
+        <label hidden><input id="allowWhatsApp" type="checkbox"><span></span></label>
+      </details>
       <div class="complaint-settings-sections">
         <section id="complaintTeams" hidden>
           <div class="team-heading"><h3>Team &amp; Escalation Map</h3><small id="teamCount"></small></div>
@@ -48,9 +53,15 @@
             <button type="submit" class="primary">Save</button>
             <small class="muted">New complaints only. Reminders apply to JBL reports only.</small>
           </form>
+          <form id="alertChannels" hidden>
+            <div class="team-heading"><strong>Reminder channels</strong><button type="submit" class="primary">Save</button></div>
+            <div id="channelChoices"></div>
+            <small>Private alerts go to the assigned officer and branch manager.</small>
+          </form>
           <div id="reminderControls" hidden>
             <button type="button" id="previewReminders"><svg class="lucide" aria-hidden="true"><use href="#lucide-send"></use></svg>Preview reminders</button>
             <p id="reminderResult" role="status"></p>
+            <div id="reminderRoutes"></div>
             <button type="button" id="sendReminders" class="primary" hidden>Send reminders now</button>
           </div>
           <div id="branchTeams"></div>
@@ -231,6 +242,6 @@
   <script>window.PORTAL_CONFIG={leafletStyles:"{% static 'miniapp/vendor-leaflet-1.9.4.css' %}",leafletScript:"{% static 'miniapp/vendor-leaflet-1.9.4.js' %}"};</script>
   <script src="{% static 'miniapp/asset_loader.js' %}?v=1"></script>
   {{ complaint_map|json_script:"complaintMapConfig" }}
-  <script src="{% static 'miniapp/complaint_cases.js' %}?v=20261217-workflow"></script>
+  <script src="{% static 'miniapp/complaint_cases.js' %}?v=20261218-alerts"></script>
 </body>
 </html>

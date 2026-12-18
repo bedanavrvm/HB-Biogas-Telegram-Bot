@@ -773,11 +773,13 @@
 
   async function runReminders(send) {
     const preview = $('previewReminders'), confirm = $('sendReminders'), result = $('reminderResult');
+    const routes = $('reminderRoutes');
+    routes.replaceChildren();
     preview.disabled = confirm.disabled = true;
     confirm.hidden = true;
     result.textContent = send ? 'Sending…' : 'Checking overdue cases…';
     try {
-      const {counts} = await json('settings/reminders/', {send, client_request_id:requestId('reminders')});
+      const {counts, missing_routes = [], deliveries = []} = await json('settings/reminders/', {send, client_request_id:requestId('reminders')});
       const missing = counts.missing_routing ? ' · Missing routing: ' + counts.missing_routing : '';
       if (send) {
         const attempted = ['sent','retry','failed','uncertain'].reduce((n,k)=>n+(counts[k]||0),0);
@@ -785,16 +787,96 @@
           counts.failed && 'Failed: ' + counts.failed, counts.uncertain && 'Unconfirmed: ' + counts.uncertain,
           counts.ready > attempted && 'Remaining: ' + (counts.ready-attempted)].filter(Boolean).join(' · ') + missing;
       } else {
-        result.textContent = (counts.ready ? 'Overdue cases for this Telegram group: ' + counts.ready : 'No reminders ready') + missing;
+        result.textContent = (counts.ready ? 'Ready to send: ' + counts.ready : 'No reminders ready') + missing;
         confirm.hidden = !counts.ready;
       }
+      if (!send && deliveries.length) routes.append(textNode('small', 'Case deliveries by destination'));
+      if (!send) for (const item of deliveries) {
+        const row = document.createElement('p');
+        row.append(textNode('span', channelNames[item.channel] + (item.channel === 'group' ? '' : ' / ' + item.recipient)),
+          textNode('strong', String(item.cases)));
+        routes.append(row);
+      }
+      for (const item of missing_routes) {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.append(textNode('strong', item.reference, 'case-reference'), textNode('span', item.branch),
+          textNode('small', item.reason, 'muted'));
+        row.onclick = () => openCase(item.case_id);
+        routes.append(row);
+      }
     } catch (error) {
-      result.textContent = send ? 'Delivery unconfirmed. Check the group.' : 'Preview unavailable.';
+      result.textContent = send ? 'Delivery unconfirmed. Check delivery logs.' : 'Preview unavailable.';
       presentError(error);
     } finally { preview.disabled = confirm.disabled = false; }
   }
   $('previewReminders').onclick = () => runReminders(false);
   $('sendReminders').onclick = () => runReminders(true);
+
+  const channelNames = {group:'Telegram group', dm:'Telegram DM', email:'Email', whatsapp:'WhatsApp'};
+  async function saveAlerts(payload, button) {
+    button.disabled = true;
+    try {
+      const result = await json('settings/team/', {...payload, client_request_id:requestId('alerts')});
+      state.routing = result.routing;
+      notify('Reminder settings saved.');
+    } catch (error) { presentError(error); }
+    finally {
+      button.disabled = false;
+      renderAlerts(state.routing?.alerts);
+    }
+  }
+
+  function renderAlerts(alerts) {
+    $('sendReminders').hidden = true;
+    $('reminderResult').textContent = '';
+    $('reminderRoutes').replaceChildren();
+    const dm = $('connectReminderBot'), wa = $('allowWhatsApp'), form = $('alertChannels');
+    $('personalAlerts').hidden = !(alerts?.connect_dm || alerts?.whatsapp);
+    dm.hidden = !alerts?.connect_dm;
+    dm.onclick = () => {
+      if (!telegram?.requestWriteAccess || (telegram.isVersionAtLeast && !telegram.isVersionAtLeast('6.9'))) {
+        notify('Open the bot in a private chat and tap Start.');
+        return;
+      }
+      telegram.requestWriteAccess(ok => notify(ok ? 'Telegram DMs enabled.' : 'Open the bot and tap Start.'));
+    };
+    const choice = alerts?.whatsapp;
+    wa.parentElement.hidden = !choice;
+    if (choice) {
+      wa.checked = choice.consent;
+      wa.disabled = !choice.ending && !choice.consent;
+      wa.nextElementSibling.textContent = choice.ending ? 'Allow WhatsApp reminders on number ending ' + choice.ending :
+        'Add a mobile number to your staff profile.';
+      wa.onchange = () => saveAlerts({whatsapp_consent:wa.checked, ending:choice.ending}, wa);
+    }
+    form.hidden = !alerts?.channels;
+    if (form.hidden) return;
+    const choices = $('channelChoices');
+    choices.replaceChildren();
+    for (const [key, name] of Object.entries(channelNames)) {
+      const label = document.createElement('label'), box = document.createElement('input');
+      box.type = 'checkbox';
+      box.value = key;
+      box.checked = alerts.channels.includes(key);
+      box.disabled = !alerts.available[key] && !box.checked;
+      label.append(box, textNode('span', name));
+      if (!alerts.available[key]) label.append(textNode('small', 'Setup needed'));
+      choices.append(label);
+    }
+    form.onchange = () => {
+      $('sendReminders').hidden = true;
+      $('reminderRoutes').replaceChildren();
+      $('reminderResult').textContent = 'Save channels before previewing.';
+      $('previewReminders').disabled = true;
+    };
+    $('previewReminders').disabled = false;
+    form.onsubmit = event => {
+      event.preventDefault();
+      const channels = [...choices.querySelectorAll(':checked')].map(input => input.value);
+      saveAlerts({channels, previous_channels:alerts.channels}, form.querySelector('button'));
+    };
+  }
 
   function renderTeams(expanded) {
     const routing = state.routing;
@@ -816,8 +898,7 @@
         } catch (error) { presentError(error); } finally { button.disabled = false; }
       };
     }
-    $('sendReminders').hidden = true;
-    $('reminderResult').textContent = '';
+    renderAlerts(routing?.alerts);
     if ($('teamLink').hidden) return;
     const container = $('branchTeams');
     $('teamCount').textContent = state.branches.length + (state.branches.length === 1 ? ' team' : ' teams');

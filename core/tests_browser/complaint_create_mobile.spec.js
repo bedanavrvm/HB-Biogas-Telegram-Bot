@@ -21,6 +21,7 @@ async function openCreate(page, role = 'OFFICER', native = false) {
       setText(text){this.text=text;}, show(){this.visible=true;}, hide(){this.visible=false;},
       onClick(fn){this.click=fn;}, offClick(){this.click=null;},
     };
+    webApp.requestWriteAccess = done => { window.requestedDM = true; done(true); };
     window.Telegram = {WebApp: webApp};
     Object.assign(window.MiniAppUtils, {initTelegram: () => webApp, setCloseProtection() {},
       bindCreationDraft(form, hooks) {window.__draftHooks = hooks; return {load() {}, clear() {}};}});
@@ -30,14 +31,29 @@ async function openCreate(page, role = 'OFFICER', native = false) {
       location: i === 2 ? '' : 'Training County', matched_on: 'name', conflicts: i === 1 ? ['Different entered ID'] : []}));
     const selection = {fields: {portal_source_key: 'fixture-0', portal_source_label: 'JBL-TEST-0', client_name: 'Training Client', customer_id: '1234567', customer_phone: '0700000000', secondary_phone: '', branch_region: 'TRAINING', county: 'TEST', sub_county: 'TEST-SUB', village: 'Training Village'}, location_options: locations, field_issues: {}, warnings: []};
     window.__selection = selection;
-    const routing = role === 'IT' || role === 'MANAGER' ? {edit:role==='IT', manage:role==='MANAGER', resolution_days:5, teams:[], managers:[{id:'1',name:'TEST MANAGER',scopes:['*']}],
+    const routing = role === 'IT' || role === 'MANAGER' ? {edit:role==='IT', manage:role==='MANAGER',
+      alerts:role==='IT'?{channels:['group'],available:{group:true,dm:true,email:false,whatsapp:true}}:{},  resolution_days:5, teams:[], managers:[{id:'1',name:'TEST MANAGER',scopes:['*']}],
       officers:[{id:'2',name:'TRAINING OFFICER',scopes:['*']},{id:'3',name:'SECOND OFFICER',scopes:['Training Branch']}]} : null;
     window.ComplaintCasesMiniAppApi = {
       async postJson(url, data) {
         if (url === 'bootstrap/') return {data: {routing, legacy_import_allowed:role==='IT', actor: {name: 'Training Officer', role, capabilities: ['complaint.queue.view', 'complaint.case.create', 'complaint.case.sync.retry']}, counts: {}, table_catalogue:[{key:'complaints',label:'Complaints',numbering:'row',columns:[{id:'row',label:'#'},{id:'case',label:'Complaint'}]}], branches: routing ? ['Training Branch','Second Branch'] : ['Training Branch'], categories: ['Product Issue'], location_options: locations}};
         if (url === 'settings/recovery/') return {items:[]};
         if (url === 'settings/reports/') return {data:{enabled:true,presets:['complaints'],groups:[{id:1}],schedules:[]}};
-        if (url === 'settings/reminders/') return {counts:data.send?{sent:2}:{ready:2,missing_routing:1}};
+        if (url === 'cases/training-case/') return {case:{case_id:'training-case',reference_number:'CMP-101',
+          customer_name:'TRAINING CLIENT',status:'OPEN',addressed_to:'HB',actions:{}}};
+        if (url === 'settings/reminders/') return {counts:data.send?{sent:2}:{ready:2,missing_routing:1},
+          deliveries:[{channel:'dm',recipient:'TRAINING OFFICER',cases:2}],missing_routes:data.send?[]:[{reference:'CMP-101',case_id:'training-case',branch:'Training Branch',
+            reason:'Assign a JBL officer. Set up the branch team'}]};
+        if (url === 'settings/team/' && data.channels) {
+          routing.alerts.channels = data.channels;
+          routing.alerts.connect_dm = data.channels.includes('dm');
+          routing.alerts.whatsapp = {ending:'5678',consent:false};
+          return {routing};
+        }
+        if (url === 'settings/team/' && 'whatsapp_consent' in data) {
+          routing.alerts.whatsapp.consent = data.whatsapp_consent;
+          return {routing};
+        }
         if (url === 'settings/team/' && data.resolution_days) {
           window.targetRequest = data;
           routing.resolution_days = data.resolution_days;
@@ -73,6 +89,20 @@ for (const width of [320,390,768]) test('IT settings '+width,async ({page},info)
   await page.locator('#targetForm input').fill('7');
   await page.locator('#targetForm button').click();
   expect(await page.evaluate(()=>window.targetRequest)).toMatchObject({previous_days:5,resolution_days:7});
+  await expect(page.getByLabel('Telegram group',{exact:true})).toBeChecked();
+  await expect(page.locator('#channelChoices input[value=email]')).toBeDisabled();
+  await page.locator('#channelChoices input[value=dm]').check();
+  await page.locator('#channelChoices input[value=whatsapp]').check();
+  await expect(page.locator('#previewReminders')).toBeDisabled();
+  await page.locator('#alertChannels button').click();
+  await page.locator('#personalAlerts summary').click();
+  await page.locator('#connectReminderBot').click();
+  expect(await page.evaluate(()=>window.requestedDM)).toBe(true);
+  await page.locator('#allowWhatsApp').check();
+  await expect(page.locator('#allowWhatsApp')).toBeEnabled();
+  await expect(page.locator('#allowWhatsApp')).toBeChecked();
+  await page.screenshot({path:info.outputPath('channels.png')});
+  await page.locator('#personalAlerts summary').click();
   await page.locator('#branchTeams summary').first().click();
   await page.locator('#branchTeams select').first().selectOption('1');
   await page.locator('#branchTeams input').first().check();
@@ -80,9 +110,16 @@ for (const width of [320,390,768]) test('IT settings '+width,async ({page},info)
   await page.getByRole('button',{name:'Save team'}).click();
   await expect(page.locator('#branchTeams summary').first()).toContainText('TEST MANAGER');
   await page.locator('#previewReminders').click();
-  await expect(page.locator('#reminderResult')).toContainText('Missing routing: 1');
+  await expect(page.locator('#reminderResult')).toContainText('Ready to send: 2 · Missing routing: 1');
 
+  await expect(page.locator('#reminderRoutes p')).toContainText('TRAINING OFFICER');
+  const route = page.locator('#reminderRoutes button');
+  await expect(route).toContainText('CMP-101');
+  await expect(route).toContainText('Training Branch');
+  await expect(route).toContainText('Assign a JBL officer. Set up the branch team');
+  await page.screenshot({path:info.outputPath('routing.png')});
   await page.locator('#sendReminders').click();
+  await expect(route).toHaveCount(0);
   await expect(page.locator('#reminderResult')).toHaveText('Sent: 2');
   for(const tab of await tabs.all()){
     await tab.click();
@@ -98,12 +135,19 @@ for (const width of [320,390,768]) test('IT settings '+width,async ({page},info)
   }
   await page.locator('#complaintSettingsClose').click();
   await expect(page.locator('#createView')).toBeVisible();
+  await page.locator('#complaintSettingsBtn').click();
+  await page.locator('#teamLink').click();
+  await page.locator('#previewReminders').click();
+  await route.click();
+  await expect(page.locator('#detailView')).toBeVisible();
+  await expect(page.locator('#detailView')).toContainText('CMP-101');
 });
 
 test('officer settings hide restricted controls',async ({page})=>{
   await page.locator('#complaintSettingsBtn').click();
   await expect(page.locator('.complaint-settings-nav button:visible')).toHaveCount(2);
   await expect(page.locator('#previewReminders')).toBeHidden();
+  await expect(page.locator('#alertChannels')).toBeHidden();
   await expect(page.locator('#complaintTableLayouts')).not.toHaveAttribute('hidden','');
 });
 

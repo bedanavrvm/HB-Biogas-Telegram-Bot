@@ -7,6 +7,8 @@ MODEL_METADATA = {
     for name, purpose, retention in (
         ('CaseWorkflow', 'Native verification policy, fix time and explicit repeat relationship.', 'Retain with owning case and audit history.'),
         ('BranchTeam', 'Escalation roster independent of grants.', 'Retain until owning group deletion.'),
-        ('Reminder', 'Daily Telegram reminder reservations and receipts.', 'Retain with owning case. No automatic purge.'),
+        ('ReminderPolicy', 'IT-selected escalation channels.', 'Retain until group deletion.'),
+        ('WhatsAppConsent', 'Staff WhatsApp reminder opt-in.', 'Remove on withdrawal, account or group deletion.'),
+        ('Reminder', 'Daily channel and recipient reminder reservations and receipts.', 'Retain with owning case. No automatic purge.'),
     )
 }

@@ -34,17 +34,44 @@ class BranchTeam(models.Model):
         constraints = [models.UniqueConstraint(fields=['group', 'branch'], name='complaints_one_branch_team')]
 
 
+class ReminderPolicy(models.Model):
+    group = models.OneToOneField('core.GroupSheetConfiguration', primary_key=True, on_delete=models.CASCADE,
+        related_name='complaint_reminder_policy', db_comment='Complaints group owning this IT policy.')
+    channels = models.JSONField(db_comment='Enabled reminder channels. An absent policy means group Telegram only.')
+
+    class Meta:
+        db_table = 'complaints_reminder_policy'
+        db_table_comment = 'Authoritative IT channel choices until group deletion.'
+
+
+class WhatsAppConsent(models.Model):
+    id = models.BigAutoField(primary_key=True, db_comment='Staff consent identity.')
+    group = models.ForeignKey('core.GroupSheetConfiguration', on_delete=models.CASCADE,
+        related_name='complaint_whatsapp_consents', db_comment='Group where the staff member opted in.')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='complaint_whatsapp_consents', db_comment='Staff member recording their own choice.')
+    phone_digest = models.CharField(max_length=64, db_comment='Keyed fingerprint invalidating consent on number change.')
+    granted_at = models.DateTimeField(auto_now=True, db_comment='Most recent explicit opt-in time.')
+
+    class Meta:
+        db_table = 'complaints_whatsapp_consent'
+        db_table_comment = 'Current voluntary WhatsApp consent, removed on withdrawal or staff or group deletion.'
+        constraints = [models.UniqueConstraint(fields=['group', 'user'], name='complaints_staff_whatsapp_choice')]
+
+
 class Reminder(models.Model):
+    channel = models.CharField(max_length=12, default='group', db_comment='Transport. Historical receipts are Telegram group posts.')
+    recipient = models.CharField(max_length=32, default='', blank=True, db_comment='Staff account key for private alerts. Empty for group posts.')
     id = models.BigAutoField(primary_key=True, db_comment='Delivery ledger identity.')
     workflow = models.ForeignKey(CaseWorkflow, on_delete=models.CASCADE, related_name='reminders',
         db_comment='Open complaint included in this group notification.')
     day = models.DateField(db_comment='Nairobi delivery day, shared by deadline and digest.')
     state = models.CharField(max_length=16, db_comment='Sending, sent, retry, uncertain or failed.')
-    attempts = models.PositiveIntegerField(default=1, db_comment='Telegram dispatch attempts.')
+    attempts = models.PositiveIntegerField(default=1, db_comment='Provider dispatch attempts.')
     attempted_at = models.DateTimeField(db_comment='Last dispatch reservation time.')
-    message_id = models.CharField(max_length=64, blank=True, db_comment='Telegram acknowledgement when known.')
+    message_id = models.CharField(max_length=128, blank=True, db_comment='Provider acknowledgement when known.')
 
     class Meta:
         db_table = 'complaints_reminder_delivery'
         db_table_comment = 'Daily send reservations and receipts retained with native complaints.'
-        constraints = [models.UniqueConstraint(fields=['workflow', 'day'], name='complaints_one_daily_reminder')]
+        constraints = [models.UniqueConstraint(fields=['workflow', 'day', 'channel', 'recipient'], name='complaints_daily_destination')]

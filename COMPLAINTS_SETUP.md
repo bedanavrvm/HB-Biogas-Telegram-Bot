@@ -4,6 +4,8 @@ Use this guide for the verified closure workflow introduced in commit `9be9e5e9`
 Start with [staff actions](#staff-actions) to find a feature or go straight to
 [Render setup](#render-setup) to schedule the worker.
 
+[Find skipped reminders and repair routing](#escalation-setup-and-troubleshooting)
+
 ## Staff actions
 
 HB sees **From JBL** in green for JBL complaints. JBL sees **To HB** in red.
@@ -61,7 +63,9 @@ new reference and deadline. Historical imports can retain older controls.
 
 Use **Reported by** in queue filters to choose All, From JBL or From HB. In Data Overview each reporting team has a separate view. **Resolution Time** is the median for timed app closures. Choose **All cases** on the resolution chart for individual dots and **Median** to switch back. **On Time** counts eligible app closures at or before their recorded deadlines. **Returned for action** counts a complaint once per period even if returned multiple times.
 
-## Prepare the team map
+## Escalation setup and troubleshooting
+
+### Prepare the team map
 
 1. Sign in with Complaints IT access. Open **Settings → Teams**, expand a branch, select its **Manager**, tick the officers who report to that manager and select **Save team**. Repeat for each branch.
 2. Check that both the manager and each officer have active Complaints grants covering that group and branch, and linked Telegram accounts. Resolve any **Telegram missing** labels. The map itself grants no access.
@@ -77,22 +81,109 @@ manager in the complaint group. Further reminders are eligible from 09:00
 Nairobi time on subsequent days until closure. Messages group up to ten cases
 for the same recipients and contain case links. Missing routes are skipped.
 
-## Send overdue reminders from Settings
+### Configure reminder channels
+
+Run `python manage.py migrate` before starting the updated web service and
+worker. Use the same secrets and launcher settings on both. The migration
+preserves existing daily receipts as Telegram group sends. Keep the existing
+cron command with `--apply --reminders`. No extra scheduler is needed.
+
+1. Open **Settings > Teams > Reminder channels** as Complaints IT. Select
+   channels and save for the current group. Only **Telegram group** starts on.
+   Clearing all choices pauses reminders without changing SLA deadlines.
+2. **Setup needed** means a required server setting is absent or invalid.
+   A configured switch cannot verify provider approval or handset delivery.
+   Saving a channel makes already overdue cases eligible on the next run.
+3. In **Preview reminders**, review the number of case deliveries per channel
+   and recipient. One case can count five times when group, DM and email are
+   selected for two staff. The same person in both roles receives one copy per
+   private channel. A broken private contact does not prevent other valid sends.
+4. Group posts mention both staff. Telegram and email use the uppercase customer
+   name as the link to the exact case, falling back to the CMP reference if
+   blank. Enable only for groups and inboxes authorized to see client names.
+   Links still require current Complaints access.
+
+| Channel | Setup |
+| --- | --- |
+| Telegram group | Configure `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` and `COMPLAINT_CASES_MINI_APP_SHORT_NAME`. Ensure the bot can post in the group. |
+| Telegram DM | Each officer and manager opens **Settings > My reminder preferences > Allow Telegram DMs**, then accepts the Telegram prompt. On older clients open the bot privately and tap **Start**. A linked account alone cannot guarantee delivery. |
+| Email | Set `RESEND_API_KEY` and `COMPLAINT_REMINDER_EMAIL_FROM` using a verified sender. In Django Admin under Report delivery, approve each staff account email as an active **Approved recipient** for Complaints and the group. Use the responsible branch or leave blank for group-wide coverage. Leave product blank. Suppressed addresses and approvals whose approver lost authority are skipped. This uses its own sender independently of scheduled reports. |
+| WhatsApp | Configure the Meta Cloud API sender and template below. Staff must opt in individually. |
+
+#### WhatsApp Business setup
+
+Use a registered business sender. Set `COMPLAINT_WA_TOKEN` in the service's
+secret settings, `COMPLAINT_WA_PHONE_ID` to its numeric sender ID,
+`COMPLAINT_WA_VERSION` to a supported Graph API version including the v prefix,
+`COMPLAINT_WA_TEMPLATE` to the approved template name and
+`COMPLAINT_WA_LANGUAGE` to the exact approved locale (default `en_US`).
+Request a body-only template with two positional text parameters, for example
+
+> You have {{1}} overdue complaints to review. Open Complaints at {{2}} to check the current queue.
+
+The first value is the batch count and the second is the group Mini App link.
+WhatsApp receives no client names or complaint descriptions. Provider charges
+may apply. Follow the [WhatsApp Business messaging policy](https://business.whatsapp.com/policy/).
+
+After IT enables WhatsApp, each recipient checks their staff profile's Kenyan
+mobile number and opens **Settings > My reminder preferences**. Confirm the
+last four digits and tick **Allow WhatsApp reminders**. Untick to withdraw.
+Changing the number requires fresh consent. Never use a customer's mobile.
+
+### Send overdue reminders from Settings
 
 In the Complaints Mini App, open **Settings → Teams → Preview reminders** with
 Complaints IT access. The preview counts eligible cases in the current Telegram
 group and flags missing routes. Check the branch manager, assigned officer
 and Telegram links before sending.
 
-Select **Send reminders now** to recheck eligibility and send to the group.
+Select **Send reminders now** to recheck eligibility and send via all saved channels.
 Manual runs can start before 09:00 for cases already due. They share the
-scheduled job’s limit of one successful reminder per case per Nairobi day.
+scheduled job's daily limit per case, channel and recipient in Nairobi.
 Preview again to check for remaining cases. Check the chat before investigating
-an unconfirmed delivery. Keep the cron job enabled for automatic reminders.
+an unconfirmed delivery and check the relevant provider logs. Sent means
+provider acceptance. Retryable failures wait at least five minutes, up to four
+attempts per day. Uncertain results are held to avoid duplicates. A fresh
+preview shows today's failed or uncertain deliveries for current routes.
+Keep the cron job enabled for automatic reminders.
 
 Settings shows one section at a time. **Layouts** manages personal columns,
 **Recovery** shows pending updates, **Reports** manages email schedules and
 **Import** opens historical intake. Access depends on Complaints permissions.
+
+### Which cases did the job skip?
+
+In **Settings > Teams > Preview reminders**, IT can tap a skipped CMP reference to
+open the case with normal case permissions. Each line gives the branch and the
+fixes needed. Preview sends nothing and reserves no reminders. It shows current
+eligibility for this group, so a later preview may differ from an earlier run.
+
+For the exact cases from a scheduled run, search its Render logs for
+`Reminder skipped:`. One complaint counts once even if it needs multiple fixes.
+For example, this training case needs both IT and a manager.
+
+```text
+Reminder skipped: CMP-101 | Training Branch | Assign a JBL officer. Set up the branch team
+Reminders: {'missing_routing': 1}
+```
+
+| Message | Who can fix it and how |
+| --- | --- |
+| Set up the branch team or select a branch manager | Complaints IT opens **Settings > Teams**, chooses the branch, manager and officers, then saves the team. |
+| Assign a JBL officer | A Complaints manager opens **Active > Stage > Unassigned**, opens the case, taps the pencil, selects **Assign officer** and saves the assignment. Saving a team alone leaves existing cases unassigned. |
+| Add the assigned officer to the branch team | IT updates the team if the officer is correct. Otherwise a manager reassigns the complaint. |
+| Missing branch, group, access or Telegram link | Ask the administrator to check the active branch, enabled Complaints group, current role and branch scope, and the staff member's linked Telegram account. |
+
+Preview again after saving. Overdue JBL cases in the verification workflow stay
+eligible while Opened, Acknowledged or Actioned, including after return for more
+work. Closing ends reminders. Legacy direct-close cases are excluded.
+Once repaired, a case can go out on the next eligible cron run. Use **Send
+reminders now** only if you want to notify the group immediately.
+
+For a read-only check across groups, run
+`python manage.py drain_complaint_publications --reminders` without `--apply`.
+This uses scheduled timing, including the 09:00 limit on repeat reminders.
+See [Render setup](#render-setup) before enabling a job. Keep one scheduler.
 
 ## Refresh existing Drive links
 
@@ -186,7 +277,7 @@ Create the cron job. After the build succeeds, wait for a scheduled run or
 choose **Trigger Run** while idle. Triggering during a run cancels it.
 Open **Logs** and check both preview lines.
 
-- `Reminder routing:` counts only currently due reminders. `ready` means the route is complete. `missing_routing` means the branch, assignment, manager, grants or Telegram links need attention. `{}` means none are due. It does not validate every branch.
+- `Reminder routing:` counts currently due reminders in preview. Look for `Reminder skipped:` above the summary for each affected case. `ready` means the route is complete. `missing_routing` means the branch, assignment, manager, grants or Telegram links need attention. `{}` means none are due. It does not validate every branch.
 - `DRY RUN:` reports due publications and imported cases awaiting verification. Preview makes no provider calls and cannot prove delivery or Google access.
 
 ### 3. Enable the live command

@@ -249,10 +249,20 @@ button{transition:border-color .16s ease,background-color .16s ease,color .16s e
 #settingsView h3 {font-size:16px;margin:0}
 #settingsView .team-heading {font-size:13px;font-weight:600}
 #settingsView small {font-size:12px;font-weight:500;color:var(--muted)}
+#personalAlerts,#alertChannels {margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px 12px;font-size:13px}
+#personalAlerts summary {cursor:pointer;font-weight:600}
+#personalAlerts button {margin-top:8px}
+#alertChannels button {width:auto;min-width:58px;margin-left:auto;min-height:32px;font-size:13px;padding:4px 12px}
+#personalAlerts label,#channelChoices label,#reminderRoutes p {display:flex;align-items:center;gap:8px;min-height:36px;margin:0;font-size:13px;overflow-wrap:anywhere}
+#channelChoices small,#reminderRoutes p strong {margin-left:auto}
+#personalAlerts input,#channelChoices input {width:17px;height:17px;flex:none;margin:0;accent-color:var(--tg-theme-link-color,#1674d1)}
 #reminderControls {margin-top:10px}
 #reminderControls button {display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:38px;font-size:13px}
 #reminderResult {margin:8px 0;font-size:13px}
 #reminderResult:empty {display:none}
+#reminderRoutes button {display:grid;grid-template-columns:auto 1fr;gap:3px 10px;text-align:left;margin:5px 0;padding:8px 10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;white-space:normal;overflow-wrap:anywhere}
+#reminderRoutes strong {color:var(--tg-theme-link-color,#1674d1)}
+#reminderRoutes small {grid-column:1/-1;font-size:12px}
 #branchTeams details,#complaintLegacySettings {background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-top:7px;overflow:hidden}
 #branchTeams details summary {cursor:pointer;display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:10px 12px;font-size:14px;overflow-wrap:anywhere}
 #branchTeams summary::-webkit-details-marker {display:none}

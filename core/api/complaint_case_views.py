@@ -1279,12 +1279,17 @@ def complaint_workflow_action(request, action, case_id=''):
             if not payload.get('client_request_id'):
                 raise ComplaintCaseError('A request ID is required.')
             try:
-                counts = dispatch(manual_group=group.group_id, preview=payload.get('send') is not True)
+                missing_routes, deliveries = [], []
+                counts = dispatch(manual_group=group.group_id, preview=payload.get('send') is not True,
+                                  on_missing=missing_routes.append, details=deliveries)
             except RuntimeError as exc:
                 raise ComplaintCaseError('Check the Telegram bot and Complaints launcher settings.') from exc
-            return JsonResponse({'ok': True, 'counts': counts})
+            return JsonResponse({'ok': True, 'counts': counts, 'missing_routes': missing_routes, 'deliveries': deliveries})
         if action == 'team':
-            if 'resolution_days' in payload:
+            if 'channels' in payload or 'whatsapp_consent' in payload:
+                from complaint_workflow.channels import configure
+                configure(group, actor, payload)
+            elif 'resolution_days' in payload:
                 services.set_target(group, actor, payload)
             else:
                 services.save_team(group, actor, payload)

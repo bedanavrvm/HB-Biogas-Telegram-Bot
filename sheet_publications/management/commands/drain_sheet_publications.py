@@ -10,7 +10,7 @@ from django.utils import timezone
 from complaint_legacy.publication import drain, pending_rows
 from complaint_publications.services import RUNNER, cleanup, queued_operations
 from complaint_publications.worker import publish
-from complaint_workflow.reminders import dispatch
+from complaint_workflow.reminders import dispatch, write_missing_route
 from core.models import IntegrationOperation, JawabuFarmerMaster
 from core.services.durable_jobs import begin_runner, finish_runner
 from core.services.portal_publication import PORTAL_PUBLICATION_RUNNER, attempt_publication, queued_publication_operations
@@ -114,7 +114,7 @@ class Command(BaseCommand):
                 cleanup()
             if options['reminders'] and claim('reminders', 300):
                 try:
-                    self.stdout.write(f'Reminders: {dispatch(seconds=seconds/4)}')
+                    self.stdout.write(f'Reminders: {dispatch(on_missing=write_missing_route(self.stdout.write), seconds=seconds/4)}')
                 except Exception as exc:
                     logger.warning('Reminder dispatch failed (%s)', type(exc).__name__)
             legacy = pending_rows().exists()

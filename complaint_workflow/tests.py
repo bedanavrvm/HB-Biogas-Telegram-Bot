@@ -95,15 +95,23 @@ class VerificationTests(TestCase):
         control.sla_started_at = timezone.now() - timedelta(days=6)
         control.sla_due_at = control.sla_started_at + timedelta(days=5)
         control.save()
-        services.save_team(self.config, self.actor('400'), {'branch': 'Nakuru',
-            'officers': [self.officer.pk], 'manager': self.manager.pk, 'revision': 0})
         def post(actor, send_now):
             return self.client.post(reverse('complaint_workflow_reminders'),
                 {'group_id': self.group.group_id, 'client_request_id': f'manual-{actor}-{send_now}', 'send': send_now},
                 content_type='application/json', HTTP_X_TELEGRAM_INIT_DATA=self.signed_init_data(actor))
         self.assertGreaterEqual(post('100', True).status_code, 400)
         self.assertEqual(reminders.dispatch(manual_group='another-group'), {})
-        self.assertEqual(post('400', False).json()['counts'], {'ready': 1})
+        preview = post('400', False).json()
+        self.assertEqual(preview['counts'], {'missing_routing': 1})
+        self.assertEqual(preview['missing_routes'], [{
+            'reference': control.reference_number, 'branch': 'Nakuru',
+            'case_id': self.item['case_id'], 'reason': 'Set up the branch team'}])
+        self.assertFalse(Reminder.objects.exists())
+        services.save_team(self.config, self.actor('400'), {'branch': 'Nakuru',
+            'officers': [self.officer.pk], 'manager': self.manager.pk, 'revision': 0})
+        ready = post('400', False).json()
+        self.assertEqual(ready['counts'], {'ready': 1})
+        self.assertEqual(ready['missing_routes'], [])
         send.assert_not_called()
         self.assertEqual(post('400', True).json()['counts']['sent'], 1)
         post('400', True)
@@ -129,6 +137,21 @@ class VerificationTests(TestCase):
             self.assertEqual(list(due.values_list('control__parsed_message__message_id', flat=True)), [new['case_id']])
         page = cases.list_cases_page(self.config, self.actor('100'), reporting_team='HB', page=1)
         self.assertEqual([row['case_id'] for row in page['items']], [hb['case_id']])
+
+    def test_missing_routes_list_each_case_in_cron_preview(self):
+        from django.core.management import call_command
+        from django.utils import timezone
+        from io import StringIO
+        self.create('100', 'second-missing')
+        self.create('300', 'exclude-hb')
+        cases.ComplaintCaseControl.objects.update(assigned_to=None, sla_due_at=timezone.now()-timedelta(days=1))
+        out = StringIO()
+        call_command('drain_complaint_publications', '--reminders', stdout=out)
+        lines = [line for line in out.getvalue().splitlines() if line.startswith('Reminder skipped:')]
+        self.assertEqual(len(lines), 2)
+        for control in cases.ComplaintCaseControl.objects.filter(addressed_to='HB', workflow__isnull=False):
+            self.assertIn(f'Reminder skipped: {control.reference_number} | Nakuru | Assign a JBL officer. Set up the branch team', lines)
+        self.assertFalse(Reminder.objects.exists())
 
     def test_hb_verifies_jbl_fix(self):
         item = self.create('300', 'hb-native-case')
@@ -210,3 +233,86 @@ class VerificationTests(TestCase):
         control.refresh_from_db()
         self.assertEqual(control.parsed_message.complaint_status, 'Acknowledged')
         self.assertEqual(IntegrationOperation.objects.filter(source_id=str(control.pk)).count(), 1)
+
+    @override_settings(TELEGRAM_BOT_TOKEN='test', TELEGRAM_BOT_USERNAME='test', COMPLAINT_CASES_MINI_APP_SHORT_NAME='cases',
+                       RESEND_API_KEY='test', COMPLAINT_REMINDER_EMAIL_FROM='alerts@example.com',
+                       COMPLAINT_WA_TOKEN='test', COMPLAINT_WA_VERSION='v23.0', COMPLAINT_WA_PHONE_ID='123',
+                       COMPLAINT_WA_TEMPLATE='test')
+    @patch('complaint_workflow.reminders.requests.post')
+    @patch('complaint_workflow.reminders.submit_email')
+    @patch('complaint_workflow.reminders.send', return_value='123')
+    def test_channel_delivery_and_consent(self, telegram, email, whatsapp):
+        from . import channels
+        from report_delivery.models import ApprovedRecipient
+        operator = self.actor('400')
+        services.save_team(self.config, operator, {'branch': 'Nakuru', 'officers': [self.officer.pk],
+                                                  'manager': self.manager.pk, 'revision': 0})
+        data = {'client_request_id': 'options', 'channels': ['group', 'dm', 'email', 'whatsapp'],
+                'previous_channels': ['group']}
+        with self.assertRaises(cases.ComplaintCaseError):
+            channels.configure(self.config, self.actor('100'), data)
+        channels.configure(self.config, operator, data)
+        channels.configure(self.config, operator, data)
+        self.officer.email = 'training@example.com'
+        self.officer.save(update_fields=['email'])
+        ApprovedRecipient.objects.create(group_configuration=self.group, workflow='complaint_cases',
+            authorized_by=operator.user, email=self.officer.email)
+        profile = self.officer.staff_profile
+        profile.phone_number = '0712345678'
+        profile.save()
+        channels.configure(self.config, self.actor('100'), {'client_request_id': 'consent',
+            'whatsapp_consent': True, 'ending': '5678'})
+        whatsapp.return_value.json.return_value = {'messages': [{'id': 'test'}]}
+        email.side_effect = [reminders.SubmissionError('busy', retryable=True), 'email-accepted']
+        due = CaseWorkflow.objects.get().control.sla_due_at
+        details = []
+        result = reminders.dispatch(now=due, preview=True, details=details)
+        self.assertEqual(result, {'missing_routing': 1, 'ready': 5})
+        self.assertEqual(len(details), 5)
+        self.assertFalse(Reminder.objects.exists())
+        result = reminders.dispatch(now=due)
+        self.assertEqual(result['sent'], 4)
+        self.assertEqual(result['retry'], 1)
+        self.assertEqual(telegram.call_count, 3)
+        self.assertIn('>SYNTHETIC CLIENT</a>', telegram.call_args.args[1])
+        self.assertIn('>SYNTHETIC CLIENT</a>', email.call_args.args[0]['html'])
+        self.assertNotIn('SYNTHETIC CLIENT', str(whatsapp.call_args))
+        self.assertEqual(whatsapp.call_args.kwargs['json']['to'], '254712345678')
+        reminders.dispatch(now=due + timedelta(minutes=6), manual_group=self.group.group_id)
+        self.assertEqual(email.call_count, 2)
+        self.assertEqual(telegram.call_count, 3)
+        whatsapp.assert_called_once()
+        profile.phone_number = '0712345679'
+        profile.save()
+        self.assertFalse(channels.opted_in(self.group.group_id, self.officer, channels.phone(self.officer)))
+        channels.configure(self.config, operator, {'channels': [], 'previous_channels': data['channels'],
+                                                  'client_request_id': 'disable'})
+        self.assertEqual(reminders.dispatch(now=due + timedelta(days=2), preview=True), {})
+
+    @override_settings(TELEGRAM_BOT_TOKEN='test', TELEGRAM_BOT_USERNAME='test', COMPLAINT_CASES_MINI_APP_SHORT_NAME='cases')
+    @patch('complaint_workflow.reminders.send')
+    def test_dm_failure_reassignment_and_closure(self, send):
+        from . import channels
+        from .models import BranchTeam
+        from core.models import AccessGrant
+        services.save_team(self.config, self.actor('400'), {'branch': 'Nakuru', 'officers': [self.officer.pk],
+                                                            'manager': self.manager.pk, 'revision': 0})
+        team = BranchTeam.objects.get(group=self.group)
+        channels.configure(self.config, self.actor('400'), {'channels':['dm'], 'previous_channels':['group'],
+                                                           'client_request_id':'private'})
+        due = CaseWorkflow.objects.get().control.sla_due_at
+        send.side_effect = [reminders.requests.ReadTimeout(), 'accepted']
+        self.assertEqual(reminders.dispatch(now=due)['uncertain'], 1)
+        issues = []
+        self.assertEqual(reminders.dispatch(now=due, preview=True, on_missing=issues.append), {})
+        self.assertIn('dm uncertain', issues[0]['reason'])
+        AccessGrant.objects.create(user=self.manager, workflow='complaint_cases', role='OFFICER',
+                                   group_configuration=self.group)
+        team.officers.add(self.manager)
+        cases.ComplaintCaseControl.objects.update(assigned_to=self.manager)
+        self.assertEqual(reminders.dispatch(now=due, preview=True), {})
+        self.assertEqual(reminders.dispatch(now=due+timedelta(days=2), manual_group=self.group.group_id,
+                                           preview=True), {'ready':1})
+        cases.ParsedMessage.objects.update(complaint_status='Closed')
+        self.assertEqual(reminders.dispatch(now=due+timedelta(days=3), preview=True), {})
+        self.assertEqual(send.call_count, 2)

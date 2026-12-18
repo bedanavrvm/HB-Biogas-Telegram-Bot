@@ -131,6 +131,12 @@ UI_DESIGN_LAB_ENABLED = config('UI_DESIGN_LAB_ENABLED', default=False, cast=bool
 
 # Resend report delivery is independent of Gmail appraisal ingestion.
 REPORT_EMAIL_DELIVERY_ENABLED = config('REPORT_EMAIL_DELIVERY_ENABLED', default=False, cast=bool)
+COMPLAINT_REMINDER_EMAIL_FROM = config('COMPLAINT_REMINDER_EMAIL_FROM', default='')
+COMPLAINT_WA_TOKEN = config('COMPLAINT_WA_TOKEN', default='')
+COMPLAINT_WA_PHONE_ID = config('COMPLAINT_WA_PHONE_ID', default='')
+COMPLAINT_WA_VERSION = config('COMPLAINT_WA_VERSION', default='')
+COMPLAINT_WA_TEMPLATE = config('COMPLAINT_WA_TEMPLATE', default='')
+COMPLAINT_WA_LANGUAGE = config('COMPLAINT_WA_LANGUAGE', default='en_US')
 RESEND_API_KEY = config('RESEND_API_KEY', default='')
 REPORT_EMAIL_FROM = config('REPORT_EMAIL_FROM', default='')
 REPORT_EMAIL_REPLY_TO = config('REPORT_EMAIL_REPLY_TO', default='')

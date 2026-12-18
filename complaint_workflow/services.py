@@ -65,7 +65,8 @@ def set_target(group, actor, data):
 def directory(group, actor):
     admin = permitted(group, actor, 'IT')
     manager = permitted(group, actor, 'MANAGER')
-    result = {'edit': admin, 'manage': manager, 'officers': [], 'managers': [], 'teams': []}
+    from .channels import options
+    result = {'alerts': options(group, actor, admin), 'edit': admin, 'manage': manager, 'officers': [], 'managers': [], 'teams': []}
     if admin:
         result['resolution_days'] = resolution_days(group.group_id)
     if not (admin or manager):

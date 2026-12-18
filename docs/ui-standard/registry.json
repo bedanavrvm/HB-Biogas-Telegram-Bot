@@ -2524,6 +2524,24 @@
       "sha256": "15f926ca9e58563c230fdb873671bb136a24916eae322577c87465e53e5364cd",
       "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-routing.md",
       "reason": "Resolution dots, time units, return events and separate historical colours."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.js",
+      "sha256": "ab4e928d16921155dacf442c70db974481c0aa96fbced2d1edfaac1941b1f29b",
+      "review_reference": "docs/ui-standard/reviews/2026-12-18-complaints-escalation.md",
+      "reason": "List skipped complaints and open their details from reminder results. Include per-group delivery choices and personal reminder preferences."
+    },
+    {
+      "path": "core/templates/complaint_cases/app.html",
+      "sha256": "f84cff9191cae801a9b241c1076e33a694c20b761b396327d8b92a4178688fc6",
+      "review_reference": "docs/ui-standard/reviews/2026-12-18-complaints-escalation.md",
+      "reason": "Reserve space for skipped complaints in Teams. Include per-group delivery choices and personal reminder preferences."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.css",
+      "sha256": "1a477aa86a77a1f4d4c34a7267902afb2c8246b895a6c31ac88ec773dd4da753",
+      "review_reference": "docs/ui-standard/reviews/2026-12-18-complaints-escalation.md",
+      "reason": "Wrap repair instructions beside the case reference. Include per-group delivery choices and personal reminder preferences."
     }
   ],
   "source_roots": [
