@@ -140,7 +140,8 @@
         "complaint_workflow/migrations/0001_initial.py",
         "complaint_workflow/models.py",
         "complaint_workflow/reminders.py",
-        "complaint_workflow/services.py"
+        "complaint_workflow/services.py",
+        "complaint_workflow/tests.py"
       ]
     },
     {
@@ -278,10 +279,11 @@
       "application_area": "Complaints",
       "children": [],
       "classification": "authoritative_record",
-      "column_count": 7,
+      "column_count": 10,
       "cross_domain_parents": [],
       "direct_orm_writers": [
-        "complaint_workflow/reminders.py"
+        "complaint_workflow/reminders.py",
+        "complaint_workflow/tests.py"
       ],
       "django_model": "complaint_workflow.Reminder",
       "domain": "complaints",
@@ -290,7 +292,7 @@
       "parents": [
         "complaint_workflow.CaseWorkflow"
       ],
-      "purpose": "Daily Telegram reminder reservations and receipts.",
+      "purpose": "Daily channel and recipient reminder reservations and receipts.",
       "retention": "Retain with owning case. No automatic purge.",
       "source_of_truth": true,
       "table": "complaints_reminder_delivery",
@@ -302,6 +304,35 @@
         "complaint_workflow/reminders.py",
         "complaint_workflow/tests.py",
         "sheet_publications/management/commands/drain_sheet_publications.py"
+      ]
+    },
+    {
+      "application_area": "Complaints",
+      "children": [],
+      "classification": "authoritative_record",
+      "column_count": 2,
+      "cross_domain_parents": [
+        "core.GroupSheetConfiguration"
+      ],
+      "direct_orm_writers": [
+        "complaint_workflow/channels.py"
+      ],
+      "django_model": "complaint_workflow.ReminderPolicy",
+      "domain": "complaints",
+      "explicit_indexes": [],
+      "lifecycle": "active",
+      "parents": [
+        "core.GroupSheetConfiguration"
+      ],
+      "purpose": "IT-selected escalation channels.",
+      "retention": "Retain until group deletion.",
+      "source_of_truth": true,
+      "table": "complaints_reminder_policy",
+      "used_by": [
+        "complaint_workflow/catalogue.py",
+        "complaint_workflow/channels.py",
+        "complaint_workflow/migrations/0003_reminder_channels.py",
+        "complaint_workflow/models.py"
       ]
     },
     {
@@ -377,7 +408,39 @@
         "complaint_publications/models.py",
         "complaint_publications/services.py",
         "complaint_publications/worker.py",
+        "core/services/complaint_cases.py",
         "core/services/group_reset.py"
+      ]
+    },
+    {
+      "application_area": "Complaints",
+      "children": [],
+      "classification": "authoritative_record",
+      "column_count": 5,
+      "cross_domain_parents": [
+        "auth.User",
+        "core.GroupSheetConfiguration"
+      ],
+      "direct_orm_writers": [
+        "complaint_workflow/channels.py"
+      ],
+      "django_model": "complaint_workflow.WhatsAppConsent",
+      "domain": "complaints",
+      "explicit_indexes": [],
+      "lifecycle": "active",
+      "parents": [
+        "auth.User",
+        "core.GroupSheetConfiguration"
+      ],
+      "purpose": "Staff WhatsApp reminder opt-in.",
+      "retention": "Remove on withdrawal, account or group deletion.",
+      "source_of_truth": true,
+      "table": "complaints_whatsapp_consent",
+      "used_by": [
+        "complaint_workflow/catalogue.py",
+        "complaint_workflow/channels.py",
+        "complaint_workflow/migrations/0003_reminder_channels.py",
+        "complaint_workflow/models.py"
       ]
     },
     {
@@ -833,6 +896,7 @@
         "complaint_legacy/tests_projection.py",
         "complaint_publications/services.py",
         "complaint_publications/worker.py",
+        "complaint_workflow/tests.py",
         "core/services/complaint_cases.py",
         "core/services/complaint_publication.py",
         "core/services/group_reset.py",
@@ -870,6 +934,7 @@
         "complaint_workflow/migrations/0002_verified_closure.py",
         "complaint_workflow/models.py",
         "complaint_workflow/services.py",
+        "complaint_workflow/tests.py",
         "core/services/complaint_cases.py",
         "core/services/complaint_corrections.py",
         "core/services/complaint_publication.py",
@@ -1275,6 +1340,8 @@
       "table": "core_complianceauditevent",
       "used_by": [
         "complaint_conversations/services.py",
+        "complaint_workflow/channels.py",
+        "complaint_workflow/services.py",
         "core/management/commands/sample_compliance_audit.py",
         "core/services/complaint_cases.py",
         "core/services/complaint_timing.py",
@@ -1573,6 +1640,8 @@
         "complaint_legacy.ImportUpload",
         "complaint_publications.UploadAttempt",
         "complaint_workflow.BranchTeam",
+        "complaint_workflow.ReminderPolicy",
+        "complaint_workflow.WhatsAppConsent",
         "core.AccessGrant",
         "core.ComplaintCategoryAvailability",
         "core.EmergencyAccessGrant",
@@ -1601,7 +1670,7 @@
         "requisitions.OrderSequenceState"
       ],
       "classification": "configuration",
-      "column_count": 15,
+      "column_count": 16,
       "cross_domain_parents": [],
       "direct_orm_writers": [
         "complaint_legacy/tests.py",
@@ -1654,6 +1723,7 @@
         "complaint_publications/models.py",
         "complaint_publications/services.py",
         "complaint_publications/worker.py",
+        "complaint_workflow/channels.py",
         "complaint_workflow/migrations/0002_verified_closure.py",
         "complaint_workflow/models.py",
         "complaint_workflow/services.py",
@@ -4705,6 +4775,7 @@
         "complaint_legacy/tests_browser.py",
         "complaint_legacy/tests_projection.py",
         "complaint_publications/worker.py",
+        "complaint_workflow/tests.py",
         "core/api/browser_complaint_operations.py",
         "core/api/views.py",
         "core/services/complaint_cases.py",
@@ -4748,6 +4819,7 @@
         "complaint_publications/worker.py",
         "complaint_workflow/reminders.py",
         "complaint_workflow/services.py",
+        "complaint_workflow/tests.py",
         "core/api/browser_complaint_operations.py",
         "core/api/browser_complaint_views.py",
         "core/api/complaint_case_views.py",
@@ -8996,6 +9068,7 @@
         "core.GroupSheetConfiguration"
       ],
       "direct_orm_writers": [
+        "complaint_workflow/tests.py",
         "report_delivery/services.py",
         "report_delivery/settings.py",
         "report_delivery/tests.py"
@@ -9013,6 +9086,8 @@
       "source_of_truth": true,
       "table": "report_delivery_recipient_root",
       "used_by": [
+        "complaint_workflow/channels.py",
+        "complaint_workflow/tests.py",
         "report_delivery/admin.py",
         "report_delivery/catalogue.py",
         "report_delivery/migrations/0001_initial.py",

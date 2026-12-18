@@ -2527,15 +2527,15 @@
     },
     {
       "path": "core/static/miniapp/complaint_cases.js",
-      "sha256": "ab4e928d16921155dacf442c70db974481c0aa96fbced2d1edfaac1941b1f29b",
+      "sha256": "1cb7651dc7dc9a92ce0847a11d7e53280cd9901a61fb880dedabae77c9892a61",
       "review_reference": "docs/ui-standard/reviews/2026-12-18-complaints-escalation.md",
-      "reason": "List skipped complaints and open their details from reminder results. Include per-group delivery choices and personal reminder preferences."
+      "reason": "Show resend counts and distinguish repeat confirmations alongside routing diagnostics. Include per-group delivery choices and personal reminder preferences."
     },
     {
       "path": "core/templates/complaint_cases/app.html",
-      "sha256": "f84cff9191cae801a9b241c1076e33a694c20b761b396327d8b92a4178688fc6",
+      "sha256": "40759ee3cf0451a8974ac8fee7d70edfa11b0254a07ce015300890315b52a810",
       "review_reference": "docs/ui-standard/reviews/2026-12-18-complaints-escalation.md",
-      "reason": "Reserve space for skipped complaints in Teams. Include per-group delivery choices and personal reminder preferences."
+      "reason": "Refresh the reminder script version for IT resend controls. Include per-group delivery choices and personal reminder preferences."
     },
     {
       "path": "core/static/miniapp/complaint_cases.css",

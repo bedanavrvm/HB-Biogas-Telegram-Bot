@@ -62,6 +62,8 @@ class WhatsAppConsent(models.Model):
 class Reminder(models.Model):
     channel = models.CharField(max_length=12, default='group', db_comment='Transport. Historical receipts are Telegram group posts.')
     recipient = models.CharField(max_length=32, default='', blank=True, db_comment='Staff account key for private alerts. Empty for group posts.')
+    command = models.CharField(max_length=64, default='', blank=True,
+        db_comment='IT send request fingerprint. Empty for scheduled deliveries.')
     id = models.BigAutoField(primary_key=True, db_comment='Delivery ledger identity.')
     workflow = models.ForeignKey(CaseWorkflow, on_delete=models.CASCADE, related_name='reminders',
         db_comment='Open complaint included in this group notification.')
@@ -74,4 +76,4 @@ class Reminder(models.Model):
     class Meta:
         db_table = 'complaints_reminder_delivery'
         db_table_comment = 'Daily send reservations and receipts retained with native complaints.'
-        constraints = [models.UniqueConstraint(fields=['workflow', 'day', 'channel', 'recipient'], name='complaints_daily_destination')]
+        constraints = [models.UniqueConstraint(fields=['workflow', 'day', 'channel', 'recipient', 'command'], name='complaints_destination_command')]

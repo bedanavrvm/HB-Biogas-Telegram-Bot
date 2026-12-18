@@ -788,6 +788,8 @@
           counts.ready > attempted && 'Remaining: ' + (counts.ready-attempted)].filter(Boolean).join(' · ') + missing;
       } else {
         result.textContent = (counts.ready ? 'Ready to send: ' + counts.ready : 'No reminders ready') + missing;
+        if (counts.resends) result.textContent += ' \u00b7 Already sent today: ' + counts.resends;
+        confirm.textContent = counts.resends ? (counts.ready === counts.resends ? 'Resend reminders' : 'Send and resend reminders') : 'Send reminders now';
         confirm.hidden = !counts.ready;
       }
       if (!send && deliveries.length) routes.append(textNode('small', 'Case deliveries by destination'));

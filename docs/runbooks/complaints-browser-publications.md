@@ -44,8 +44,11 @@ python manage.py drain_complaint_publications --apply --reminders --limit 10 --m
 Omit `--reminders` for publication alone. Only JBL reports receive reminders, starting at the captured deadline
 (default 120 hours). Subsequent reminders run from 09:00 Nairobi time each day while
 the case stays active. Each group message mentions the assigned officer
-and branch manager and links up to ten complaints. A daily reservation per
-complaint prevents duplicate sends. An uncertain delivery waits until the
+and branch manager and links up to ten complaints. Scheduled runs skip deliveries already sent that day.
+Complaints IT can use **Settings > Teams > Preview reminders** to see how many
+deliveries were already sent today. Confirm to send all eligible overdue reminders
+again, including those already sent. Repeat preview and confirm for each resend.
+Each confirmation keeps a separate receipt. Replaying the same request is safe. An uncertain delivery waits until the
 next day. Check failed and uncertain receipts after provider outages.
 
 Without `--apply`, the command only counts due work: it makes no provider calls

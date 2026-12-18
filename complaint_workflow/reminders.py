@@ -135,15 +135,25 @@ def deliver(target, lines, reserved, day):
     return send(target.address, '\n'.join(lines))
 
 
-def pending(flow, target, now):
-    for receipt in flow.today:
-        if (receipt.channel, receipt.recipient) == (target.channel, target.recipient):
-            return receipt.state == 'retry' and receipt.attempts < 4 and receipt.attempted_at <= now - timedelta(minutes=5)
-    return True
+def reservation(flow, target, now, command):
+    # Newest first. A repeated HTTP request must never become a new resend.
+    receipts = [r for r in flow.today if (r.channel, r.recipient) == (target.channel, target.recipient)]
+    if not receipts:
+        return 'new'
+    latest = receipts[0]
+    if command and any(r.command == command for r in receipts):
+        return None
+    if latest.state == 'sent' and command:
+        return 'resend'
+    if latest.state == 'retry' and latest.attempts < 4 and latest.attempted_at <= now - timedelta(minutes=5):
+        return 'retry'
+    return None
 
 
-def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, on_missing=None, details=None):
+def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, command='', on_missing=None, details=None):
     from core.models import ParsedMessage
+    if command and manual_group is None:
+        raise ValueError('Manual sends require a group.')
     now = now or timezone.now()
     day = now.astimezone(ZoneInfo('Africa/Nairobi')).date()
     deadline = time.monotonic() + seconds
@@ -152,7 +162,7 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, on_missi
     stale = Reminder.objects.filter(state='sending', attempted_at__lt=now-timedelta(minutes=10))
     rows = due(now, manual=manual_group is not None).select_related('control__parsed_message', 'control__branch_ref',
         'control__assigned_to__staff_profile', 'routing_branch').prefetch_related(
-            Prefetch('reminders', queryset=Reminder.objects.filter(day=day), to_attr='today'))
+            Prefetch('reminders', queryset=Reminder.objects.filter(day=day).order_by('-pk'), to_attr='today'))
     if manual_group is not None:
         rows = rows.filter(control__parsed_message__group_id=manual_group)
         stale = stale.filter(workflow__control__parsed_message__group_id=manual_group)
@@ -193,7 +203,10 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, on_missi
                                     'label': 'Reminder delivery',
                                     'reason': f'{target.channel} {receipt.state}' + (
                                         ' - enable bot messages in Settings' if target.channel == 'dm' else '')})
-            if pending(flow, target, now):
+            action = reservation(flow, target, now, command)
+            if action:
+                if action == 'resend':
+                    counts['resends'] += 1
                 counts['ready'] += 1
                 if target.channel == 'email':
                     starts[flow.pk] = control.sla_started_at
@@ -222,22 +235,22 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, on_missi
                      .order_by('pk').values_list('pk', flat=True))
                 enabled = channels.enabled(target.group)
                 for flow in rows.filter(pk__in=keys):
-                    if not pending(flow, target, now) or target not in destinations(flow, enabled)[0]:
+                    action = reservation(flow, target, now, command)
+                    if not action or target not in destinations(flow, enabled)[0]:
                         continue
                     control = flow.control
                     case = control.parsed_message
                     url = build_complaint_cases_launcher_url(target.group, case_id=case.message_id)
                     if not url:
                         raise RuntimeError('Configure a Complaints launcher before enabling reminders.')
-                    receipt, created = Reminder.objects.get_or_create(workflow=flow, day=day,
-                        channel=target.channel, recipient=target.recipient,
-                        defaults={'attempted_at': now, 'state': 'sending'})
-                    if not created:
-                        if receipt.state != 'retry':
-                            continue
+                    if action == 'retry':
+                        receipt = next(r for r in flow.today if (r.channel, r.recipient) == (target.channel, target.recipient))
                         receipt.attempts += 1
                         receipt.attempted_at, receipt.state = now, 'sending'
                         receipt.save()
+                    else:
+                        receipt = Reminder.objects.create(workflow=flow, day=day, command=command,
+                            channel=target.channel, recipient=target.recipient, attempted_at=now, state='sending')
                     reserved.append(receipt.pk)
                     branch = control.branch_ref or flow.routing_branch
                     cases.append((control.reference_number, branch.name, case.message_id))

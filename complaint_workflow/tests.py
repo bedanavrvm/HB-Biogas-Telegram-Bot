@@ -95,9 +95,9 @@ class VerificationTests(TestCase):
         control.sla_started_at = timezone.now() - timedelta(days=6)
         control.sla_due_at = control.sla_started_at + timedelta(days=5)
         control.save()
-        def post(actor, send_now):
+        def post(actor, send_now, click=0):
             return self.client.post(reverse('complaint_workflow_reminders'),
-                {'group_id': self.group.group_id, 'client_request_id': f'manual-{actor}-{send_now}', 'send': send_now},
+                {'group_id': self.group.group_id, 'client_request_id': f'manual-{actor}-{send_now}-{click}', 'send': send_now},
                 content_type='application/json', HTTP_X_TELEGRAM_INIT_DATA=self.signed_init_data(actor))
         self.assertGreaterEqual(post('100', True).status_code, 400)
         self.assertEqual(reminders.dispatch(manual_group='another-group'), {})
@@ -117,6 +117,14 @@ class VerificationTests(TestCase):
         post('400', True)
         reminders.dispatch()
         send.assert_called_once()
+        for click in (1, 2):
+            self.assertEqual(post('400', False).json()['counts'], {'ready': 1, 'resends': 1})
+            self.assertEqual(post('400', True, click).json()['counts']['sent'], 1)
+            post('400', True, click)
+            post('400', True)
+            reminders.dispatch()
+            self.assertEqual(send.call_count, 1 + click)
+        self.assertEqual(Reminder.objects.filter(state='sent').count(), 3)
 
     def test_target_is_prospective_and_hb_never_escalates(self):
         from django.utils import timezone
@@ -262,7 +270,7 @@ class VerificationTests(TestCase):
         channels.configure(self.config, self.actor('100'), {'client_request_id': 'consent',
             'whatsapp_consent': True, 'ending': '5678'})
         whatsapp.return_value.json.return_value = {'messages': [{'id': 'test'}]}
-        email.side_effect = [reminders.SubmissionError('busy', retryable=True), 'email-accepted']
+        email.side_effect = [reminders.SubmissionError('busy', retryable=True), 'email-accepted', 'email-resent']
         due = CaseWorkflow.objects.get().control.sla_due_at
         details = []
         from io import StringIO
@@ -295,6 +303,11 @@ class VerificationTests(TestCase):
         self.assertNotIn(self.officer.email, log.getvalue())
         self.assertEqual(telegram.call_count, 3)
         whatsapp.assert_called_once()
+        original_key = email.call_args.kwargs['key']
+        resend = reminders.dispatch(now=due + timedelta(minutes=8), manual_group=self.group.group_id, command='fresh')
+        self.assertEqual(resend['sent'], 5)
+        self.assertNotEqual(original_key, email.call_args.kwargs['key'])
+        self.assertEqual(reminders.dispatch(now=due + timedelta(minutes=9)), {'missing_routing': 1})
         profile.phone_number = '0712345679'
         profile.save()
         self.assertFalse(channels.opted_in(self.group.group_id, self.officer, channels.phone(self.officer)))

@@ -41,7 +41,8 @@ async function openCreate(page, role = 'OFFICER', native = false) {
         if (url === 'settings/reports/') return {data:{enabled:true,presets:['complaints'],groups:[{id:1}],schedules:[]}};
         if (url === 'cases/training-case/') return {case:{case_id:'training-case',reference_number:'CMP-101',
           customer_name:'TRAINING CLIENT',status:'OPEN',addressed_to:'HB',actions:{}}};
-        if (url === 'settings/reminders/') return {counts:data.send?{sent:2}:{ready:2,missing_routing:1},
+        if (url === 'settings/reminders/' && data.send) window.lastSend = data.client_request_id;
+        if (url === 'settings/reminders/') return {counts:data.send?{sent:2}:{ready:2,missing_routing:1,resends:window.lastSend?2:0},
           deliveries:[{channel:'dm',recipient:'TRAINING OFFICER',cases:2}],missing_routes:data.send?[]:[{reference:'CMP-101',case_id:'training-case',branch:'Training Branch',
             reason:'Assign a JBL officer. Set up the branch team'}]};
         if (url === 'settings/team/' && data.channels) {
@@ -121,6 +122,12 @@ for (const width of [320,390,768]) test('IT settings '+width,async ({page},info)
   await page.locator('#sendReminders').click();
   await expect(route).toHaveCount(0);
   await expect(page.locator('#reminderResult')).toHaveText('Sent: 2');
+  const firstSend = await page.evaluate(()=>window.lastSend);
+  await page.locator('#previewReminders').click();
+  await expect(page.locator('#reminderResult')).toContainText('Already sent today: 2');
+  await page.getByRole('button',{name:'Resend reminders'}).click();
+  await expect(page.locator('#reminderResult')).toHaveText('Sent: 2');
+  expect(await page.evaluate(()=>window.lastSend)).not.toEqual(firstSend);
   for(const tab of await tabs.all()){
     await tab.click();
     await expect(page.locator('.complaint-settings-sections > section:not([hidden])')).toHaveCount(1);

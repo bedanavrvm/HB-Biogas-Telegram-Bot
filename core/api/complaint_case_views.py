@@ -1273,6 +1273,7 @@ def complaint_workflow_action(request, action, case_id=''):
         return error
     try:
         if action == 'reminders':
+            from hashlib import sha256
             from complaint_workflow.reminders import dispatch
             if not services.permitted(group, actor, 'IT'):
                 raise ComplaintCaseError('Only Complaints IT can trigger reminders.')
@@ -1280,7 +1281,8 @@ def complaint_workflow_action(request, action, case_id=''):
                 raise ComplaintCaseError('A request ID is required.')
             try:
                 missing_routes, deliveries = [], []
-                counts = dispatch(manual_group=group.group_id, preview=payload.get('send') is not True,
+                command = sha256(payload['client_request_id'].encode()).hexdigest()
+                counts = dispatch(manual_group=group.group_id, command=command, preview=payload.get('send') is not True,
                                   on_missing=missing_routes.append, details=deliveries)
             except RuntimeError as exc:
                 raise ComplaintCaseError('Check the Telegram bot and Complaints launcher settings.') from exc

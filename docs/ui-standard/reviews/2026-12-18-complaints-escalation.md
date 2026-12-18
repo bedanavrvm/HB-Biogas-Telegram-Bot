@@ -23,3 +23,11 @@ a synthetic Telegram permission prompt, WhatsApp opt-in, and the recipient
 breakdown. The officer check keeps the group policy hidden. channels.png
 at 320 px shows the phone suffix, provider status and wrapped labels.
 Provider calls and native handset prompts require separate validation.
+
+## IT resends
+
+The existing preview status shows how many deliveries were sent today. The
+confirmation button reads **Resend reminders** when all are repeats and
+**Send and resend reminders** for a mix. The template updates the script version.
+Playwright IT settings checks at 320, 390 and 768 px exercised a second preview
+and resend with distinct request IDs against synthetic responses.
