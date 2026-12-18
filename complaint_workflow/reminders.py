@@ -113,11 +113,11 @@ def send(group_id, body):
     return str(response.json()['result']['message_id'])
 
 
-def deliver(target, lines, reserved):
+def deliver(target, lines, reserved, day):
     if target.channel == 'email':
-        return submit_email({'from': settings.COMPLAINT_REMINDER_EMAIL_FROM, 'to': [target.address],
-            'subject': 'Overdue JBL complaints', 'html': '<br>'.join(lines)},
-            key='complaints-' + '-'.join(map(str, reserved)))
+        from report_delivery.reminder_email import build_reminder
+        payload = build_reminder(target.address, day, build_complaint_cases_launcher_url(target.group), lines)
+        return submit_email(payload, key='complaints-' + '-'.join(map(str, reserved)))
     if target.channel == 'whatsapp':
         url = build_complaint_cases_launcher_url(target.group)
         response = requests.post(
@@ -159,6 +159,7 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, on_missi
     if not preview:
         stale.update(state='uncertain')
     routes, policies = {}, {}
+    starts = {}
     for flow in rows.iterator(chunk_size=100):
         control = flow.control
         group_id = control.parsed_message.group_id
@@ -194,6 +195,8 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, on_missi
                                         ' - enable bot messages in Settings' if target.channel == 'dm' else '')})
             if pending(flow, target, now):
                 counts['ready'] += 1
+                if target.channel == 'email':
+                    starts[flow.pk] = control.sla_started_at
                 batches[target].append(flow.pk)
     if details is not None:
         for target, ids in batches.items():
@@ -202,11 +205,15 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, on_missi
     if preview:
         return dict(counts)
     for target, ids in batches.items():
+        if target.channel == 'email':
+            ids.sort(key=starts.__getitem__)
         for offset in range(0, len(ids), 10):
             if time.monotonic() >= deadline:
                 return dict(counts)
             lines = [f'<b>Overdue complaints</b> \u00b7 {day:%d/%m/%Y}']
-            if target.channel == 'group':
+            if target.channel == 'email':
+                lines = []
+            elif target.channel == 'group':
                 lines.append(target.label)
             reserved, cases = [], []
             with transaction.atomic():
@@ -236,15 +243,22 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, on_missi
                     cases.append((control.reference_number, branch.name, case.message_id))
                     age = (now - control.sla_started_at).days
                     stage = public_case_status(case).title()
+                    name = display_name(case.customer_name) or control.reference_number or 'Complaint'
+                    if target.channel == 'email':
+                        officer = control.assigned_to
+                        lines.append({'name': name, 'url': url, 'age': age, 'stage': stage,
+                                      'started': control.sla_started_at, 'branch': branch.name,
+                                      'officer_id': officer.pk,
+                                      'officer': display_name(officer.get_full_name() or officer.get_username())})
+                        continue
                     if stage == 'Actioned':
                         stage = 'Actioned \u00b7 awaiting JBL verification'
-                    name = display_name(case.customer_name) if (case.customer_name or '').strip() else control.reference_number
                     lines.append(f'<a href="{escape(url)}">{escape(name or "Complaint")}</a> \u00b7 {age} days \u00b7 {stage}')
             if not reserved:
                 continue
             message_id = ''
             try:
-                message_id = deliver(target, lines, reserved)
+                message_id = deliver(target, lines, reserved, day)
                 state = 'sent'
             except SubmissionError as exc:
                 state = 'uncertain' if exc.ambiguous else 'retry' if exc.retryable else 'failed'

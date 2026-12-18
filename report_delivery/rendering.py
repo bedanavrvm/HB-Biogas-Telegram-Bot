@@ -171,6 +171,15 @@ def report_pdf(snapshot, configuration=None):
     return HTML(string=report_html(snapshot, configuration, graphs=True), url_fetcher=_safe_fetch).write_pdf()
 
 
+def brand_logo():
+    try:
+        return {'filename': 'jawabu-logo.png', 'content_type': 'image/png',
+                'content_id': BRAND_LOGO_ID, 'content': base64.b64encode(BRAND_LOGO_PATH.read_bytes()).decode()}
+    except OSError:
+        # A packaging mistake must not prevent delivery of the email.
+        return None
+
+
 def build_payload(snapshot, email, configuration):
     context = email_context(snapshot, configuration)
     from .email_charts import chart_png
@@ -200,12 +209,8 @@ def build_payload(snapshot, email, configuration):
     rendered = [section for section in context['graph_sections'] if section.get('graph') or section.get('empty_message')]
     context['fallback_sections'] = [section for section in context['graph_sections'] if not section.get('graph') and not section.get('empty_message')]
     context['graph_pairs'] = [rendered[i:i + 2] for i in range(0, len(rendered), 2)]
-    try:
-        logo = {'filename': 'jawabu-logo.png', 'content_type': 'image/png',
-                'content_id': BRAND_LOGO_ID, 'content': base64.b64encode(BRAND_LOGO_PATH.read_bytes()).decode()}
-    except OSError:
-        # A packaging mistake must not prevent delivery of the report itself.
-        logo = None
+    logo = brand_logo()
+    if not logo:
         context['logo_src'] = ''
     stem = f'{snapshot["preset"]}-report-{snapshot["run_at"][:10]}'
     sender = settings.REPORT_EMAIL_FROM

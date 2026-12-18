@@ -280,7 +280,10 @@ class VerificationTests(TestCase):
         self.assertEqual(result['retry'], 1)
         self.assertEqual(telegram.call_count, 3)
         self.assertIn('>SYNTHETIC CLIENT</a>', telegram.call_args.args[1])
-        self.assertIn('>SYNTHETIC CLIENT</a>', email.call_args.args[0]['html'])
+        payload = email.call_args.args[0]
+        self.assertIn('>SYNTHETIC CLIENT</a>', payload['html'])
+        self.assertIn('1 Overdue Complaint', payload['subject'])
+        self.assertIn(cases.build_complaint_cases_launcher_url(self.group.group_id, self.item['case_id']), payload['text'])
         self.assertNotIn('SYNTHETIC CLIENT', str(whatsapp.call_args))
         self.assertEqual(whatsapp.call_args.kwargs['json']['to'], '254712345678')
         reminders.dispatch(now=due + timedelta(minutes=6), manual_group=self.group.group_id)

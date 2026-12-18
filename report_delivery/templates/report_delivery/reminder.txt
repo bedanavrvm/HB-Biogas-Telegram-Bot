@@ -1,0 +1,10 @@
+{% autoescape off %}JAWABU BIASHARA | {{ title }} | {{ date }}{% if branch %} | {{ branch }}{% endif %}
+Overdue: {{ count }} | Awaiting HB: {{ hb }} | Awaiting JBL: {{ jbl }}
+{% for row in rows %}
+{{ row.name }} | {{ row.age }} day{{ row.age|pluralize }} open | {% if row.stage == 'Actioned' %}Awaiting verification{% else %}{{ row.stage }}{% endif %}
+{% if not branch %}{{ row.branch }}
+{% endif %}{% if show_officers %}Officer: {{ row.officer }}
+{% endif %}{{ row.url }}
+{% endfor %}
+Open Complaints: {{ queue_url }}
+{% endautoescape %}
