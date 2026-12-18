@@ -255,8 +255,7 @@ class VerificationTests(TestCase):
         channels.configure(self.config, operator, data)
         self.officer.email = 'training@example.com'
         self.officer.save(update_fields=['email'])
-        ApprovedRecipient.objects.create(group_configuration=self.group, workflow='complaint_cases',
-            authorized_by=operator.user, email=self.officer.email)
+        self.assertFalse(ApprovedRecipient.objects.filter(email__iexact=self.officer.email).exists())
         profile = self.officer.staff_profile
         profile.phone_number = '0712345678'
         profile.save()
@@ -266,7 +265,13 @@ class VerificationTests(TestCase):
         email.side_effect = [reminders.SubmissionError('busy', retryable=True), 'email-accepted']
         due = CaseWorkflow.objects.get().control.sla_due_at
         details = []
-        result = reminders.dispatch(now=due, preview=True, details=details)
+        from io import StringIO
+        log = StringIO()
+        report = reminders.write_missing_route(log.write)
+        result = reminders.dispatch(now=due, preview=True, details=details, on_missing=report)
+        self.assertIn('Partial reminder routing:', log.getvalue())
+        self.assertNotIn('Reminder skipped:', log.getvalue())
+        self.assertIn('Add a staff account email for manager', log.getvalue())
         self.assertEqual(result, {'missing_routing': 1, 'ready': 5})
         self.assertEqual(len(details), 5)
         self.assertFalse(Reminder.objects.exists())
@@ -280,6 +285,11 @@ class VerificationTests(TestCase):
         self.assertEqual(whatsapp.call_args.kwargs['json']['to'], '254712345678')
         reminders.dispatch(now=due + timedelta(minutes=6), manual_group=self.group.group_id)
         self.assertEqual(email.call_count, 2)
+        self.assertEqual(email.call_args.args[0]['to'], [self.officer.email])
+        reminders.dispatch(now=due + timedelta(minutes=7), manual_group=self.group.group_id,
+                           preview=True, on_missing=report)
+        self.assertIn('Sent today: dm, email, group, whatsapp', log.getvalue())
+        self.assertNotIn(self.officer.email, log.getvalue())
         self.assertEqual(telegram.call_count, 3)
         whatsapp.assert_called_once()
         profile.phone_number = '0712345679'
@@ -316,3 +326,33 @@ class VerificationTests(TestCase):
         cases.ParsedMessage.objects.update(complaint_status='Closed')
         self.assertEqual(reminders.dispatch(now=due+timedelta(days=3), preview=True), {})
         self.assertEqual(send.call_count, 2)
+
+    @override_settings(RESEND_API_KEY='test', COMPLAINT_REMINDER_EMAIL_FROM='alerts@example.com',
+                       TELEGRAM_BOT_USERNAME='test', COMPLAINT_CASES_MINI_APP_SHORT_NAME='cases')
+    @patch('complaint_workflow.reminders.submit_email', return_value='accepted')
+    def test_account_email_respects_suppression_and_branch_grants(self, send):
+        from core.models import AccessGrant
+        from report_delivery.models import ApprovedRecipient
+        from . import channels
+        operator = self.actor('400')
+        services.save_team(self.config, operator, {'branch': 'Nakuru', 'officers': [self.officer.pk],
+                                                  'manager': self.manager.pk, 'revision': 0})
+        channels.configure(self.config, operator, {'client_request_id': 'email-only',
+                           'channels': ['email'], 'previous_channels': ['group']})
+        self.officer.email = 'officer@example.com'
+        self.officer.save(update_fields=['email'])
+        self.manager.email = ' manager@example.com '
+        self.manager.save(update_fields=['email'])
+        suppression = ApprovedRecipient.objects.create(group_configuration=self.group,
+            workflow='complaint_cases', suppressed=True, email='OFFICER@example.com')
+        due = CaseWorkflow.objects.get().control.sla_due_at
+        issues = []
+        self.assertEqual(reminders.dispatch(now=due, on_missing=issues.append)['sent'], 1)
+        self.assertIn('Review email suppression for officer', issues[0]['reason'])
+        self.assertEqual(send.call_args.args[0]['to'], ['manager@example.com'])
+        suppression.delete()
+        AccessGrant.objects.filter(user=self.officer, workflow='complaint_cases').update(branch='Embu')
+        self.assertEqual(reminders.dispatch(now=due), {'missing_routing': 1})
+        send.assert_called_once()
+        self.officer.email = 'invalid'
+        self.assertEqual(channels.reminder_email(self.officer)[0], '')

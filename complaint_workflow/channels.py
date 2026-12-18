@@ -2,6 +2,8 @@
 import re
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.utils.crypto import salted_hmac
 
@@ -10,7 +12,6 @@ from core.services.compliance_audit import record_event
 from core.services.complaint_cases import ComplaintCaseError
 from core.services.identifiers import normalize_kenyan_phone
 from report_delivery.models import ApprovedRecipient
-from report_delivery.services import can_manage
 from .models import ReminderPolicy, WhatsAppConsent
 
 
@@ -45,16 +46,17 @@ def opted_in(group_id, user, number):
                                                           phone_digest=digest(number)).exists())
 
 
-def approved_email(group, user, branch):
-    if not user.email:
-        return ''
-    approvals = ApprovedRecipient.objects.filter(group_configuration=group, workflow='complaint_cases',
-        email__iexact=user.email, active=True, suppressed=False, product='').select_related('authorized_by')
-    for approval in approvals:
-        if (not approval.branch or approval.branch.casefold() == branch.casefold()) and can_manage(
-                approval.authorized_by, approval):
-            return approval.email
-    return ''
+def reminder_email(user):
+    email = user.email.strip()
+    if not email:
+        return '', 'Add a staff account email'
+    try:
+        validate_email(email)
+    except ValidationError:
+        return '', 'Correct the staff account email'
+    if ApprovedRecipient.objects.filter(email__iexact=email, suppressed=True).exists():
+        return '', 'Review email suppression'
+    return email, ''
 
 
 def options(group, actor, admin):

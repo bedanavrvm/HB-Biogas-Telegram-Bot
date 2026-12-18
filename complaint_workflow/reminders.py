@@ -81,11 +81,11 @@ def destinations(flow, enabled):
         elif 'dm' in enabled or 'group' in enabled:
             issues.append(f'Link Telegram for {role.lower()}')
         if 'email' in enabled and ready['email']:
-            address = channels.approved_email(team.group, person, branch.name)
+            address, problem = channels.reminder_email(person)
             if address:
                 targets.append(Target(group_id, 'email', recipient, address, name))
             else:
-                issues.append(f'Check approved email for {role.lower()}')
+                issues.append(f'{problem} for {role.lower()}')
         if 'whatsapp' in enabled and ready['whatsapp']:
             number = channels.phone(person)
             if channels.opted_in(group_id, person, number):
@@ -100,7 +100,8 @@ def destinations(flow, enabled):
 def write_missing_route(write):
     def report(item):
         # Keep Telegram message IDs, staff and customer data out of cron logs.
-        write(f"Reminder skipped: {item['reference']} | {item['branch']} | {item['reason']}")
+        label = item.get('label', 'Reminder skipped')
+        write(f"{label}: {item['reference']} | {item['branch']} | {item['reason']}")
     return report
 
 
@@ -173,10 +174,13 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, on_missi
             counts['missing_routing'] += 1
             if on_missing:
                 branch = control.branch_ref or flow.routing_branch
+                accepted = sorted({r.channel for r in flow.today if r.state == 'sent'})
+                status = '. Sent today: ' + ', '.join(accepted) if accepted else ''
                 on_missing({'reference': control.reference_number or 'No reference',
                             'branch': branch.name if branch else 'No branch',
                             'case_id': control.parsed_message.message_id,
-                            'reason': '. '.join(issues)})
+                            'reason': '. '.join(issues) + status,
+                            **({'label': 'Partial reminder routing'} if targets else {})})
         for target in targets:
             if preview and on_missing:
                 for receipt in flow.today:
@@ -185,6 +189,7 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, on_missi
                         branch = control.branch_ref or flow.routing_branch
                         on_missing({'reference': control.reference_number, 'branch': branch.name,
                                     'case_id': control.parsed_message.message_id,
+                                    'label': 'Reminder delivery',
                                     'reason': f'{target.channel} {receipt.state}' + (
                                         ' - enable bot messages in Settings' if target.channel == 'dm' else '')})
             if pending(flow, target, now):
@@ -261,6 +266,7 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, on_missi
             if state != 'sent' and on_missing:
                 for reference, branch, case_id in cases:
                     on_missing({'reference': reference, 'branch': branch, 'case_id': case_id,
+                                'label': 'Reminder delivery',
                                 'reason': target.channel + ' ' + state + (
                                     ' - enable bot messages in Settings' if target.channel == 'dm' else '')})
     return dict(counts)

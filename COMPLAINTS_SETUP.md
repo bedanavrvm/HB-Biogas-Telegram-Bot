@@ -107,7 +107,7 @@ cron command with `--apply --reminders`. No extra scheduler is needed.
 | --- | --- |
 | Telegram group | Configure `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` and `COMPLAINT_CASES_MINI_APP_SHORT_NAME`. Ensure the bot can post in the group. |
 | Telegram DM | Each officer and manager opens **Settings > My reminder preferences > Allow Telegram DMs**, then accepts the Telegram prompt. On older clients open the bot privately and tap **Start**. A linked account alone cannot guarantee delivery. |
-| Email | Set `RESEND_API_KEY` and `COMPLAINT_REMINDER_EMAIL_FROM` using a verified sender. In Django Admin under Report delivery, approve each staff account email as an active **Approved recipient** for Complaints and the group. Use the responsible branch or leave blank for group-wide coverage. Leave product blank. Suppressed addresses and approvals whose approver lost authority are skipped. This uses its own sender independently of scheduled reports. |
+| Email | Set `RESEND_API_KEY` and `COMPLAINT_REMINDER_EMAIL_FROM` using a verified sender. Reminders use the assigned officer and branch manager's staff account email addresses directly. Both must have active Complaints access for the group and branch. Missing, invalid or suppressed addresses are skipped individually. Separate recipient approval still applies to scheduled reports. |
 | WhatsApp | Configure the Meta Cloud API sender and template below. Staff must opt in individually. |
 
 #### WhatsApp Business setup
@@ -158,8 +158,18 @@ open the case with normal case permissions. Each line gives the branch and the
 fixes needed. Preview sends nothing and reserves no reminders. It shows current
 eligibility for this group, so a later preview may differ from an earlier run.
 
-For the exact cases from a scheduled run, search its Render logs for
-`Reminder skipped:`. One complaint counts once even if it needs multiple fixes.
+Search the Render logs for these messages.
+
+- `Reminder skipped` means no enabled route was available for this complaint.
+- `Partial reminder routing` means at least one route was available. The
+  listed problem affects only some destinations. `Sent today` shows channels
+  with at least one accepted delivery before the run began. It does not
+  confirm that every recipient received or read a message.
+- `Reminder delivery` identifies a provider failure, retry or uncertain result.
+
+One complaint counts once in `missing_routing` even if it needs multiple fixes.
+A partial route can count in both `ready` and `missing_routing`.
+
 For example, this training case needs both IT and a manager.
 
 ```text
@@ -277,7 +287,7 @@ Create the cron job. After the build succeeds, wait for a scheduled run or
 choose **Trigger Run** while idle. Triggering during a run cancels it.
 Open **Logs** and check both preview lines.
 
-- `Reminder routing:` counts currently due reminders in preview. Look for `Reminder skipped:` above the summary for each affected case. `ready` means the route is complete. `missing_routing` means the branch, assignment, manager, grants or Telegram links need attention. `{}` means none are due. It does not validate every branch.
+- `Reminder routing:` counts currently due reminders in preview. Check both skipped and partial routing lines above the summary. `ready` counts individual case deliveries. `missing_routing` means the branch, assignment, manager, grants or Telegram links need attention. `{}` means none are due. It does not validate every branch.
 - `DRY RUN:` reports due publications and imported cases awaiting verification. Preview makes no provider calls and cannot prove delivery or Google access.
 
 ### 3. Enable the live command
