@@ -19,7 +19,9 @@ table,td,th{font-family:'Segoe UI','Helvetica Neue',Arial,sans-serif;line-height
 <tr><td class="email-body" style="padding:8px 20px 20px">
 <p class="email-copy" style="margin:0 0 4px;color:#526173;font-size:12px">{{ bot_name }} · {{ miniapp_name }} · {{ frequency }}</p>
 <h1 class="email-heading report-title" style="margin:0 0 6px;color:#2e3480;font-size:25px;line-height:1.25">{{ title }}</h1>
-<p class="report-stamp{% if metric_columns %} overview-stamp{% endif %}" title="{{ period }}{% if previous_period %} vs {{ previous_period }}{% endif %}" style="margin:0;color:#526173;font-size:13px;white-space:nowrap"><span class="period-readable">{{ period_short }}{% if previous_period %} · vs {{ previous_period_short }}{% endif %}</span><span class="period-tiny" style="display:none;mso-hide:all">{{ period_tiny }}{% if previous_period %} vs {{ previous_period_tiny }}{% endif %}</span></p>
+{% if period_heading %}
+<p class="email-copy" style="margin:0;color:#526173;font-size:13px">{{ period_heading }}{% if comparison_heading %}<br>Compared with {{ comparison_heading }}{% endif %}</p>
+{% else %}<p class="report-stamp{% if metric_columns %} overview-stamp{% endif %}" title="{{ period }}{% if previous_period %} vs {{ previous_period }}{% endif %}" style="margin:0;color:#526173;font-size:13px;white-space:nowrap"><span class="period-readable">{{ period_short }}{% if previous_period %} · vs {{ previous_period_short }}{% endif %}</span><span class="period-tiny" style="display:none;mso-hide:all">{{ period_tiny }}{% if previous_period %} vs {{ previous_period_tiny }}{% endif %}</span></p>{% endif %}
 {% if report_scope %}<p class="email-copy report-scope" style="margin:4px 0 0;color:#526173;font-size:13px">{{ report_scope }}</p>{% endif %}
 {% if summary_sentence %}<p class="email-copy report-summary" style="margin:10px 0 0;font-size:15px;color:#243244">{{ summary_sentence }}</p>{% endif %}
 <p class="email-copy" style="margin:12px 0;color:#526173;font-size:13px"><strong>Full detail in the attached Excel.</strong>{% if truncated %} {{ exported }} of {{ total }} matching cases. Export limit reached; narrow the filters for a complete export.{% endif %}</p>

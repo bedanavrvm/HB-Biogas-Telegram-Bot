@@ -2,7 +2,8 @@
 import hashlib
 import json
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
@@ -150,8 +151,35 @@ def completed_period(schedule, occurrence):
     return {'from': start.isoformat(), 'to': end.isoformat()}
 
 
+def complaint_window(unit, coverage, comparison, at):
+    """Freeze calendar boundaries independently of the delivery cadence."""
+    calendar = SimpleNamespace(frequency=unit, send_time=time.min)
+    boundary = period_boundary(calendar, at)
+    completed = coverage == 'completed'
+    start = adjacent_occurrence(calendar, boundary, -1) if completed else boundary
+    stop = boundary if completed else at.astimezone(NAIROBI)
+    prior = adjacent_occurrence(calendar, start, -1)
+    elapsed = min(stop - start, start - prior)
+    matched = comparison == 'matched'
+    return dict(reporting_period=unit, coverage=coverage, comparison=comparison,
+                start=start.isoformat(), stop=stop.isoformat(),
+                paired_stop=(start + elapsed if matched else stop).isoformat(),
+                prior=prior.isoformat(), prior_stop=(prior + elapsed if matched else start).isoformat())
+
+
+def _report_period(schedule, occurrence):
+    if not schedule.reporting_period:
+        return {'period': completed_period(schedule, occurrence)}
+    window = complaint_window(schedule.reporting_period, schedule.coverage, schedule.comparison, occurrence)
+    last = datetime.fromisoformat(window['stop'])
+    if schedule.coverage == 'completed':
+        last -= timedelta(days=1)
+    return {'window': window, 'period': {'from': window['start'][:10], 'to': last.date().isoformat()}}
+
+
 def _configuration(schedule, recipient, occurrence):
-    period = completed_period(schedule, occurrence)
+    reporting = _report_period(schedule, occurrence)
+    period = reporting['period']
     filters = {key: getattr(schedule, key) for key in ('branch', 'product', 'county') if getattr(schedule, key)}
     if schedule.workflow == 'complaint_cases':
         filters['reporting_team'] = schedule.reporting_team or 'JBL'
@@ -161,7 +189,7 @@ def _configuration(schedule, recipient, occurrence):
     return {
         'revision': schedule.revision, 'group': schedule.group_configuration_id, 'workflow': schedule.workflow,
         'approved_by': schedule.authorized_by_id, 'recipient_approved_by': recipient.authorized_by_id,
-        'preset': schedule.preset, 'frequency': schedule.frequency, 'filters': filters, 'period': period,
+        'preset': schedule.preset, 'frequency': schedule.frequency, 'filters': filters, **reporting,
         'due_at': occurrence.isoformat(), 'recipient_stamp': recipient_stamp(recipient),
     }
 
@@ -187,7 +215,7 @@ def queue_schedule(schedule_id, *, actor, request_key, recipient_id=None, now=No
     deliveries = []
     for recipient in recipients:
         validate_recipient(schedule, recipient)
-        configuration = _configuration(schedule, recipient, due)
+        configuration = _configuration(schedule, recipient, now if schedule.reporting_period else due)
         configuration['due_at'] = now.isoformat()
         delivery, _ = ReportDelivery.objects.get_or_create(
             schedule=schedule, recipient=recipient, occurrence='manual:' + key,
@@ -303,6 +331,8 @@ def preview_report(schedule, actor):
     require_manage(actor, schedule)
     require_manage(schedule.authorized_by, schedule)
     due = period_boundary(schedule, timezone.now())
+    if schedule.reporting_period:
+        return capture_report(schedule, {'preset': schedule.preset, **_report_period(schedule, timezone.now())})
     return capture_report(schedule, {'preset': schedule.preset, 'filters': {
         **{key: getattr(schedule, key) for key in ('branch', 'product', 'county') if getattr(schedule, key)},
         **({'date_mode': 'all'} if schedule.preset == 'pipeline' else {'date_mode': 'custom', **completed_period(schedule, due)}),

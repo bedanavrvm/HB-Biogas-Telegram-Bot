@@ -136,6 +136,28 @@ IT can select HB for complaints reported to JBL. HB schedules require group-wide
 recipients and omit branch breakdowns. Saving a changed scope invalidates queued
 work for the prior revision. Apply migration report_delivery.0007 before rollout.
 
+Apply migration `report_delivery.0008` before deploying configurable periods.
+In **Settings → Reports**, edit a Summary or Turnaround performance schedule.
+Delivery frequency controls when it runs. Reporting period controls which
+calendar day, Monday-based week, month, quarter or year it covers in Nairobi.
+
+For a daily December progress report, choose **Daily**, **Month**, **To date**
+and **Full previous period**. On 21-Dec-2026 the report shows **1-Dec-2026 – Today**
+compared with **1-Nov-2026 – 30-Nov-2026**. The subject gives the actual dates.
+The example under the selectors previews Send now as of loading Settings.
+Scheduled runs use their due time. Send now uses the request time.
+
+New schedules default to month to date against **Same elapsed period**.
+At 09:00 on 21-Dec-2026 this compares through 09:00 on 21-Nov-2026.
+If the earlier period is shorter, only the change calculation is capped.
+**No comparison** hides previous values. **Completed** selects the most recent
+finished calendar period. Existing schedules keep their completed window
+and full comparison until edited. Open-case follow-up stays a snapshot.
+
+The report selects complaints by report time before the cutoff. Both cohorts
+use the latest known outcomes at generation. The attachment contains the
+headline cohort only, subject to the scheduled row limit.
+
 - **Summary** covers complaints reported in the period. Current position includes
   Opened, Acknowledged, Returned, Actioned and Closed. The activity trend uses
   event dates and can include older closures. Linked repeats, type and JBL branch
@@ -155,7 +177,7 @@ cover every match. One-off emails from Data Overview use the selected register
 filters, including team and historical scope. Historical timing is shown separately
 when included and never scored. Missing measurements display a dash.
 
-Completed Nairobi periods compare with the preceding period. Partial periods
+For Data Overview exports, completed Nairobi periods compare with the preceding period. Partial periods
 compare equal elapsed time and show the cutoff. Unbounded, drill-down and
 closed-date selections omit comparisons. Customer information stays in Excel.
 Capture remains in the existing repeatable-read transaction; retries reuse the
@@ -255,7 +277,8 @@ scheduler.
 
 ## Period and data rules
 
-- Default time is 08:00 Nairobi. Daily reports cover yesterday; Monday's weekly
+- Default time is 08:00 Nairobi. Configured Complaints periods follow the rules above.
+  For other schedules, daily reports cover yesterday; Monday's weekly
   report covers the previous Monday–Sunday; day-one monthly reports cover the
   previous month; quarter reports run January/April/July/October day one and
   cover the previous quarter. Calendar boundaries include leap days.

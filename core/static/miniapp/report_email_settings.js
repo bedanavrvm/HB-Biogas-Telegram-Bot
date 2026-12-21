@@ -98,15 +98,48 @@
       const presetHint=node('p','', 'report-email-wide');presetHint.id='reportPresetHelp';presetHint.style.margin='0';
       const updatePresetHint=()=>{presetHint.textContent=data.preset_options?.find(option=>option.value===form.elements.preset.value)?.description || '';};
       form.elements.preset.setAttribute('aria-describedby',presetHint.id);form.elements.preset.addEventListener('change',updatePresetHint);updatePresetHint();form.append(presetHint);
-      field('frequency','Frequency',['daily','weekly','monthly','quarterly','yearly'].map(v=>[v,v[0].toUpperCase()+v.slice(1)])); field('send_time','Time (Nairobi)',null,'time');
+      const complaints=data.presets.includes('complaints');
+      field('frequency',complaints?'Delivery frequency':'Frequency',['daily','weekly','monthly','quarterly','yearly'].map(v=>[v,v[0].toUpperCase()+v.slice(1)])); field('send_time','Time (Nairobi)',null,'time');
+      const periodFields=['reporting_period','coverage','comparison'];
+      if(complaints){
+        field('reporting_period','Reporting period',[['daily','Day'],['weekly','Week'],['monthly','Month'],['quarterly','Quarter'],['yearly','Year']]);
+        field('coverage','Period coverage',[['current','To date'],['completed','Completed']]);
+        field('comparison','Compare against',[['matched','Same elapsed period'],['full','Full previous period'],['none','No comparison']]);
+        form.elements.comparison.closest('label').classList.add('report-email-wide');
+        const legacy=editing.revision && editing.preset!=='cmp_open';
+        form.elements.reporting_period.value=editing.reporting_period || (legacy?editing.frequency:'monthly');
+        form.elements.coverage.value=editing.coverage || (legacy?'completed':'current');
+        form.elements.comparison.value=editing.comparison || (legacy?'full':'matched');
+      }
       const periodHint=node('p','', 'report-email-wide');periodHint.id='reportPeriodHelp';periodHint.style.margin='0';
       const updatePeriodHint=()=>{
         const frequency=form.elements.frequency.value;
         const period={daily:'yesterday',weekly:'the previous Monday–Sunday',monthly:'the previous calendar month',quarterly:'the previous calendar quarter',yearly:'the previous calendar year'}[frequency];
         const when={daily:'Daily',weekly:'Mondays',monthly:'On the 1st',quarterly:'On Jan/Apr/Jul/Oct 1',yearly:'On January 1'}[frequency];
         const snapshot={cmp_open:'current open cases',pipeline:'current pipeline'}[form.elements.preset.value];
+        if(complaints){
+          for(const key of periodFields){
+            const input=form.elements[key];
+            input.disabled=!!snapshot;
+            input.closest('label').hidden=!!snapshot;
+          }
+          if(!snapshot){
+            const unit=form.elements.reporting_period.value, coverage=form.elements.coverage.value;
+            const compare=form.elements.comparison.value;
+            const example=data.period_examples?.[unit]?.[coverage];
+            periodHint.textContent=when+' · '+form.elements.coverage.selectedOptions[0].textContent;
+            if(example){
+              periodHint.textContent=when+' · Send now: '+example.period;
+              if(example[compare]){
+                periodHint.append(node('br'),document.createTextNode('Compared with '+example[compare]));
+              }
+            }
+            return;
+          }
+        }
         periodHint.textContent=when+' · '+(snapshot?snapshot+'.':'covers '+period+'. Send now uses the same period.');
       };
+      if(complaints)for(const key of periodFields)form.elements[key].addEventListener('change',updatePeriodHint);
       form.elements.frequency.setAttribute('aria-describedby',periodHint.id);form.elements.frequency.addEventListener('change',updatePeriodHint);form.elements.preset.addEventListener('change',updatePeriodHint);updatePeriodHint();form.append(periodHint);
       const branches=(data.branches_by_group?.[String(editing.group_configuration)] || [{value:'',label:'All branches'}]).map(b=>[b.value,b.label]);
       if(editing.branch && !branches.some(b=>b[0]===editing.branch))branches.push([editing.branch,editing.branch]);

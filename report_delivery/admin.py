@@ -40,7 +40,7 @@ class ScheduleForm(ScopedForm):
 
     def clean(self):
         values = super().clean()
-        for key in ('preset', 'county', 'reporting_team'):
+        for key in ('preset', 'county', 'reporting_team', 'reporting_period', 'coverage', 'comparison'):
             if key in values:
                 setattr(self.instance, key, values[key])
         if 'preset' in values:

@@ -2455,9 +2455,9 @@
     },
     {
       "path": "core/static/miniapp/report_email_settings.js",
-      "sha256": "b558d66a68f446589209e652edb51e7ffd054c9f684522ccbfe338edc9873c45",
+      "sha256": "682a69bbfa5a9cabcfaa99d6c8ca502320b14653b596f8baf6d62fbd085621ee",
       "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-email.md",
-      "reason": "Complaints email schedule reporting team, scoped branch visibility and script cache version."
+      "reason": "Complaints email period controls and script cache version. Existing select and help text patterns."
     },
     {
       "path": "core/static/miniapp/complaint_cases.js",
@@ -2533,9 +2533,9 @@
     },
     {
       "path": "core/templates/complaint_cases/app.html",
-      "sha256": "e2ad664f6699beaff824acdf4a48f7186d0a056e2d5feb794ffc0cc60380d1db",
+      "sha256": "fc617055af20a9b9a0795e3757b9ecec6fad741c410e5a2d7113e9f1032496f5",
       "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-email.md",
-      "reason": "Complaints email schedule reporting team, scoped branch visibility and script cache version."
+      "reason": "Complaints email period controls and script cache version. Existing select and help text patterns."
     },
     {
       "path": "core/static/miniapp/complaint_cases.css",

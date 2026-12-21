@@ -12,7 +12,7 @@ test('Complaint report choices explain the cohort and save the selected preset',
   await page.setContent('<section id="settings"></section>');await page.addStyleTag({content:style});await page.addScriptTag({content:script});
   await page.evaluate(()=>{
     window.confirm=()=>true;window.saved=[];
-    const data={enabled:true,presets:['complaints','cmp_tat','cmp_open'],groups:[{id:1,label:'Synthetic'}],
+    const data={enabled:true,period_examples:{monthly:{current:{period:'1-Dec-2026 – Today',matched:'1-Nov-2026 – 21-Nov-2026',full:'1-Nov-2026 – 30-Nov-2026'}}},presets:['complaints','cmp_tat','cmp_open'],groups:[{id:1,label:'Synthetic'}],
       preset_options:[{value:'complaints',label:'Summary',description:'Period activity and current open cases.'},
         {value:'cmp_tat',label:'Turnaround performance',description:'First response, action, verification and returns for complaints reported in the period.'},
         {value:'cmp_open',label:'Open-case follow-up',description:'All currently unresolved complaints, including older cases.'}],
@@ -33,17 +33,24 @@ test('Complaint report choices explain the cohort and save the selected preset',
       await team.selectOption('HB');
       await expect(page.locator('select[name=branch]')).toBeHidden();
     }
-    await page.getByRole('combobox',{name:'Frequency',exact:true}).selectOption('monthly');
-    await expect(page.locator('#reportPeriodHelp')).toContainText(preset==='cmp_open'?'current open cases':'previous calendar month');
-    await page.getByRole('combobox',{name:'Frequency',exact:true}).selectOption('yearly');
+    await page.getByRole('combobox',{name:'Delivery frequency',exact:true}).selectOption('monthly');
+    if(preset==='cmp_open'){
+      await expect(page.locator('select[name=comparison]')).toBeHidden();
+    }else{
+      await expect(page.locator('#reportPeriodHelp')).toContainText('21-Nov-2026');
+      await page.getByLabel('Compare against').selectOption('full');
+      await expect(page.locator('#reportPeriodHelp')).toContainText('Compared with 1-Nov-2026 – 30-Nov-2026');
+    }
+    await page.getByRole('combobox',{name:'Delivery frequency',exact:true}).selectOption('yearly');
     await expect(page.locator('#reportPeriodHelp')).toContainText('On January 1');
-    await expect(page.locator('#reportPeriodHelp')).toContainText(preset==='cmp_open'?'current open cases':'previous calendar year');
+    await expect(page.locator('#reportPeriodHelp')).toContainText(preset==='cmp_open'?'current open cases':'1-Dec-2026 – Today');
     await page.getByLabel('Report name',{exact:true}).fill(label);
     await page.getByLabel('Recipients',{exact:true}).fill('synthetic@example.invalid');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:info.outputPath(`complaint-email-${preset}-320.png`),fullPage:true});
     await page.getByRole('button',{name:'Save',exact:true}).click();
   }
+  expect(await page.evaluate(()=>window.saved.map(item=>item.comparison || ''))).toEqual(['full','full','']);
   expect(await page.evaluate(()=>window.saved.map(item=>item.reporting_team))).toEqual(['JBL','HB','JBL']);
   expect(await page.evaluate(()=>window.saved.map(item=>item.preset))).toEqual(['complaints','cmp_tat','cmp_open']);
   expect(await page.evaluate(()=>window.saved.every(item=>item.frequency==='yearly'))).toBe(true);
@@ -128,7 +135,7 @@ for(const app of ['portal','tat','complaints']) {
       },app);
       await page.getByRole('button',{name:'Manage reports'}).click();
       await page.getByRole('button',{name:'Add report'}).click();
-      await page.getByRole('combobox',{name:'Frequency',exact:true}).selectOption('yearly');
+      await page.getByRole('combobox',{name:app==='complaints'?'Delivery frequency':'Frequency',exact:true}).selectOption('yearly');
       await expect(page.locator('#reportPeriodHelp')).toContainText('On January 1');
       await page.getByLabel('Report name',{exact:true}).fill('Synthetic report');
       await page.getByLabel('Recipients',{exact:true}).fill('first@example.invalid\nsecond@example.invalid');

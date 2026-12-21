@@ -1,6 +1,7 @@
 {{ bot_name }} | {{ miniapp_name }} | {{ title }} - {{ frequency }}
 Data as of {{ generated }}
-{{ period }}{% if previous_period %} vs {{ previous_period }}{% endif %}
+{% if period_heading %}{{ period_heading }}{% if comparison_heading %}
+Compared with {{ comparison_heading }}{% endif %}{% else %}{{ period }}{% if previous_period %} vs {{ previous_period }}{% endif %}{% endif %}
 {% if report_scope %}{{ report_scope }}
 {% endif %}{% if summary_sentence %}
 {{ summary_sentence }}{% endif %}

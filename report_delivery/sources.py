@@ -12,7 +12,14 @@ PRESET_DETAILS = {
 }
 
 
+PERIOD_FIELDS = ('reporting_period', 'coverage', 'comparison')
+PERIOD_PRESETS = ('complaints', 'cmp_tat')
+
+
 def validate_source(schedule):
+    options = [getattr(schedule, key, '') for key in PERIOD_FIELDS]
+    if any(options) and (schedule.preset not in PERIOD_PRESETS or not all(options)):
+        raise ValidationError('Choose period, coverage and comparison together for a Complaints summary or turnaround report.')
     if schedule.preset not in PRESETS.get(schedule.workflow, []):
         raise ValidationError('Choose a report belonging to this app.')
     if schedule.workflow != 'jawabu_portal' and schedule.county:
@@ -29,6 +36,9 @@ def validate_source(schedule):
 def capture_workflow_report(schedule, configuration):
     validate_source(schedule)
     period = configuration.get('period')
+    window = configuration.get('window')
+    if window and any(window.get(k) != getattr(schedule, k) for k in PERIOD_FIELDS):
+        raise ValidationError('Report period settings changed.')
     if not period:
         raise ValidationError('A completed reporting period is required.')
     filters = {'date_from': period['from'], 'date_to': period['to'], 'branch': schedule.branch}
@@ -63,10 +73,10 @@ def capture_workflow_report(schedule, configuration):
         from .complaint_reports import complaint_email_projection
         filters['group_id'] = str(schedule.group_configuration.group_id)
         filters['reporting_team'] = schedule.reporting_team or 'JBL'
-        filters['date_mode'] = {'daily': 'day', 'weekly': 'week', 'monthly': 'month', 'quarterly': 'quarter', 'yearly': 'year'}[schedule.frequency]
+        filters['date_mode'] = {'daily': 'day', 'weekly': 'week', 'monthly': 'month', 'quarterly': 'quarter', 'yearly': 'year'}[schedule.reporting_period or schedule.frequency]
         base = _report_queryset().filter(group_id=filters['group_id']).order_by('-timestamp', '-pk')
         now = timezone.now()
-        projection = complaint_email_projection(base, filters, preset=schedule.preset, now=now, include_rows=True)
+        projection = complaint_email_projection(base, filters, preset=schedule.preset, now=now, include_rows=True, window=window)
         cases = projection.pop('_cases')
         workbook, exported, _ = register_workbook(cases[:2000], filters, overview=True)
         return {**projection, 'preset': schedule.preset, 'period': period, 'rows': [],

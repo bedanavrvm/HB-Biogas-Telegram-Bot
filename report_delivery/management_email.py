@@ -1,5 +1,5 @@
 """Compact presentation over frozen aggregate facts; no queries or disclosure expansion."""
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 HIGHER_IS_BETTER = {
@@ -101,6 +101,8 @@ def _count(n, singular='complaint'):
 
 
 def _comparison_period(facts):
+    if facts.get('window'):
+        return 'in the comparison period'
     if not facts.get('previous_from'):
         return 'the previous period'
     start, end = (date.fromisoformat(facts[key]) for key in ('previous_from', 'previous_to'))
@@ -159,7 +161,12 @@ def _metric(label, item, snapshot, facts):
             change = f'{arrow} {abs(diff):,.0f} {"more" if diff > 0 else "fewer"}'
         item['change'] = change
         item['comparison_line'] = f'Was {item["previous"]} {_comparison_period(facts)} · {change}'
-        if facts.get('comparison_cutoff'):
+        window = facts.get('window')
+        if window and window['paired_stop'] != window['stop']:
+            matched = (duration(label, current) if label.endswith((' (hours)', ' (minutes)')) else
+                       f'{current:,.0f}%' if label.endswith(' (%)') else f'{current:,.0f}')
+            item['comparison_line'] = f'Matched {matched} vs {item["previous"]} · {change}'
+        elif facts.get('comparison_cutoff'):
             item['comparison_line'] = f'Matched window: was {item["previous"]} · {change}'
     item['long_value'] = len(item['value']) > 18
     return item
@@ -235,6 +242,22 @@ def complaint_date(day):
     return f'{day.day}-{day:%b-%Y}'
 
 
+def window_headings(window):
+    def span(first, stop):
+        last = stop - timedelta(microseconds=1)
+        return (complaint_date(first) if first.date() == last.date()
+                else f'{complaint_date(first)} – {complaint_date(last)}')
+
+    start, stop, prior, prior_stop = (datetime.fromisoformat(window[key])
+                                      for key in ('start', 'stop', 'prior', 'prior_stop'))
+    if window['coverage'] == 'current':
+        period = 'Today' if window['reporting_period'] == 'daily' else f'{complaint_date(start)} – Today'
+    else:
+        period = span(start, stop)
+    return {'period': period, 'full': span(prior, start),
+            'matched': span(prior, prior_stop) if prior_stop > prior else ''}
+
+
 def _present_overview(snapshot, context, metrics):
     filters = snapshot['applied_filters']
     current = snapshot['preset'] == 'cmp_open'
@@ -242,6 +265,13 @@ def _present_overview(snapshot, context, metrics):
         return ' - '.join(dict.fromkeys(complaint_date(date.fromisoformat(d)) for d in (first, last) if d))
     facts = snapshot['management']
     previous = period(facts.get('previous_from'), facts.get('previous_to'))
+    window = facts.get('window')
+    mode = ''
+    if window:
+        unit = {'daily': 'Day', 'weekly': 'Week', 'monthly': 'Month', 'quarterly': 'Quarter', 'yearly': 'Year'}[window['reporting_period']]
+        context['frequency'] = f'{unit} to Date' if window['coverage'] == 'current' else f'Previous {unit}'
+        if previous:
+            mode = 'Same elapsed period' if window['comparison'] == 'matched' else 'Full previous period'
     if facts.get('comparison_cutoff'):
         cutoff = datetime.fromisoformat(facts['comparison_cutoff'])
         context['notices'] = [*context['notices'], f'Comparisons use matching elapsed time through {complaint_date(cutoff)} {cutoff:%H:%M} EAT.']
@@ -252,6 +282,10 @@ def _present_overview(snapshot, context, metrics):
         elif not filters.get('date_from') and dates:
             dates = 'Through ' + dates
         context['period'] = dates or 'All dates'
+    if window:
+        headings = window_headings(window)
+        context['period_heading'] = headings['period']
+        context['comparison_heading'] = headings.get(window['comparison'], '') if previous else ''
     targets = facts.get('targets_hours', [])
     eligibility = snapshot['eligibility']
     if targets:
@@ -277,7 +311,7 @@ def _present_overview(snapshot, context, metrics):
             item['comparison_line'] = ''
     context.update(headline=headline, metrics=headline, headline_width=100//width, metric_columns=width,
                    current_snapshot=current, exceptions_available=True,
-                   summary_sentence=snapshot['sentence'], eligibility_note=eligibility, report_url='', top_table=tables[0] if tables else None,
+                   summary_sentence=(f'{mode}. ' if mode else '') + snapshot['sentence'], eligibility_note=eligibility, report_url='', top_table=tables[0] if tables else None,
                    attention=[{'text': t} for t in snapshot['attention']],
                    graph_sections=graphs, table_sections=tables, graph_pairs=[graphs],
                    table_pairs=[tables[i:i+2] for i in range(0,len(tables),2)], text_sections=sections,

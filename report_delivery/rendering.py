@@ -149,9 +149,17 @@ def report_html(snapshot, configuration=None, *, graphs=False):
         context = email_context(snapshot, configuration)
         period_text, generated_text = context['period'], context['generated']
         basis = context['report_scope'] + ' - ' + context['basis']
+        if context.get('period_heading'):
+            period_text = context['period_heading']
+            if context['comparison_heading']:
+                period_text += ' · Compared with ' + context['comparison_heading']
+            basis += ' ' + ' '.join(context['notices'])
     due = (configuration or {}).get('due_at')
     delayed = bool(due and generated > datetime.fromisoformat(due) + timedelta(minutes=15))
     items = ''.join(f'<tr><td>{escape(str(key))}</td><td class="value">{escape(str(value)) if value is not None else "&mdash;"}</td></tr>' for key, value in snapshot['summary'].items())
+    if snapshot.get('overview_email') and context.get('period_heading'):
+        items = ''.join(f'<tr><td>{escape(item["label"])}</td><td>{escape(item["value"])}</td>'
+                        f'<td>{escape(item["comparison_line"])}</td></tr>' for item in context['metrics'])
     charts = ''
     if graphs:
         charts = ''.join('<section class="chart"><h2>' + escape(chart['title']) + '</h2>' + chart_svg(chart) + '<p>' + escape(str(chart.get('context', ''))) + '</p></section>' for chart in snapshot['charts'])

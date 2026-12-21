@@ -48,6 +48,13 @@ class ReportSchedule(ScopedConfiguration):
     county = models.CharField(max_length=120, blank=True, db_comment='Optional narrowing county filter.')
     recipients = models.ManyToManyField(ApprovedRecipient, related_name='schedules', through='ScheduleRecipient')
     frequency = models.CharField(max_length=12, default='daily', choices=[(v, v.title()) for v in ('daily', 'weekly', 'monthly', 'quarterly', 'yearly')], db_comment='Completed Nairobi calendar period cadence.')
+    reporting_period = models.CharField(max_length=12, blank=True, choices=[
+        ('daily', 'Day'), ('weekly', 'Week'), ('monthly', 'Month'), ('quarterly', 'Quarter'), ('yearly', 'Year')],
+        db_comment='Complaints calendar unit. Blank follows the delivery cadence.')
+    coverage = models.CharField(max_length=10, blank=True, choices=[('current', 'Current period to date'), ('completed', 'Previous completed period')],
+        db_comment='Complaints reporting window. Blank retains completed periods.')
+    comparison = models.CharField(max_length=8, blank=True, choices=[('matched', 'Same elapsed period'), ('full', 'Full previous period'), ('none', 'No comparison')],
+        db_comment='Complaints comparison baseline. Blank retains existing comparisons.')
     send_time = models.TimeField(default=time(8), db_comment='Nairobi local dispatch time; Monday weekly, day one monthly/quarterly, January 1 yearly.')
     active = models.BooleanField(default=False, db_comment='Paused by default; runner processes only enabled schedules.')
     skip_empty = models.BooleanField(default=False, db_comment='Skip genuinely empty captured reports, never generation failures.')

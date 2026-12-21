@@ -117,7 +117,7 @@ def _metrics(data, preset):
             'Action (hours)': hours('action'), 'On Time (%)': rate}
 
 
-def complaint_email_projection(base, filters, *, preset='complaints', now=None, include_rows=False):
+def complaint_email_projection(base, filters, *, preset='complaints', now=None, include_rows=False, window=None):
     from core.services.complaint_register import _apply_report_filters, _parse_filter_date
     from core.services.complaint_overview import summarize
 
@@ -136,6 +136,10 @@ def complaint_email_projection(base, filters, *, preset='complaints', now=None, 
     else:
         start = _parse_filter_date(filters.get('date_from'), 'Start date')
         end = _parse_filter_date(filters.get('date_to'), 'End date', end=True)
+    tick = timedelta(microseconds=1)
+    if window:
+        start = datetime.fromisoformat(window['start'])
+        end = datetime.fromisoformat(window['stop']) - tick
     span = ((end or now) - start).days if start else 367
     grouping = 'day' if span < 31 else 'month' if span < 366 else 'year'
 
@@ -147,13 +151,20 @@ def complaint_email_projection(base, filters, *, preset='complaints', now=None, 
     summary = _metrics(data, preset)
     facts = {}
     comparison = {'metrics': {}}
-    if not follow and not exact and start and end and data['basis'] == 'reported' and start <= now:
-        first, stop, prior, prior_stop, label = comparison_window(filters, now=now)
-        tick = timedelta(microseconds=1)
+    if window:
+        facts['window'] = window
+    if (not follow and not exact and start and end and (start <= end or (window and window['comparison'] == 'full')) and data['basis'] == 'reported'
+            and start <= now and (not window or window['comparison'] != 'none')):
+        if window:
+            first = start
+            stop, prior, prior_stop = (datetime.fromisoformat(window[k]) for k in ('paired_stop', 'prior', 'prior_stop'))
+            label = 'Same elapsed period' if window['comparison'] == 'matched' else 'Full previous period'
+        else:
+            first, stop, prior, prior_stop, label = comparison_window(filters, now=now)
         current = summary if stop - tick == end else _metrics(aggregate(first, stop - tick), preset)
         previous = _metrics(aggregate(prior, prior_stop - tick), preset)
         facts.update(previous_from=prior.date().isoformat(), previous_to=(prior_stop-tick).date().isoformat())
-        if end > now:
+        if not window and end > now:
             facts['comparison_cutoff'] = stop.isoformat()
         comparison = {'label': label, 'metrics': {k: {'paired_values': {'current': v, 'previous': previous[k]}}
                                                   for k, v in current.items()}}
@@ -180,6 +191,14 @@ def complaint_email_projection(base, filters, *, preset='complaints', now=None, 
               else datetime.strptime(p['label'], '%Y-%m').strftime('%b-%Y') if grouping == 'month'
               else p['label'] for p in periods]
     tables, notices, attention = [], [], []
+    if window:
+        notices.append('Outcomes reflect the latest known status of complaints reported in each period.')
+        if window['coverage'] == 'current':
+            cutoff = datetime.fromisoformat(window['stop'])
+            notices.append(f'Reports through {complaint_date(cutoff)} {cutoff:%H:%M} EAT.')
+        if window['paired_stop'] != window['stop']:
+            capped = datetime.fromisoformat(window['paired_stop']) - tick
+            notices.append(f'The previous period was shorter. Changes compare through {complaint_date(capped)}. Headline totals include the full selection.')
     if drill:
         notices.append('Excel uses the exact selected filters.')
     if follow:

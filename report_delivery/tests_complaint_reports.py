@@ -100,6 +100,58 @@ class ProjectionTests(SimpleTestCase):
              patch('report_delivery.complaint_reports.timed_cases', return_value=iter(cases)):
             return complaint_email_projection(object(), filters or self.filters, preset=preset, now=self.now)
 
+    def test_calendar_comparisons(self):
+        from .services import complaint_window
+        for unit, start, prior in [
+            ('daily','2026-12-21','2026-12-20'), ('weekly','2026-12-21','2026-12-14'),
+            ('monthly','2026-12-01','2026-11-01'), ('quarterly','2026-10-01','2026-07-01'),
+            ('yearly','2026-01-01','2025-01-01')]:
+            now = stamp('2026-12-21T09:00')
+            window = complaint_window(unit, 'current', 'matched', now)
+            self.assertEqual(window['start'][:10], start)
+            self.assertEqual(window['prior'][:10], prior)
+            self.assertEqual(datetime.fromisoformat(window['prior_stop']) - stamp(prior), now - stamp(start))
+            previous = complaint_window(unit, 'completed', 'full', now)
+            self.assertEqual(previous['start'], window['prior'])
+            self.assertEqual(previous['stop'], window['start'])
+        capped = complaint_window('monthly','current','matched',stamp('2024-03-31T08:00'))
+        self.assertEqual(capped['paired_stop'], stamp('2024-03-30').isoformat())
+        self.assertEqual(capped['prior_stop'], stamp('2024-03-01').isoformat())
+        midnight = complaint_window('daily', 'current', 'matched', stamp('2027-01-01'))
+        self.assertEqual(midnight['start'], midnight['stop'])
+        self.assertEqual(midnight['prior'], stamp('2026-12-31').isoformat())
+
+    def test_december_against_november(self):
+        from .services import complaint_window
+        now = stamp('2026-12-21T09:00')
+        cases = [synthetic_case(i, reported=d) for i,d in enumerate([
+            '2026-11-03T09:00','2026-11-21T09:01','2026-11-30T23:59','2026-12-01T00:00','2026-12-21T09:01'])]
+        filters = {'date_from':'2026-12-01', 'date_to':'2026-12-21'}
+        for mode, baseline in [('matched',1), ('full',3), ('none',None)]:
+            window = complaint_window('monthly', 'current', mode, now)
+            with patch('core.services.complaint_register._apply_report_filters', return_value=object()), patch(
+                    'report_delivery.complaint_reports.timed_cases',return_value=iter(cases)):
+                projection = complaint_email_projection(object(), filters, window=window, now=now+timedelta(hours=1), include_rows=True)
+            self.assertEqual([c.pk for c in projection.pop('_cases')], [3])
+            self.assertEqual(projection['summary']['Reported'], 1)
+            metrics = projection['comparison']['metrics']
+            if baseline:
+                self.assertEqual(metrics['Reported']['paired_values'], {'current':1, 'previous':baseline})
+            else:
+                self.assertFalse(metrics)
+            snapshot = dict(projection, preset='complaints', run_at=now.isoformat(), applied_filters=filters,
+                            total_rows=1, rows=[], xlsx_content='c3ludGhldGlj')
+            payload = build_payload(snapshot,'synthetic@example.invalid',{'frequency':'daily'})
+            self.assertIn('Month to Date | 1-Dec-2026 - 21-Dec-2026',payload['subject'])
+            from .rendering import report_html
+            preview = report_html(dict(snapshot, export_limit=2000))
+            for body in (payload['text'], payload['html'], preview):
+                self.assertIn('1-Dec-2026 – Today',body)
+                if baseline:
+                    self.assertIn('Compared with 1-Nov-2026 – '+('30' if mode=='full' else '21')+'-Nov-2026',body)
+                else:
+                    self.assertNotIn('Compared with',body)
+
     def test_hb_report_measures_jbl_first_response(self):
         case = synthetic_case(1, response='2026-09-11T09:00')
         case.complaint_timing['hb_response_hours'] = None
@@ -221,6 +273,27 @@ class ComplaintScheduleTests(TestCase):
         self.group = GroupSheetConfiguration.objects.create(group_id='synthetic-email-complaints')
         AccessGrant.objects.create(user=self.actor, workflow='complaint_cases', role='IT', group_configuration=self.group, branch='Training')
 
+    def test_period_settings_and_frozen_send_now(self):
+        from .settings import save_configuration, configuration_payload
+        from .services import queue_schedule, _configuration
+        values = dict(id=str(uuid.uuid4()), group_configuration=self.group.pk, title='Monthly progress',
+                      preset='complaints', branch='Training', frequency='daily', active=True, send_time='08:00',
+                      reporting_period='monthly', coverage='current', comparison='full', recipients=['synthetic@example.invalid'])
+        for invalid in [dict(comparison='oops'),dict(preset='cmp_open'),dict(coverage='')]:
+            with self.assertRaises(ValidationError):
+                save_configuration(self.actor,'complaint_cases',{**values,**invalid})
+        schedule = save_configuration(self.actor,'complaint_cases',values)
+        with patch('report_delivery.dispatch.wake_deliveries'):
+            saved = configuration_payload(self.actor,'complaint_cases')['schedules'][0]
+        self.assertEqual(saved['comparison'],'full')
+        now = stamp('2026-12-21T09:00')
+        key = str(uuid.uuid4())
+        delivery = queue_schedule(schedule.pk,actor=self.actor,request_key=key,now=now)[0]
+        self.assertEqual(delivery.configuration['period'],{'from':'2026-12-01','to':'2026-12-21'})
+        self.assertEqual(delivery.configuration, dict(_configuration(schedule, delivery.recipient, now), requested_by=self.actor.pk))
+        retry = queue_schedule(schedule.pk,actor=self.actor,request_key=key,now=now+timedelta(days=1))[0]
+        self.assertEqual(retry.configuration['window'],delivery.configuration['window'])
+
     def test_all_three_presets_save_send_and_keep_scope_idempotently(self):
         from .settings import save_configuration, settings_action
         from .services import queue_schedule
@@ -276,6 +349,14 @@ class ComplaintScheduleTests(TestCase):
             if preset == 'cmp_tat':
                 self.assertIn('1 closed', ' '.join(snapshot['notices']))
                 self.assertIsNone(snapshot['summary']['Total (hours)'])
+        from .services import _report_period
+        progress = save_configuration(self.actor, 'complaint_cases', dict(values, id=str(uuid.uuid4()),
+            preset='complaints', frequency='daily', reporting_period='monthly', coverage='current', comparison='full'))
+        for hour, count in [(8, 0), (10, 2)]:
+            config = _report_period(progress, stamp(f'2026-08-01T{hour:02d}:00'))
+            result = capture_workflow_report(progress, config)
+            self.assertEqual(result['summary']['Reported'], count)
+            self.assertEqual(len(rows(result)), count)
         schedule.preset, schedule.frequency = 'complaints', 'yearly'
         with patch('report_delivery.complaint_reports.timezone.now', return_value=stamp('2027-01-02T12:00')):
             snapshot = capture_workflow_report(schedule, {'period': {'from': '2026-01-01', 'to': '2026-12-31'}})

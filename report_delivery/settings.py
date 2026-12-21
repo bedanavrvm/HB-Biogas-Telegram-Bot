@@ -11,7 +11,15 @@ from django.utils import timezone
 from core.models import GroupSheetConfiguration
 from .models import ApprovedRecipient, ReportSchedule, ReportDelivery
 from .services import allowed_configurations, require_manage, queue_schedule, next_occurrence
-from .sources import PRESETS, PRESET_DETAILS, validate_source
+from .sources import PERIOD_FIELDS, PERIOD_PRESETS, PRESETS, PRESET_DETAILS, validate_source
+from .services import complaint_window
+
+
+def period_examples(now):
+    from .management_email import window_headings
+    return {unit: {coverage: window_headings(complaint_window(unit, coverage, 'matched', now))
+                   for coverage in ('current', 'completed')}
+            for unit, _ in ReportSchedule._meta.get_field('reporting_period').choices}
 
 
 def configuration_payload(actor, workflow):
@@ -36,12 +44,14 @@ def configuration_payload(actor, workflow):
     return {'allowed': True, 'enabled': bool(settings.REPORT_EMAIL_DELIVERY_ENABLED and settings.RESEND_API_KEY and settings.REPORT_EMAIL_FROM),
             'pending_delivery_ids': [str(pk) for pk in pending_ids],
             'branches_by_group': branch_scopes,
+            **({'period_examples': period_examples(timezone.now())} if workflow == 'complaint_cases' else {}),
             'presets': PRESETS[workflow], 'groups': [{'id': g.pk, 'label': str(g)} for g in groups],
             'preset_options': [{'value': key, 'label': PRESET_DETAILS.get(key, (key.title(), ''))[0],
                                 'description': PRESET_DETAILS.get(key, ('', ''))[1]} for key in PRESETS[workflow]],
             'schedules': [{'id': str(s.pk), 'revision': s.revision, 'title': s.title, 'preset': s.preset,
                            'group_configuration': s.group_configuration_id, 'branch': s.branch, 'product': s.product,
                            'reporting_team': s.reporting_team or ('JBL' if workflow == 'complaint_cases' else ''), 'county': s.county, 'frequency': s.frequency, 'send_time': s.send_time.strftime('%H:%M'),
+                           **{key: getattr(s, key) for key in PERIOD_FIELDS},
                            'active': s.active, 'skip_empty': s.skip_empty,
                            'recipients': [r.email for r in s.recipients.all()]} for s in schedules]}
 
@@ -72,6 +82,12 @@ def save_configuration(actor, workflow, payload):
               'active': payload.get('active') is True, 'skip_empty': payload.get('skip_empty') is True}
     if workflow == 'complaint_cases':
         values['reporting_team'] = payload.get('reporting_team', existing.reporting_team if existing else '') or 'JBL'
+    if any(key in payload for key in PERIOD_FIELDS):
+        if not all(isinstance(payload.get(key), str) and payload[key] for key in PERIOD_FIELDS):
+            raise ValidationError('Choose a reporting period, coverage and comparison.')
+        values.update({key: payload[key] for key in PERIOD_FIELDS})
+    elif values['preset'] not in PERIOD_PRESETS:
+        values.update(dict.fromkeys(PERIOD_FIELDS, ''))
     emails = payload.get('recipients')
     if not isinstance(emails, list) or not 1 <= len(emails) <= 50:
         raise ValidationError('Add between 1 and 50 approved recipient addresses.')

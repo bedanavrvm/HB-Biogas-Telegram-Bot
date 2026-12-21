@@ -75,6 +75,17 @@ elif snapshot['preset'] in {'month','year'}:
     with patch('core.services.complaint_register._apply_report_filters',return_value=object()), patch('report_delivery.complaint_reports.timed_cases',return_value=iter(cases)):
         snapshot.update(complaint_email_projection(object(),filters,now=stamp('2027-02-01T12:00')))
     snapshot.update(preset='complaints',period={'from':filters['date_from'],'to':filters['date_to']},applied_filters=filters,total_rows=len(cases),exported_rows=len(cases),run_at='2027-02-01T12:00:00+03:00')
+elif snapshot['preset']=='progress':
+    from unittest.mock import patch
+    from report_delivery.complaint_reports import complaint_email_projection
+    from report_delivery.services import complaint_window
+    from report_delivery.tests_complaint_reports import stamp, synthetic_case
+    now=stamp('2026-12-21T09:00')
+    filters={'date_from':'2026-12-01','date_to':'2026-12-21'}
+    cases=[synthetic_case(1,reported='2026-12-05T09:00'),synthetic_case(2,reported='2026-11-30T12:00')]
+    with patch('core.services.complaint_register._apply_report_filters',return_value=object()), patch('report_delivery.complaint_reports.timed_cases',return_value=iter(cases)):
+        snapshot.update(complaint_email_projection(object(),filters,now=now,window=complaint_window('monthly','current','full',now)))
+    snapshot.update(preset='complaints',applied_filters=filters,total_rows=1,exported_rows=1,run_at=now.isoformat())
 elif snapshot['preset']=='cross_year':
     from report_delivery.tests_management_email import ManagementEmailTests
     snapshot=ManagementEmailTests().snapshot()
@@ -302,6 +313,15 @@ for (const preset of ['polish_overview','polish_tat','polish_open']) for (const 
     await page.screenshot({path:info.outputPath(`${preset}-${colorScheme}-${width}.png`),fullPage:true});
   });
 }
+
+for(const width of [320,1280])test(`Month to date against full November at ${width}px`,async({page},info)=>{
+  await page.route(/^https?:\/\//,route=>route.abort());
+  await page.setViewportSize({width,height:900});
+  await page.setContent(renderPreview('progress'));
+  await expect(page.getByText(/1-Dec-2026 . TodayCompared with 1-Nov-2026 . 30-Nov-2026/)).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:info.outputPath(`comparison-${width}.png`),fullPage:true});
+});
 
 for(const width of [320,390,1280])test(`Email cross-year comparison remains one row at ${width}px`,async({page},info)=>{
   await page.route(/^https?:\/\//,route=>route.abort());await page.setViewportSize({width,height:900});
