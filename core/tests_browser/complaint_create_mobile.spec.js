@@ -31,9 +31,9 @@ async function openCreate(page, role = 'OFFICER', native = false) {
       location: i === 2 ? '' : 'Training County', matched_on: 'name', conflicts: i === 1 ? ['Different entered ID'] : []}));
     const selection = {fields: {portal_source_key: 'fixture-0', portal_source_label: 'JBL-TEST-0', client_name: 'Training Client', customer_id: '1234567', customer_phone: '0700000000', secondary_phone: '', branch_region: 'TRAINING', county: 'TEST', sub_county: 'TEST-SUB', village: 'Training Village'}, location_options: locations, field_issues: {}, warnings: []};
     window.__selection = selection;
-    const routing = role === 'IT' || role === 'MANAGER' ? {edit:role==='IT', manage:role==='MANAGER',
+    const routing = role === 'IT' || role === 'MANAGER' ? {edit:role==='IT', manage:false,
       alerts:role==='IT'?{channels:['group'],available:{group:true,dm:true,email:false,whatsapp:true}}:{},  resolution_days:5, teams:[], managers:[{id:'1',name:'TEST MANAGER',scopes:['*']}],
-      officers:[{id:'2',name:'TRAINING OFFICER',scopes:['*']},{id:'3',name:'SECOND OFFICER',scopes:['Training Branch']}]} : null;
+      officers:[{id:'2',name:'TRAINING OFFICER',scopes:['*']},{id:'3',name:'SECOND OFFICER',scopes:['training branch']}]} : null;
     window.ComplaintCasesMiniAppApi = {
       async postJson(url, data) {
         if (url === 'bootstrap/') return {data: {routing, legacy_import_allowed:role==='IT', actor: {name: 'Training Officer', role, capabilities: ['complaint.queue.view', 'complaint.case.create', 'complaint.case.sync.retry']}, counts: {}, table_catalogue:[{key:'complaints',label:'Complaints',numbering:'row',columns:[{id:'row',label:'#'},{id:'case',label:'Complaint'}]}], branches: routing ? ['Training Branch','Second Branch'] : ['Training Branch'], categories: ['Product Issue'], location_options: locations}};
@@ -239,7 +239,7 @@ test('a failed PDF preview keeps the selected original and shows the error', asy
   await expect(page.locator('#createSelectedEvidence li')).toHaveCount(1);
 });
 
-test('creation sends originals with the save and retains the next comment draft', async ({page}, info) => {
+test('Manager intake creation sends originals with the save and retains the next comment draft', async ({page}, info) => {
   await page.evaluate(() => {
     window.__createWrites = [];
     const post = window.ComplaintCasesMiniAppApi.postJson;
@@ -249,7 +249,7 @@ test('creation sends originals with the save and retains the next comment draft'
       return post(url,data);
     };
     window.ComplaintCasesMiniAppApi.postForm = async (url, data) => {
-      window.__createWrites.push({url, files:data.getAll('evidence').length});
+      window.__createWrites.push({url, files:data.getAll('evidence').length, officer:data.get('assigned_to_id')});
       return {ok:true, publication_deferred:true, message:'Complaint saved. Publication pending.', case:{
         id:'synthetic-created', case_id:'CMP-SYNTHETIC', customer_name:'SYNTHETIC CLIENT', status:'OPEN',
         revision:1, addressed_to:'HB', sheet_projection_enabled:true, sync_status:'pending',
@@ -260,6 +260,7 @@ test('creation sends originals with the save and retains the next comment draft'
   });
   const form = page.locator('#createCaseForm');
   await form.locator('[name=branch_region]').selectOption({label:'Training Branch'});
+  await form.locator('[name=assigned_to_id]').selectOption('3');
   await form.locator('[name=county]').selectOption('TEST');
   await form.locator('[name=sub_county]').selectOption('TEST-SUB');
   await form.locator('[name=village]').fill('Synthetic landmark');
@@ -284,7 +285,7 @@ test('creation sends originals with the save and retains the next comment draft'
   await expect(page.locator('#evidenceList button')).toHaveText('View');
   await expect(page.locator('#activityList a.history-file')).toHaveAttribute('href','https://drive.google.com/file/d/example/view');
   await expect(page.locator('#evidenceList .file-state')).toHaveCount(0);
-  expect(await page.evaluate(() => window.__createWrites)).toEqual([{url:'cases/create/',files:1}]);
+  expect(await page.evaluate(() => window.__createWrites)).toEqual([{url:'cases/create/',files:1,officer:'3'}]);
   await expect(page.locator('#commentForm [name=comment_text]')).toHaveValue('Keep my verification findings.');
   await expect(page.locator('body')).not.toContainText('evidence uploaded');
   for (const width of [320, 390, 768]) {
@@ -632,9 +633,14 @@ test('frozen range compresses in portrait and restores in landscape', async ({pa
 test('Manager intake pairs officer and branch', async ({page},info)=>{
   await page.setViewportSize({width:320,height:800});
   await page.locator('#createBranchField select').selectOption({label:'Training Branch'});
-  await page.locator('#ownerField select').selectOption('3');
+  const officer = page.locator('#ownerField select');
+  await expect(officer).toHaveValue('');
+  await officer.selectOption('3');
   expect((await page.locator('#ownerField').boundingBox()).y).toBe((await page.locator('#createBranchField').boundingBox()).y);
   await page.screenshot({path:info.outputPath('manager.png')});
+  await page.locator('#createBranchField select').selectOption({label:'Second Branch'});
+  await expect(officer).toHaveValue('2');
+  await expect(officer.locator('option[value="3"]')).toHaveCount(0);
 });
 
 test('HB staff can report without officer routing',async({page})=>{

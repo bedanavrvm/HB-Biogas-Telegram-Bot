@@ -68,7 +68,10 @@ class ComplaintReliabilityTests(TestCase):
             Worksheet.batch_update(sheet, body)
             raise ReadTimeout()
         sheet.batch_update = Mock(side_effect=lost)
-        job = queue_sheet(self.config, self.case)
+        response = self.post('complaint_cases_create', self.creation(), actor=100)
+        self.assertEqual(response.status_code, 201, response.content)
+        created = cases.ParsedMessage.objects.get(pk=response.json()['case']['id'])
+        job = IntegrationOperation.objects.get(operation_type=SHEET_OPERATION, source_id=str(created.complaint_control.pk))
         with patch.object(cases, 'get_sheets_service', return_value=service):
             publish(job)
             job.refresh_from_db()
@@ -80,10 +83,10 @@ class ComplaintReliabilityTests(TestCase):
             job.refresh_from_db()
             self.assertEqual(job.status, 'succeeded')
             self.assertEqual(len(sheet.rows), 2)
-            self.case.refresh_from_db()
-            self.assertTrue(self.case.synced_to_sheets)
-            jobs = [queue_sheet(self.config, self.case, refresh_key='one')]
-            other = queue_sheet(self.config, self.case, refresh_key='two')
+            created.refresh_from_db()
+            self.assertTrue(created.synced_to_sheets)
+            jobs = [queue_sheet(self.config, created, refresh_key='one')]
+            other = queue_sheet(self.config, created, refresh_key='two')
             for i in range(9):
                 case = self.create_case(self.group.group_id, f'BATCH-{i}')
                 case.synced_to_sheets = True
@@ -104,7 +107,7 @@ class ComplaintReliabilityTests(TestCase):
                 self.assertEqual(item.status, 'succeeded')
 
             # Google applied both edits but the response was lost. Neither job is verified.
-            leader = queue_sheet(self.config, self.case, refresh_key='lost')
+            leader = queue_sheet(self.config, created, refresh_key='lost')
             follower = queue_sheet(self.config, case, refresh_key='lost')
             sheet.batch_update.side_effect = lost
             publish(leader, batch=[follower])
@@ -154,6 +157,28 @@ class ComplaintReliabilityTests(TestCase):
         self.case.refresh_from_db()
         self.assertEqual(self.case.complaint_status, 'Open')
 
+    def test_hb_intake_and_disabled_projection_skip_sheet_on_creation(self):
+        response = self.post('complaint_cases_create', self.creation(), actor=300)
+        self.assertEqual(response.status_code, 201, response.content)
+        self.group.complaint_sheet_projection_enabled = False
+        self.group.save(update_fields=['complaint_sheet_projection_enabled'])
+        fields = {**self.creation(), 'client_request_id': 'synthetic-disabled-sheet'}
+        response = self.post('complaint_cases_create', fields, actor=100)
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertFalse(IntegrationOperation.objects.filter(operation_type=SHEET_OPERATION).exists())
+
+    def test_telegram_create_queues_one_sheet_job_without_followup(self):
+        from complaint_publications.services import queued_operations
+        fields = self.creation()
+        response = self.post('complaint_cases_create', fields, actor=100)
+        self.assertEqual(response.status_code, 201, response.content)
+        case = cases.ParsedMessage.objects.get(pk=response.json()['case']['id'])
+        jobs = queued_operations().filter(operation_type=SHEET_OPERATION,
+            source_id=str(case.complaint_control.pk), metadata__group_id=str(self.group.group_id))
+        self.assertEqual(jobs.count(), 1)
+        self.assertEqual(self.post('complaint_cases_create', fields, actor=100).status_code, 200)
+        self.assertEqual(jobs.count(), 1)
+
     def test_create_commits_originals_before_success_and_changed_retry_is_rejected(self):
         fields = self.creation()
         with patch('core.services.complaint_cases.GoogleDriveMediaStorage') as drive:
@@ -162,6 +187,7 @@ class ComplaintReliabilityTests(TestCase):
         self.assertEqual(UploadFile.objects.count(), 1)
         self.assertIsNotNone(UploadFile.objects.get().content)
         drive.assert_not_called()
+        self.assertEqual(IntegrationOperation.objects.filter(operation_type=SHEET_OPERATION).count(), 1)
         replay = self.post('complaint_cases_create', fields, actor=100, file=True)
         self.assertEqual(replay.status_code, 200, replay.content)
         rejected = self.post('complaint_cases_create', {**fields, 'client_name': 'Different synthetic client'}, actor=100, file=True)

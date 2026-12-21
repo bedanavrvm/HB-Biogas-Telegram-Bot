@@ -69,7 +69,7 @@ def directory(group, actor):
     result = {'alerts': options(group, actor, admin), 'edit': admin, 'manage': manager, 'officers': [], 'managers': [], 'teams': []}
     if admin:
         result['resolution_days'] = resolution_days(group.group_id)
-    if not (admin or manager):
+    if not (admin or manager or (actor.role == 'MANAGER' and cases.actor_can(group, actor, 'complaint.case.create'))):
         return result
     for role, key in [('OFFICER', 'officers'), ('MANAGER', 'managers')]:
         if role == 'MANAGER' and not (admin or manager):

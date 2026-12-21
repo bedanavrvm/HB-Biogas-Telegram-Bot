@@ -17,3 +17,12 @@ Settings > Teams uses the same preview and confirmation. A missing HB contact
 belongs to the group, so the preview displays plain text without a case link.
 Playwright IT settings checks passed at 320, 390 and 768 px with a synthetic
 HB routing issue alongside a clickable JBL case. No live provider calls.
+
+## Manager intake
+
+New Complaint reuses the required JBL officer select next to Branch. The
+manager can choose after selecting a branch, without team administration.
+Playwright checked the two controls on one row at 320 px (manager.png),
+the change to a different branch with a single eligible officer, and the
+officer ID in the submitted multipart form. HB intake keeps this field
+hidden and disabled. The mobile tests used synthetic responses.

@@ -1132,9 +1132,8 @@ def create_complaint_case(
         }
     # The canonical Django record is the successful create result. Google
     # Sheets is a projection and must not hold the officer's request open.
-    # The current Mini App immediately follows with ``finish-created``; an
-    # interrupted client leaves a visible pending state for the existing
-    # Manager/IT retry action.
+    # Both intake endpoints queue publication in the save transaction.
+    # Only older clients make a separate finish-created request.
     synced = bool(case.synced_to_sheets) if projection_enabled else False
     sync_status = ('success' if synced else 'pending') if projection_enabled else 'not_required'
     sync_error = ''

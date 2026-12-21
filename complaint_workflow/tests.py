@@ -30,6 +30,22 @@ class VerificationTests(TestCase):
             'resolution_text': note, 'status': status}, [],
             required_capability='complaint.case.close' if status == 'Actioned' else services.VERIFY)
 
+    def test_manager_can_assign_at_creation_without_case_management(self):
+        from core.models import AccessGrant, WorkflowRoleCapability
+        AccessGrant.objects.create(user=self.manager, workflow='complaint_cases', role='OFFICER',
+                                   group_configuration=self.group)
+        WorkflowRoleCapability.objects.filter(workflow='complaint_cases', role='MANAGER',
+            capability_key='complaint.case.manage').update(enabled=False, effect='deny')
+        routing = services.directory(self.config, self.actor('200'))
+        self.assertFalse(routing['manage'])
+        self.assertFalse(routing['managers'])
+        self.assertIn(str(self.officer.pk), [row['id'] for row in routing['officers']])
+        self.assertFalse(services.directory(self.config, self.actor('100'))['officers'])
+        item = self.create('200', 'manager-intake', assigned_to_id=str(self.officer.pk))
+        self.assertEqual(item['assigned_to_id'], str(self.officer.pk))
+        with self.assertRaisesMessage(cases.ComplaintCaseError, 'Select a responsible JBL officer'):
+            self.create('200', 'invalid-owner', assigned_to_id=str(self.hb_staff.pk))
+
     def test_only_receiving_team_comment_acknowledges(self):
         item = self.item
         for kind, user in [('jbl', '100'), ('hb', '300')]:

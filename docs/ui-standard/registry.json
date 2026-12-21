@@ -2527,15 +2527,15 @@
     },
     {
       "path": "core/static/miniapp/complaint_cases.js",
-      "sha256": "7e6729c29a090e313345a312fd1f95817ac43fa5b35f2dd181b2ee1e70be4efb",
+      "sha256": "c75e7b6f92a4a43fc12ee39ecc0c4e67d04feb4e591fb25dcf4d5b1b873d834a",
       "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-cards.md",
-      "reason": "Keep group-wide HB routing diagnostics outside case navigation."
+      "reason": "Use the existing branch and officer pair for manager intake independently of team administration."
     },
     {
       "path": "core/templates/complaint_cases/app.html",
-      "sha256": "28d2d02bb38f6efbe04b719c9a3d6f283a44b00b36bfba11cdbd714214f0fa63",
+      "sha256": "974b385a6d6cc61bde6feb0ecc7a5a01f5ebdf5292f60a044ec1d805dded9de3",
       "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-cards.md",
-      "reason": "Load the updated reminder preview for HB summaries."
+      "reason": "Load the manager intake picker revision."
     },
     {
       "path": "core/static/miniapp/complaint_cases.css",

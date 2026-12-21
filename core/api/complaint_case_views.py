@@ -833,9 +833,13 @@ def complaint_cases_create(request):
     if capability_error:
         return capability_error
     try:
-        from complaint_publications.services import browser_write
+        from complaint_publications.services import browser_write, queue_sheet
+        from core.models import ParsedMessage
         with browser_write(group_config, actor, 'cases/create/', payload, request.FILES.getlist('evidence')) as retained:
             result = create_complaint_case(group_config, actor, payload, retained['files'])
+            if result.get('publication_deferred'):
+                case = retained['case'] or ParsedMessage.objects.get(pk=result['case']['id'], group_id=group_config.group_id)
+                queue_sheet(group_config, case)
     except ComplaintCaseError as exc:
         return _complaint_error(request, exc)
     except Exception as exc:

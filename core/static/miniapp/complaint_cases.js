@@ -744,7 +744,7 @@
 
   function staffChoices(role, branch) {
     return (state.routing?.[role] || []).filter(person => !branch ||
-      person.scopes.includes('*') || person.scopes.includes(branch)).map(person => ({
+      person.scopes.includes('*') || person.scopes.some(scope => scope.toLowerCase() === branch.toLowerCase())).map(person => ({
         value: person.id, label: person.name + (person.linked === false ? ' · Telegram missing' : ''),
         scopes: person.scopes
       }));
@@ -755,20 +755,21 @@
     const team = state.routing?.teams.find(row => row.branch === branch);
     const members = people.filter(person => team?.officers.includes(person.value));
     const available = members.length ? members : people;
-    selectOptions(select, available, 'Select officer');
+    selectOptions(select, available, available.length ? 'Select officer' : 'No eligible officers');
     select.value = available.length === 1 ? available[0].value : current || '';
     select.required = true;
   }
 
   function refreshOwner() {
     const fields = customerForm.elements;
-    const choosing = state.routing?.manage && !state.hbIntake;
+    const choosing = state.managerIntake;
+    const branch = fields.branch_region.value && fields.branch_region.selectedOptions[0].text;
     $('ownerField').hidden = !choosing;
-    fields.assigned_to_id.disabled = !choosing;
+    fields.assigned_to_id.disabled = !choosing || !branch;
     $('createBranchField').classList.toggle('full', !choosing);
     fields.routing_branch.disabled = true;
-    const branch = fields.branch_region.selectedOptions[0]?.text || '';
-    if (choosing) officerChoices(fields.assigned_to_id, branch, fields.assigned_to_id.value);
+    if (!branch) selectOptions(fields.assigned_to_id, [], 'Select branch first');
+    else if (choosing) officerChoices(fields.assigned_to_id, branch, fields.assigned_to_id.value);
   }
 
   async function runReminders(send) {
@@ -1104,11 +1105,12 @@
       window.MiniAppTableLayouts?.configure(data.table_catalogue, data.personal?.table_layouts);
       state.capabilities = new Set(data.actor.capabilities || []);
       state.hbIntake = data.actor.role === 'HB_STAFF';
+      state.managerIntake = data.actor.role === 'MANAGER' && can('complaint.case.create');
       state.viewerTeam = state.hbIntake ? 'HB' : ['OFFICER','MANAGER'].includes(data.actor.role) ? 'JBL' : '';
       state.branches = data.branches || [];
       state.routing = data.routing;
       selectOptions(customerForm.elements.routing_branch, state.branches, 'Select branch');
-      renderTeams(); refreshOwner();
+      renderTeams();
       $('createBranchField').hidden = state.hbIntake;
       for (const name of ['branch_region', 'sub_county', 'village']) $('createCaseForm').elements[name].required = !state.hbIntake;
       $('createConstituencyLabel').textContent = 'Constituency' + (state.hbIntake ? ' (optional)' : '');
@@ -1132,6 +1134,7 @@
       $('exportResultsBtn').hidden = !(can('complaint.reports.view') && can('complaint.case.export'));
       if ($('emailResultsBtn')) $('emailResultsBtn').hidden = $('exportResultsBtn').hidden;
       selectOptions($('createCaseForm').elements.branch_region, data.branches, 'Select branch');
+      refreshOwner();
       state.locationOptions = data.location_options || state.locationOptions;
       locationSelectOptions($('createCaseForm').elements.county, state.locationOptions.counties, 'Select county');
       $('createAddressedTo').textContent='To '+(data.creation_addressed_to==='JBL'?'JBL':'HB');
