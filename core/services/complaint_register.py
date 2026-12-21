@@ -374,6 +374,19 @@ def _apply_report_filters(queryset, filters: dict[str, Any], *, timing=True):
     metric = str(filters.get('metric') or '')
     if basis not in {'reported', 'resolved', 'response', 'closures', 'reopened', 'returned'}:
         raise ComplaintCaseError('Select Reported or Closed dates.')
+    if metric == 'overview':
+        from .complaint_overview import METRICS, outstanding, selected
+        from .complaint_timing import timed_cases, matches_timing
+        key = filters.get('metric_value')
+        if not isinstance(key, str) or key not in METRICS or basis not in ('reported', 'resolved'):
+            raise ComplaintCaseError('Unknown overview selection.')
+        now = timezone.now()
+        def matches(case):
+            facts = case.complaint_timing
+            if key == 'backlog':
+                return outstanding(facts, min(date_to or now, now))
+            return selected(facts, key) and matches_timing(case, filters, date_from, date_to)
+        return queryset.filter(pk__in=[case.pk for case in timed_cases(queryset, now=now, overview=True) if matches(case)])
     if metric not in {'', 'received', 'reported_closed', 'reported_open', 'closures', 'open_age', 'resolution', 'on_time', 'late', 'hb_response', 'first_response', 'reopened', 'returned'}:
         raise ComplaintCaseError('This chart selection is unavailable.')
     if metric == 'open_age' and filters.get('metric_value') not in {'under_3', '3_7', '8_14', 'over_14'}:
@@ -433,7 +446,7 @@ def decode_export_filters(value):
 
 def complaint_report_page(
     *, filters: dict[str, Any], page: Any = 1, page_size: Any = 50,
-    sort: str = '-date_reported',
+    sort: str = '-date_reported', overview=False,
 ) -> dict[str, Any]:
     queryset = _apply_report_filters(_report_queryset(), filters)
     requested_sort = str(sort or '-date_reported').strip()
@@ -470,7 +483,9 @@ def complaint_report_page(
     current_page = min(requested_page, pages)
     offset = (current_page - 1) * bounded_size
     from core.services.complaint_timing import hydrate_timing
-    cases = hydrate_timing(list(queryset[offset:offset + bounded_size]))
+    if overview:
+        queryset = queryset.select_related('complaint_control__workflow__repeat_of__parsed_message')
+    cases = hydrate_timing(list(queryset[offset:offset + bounded_size]), overview=overview)
     return {
         'results': [serialize_report_case(case) for case in cases],
         'count': count,
@@ -515,15 +530,42 @@ def _timing_summary(queryset, filters, granularity):
     return result
 
 
+def _facets(base_queryset, filters):
+    facet_queryset = base_queryset.filter(complaint_control__addressed_to='JBL' if filters.get('reporting_team') == 'HB' else 'HB')
+    return {
+        'counties': _source_breakdown(
+            facet_queryset, canonical='complaint_control__county_ref__name', legacy='county',
+        ),
+        'branches': _source_breakdown(
+            facet_queryset,
+            canonical='complaint_control__branch_ref__name', legacy='branch_region',
+        ),
+        'categories': _source_breakdown(
+            facet_queryset,
+            canonical='complaint_control__category__label', legacy='complaint_category',
+        ),
+    }
+
+
 def complaint_report_summary(
     *, filters: dict[str, Any] | None = None, granularity: str = 'month',
-    base_queryset=None,
+    base_queryset=None, overview=False,
 ) -> dict[str, Any]:
     granularity = str(granularity or 'month').strip().casefold()
     if granularity not in REPORT_TIME_GROUPS:
         raise ComplaintCaseError('Time grouping must be Day, Week, Month or Year.')
     base_queryset = _base_queryset() if base_queryset is None else base_queryset
     queryset = _apply_report_filters(base_queryset, filters or {})
+    if overview:
+        from .complaint_overview import summarize
+        from .complaint_timing import timed_cases
+        filters = filters or {}
+        now = timezone.now()
+        scoped = _apply_report_filters(base_queryset, filters, timing=False)
+        data = summarize(timed_cases(scoped, now=now, overview=True), filters,
+            _parse_filter_date(filters.get('date_from'), 'Start date'),
+            _parse_filter_date(filters.get('date_to'), 'End date', end=True), granularity, now, REPORT_MAX_TIME_BUCKETS)
+        return {'overview': data, 'time_granularity': granularity, 'filter_options': _facets(base_queryset, filters)}
     # Date type defines the cards/table cohort only. Category and reported
     # history graphs always use reporting dates; timing graphs own their bases.
     graph_queryset = queryset if (filters or {}).get('metric') else _apply_report_filters(base_queryset, {
@@ -556,7 +598,6 @@ def complaint_report_summary(
     from core.services.complaint_timing import timed_cases, timing_summary
     now = timezone.now()
     card_timing = timing_summary(timed_cases(queryset.filter(report_historical=False), now=now), now=now)['timing']
-    facet_queryset = base_queryset.filter(complaint_control__addressed_to='JBL' if (filters or {}).get('reporting_team') == 'HB' else 'HB')
     return {
         **metrics,
         'card_timing': card_timing,
@@ -575,19 +616,7 @@ def complaint_report_summary(
         ),
         'by_time': by_time,
         'time_granularity': granularity,
-        'filter_options': {
-            'counties': _source_breakdown(
-                facet_queryset, canonical='complaint_control__county_ref__name', legacy='county',
-            ),
-            'branches': _source_breakdown(
-                facet_queryset,
-                canonical='complaint_control__branch_ref__name', legacy='branch_region',
-            ),
-            'categories': _source_breakdown(
-                facet_queryset,
-                canonical='complaint_control__category__label', legacy='complaint_category',
-            ),
-        },
+        'filter_options': _facets(base_queryset, filters or {}),
     }
 
 
@@ -730,7 +759,7 @@ def hb_export_queryset(group, actor):
     return _base_queryset().filter(pk__in=_case_queryset(group.group_id, actor=actor))
 
 
-def export_register_xlsx(*, actor, request_id: str, filters=None, base_queryset=None) -> tuple[bytes, int]:
+def export_register_xlsx(*, actor, request_id: str, filters=None, base_queryset=None, overview=False) -> tuple[bytes, int]:
     from core.services.complaint_cases import public_case_status
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
@@ -740,13 +769,24 @@ def export_register_xlsx(*, actor, request_id: str, filters=None, base_queryset=
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = 'HB to JBL Complaints' if (filters or {}).get('reporting_team') == 'HB' else 'Complaint Cases'
-    sheet.append((*EXPORT_FIELDS, 'Data origin', 'Timing basis', 'SLA target basis'))
+    headers = (*EXPORT_FIELDS, 'Data origin', 'Timing basis', 'SLA target basis')
+    extra = ('First response date', 'Latest action date', 'Action hours', 'Verification hours',
+             'Captured target hours', 'Action SLA', 'Active overdue hours', 'Returns',
+             'Accepted first time', 'Repeat of') if overview else ()
+    sheet.append((*headers, *extra))
     for cell in sheet[1]:
         cell.font = Font(bold=True)
     count = 0
     from core.services.complaint_timing import timed_cases
-    for count, case in enumerate(timed_cases(queryset), start=1):
+    for count, case in enumerate(timed_cases(queryset, overview=overview), start=1):
         row = serialize_report_case(case)
+        values = ()
+        if overview:
+            facts = case.complaint_timing
+            r = facts['overview']
+            values = (_export_date(facts['response_at']), _export_date(r['actioned_at']), r['action'],
+                      r['verification_time'], r['target'], {True: 'On time', False: 'Late'}.get(r['met']),
+                      r['overdue'], r['returns'], {'accepted': 'Yes', 'rejected': 'No'}.get(r['first']), r['repeat'])
         sheet.append(tuple(_excel_text(value) for value in (
             count, _export_upper(row['complaint_id']),
             _export_date(case.complaint_timing['reported_at']),
@@ -758,8 +798,13 @@ def export_register_xlsx(*, actor, request_id: str, filters=None, base_queryset=
             row['complaint_description'], row['gps_link'], latest_resolution_text(case),
             resolution_comments_text(case), verification_comments_text(case), _export_date(case.date_resolved), row['days_open'], resolution_history_text(case),
             row['addressed_to_label'], row['resolution_hours'], row['first_response_hours'],
-            'Historical' if row['historical'] else 'App workflow', row['timing_note'], row['target_basis'],
+            'Historical' if row['historical'] else 'App workflow', row['timing_note'], row['target_basis'], *values,
         )))
+        if overview:
+            for offset in (1, 2):
+                sheet.cell(row=count + 1, column=len(headers) + offset).number_format = 'dd/mm/yyyy'
+            for offset in (3, 4, 7):
+                sheet.cell(row=count + 1, column=len(headers) + offset).number_format = '0.00'
         sheet.cell(row=count + 1, column=3).number_format = 'dd/mm/yyyy'
         sheet.cell(row=count + 1, column=20).number_format = 'dd/mm/yyyy'
         if row['gps_link']:

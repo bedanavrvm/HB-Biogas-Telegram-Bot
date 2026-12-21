@@ -1862,6 +1862,9 @@ class ComplaintCaseGlobalRegisterTests(TestCase):
             'Complaint Type', 'Complaint Description', 'GPS Link',
             'Resolution Details', 'Resolution Comments', 'JBL Comments', 'Date Resolved', 'Days Open', 'Resolution History', 'Addressed To',
             'Resolution Time (hours)', 'First Response Time (hours)', 'Data origin', 'Timing basis', 'SLA target basis',
+            'First response date', 'Latest action date', 'Action hours', 'Verification hours',
+            'Captured target hours', 'Action SLA', 'Active overdue hours', 'Returns',
+            'Accepted first time', 'Repeat of',
         ))
         customer_column = rows[0].index('Customer Name')
         phone_column = rows[0].index('Primary Phone Number')
@@ -2158,7 +2161,7 @@ class ComplaintCaseMiniAppAssetTests(SimpleTestCase):
         self.assertNotIn('"@ag-grid-enterprise/', package_lock)
         self.assertIn('type="date"', template)
         self.assertIn('type="month"', template)
-        self.assertIn('Reported vs resolved', template)
+        self.assertIn('Reported vs closed', template)
         self.assertIn('name="report_quarter"', template)
         self.assertIn('name="report_year"', template)
         self.assertIn('data-category-chart="bar"', template)

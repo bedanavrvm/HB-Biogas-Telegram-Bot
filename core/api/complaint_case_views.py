@@ -693,7 +693,7 @@ def complaint_cases_global_export(request):
             actor=actor.user,
             request_id=export_request_id,
             filters=export_filters,
-            base_queryset=_hb_export_queryset(group_config, actor) if export_scope == 'hb_group' else None,
+            overview=export_scope == 'report', base_queryset=_hb_export_queryset(group_config, actor) if export_scope == 'hb_group' else None,
         )
     except Exception as exc:
         return _unexpected_complaint_error(request, exc)
@@ -750,7 +750,7 @@ def complaint_cases_global_export_download(request, token: str):
             workbook, row_count = export_register_xlsx(
                 actor=actor_user, request_id=export_request_id,
                 filters=export_filters,
-                base_queryset=_hb_export_queryset(group_config, actor) if export_scope == 'hb_group' else None,
+                overview=export_scope == 'report', base_queryset=_hb_export_queryset(group_config, actor) if export_scope == 'hb_group' else None,
             )
         except Exception as exc:
             return _unexpected_complaint_error(request, exc)
@@ -781,6 +781,7 @@ def complaint_reports_data(request):
     from core.services.complaint_register import complaint_report_page
     try:
         result = complaint_report_page(
+            overview=str(payload.get('overview')) == '1',
             filters=_complaint_report_filters(payload),
             page=payload.get('page') or 1,
             page_size=payload.get('page_size') or 50,
@@ -807,6 +808,7 @@ def complaint_reports_summary(request):
     from core.services.complaint_register import complaint_report_summary
     try:
         result = complaint_report_summary(
+            overview=str(payload.get('overview')) == '1',
             filters=_complaint_report_filters(payload),
             granularity=payload.get('granularity') or 'month',
         )

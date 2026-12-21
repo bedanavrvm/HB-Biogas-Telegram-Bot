@@ -157,7 +157,7 @@ button{transition:border-color .16s ease,background-color .16s ease,color .16s e
 @media(min-width:701px){.complaint-report-filter-sheet .register-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.complaint-report-filter-sheet .register-filters .filter-search{grid-column:span 2}.complaint-report-filter-sheet .register-filters .date-filter{grid-column:span 2}.report-charts.carousel{width:min(100%,720px);margin-inline:auto}}
 
 /* Keep the table search visible and the filter sheet heading on one line. */
-#globalMetrics{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+#globalMetrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 #globalMetrics .metric-card{min-width:0;padding:9px 4px;text-align:center;font-variant-numeric:tabular-nums}
 #globalMetrics .metric-card strong{font-size:17px;line-height:1.2;overflow-wrap:anywhere}
 #globalMetrics .metric-card span{font-size:10px;white-space:nowrap;letter-spacing:normal;text-transform:none}
@@ -381,3 +381,20 @@ button{transition:border-color .16s ease,background-color .16s ease,color .16s e
 #returnedNote {white-space:pre-wrap;overflow-wrap:anywhere}
 #globalMetrics .metric-card span {font-size:clamp(10px,2.8vw,12px);white-space:normal;line-height:1.15}
 .report-chart-head .case-dots {width:auto;flex:none;padding:6px 10px;min-height:34px;font-size:12px}
+
+#globalMetrics .metric-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--text);min-height:58px}
+#globalMetrics small,.overview-caption{font-size:11px;color:var(--muted)}
+#globalMetrics .metric-overdue strong,.branch-matrix .branch-late{color:var(--danger)}
+#globalMetrics .metric-closed strong,#globalMetrics .metric-eligible strong{color:var(--success)}
+.overview-tabs.complaint-chart-display{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0;width:100%}
+.overview-tabs.complaint-chart-display button{min-width:0;padding:6px 2px;font-size:12px}
+.overview-tabs[hidden],#complaintReportCharts [hidden],#complaintReportCharts .report-chart[hidden]{display:none!important}
+.overview-content{display:grid;gap:4px;margin-top:8px}
+.overview-content button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;padding:7px 3px;color:inherit;background:transparent;border:0;text-align:left;font-size:12px;overflow-wrap:anywhere;min-height:36px}
+.overview-content button span{grid-column:1/-1;height:5px;border-radius:4px;background:var(--accent)}
+.overview-content button:hover{background:var(--soft)}
+.branch-matrix{grid-template-columns:1.6fr repeat(4,1fr);gap:1px}
+.branch-matrix button{display:block;min-width:0;width:100%;padding:5px 1px;font-size:11px;text-align:center;border-bottom:1px solid var(--line);border-radius:0}
+.branch-matrix button:nth-child(5n+1){text-align:left}
+.branch-matrix button:nth-child(-n+5){font-weight:700;background:var(--soft)}
+#complaintReportCharts .chart-drill-controls{grid-template-columns:minmax(0,1fr)}

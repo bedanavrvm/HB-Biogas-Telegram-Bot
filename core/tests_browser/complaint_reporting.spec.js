@@ -29,16 +29,13 @@ async function openReport(page, {entry='', reportAccess=true}={}) {
     window.__reportQueries = [];
     const summary = { total: 12, pending: 8, resolved: 4, time_granularity: 'month',
       filter_options: { branches:[{label:'Training branch',count:12}], categories:[{label:'A long synthetic complaint category used to check wrapping',count:12}] },
-      by_category:[{label:'A long synthetic complaint category used to check wrapping',count:12}],
-      activity:[{label:'2026-09',received:12,resolved:4}],
-      reported_outcomes:[{label:'2026-09',closed:4,open:8}],
-      open_age:[{key:'under_3',label:'Under 3 days',count:8}],
-      timing:{median_resolution_hours:30,on_time_percent:75,resolution_count:4,on_time:3,late:1,response_count:3,response_unavailable:9},
-      resolution_points:[{id:'one',reference:'CMP-1',date:'2026-09-23',hours:0.2,target:120}],
-      resolution_trend:[{label:'2026-09',hours:30,count:4}],
-      response_trend:[{label:'2026-09',hours:184.53,count:3}],
-      resolution_by_category:[{label:'A long synthetic complaint category used to check wrapping',hours:30,count:4}],
-      returns:[{label:'2026-09',count:2}] };
+      overview:{basis:'reported',counts:{all:12,active:8,closed:4,waiting:8,waiting_overdue:2,overdue:2,band_within:6,band_late3:2,
+        accepted:3,rejected:1,repeat:1,eligible:4,met:3,missed:1,response_eligible:12,unanswered:9},
+        categories:[{label:'A long synthetic complaint category used to check wrapping',all:12,repeat:1,samples:4,hours:30,eligible:4,missed:1}],
+        branches:[{label:'Training branch',active:8,overdue:2,verification:0,eligible:4,met:3}],
+        times:{action:[30,4],response_time:[184.53,3],interval:[72,1]},
+        periods:[{label:'2026-09',received:12,resolved:4,backlog:8,values:{action:[30,4],verification_time:[4,4],total_time:[34,4],response_time:[184.53,3]}}],
+        points:[{id:'one',metric:'action',reference:'CMP-1',date:'2026-09-23',hours:0.2,target:120,met:true}]} };
     window.ComplaintCasesMiniAppApi = {
       async postJson(route, payload) {
         if (route === 'bootstrap/') return { data: { actor:{name:'Training IT',role:'IT',capabilities:['complaint.queue.view','complaint.reports.view','complaint.case.export']},counts:{},branches:[],categories:[],category_catalogue:[] } };
@@ -156,12 +153,12 @@ test('graph drill-down reveals only the winning successful table request',async(
       ? new Promise((resolve,reject)=>__pendingTables.push({resolve:async()=>resolve(await original(route,...args)),reject}))
       : original(route,...args);
   });
-  const selection=page.locator('select[aria-label="Activity type"]');
-  await selection.selectOption('1');
-  await page.locator('[data-complaint-chart="activity"] select').last().selectOption('0');
+  await showActivity(page);
+  const selection=page.locator('[data-complaint-chart="activity"] .chart-drill-controls select');
+  await selection.selectOption('1-0');
   await expect.poll(()=>page.evaluate(()=>__pendingTables.length)).toBe(1);
   expect(await page.evaluate(()=>__reveals.length)).toBe(0);
-  await selection.selectOption('0');
+  await selection.selectOption('0-0');
   await expect.poll(()=>page.evaluate(()=>__pendingTables.length)).toBe(2);
   await page.evaluate(()=>__pendingTables[0].resolve());
   expect(await page.evaluate(()=>__reveals.length)).toBe(0);
@@ -170,6 +167,11 @@ test('graph drill-down reveals only the winning successful table request',async(
   await expect(page.locator('#complaintReportGrid')).toBeFocused();
 });
 
+async function showActivity(page){
+  await page.locator('#complaintChartNext').click();
+  await page.locator('#complaintChartNext').click();
+}
+
 for (const width of [320, 360, 390, 430, 768, 1280]) {
   test(`complaint reports fit ${width}px, carousel and drill-down stay aligned`, async ({ page }, testInfo) => {
     const errors=[];page.on('pageerror',error=>errors.push(error.message));
@@ -177,8 +179,8 @@ for (const width of [320, 360, 390, 430, 768, 1280]) {
     await openReport(page);
     for(const dark of [false,true]) {
       await page.evaluate(dark=>{document.documentElement.dataset.miniappColorScheme=dark?'dark':'light';window.__reportThemeChanged();},dark);
-      await expect(page.locator('#complaintChartPosition')).toHaveText('1 of 8');
-      await expect(page.locator('[data-complaint-chart="activity"]')).toBeVisible();
+      await expect(page.locator('#complaintChartPosition')).toHaveText('1 of 3');
+      await expect(page.locator('[data-complaint-chart="position"]')).toBeVisible();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
       if(dark)expect(await page.locator('#complaintReportGrid .ag-root-wrapper').evaluate(node=>getComputedStyle(node).backgroundColor)).not.toBe('rgb(255, 255, 255)');
       await page.screenshot({path:testInfo.outputPath(`report-${width}-${dark?'dark':'light'}.png`),fullPage:true});
@@ -191,9 +193,9 @@ for (const width of [320, 360, 390, 430, 768, 1280]) {
     expect(Math.abs(heading.y+heading.height/2-close.y-close.height/2)).toBeLessThan(8);
     await page.screenshot({path:testInfo.outputPath(`filters-${width}.png`)});
     await page.locator('#closeComplaintReportFilters').click();
+    await showActivity(page);
     const activity=page.locator('[data-complaint-chart="activity"]');
-    await activity.locator('select[aria-label="Activity type"]').selectOption('1');
-    await activity.locator('select').last().selectOption('0');
+    await activity.locator('select').last().selectOption('1-0');
     await expect(activity.getByRole('button',{name:'Show cases'})).toHaveCount(0);
     await expect(page.locator('#complaintChartSelection')).toContainText('Closed');
     const pill=await page.locator('#complaintChartSelection').boundingBox(), search=await page.locator('.report-search').boundingBox();
@@ -214,14 +216,22 @@ for (const width of [320, 360, 390, 430, 768, 1280]) {
       form.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}));
     });
     await expect(page.locator('#globalResultCount')).toHaveText('12 complaints found');
-    await activity.locator('select').last().selectOption('0');
+    await activity.locator('select').last().selectOption('0-0');
     await expect(page.locator('#globalResultCount')).toHaveText('4 complaints found');
     expect(await page.evaluate(()=>window.__reportQueries.filter(x=>x.route==='reports/data/').at(-1).params)).toMatchObject({date_from:'2026-09-10',date_to:'2026-09-20'});
-    await page.locator('#complaintChartNext').click();
-    await expect(page.locator('[data-complaint-chart="age"]')).toBeVisible();
-    for(let index=0;index<6;index++)await page.locator('#complaintChartNext').click();
-    await expect(page.locator('#complaintChartPosition')).toHaveText('8 of 8');
-    await expect(page.locator('[data-complaint-chart="reopened"]')).toBeVisible();
+    for (const panel of ['performance','insights']){
+      await page.locator('[data-overview-tab="'+panel+'"]').click();
+      for (let i=0;i<4;i++){
+        await expect(page.locator('#complaintChartPosition')).toHaveText((i+1)+' of 4');
+        const slide=page.locator('[data-complaint-chart]:visible');
+        await expect(slide).toHaveCount(1);
+        for(const dark of [false,true]){
+          await page.evaluate(dark=>{document.documentElement.dataset.miniappColorScheme=dark?'dark':'light';window.__reportThemeChanged();},dark);
+          expect(await slide.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+        }
+        if(i<3)await page.locator('#complaintChartNext').click();
+      }
+    }
     await page.locator('#complaintChartPrevious').click();
     await page.locator('#complaintChartPrevious').click();
     await page.screenshot({path:testInfo.outputPath(`category-time-${width}.png`)});
@@ -237,12 +247,12 @@ test('empty timing charts remain honest and keyboard-friendly', async ({page})=>
   await expect(page.locator('.chart-drill-controls')).toHaveCount(0);
   await page.locator('#complaintChartNext').focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#complaintChartPosition')).toHaveText('2 of 8');
+  await expect(page.locator('#complaintChartPosition')).toHaveText('2 of 3');
 });
 
 test('historical report context stays compact and near the end of the table', async ({page})=>{
   await openReport(page);
-  const nativeMetric=await page.locator('.metric-resolution strong').innerText();
+  const nativeMetric=await page.locator('.metric-action strong').innerText();
   await page.evaluate(()=>{
     const original=ComplaintCasesMiniAppApi.getJson;
     ComplaintCasesMiniAppApi.getJson=async(route,params)=>{
@@ -257,7 +267,7 @@ test('historical report context stays compact and near the end of the table', as
   await page.locator('#globalApplyFiltersBtn').click();
   await expect(page.locator('[data-historical-timing]')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('Historical median resolution:');
-  await expect(page.locator('.metric-resolution strong')).toHaveText(nativeMetric);
+  await expect(page.locator('.metric-action strong')).toHaveText(nativeMetric);
   const order=await page.evaluate(()=>{
     const api=agGrid.getGridApi(document.getElementById('complaintReportGrid'));
     api.ensureColumnVisible('timing_note','end');
@@ -271,10 +281,11 @@ test('historical report context stays compact and near the end of the table', as
   await expect(page.locator('.ag-cell[col-id="date_reported"]').first()).toHaveText('12/09/2026');
 });
 
-test('complaint report controls use compact icons, a Quarter filter and one KPI row', async ({page}, info) => {
+test('complaint report controls use compact icons, a Quarter filter and two KPI rows', async ({page}, info) => {
   await page.setViewportSize({width:320,height:850}); await openReport(page);
   await expect(page.locator('#globalView h2')).toHaveText('Complaints Overview');
   await expect(page.locator('#globalView')).not.toContainText('Read-only organization-wide complaint data');
+  await showActivity(page);
   const activity=page.locator('[data-complaint-chart="activity"]');
   await activity.getByLabel('Chart options',{exact:true}).click();
   const line=activity.getByRole('button',{name:'Line chart',exact:true});
@@ -287,8 +298,8 @@ test('complaint report controls use compact icons, a Quarter filter and one KPI 
   await activity.getByLabel('About this chart',{exact:true}).click();
   await expect(activity.locator('.miniapp-chart-help-content')).not.toContainText('Reported vs resolved');
   const kpis=await page.locator('#globalMetrics .metric-card').evaluateAll(nodes=>nodes.map(node=>({text:node.textContent,y:node.getBoundingClientRect().top})));
-  expect(kpis).toHaveLength(5); expect(new Set(kpis.map(item=>item.y)).size).toBe(1);
-  expect(kpis.map(item=>item.text).join(' ')).toMatch(/Resolution Time.*On Time/);
+  expect(kpis).toHaveLength(6); expect(new Set(kpis.map(item=>item.y)).size).toBe(2);
+  expect(kpis.map(item=>item.text).join(' ')).toMatch(/Action Time.*On Time/);
   await page.locator('#openComplaintReportFilters').click();
   await page.locator('#globalFilters [name=date_mode]').selectOption('quarter');
   await page.locator('#globalFilters [name=report_year]').fill('2026'); await page.locator('#globalFilters [name=report_quarter]').selectOption('3');
@@ -301,7 +312,7 @@ test('complaint report controls use compact icons, a Quarter filter and one KPI 
 
 test('complaint charts show their units on the value axis and in tooltips', async ({page}) => {
   await openReport(page);
-  const units = await page.evaluate(() => [...document.querySelectorAll('[data-complaint-chart] canvas')].map(canvas => {
+  const units = await page.evaluate(() => [...document.querySelectorAll('[data-complaint-chart] canvas')].filter(canvas=>Chart.getChart(canvas)).map(canvas => {
     const chart = Chart.getChart(canvas), horizontal = chart.options.indexAxis === 'y';
     return { key:canvas.closest('[data-complaint-chart]').dataset.complaintChart,
       axis:chart.options.scales[horizontal ? 'x' : 'y']?.title?.text || chart.options.plugins.subtitle?.text,
@@ -310,15 +321,17 @@ test('complaint charts show their units on the value axis and in tooltips', asyn
   for (const item of units) {
     const duration = ['resolution','category_time','response'].includes(item.key);
     expect(item.axis).toBe(duration ? 'Days' : 'Complaint(s)');
-    expect(item.tooltip).toMatch(duration ? /[\d.]+d/ : /Complaint\(s\)/);
+    expect(item.tooltip).toMatch(duration ? /[\d.]+d/ : /complaints/);
   }
-  expect(units.find(item=>item.key==='response').tooltip).toBe('7.7d');
+  expect(units.find(item=>item.key==='response').tooltip).toContain('7.7d');
 });
 
 test('actual chart points and series changes immediately select the correct cohort', async ({page}) => {
   await openReport(page);
+  await showActivity(page);
+  await page.waitForTimeout(200);
   expect(await page.evaluate(()=>Chart.getChart(document.getElementById('timeChart')).data.datasets.map(d=>({label:d.label,data:d.data})))).toEqual([
-    {label:'Reported',data:[12]},{label:'Closed',data:[4]},
+    {label:'Reported',data:[12]},{label:'Closed',data:[4]},{label:'Backlog',data:[8]},
   ]);
   const point = await page.evaluate(() => {
     const chart=Chart.getChart(document.getElementById('timeChart'));
@@ -327,7 +340,7 @@ test('actual chart points and series changes immediately select the correct coho
   });
   await page.mouse.click(point.x,point.y);
   await expect.poll(()=>page.evaluate(()=>__reportQueries.filter(item=>item.route==='reports/data/').at(-1).params.metric)).toBe('closures');
-  await page.locator('select[aria-label="Activity type"]').selectOption('0');
+  await page.locator('[data-complaint-chart="activity"] .chart-drill-controls select').selectOption('0-0');
   await expect.poll(()=>page.evaluate(()=>__reportQueries.filter(item=>item.route==='reports/data/').at(-1).params.metric)).toBe('received');
   await page.locator('#complaintChartSelection').click();
   await expect(page.locator('#complaintChartSelection')).toBeHidden();
@@ -390,22 +403,23 @@ test('Real Complaints envelope sends current result filters without leaving the 
 test('trend grouping stays synchronized and chart borders match their purpose', async ({page}, info)=>{
   await page.setViewportSize({width:320,height:850});
   await openReport(page);
-  await expect(page.locator('.chart-granularity select')).toHaveCount(4);
-  let current = 0;
-  for (const [key, grouping, target] of [['resolution','day',2], ['response','week',6], ['reopened','year',7], ['activity','month',0]]) {
-    while(current !== target) {
-      await page.locator(current < target ? '#complaintChartNext' : '#complaintChartPrevious').click();
-      current += current < target ? 1 : -1;
+  await expect(page.locator('.chart-granularity select')).toHaveCount(3);
+  for (const [key, grouping] of [['response','week'],['resolution','day'],['activity','month']]) {
+    if(key==='response')await page.locator('[data-overview-tab="performance"]').click();
+    if(key==='resolution')await page.locator('#complaintChartNext').click();
+    if(key==='activity'){
+      await page.locator('[data-overview-tab="operations"]').click();
+      await showActivity(page);
     }
     await page.locator(`[data-complaint-chart="${key}"]`).getByLabel('Chart options', {exact:true}).click();
     await page.locator(`[data-complaint-chart="${key}"] .chart-granularity select`).selectOption(grouping);
     await expect.poll(()=>page.evaluate(()=>window.__reportQueries.filter(item=>item.route==='reports/summary/').at(-1).params.granularity)).toBe(grouping);
-    expect(await page.locator('.chart-granularity select').evaluateAll(nodes=>nodes.map(node=>node.value))).toEqual(Array(4).fill(grouping));
+    expect(await page.locator('.chart-granularity select').evaluateAll(nodes=>nodes.map(node=>node.value))).toEqual(Array(3).fill(grouping));
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:info.outputPath(`${key}-320.png`)});
   }
   const widths = await page.evaluate(()=>Array.from(document.querySelectorAll('[data-complaint-chart] canvas')).flatMap(canvas=>{
-    const chart=Chart.getChart(canvas);return chart ? chart.data.datasets.map(dataset=>({type:chart.config.type,width:dataset.borderWidth ?? Chart.defaults.elements.line.borderWidth})) : [];
+    const chart=Chart.getChart(canvas);return chart ? chart.data.datasets.map(dataset=>({type:dataset.type||chart.config.type,width:dataset.borderWidth ?? Chart.defaults.elements.line.borderWidth})) : [];
   }));
   expect(widths.filter(item=>item.type==='bar').every(item=>item.width===0)).toBe(true);
   expect(widths.filter(item=>item.type==='line').every(item=>item.width>0)).toBe(true);
@@ -427,14 +441,34 @@ test('routing and first response keep the existing report column identity', asyn
   await page.screenshot({path:info.outputPath('complaint-report-routing.png')});
 });
 
+test('overview cards, branches and team changes keep the selected register scoped',async({page})=>{
+  await openReport(page);
+  await page.locator('.metric-overdue').click();
+  const filters=()=>page.evaluate(()=>__reportQueries.filter(q=>q.route==='reports/data/').at(-1).params);
+  await expect.poll(filters).toMatchObject({metric:'overview',metric_value:'overdue'});
+  await page.locator('[data-overview-tab="insights"]').click();
+  await page.locator('[data-category-chart="pie"]').click();
+  await expect(page.locator('#categoryChart')).toBeVisible();
+  for(let i=0;i<3;i++)await page.locator('#complaintChartNext').click();
+  await page.getByRole('button',{name:'Training branch Late 2'}).click();
+  await expect.poll(filters).toMatchObject({branch:'Training branch',metric_value:'overdue'});
+  await page.locator('[data-reporting-team="HB"]').click();
+  await expect.poll(filters).toMatchObject({reporting_team:'HB'});
+  expect((await filters()).branch).toBeUndefined();
+  await expect(page.locator('[data-complaint-chart="branch"]')).toBeHidden();
+  await expect(page.locator('#complaintChartPosition')).toHaveText('3 of 3');
+});
+
 test('individual resolution dots show the date, target and scaled minutes', async ({page},info)=>{
   await page.setViewportSize({width:320,height:800});
   await openReport(page);
-  for (let i=0;i<2;i++) await page.locator('#complaintChartNext').click();
+  await page.locator('[data-overview-tab="performance"]').click();
+  await page.locator('#complaintChartNext').click();
   const slide=page.locator('[data-complaint-chart="resolution"]');
   await slide.locator('.case-dots').click();
-  await expect(slide.locator('.chart-drill-controls option').last()).toContainText('CMP-1 / 23/09/2026 / App / Target 5d / 12min');
+  await expect(slide.locator('.chart-drill-controls option').last()).toContainText('CMP-1 / 23/09/2026 / Action / Target 5d / 12min');
   expect(await page.evaluate(()=>Chart.getChart(document.getElementById('resolutionChart')).options.scales.y.title.text)).toBe('Minutes');
+  expect(await page.evaluate(()=>Chart.getChart(document.getElementById('resolutionChart')).scales.x.ticks.map(t=>t.label))).toEqual(['23/09/2026']);
   await page.screenshot({path:info.outputPath('dots.png')});
   await slide.locator('.case-dots').click();
   await expect(slide.locator('.case-dots')).toHaveText('All cases');

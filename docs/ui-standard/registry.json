@@ -2521,27 +2521,27 @@
     },
     {
       "path": "core/static/miniapp/complaint_report_charts.js",
-      "sha256": "15f926ca9e58563c230fdb873671bb136a24916eae322577c87465e53e5364cd",
-      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-routing.md",
-      "reason": "Resolution dots, time units, return events and separate historical colours."
+      "sha256": "484e7230191bc1ef33dfd261299cb6040749bca870f102ac23035b72f6ff4a98",
+      "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-overview.md",
+      "reason": "Telegram complaint overview tabs, action SLA, timing and scoped case selection. Synthetic Playwright review."
     },
     {
       "path": "core/static/miniapp/complaint_cases.js",
-      "sha256": "667aa91bcec0ec785696c79ee313da7b4b9bd43ada9b5852f1d8dd406c30d3e0",
-      "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-cards.md",
-      "reason": "Continue due publication work immediately and refresh sync status without replacing drafts."
+      "sha256": "23e2d110fe99323989e19427888b31f6f192ba705e79292c7b01325f7954a44b",
+      "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-overview.md",
+      "reason": "Telegram complaint overview tabs, action SLA, timing and scoped case selection. Synthetic Playwright review."
     },
     {
       "path": "core/templates/complaint_cases/app.html",
-      "sha256": "5507ee38cc3c93f84dafffdd6dd41fe205585d24f305d50140b5f760831a1952",
-      "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-cards.md",
-      "reason": "Load the shared return summary styling."
+      "sha256": "f42da9061006149e961d3316fef8f7d4f24bd74544f810d1d2b695977375db9a",
+      "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-overview.md",
+      "reason": "Telegram complaint overview tabs, action SLA, timing and scoped case selection. Synthetic Playwright review."
     },
     {
       "path": "core/static/miniapp/complaint_cases.css",
-      "sha256": "a78cde0e52ac0114f9af07be490262ae5e89a5abade30fbb7aa0152982758c93",
-      "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-cards.md",
-      "reason": "Share the existing action summary accent, spacing and line wrapping with returned complaints."
+      "sha256": "3a535a5f116b46fd4e74e4dbcf23262147a18bd2437e2975ba39c6c9948aa3d9",
+      "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-overview.md",
+      "reason": "Telegram complaint overview tabs, action SLA, timing and scoped case selection. Synthetic Playwright review."
     }
   ],
   "source_roots": [

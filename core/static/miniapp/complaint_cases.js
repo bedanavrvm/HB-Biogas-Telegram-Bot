@@ -11,7 +11,7 @@
     const fields = {};
     for (const input of $('globalFilters').elements) if (input.name && !['search', 'query'].includes(input.name)) fields[input.name] = input.type === 'checkbox' ? input.checked : input.value;
     try {sessionStorage.setItem('complaint-report-session', JSON.stringify({owner:reportOwner,fields,
-      slide:state.reportChartSlide,display:state.reportChartDisplay,granularity:state.reportGranularity,
+      panel:state.reportPanel,slide:state.reportChartSlide,display:state.reportChartDisplay,granularity:state.reportGranularity,
       drill:state.reportDrill,charts:window.ComplaintReportCharts?.snapshot()}));} catch (_) {}
   }
   async function restoreComplaintReportState() {
@@ -25,8 +25,10 @@
         if (input.type === 'checkbox') input.checked = Boolean(value);
         else {if (input.tagName === 'SELECT' && value && ![...input.options].some(option=>option.value===value)) input.add(new Option(String(value),String(value)));input.value=String(value);}
       }
+      if (['operations','performance','insights'].includes(saved.panel)) state.reportPanel = saved.panel;
       state.reportChartSlide = Number(saved.slide)||0; state.reportChartDisplay = saved.display==='list'?'list':'carousel';
       state.reportGranularity = ['day','week','month','year'].includes(saved.granularity)?saved.granularity:'month';
+      document.querySelectorAll('.chart-granularity select').forEach(select => {select.value=state.reportGranularity;});
       state.reportDrill = saved.drill || null; window.ComplaintReportCharts?.restore(saved.charts);
       $('complaintChartSelection').hidden=!state.reportDrill;
       if(state.reportDrill)$('complaintChartSelection').textContent=state.reportDrill.label+' ×';
@@ -48,7 +50,7 @@
     reportGridCopyTimer: null, reportGridCopyPointerId: null, reportGridCopyStart: null, reportGridCopyReadyCell: null,
     categoryChartType: 'bar', reportGranularity: 'month',
     reportChartDisplay: (() => { try { return localStorage.getItem('complaint-report-chart-display') === 'list' ? 'list' : 'carousel'; } catch (error) { return 'carousel'; } })(),
-    reportChartSlide: 0, reportChartTouchStart: null,
+    reportPanel:'operations', reportChartSlide: 0, reportChartTouchStart: null,
     reportFilterSheetOpen: false, reportFilterSnapshot: null, reportFilterReturnFocus: null,
     reportSummarySequence: 0, reportTableSequence: 0, reportSearchTimer: null,
     reportTableAbortController: null,
@@ -2300,20 +2302,30 @@
   }
 
   function renderMetrics(metrics) {
-    const timing = metrics.card_timing || metrics.timing || {};
-    const labels = [
-      ['total', 'Total', metrics.total || 0], ['pending', 'Active', metrics.pending || 0],
-      ['resolved', 'Closed', metrics.resolved || 0],
-      ['resolution', 'Resolution Time', window.ComplaintReportCharts.hours(timing.median_resolution_hours)],
-      ['on-time', 'On Time', timing.on_time_percent == null ? '—' : timing.on_time_percent + '%'],
+    const data = metrics.overview;
+    if (!data) return;
+    document.querySelector('.overview-tabs').hidden = false;
+    const c = data.counts;
+    const rate = c.eligible ? Number(((c.met || 0) * 100 / c.eligible).toFixed(1)) + '%' : '\u2014';
+    const cards = [
+      ['all', data.basis === 'resolved' ? 'Total' : 'Reported', c.all || 0, 'Selected complaints'],
+      ['active', 'Active', c.active || 0, 'Awaiting action or verification'],
+      ['closed', 'Closed', c.closed || 0, 'Finally closed'],
+      ['overdue', 'Overdue', c.overdue || 0, 'Active past the overall deadline, including verification'],
+      ['action', 'Action Time', window.ComplaintReportCharts.hours(data.times.action?.[0]),
+        'Median time with the receiving team, excluding verification'],
+      ['eligible', 'On Time', rate, 'Action within the original target'],
     ];
     const node = $('globalMetrics'); node.replaceChildren();
-    labels.forEach(([key, label, value]) => {
-      const card = document.createElement('div'); card.className = 'metric-card metric-' + key;
-      card.title = key === 'resolution' ? `Median resolution: ${window.ComplaintReportCharts.readableHours(timing.median_resolution_hours)}`
-        : key === 'on-time' ? `App complaints closed within their original target: ${value}` : `${label}: ${value}`;
-      card.setAttribute('aria-label', card.title);
-      card.append(textNode('strong', value), textNode('span', label)); node.appendChild(card);
+    cards.forEach(([key,label,value,help]) => {
+      const card = document.createElement('button');
+      card.type = 'button'; card.className = 'metric-card metric-' + key;
+      card.title = help; card.setAttribute('aria-label', label + ' ' + value + '. ' + help);
+      card.append(textNode('strong', value), textNode('span', label));
+      if (key === 'eligible') card.append(textNode('small', (c.met || 0) + ' of ' + (c.eligible || 0)));
+      if (key === 'action') card.append(textNode('small', (data.times.action?.[1] || 0) + ' cases'));
+      card.onclick = () => selectComplaintChart({metric:'overview', metric_value:key, date_basis:data.basis}, label);
+      node.appendChild(card);
     });
   }
   function refreshComplaintTheme() {
@@ -2345,14 +2357,17 @@
     if (base.date_to && (!selected.date_to || selected.date_to > base.date_to)) selected.date_to = base.date_to;
     return selected;
   }
-  function clearComplaintChartSelection() {
+  function resetReportDrill() {
     state.reportDrill = null; $('complaintChartSelection').hidden = true;
+  }
+  function clearComplaintChartSelection() {
+    resetReportDrill();
     saveComplaintReportState();
     state.globalPage = 1; loadGlobalCases(currentTableFilters());
   }
   function renderReportCharts(summary) {
     window.ComplaintReportCharts.render(summary, {
-      categoryType: state.categoryChartType, onSelect: selectComplaintChart, onCase: openGlobalCase,
+      hb: $('globalFilters').elements.reporting_team.value === 'HB', categoryType: state.categoryChartType, onSelect: selectComplaintChart, onCase: openGlobalCase,
       formatPeriod: formatChartPeriodDate,
       onStateChange: saveComplaintReportState,
     });
@@ -2360,9 +2375,18 @@
     saveComplaintReportState();
   }
   function complaintChartSlides() {
-    return Array.from($('complaintReportCharts').querySelectorAll('[data-complaint-chart-slide]'));
+    const hb = $('globalFilters').elements.reporting_team.value === 'HB';
+    return Array.from($('complaintReportCharts').querySelectorAll('[data-complaint-chart-slide]')).filter(slide => {
+      slide.hidden = slide.dataset.panel !== state.reportPanel || (hb && slide.dataset.complaintChart === 'branch');
+      return !slide.hidden;
+    });
   }
   function syncComplaintChartDisplay() {
+    document.querySelectorAll('[data-overview-tab]').forEach(button => {
+      const active = button.dataset.overviewTab === state.reportPanel;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
     const slides = complaintChartSlides();
     state.reportChartSlide = Math.max(0, Math.min(state.reportChartSlide, slides.length - 1));
     const carousel = state.reportChartDisplay === 'carousel';
@@ -2414,7 +2438,7 @@
     state.summaryAbort?.abort();
     const controller = new AbortController(); state.summaryAbort = controller;
     try {
-      const summary = await getJson('reports/summary/', Object.assign({}, filters, { granularity: state.reportGranularity }), {signal:controller.signal});
+      const summary = await getJson('reports/summary/', Object.assign({}, filters, { overview: 1, granularity: state.reportGranularity }), {signal:controller.signal});
       if (sequence !== state.reportSummarySequence) return null;
       state.globalOverview = summary; renderMetrics(summary); populateGlobalFilters(summary); renderReportCharts(summary);
       state.globalLoaded = true; return summary;
@@ -2687,7 +2711,7 @@
     initializeReportGrid();
     state.reportGridLoading = true; state.reportGridApi?.showLoadingOverlay();
     try {
-      const response = await Promise.race([getJson('reports/data/', Object.assign({}, filters, {
+      const response = await Promise.race([getJson('reports/data/', Object.assign({}, filters, {overview:1,
         page: state.globalPage, page_size: state.globalPageSize, sort: state.globalSort,
       }), { signal: controller?.signal, requestId: reportRequestId }), timeoutPromise]);
       if (sequence !== state.reportTableSequence) return;
@@ -2901,6 +2925,7 @@
       return;
     }
     clearTimeout(state.reportSearchTimer); state.reportSearchTimer = null; state.globalPage = 1;
+    resetReportDrill();
     saveComplaintReportState();
     closeComplaintReportFilters({ applied: true }); refreshReport();
   });
@@ -2922,6 +2947,14 @@
     }, event.target.value ? 250 : 0);
   });
   document.querySelectorAll('[data-complaint-chart-display]').forEach(button => button.addEventListener('click', () => setComplaintChartDisplay(button.dataset.complaintChartDisplay)));
+  const panelSlides = {};
+  document.querySelectorAll('[data-overview-tab]').forEach(button => button.addEventListener('click', () => {
+    panelSlides[state.reportPanel] = state.reportChartSlide;
+    state.reportPanel = button.dataset.overviewTab;
+    state.reportChartSlide = panelSlides[state.reportPanel] || 0;
+    syncComplaintChartDisplay();
+    saveComplaintReportState();
+  }));
   $('complaintChartPrevious').addEventListener('click', () => moveComplaintChart(-1));
   $('complaintChartNext').addEventListener('click', () => moveComplaintChart(1));
   $('complaintReportCharts').addEventListener('keydown', event => {
@@ -2945,6 +2978,7 @@
   $('complaintReportCharts').addEventListener('touchcancel', () => { state.reportChartTouchStart = null; }, { passive: true });
   document.querySelectorAll('[data-category-chart]').forEach(button => button.addEventListener('click', () => {
     state.categoryChartType = button.dataset.categoryChart;
+    window.ComplaintReportCharts.categoryType(state.categoryChartType);
     document.querySelectorAll('[data-category-chart]').forEach(option => {
       const active = option === button; option.classList.toggle('active', active); option.setAttribute('aria-pressed', String(active));
     });
@@ -2952,7 +2986,7 @@
   }));
   // One report time grouping, available on every time-series slide. Copies
   // stay synchronized so swiping never silently changes the population.
-  ['resolution', 'response', 'reopened'].forEach(key => {
+  ['resolution', 'response'].forEach(key => {
     const head = document.querySelector(`[data-complaint-chart="${key}"] .report-chart-head`);
     if (!head) return;
     const label = $('reportGranularity').parentElement.cloneNode(true);
@@ -2966,6 +3000,7 @@
   }));
   $('exportAllBtn').addEventListener('click', () => prepareExport('all'));
   document.querySelectorAll('[data-reporting-team]').forEach(button => button.addEventListener('click', () => {
+    resetReportDrill();
     $('globalFilters').elements.reporting_team.value = button.dataset.reportingTeam;
     state.globalPage = 1; saveComplaintReportState(); void refreshReport();
   }));

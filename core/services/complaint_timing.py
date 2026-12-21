@@ -54,7 +54,7 @@ def case_timing(control, case, *, now=None):
     }
 
 
-def hydrate_timing(cases, *, now=None):
+def hydrate_timing(cases, *, now=None, overview=False):
     """Attach facts with three bounded queries: updates, actor audit and original targets."""
     now = now or timezone.now()
     updates = list(CaseUpdate.objects.filter(parsed_message_id__in=[case.pk for case in cases])
@@ -86,6 +86,7 @@ def hydrate_timing(cases, *, now=None):
                 on_time=comparison if captured else None, estimated_on_time=comparison if not captured else None,
                 timing_note='Recorded workflow timing; captured target' if captured else 'App estimate — target not retained at intake; current target comparison.')
         closures, reopened, returned, responses, seen = [], [], [], [], set()
+        events = []
         for item in histories[case.pk]:
             stamp = item['created_at']
             if not start or stamp < start or stamp > now:
@@ -94,6 +95,8 @@ def hydrate_timing(cases, *, now=None):
             if key in seen:
                 continue
             seen.add(key)
+            if overview and item['source'] == 'mini_app' and item['old_status'] != item['new_status']:
+                events.append((item['old_status'], item['new_status'], stamp))
             closing = item['new_status'] == 'Closed' and item['old_status'] != 'Closed' and item['source'] not in ('mini_app_comment', 'mini_app_verification_comment', 'browser_staff_comment')
             if closing:
                 closures.append(stamp)
@@ -105,7 +108,12 @@ def hydrate_timing(cases, *, now=None):
             hb = metadata.get('actor_affiliation') == 'HB' or (
                 'actor_affiliation' not in metadata and metadata.get('actor_role') == 'HB_STAFF')
             affiliation = metadata.get('actor_affiliation', 'HB' if hb else '')
-            if affiliation == case.complaint_control.addressed_to and (closing or item['source'] == 'mini_app_comment' or (item['source'] == 'mini_app' and item['new_status'] == 'Actioned')):
+            response = (closing or item['source'] == 'mini_app_comment'
+                        or (item['source'] == 'mini_app' and item['new_status'] == 'Actioned'))
+            if overview:
+                response = response or item['source'] == 'browser_staff_comment' or (
+                    item['source'] == 'mini_app' and item['new_status'] == 'Acknowledged')
+            if affiliation == case.complaint_control.addressed_to and response:
                 responses.append(stamp)
         # Old imported cases may have a final date but no state history.
         if not closures and case.complaint_status == 'Closed' and facts['resolution_hours'] is not None:
@@ -121,15 +129,20 @@ def hydrate_timing(cases, *, now=None):
                 if facts['elapsed_seconds'] is not None and facts['elapsed_seconds'] >= low * 86400
                 and (high is None or facts['elapsed_seconds'] < high * 86400)), None),
         })
+        if overview:
+            from .complaint_overview import enrich
+            enrich(case, facts, events, start, now)
         case.complaint_timing = facts
     return cases
 
 
-def timed_cases(queryset, *, now=None):
+def timed_cases(queryset, *, now=None, overview=False):
+    if overview:
+        queryset = queryset.select_related('complaint_control__workflow__repeat_of__parsed_message')
     now = now or timezone.now()
     iterator = (queryset if queryset.ordered else queryset.order_by('pk')).iterator(chunk_size=500)
     while batch := list(islice(iterator, 500)):
-        yield from hydrate_timing(batch, now=now)
+        yield from hydrate_timing(batch, now=now, overview=overview)
 
 
 def median_hours(values):

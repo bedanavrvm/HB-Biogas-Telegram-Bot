@@ -208,6 +208,86 @@ class ComplaintTimingTests(TestCase):
         self.assertIsNone(case_timing(control, SimpleNamespace(complaint_status='Closed',
             date_resolved=self.now, timestamp=self.now, created_at=self.now), now=self.now)['on_time'])
 
+    def test_overview_clocks_drill_and_export(self):
+        from complaint_workflow.models import CaseWorkflow
+        case = self.make_case(hours=220, closed=True, duration=192, target=48)
+        CaseWorkflow.objects.create(control=case.complaint_control)
+        self.update(case, 2, 'Open', 'Open', source='browser_staff_comment', affiliation='HB')
+        self.update(case, 48, 'Open', 'Actioned', affiliation='HB')
+        self.update(case, 192, 'Actioned', 'Closed', affiliation='JBL')
+        data = complaint_report_summary(overview=True)['overview']
+        self.assertEqual(data['times']['action'], [48, 1])
+        self.assertEqual(data['times']['verification_time'], [144, 1])
+        self.assertEqual(data['times']['total_time'], [192, 1])
+        self.assertEqual(data['times']['response_time'], [2, 1])
+        self.assertEqual(data['counts']['accepted'], 1)
+        filters = dict(metric='overview', metric_value='met', date_basis='reported')
+        self.assertEqual(complaint_report_page(filters=filters)['count'], 1)
+        user = get_user_model().objects.create(username='overview-test')
+        content, count = export_register_xlsx(actor=user, request_id='overview-test', filters=filters, overview=True)
+        sheet = load_workbook(BytesIO(content)).active
+        self.assertEqual(count, 1)
+        self.assertEqual([cell.value for cell in sheet[2][-8:-4]], [48, 144, 48, 'On time'])
+
+    def test_overview_backlog_repeat_and_team_scope(self):
+        from complaint_workflow.models import CaseWorkflow
+        prior = self.make_case(hours=240, closed=True, duration=24)
+        current = self.make_case(hours=120)
+        CaseWorkflow.objects.create(control=current.complaint_control, repeat_of=prior.complaint_control)
+        other = self.make_case(hours=12)
+        ComplaintCaseControl.objects.filter(parsed_message=other).update(addressed_to='JBL')
+        with patch('core.services.complaint_register.timezone.now', return_value=self.now):
+            data = complaint_report_summary(overview=True)['overview']
+            self.assertEqual(data['counts']['repeat'], 1)
+            self.assertEqual(data['times']['interval'], [96, 1])
+            self.assertEqual(data['counts']['band_late7'], 1)
+            self.assertEqual(data['counts']['all'], 2)
+            hb = complaint_report_summary(overview=True, filters={'reporting_team':'HB'})['overview']
+            self.assertEqual(hb['branches'], [])
+            self.assertEqual(hb['counts']['all'], 1)
+            dates = dict(date_from='2026-10-01', date_to='2026-10-02')
+            period = complaint_report_summary(overview=True, filters=dates)['overview']
+            self.assertEqual(period['periods'][0]['backlog'], 1)
+            self.assertEqual(period['counts']['all'], 0)
+            page = complaint_report_page(filters=dict(dates, metric='overview', metric_value='backlog'))
+            self.assertEqual(page['count'], 1)
+
+    def test_overview_historical_estimates_separate_and_query_count_bounded(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        old = self.make_case(closed=True)
+        ParsedMessage.objects.filter(pk=old.pk).update(source='complaint_legacy')
+        with CaptureQueriesContext(connection) as small:
+            data = complaint_report_summary(overview=True, filters={'historical_scope':'include'})['overview']
+        self.assertEqual(data['times']['historical_total_time'], [24, 1])
+        self.assertEqual(data['counts']['eligible'], 0)
+        for i in range(10):
+            self.make_case(closed=True, duration=3)
+        with CaptureQueriesContext(connection) as larger:
+            data = complaint_report_summary(overview=True, filters={'historical_scope':'include'})['overview']
+        self.assertEqual(data['times']['total_time'], [3, 10])
+        self.assertEqual(len(small), len(larger))
+        self.assertEqual(complaint_report_summary(overview=True)['overview']['counts']['all'], 10)
+
+    def test_overview_returns(self):
+        from complaint_workflow.models import CaseWorkflow
+        case = self.make_case(hours=200, target=48)
+        CaseWorkflow.objects.create(control=case.complaint_control)
+        self.update(case, 24, 'Open', 'Actioned')
+        self.update(case, 72, 'Actioned', 'Open')
+        self.update(case, 95, 'Open', 'Actioned')
+        self.update(case, 100, 'Actioned', 'Open')
+        data = complaint_report_summary(overview=True)['overview']
+        self.assertEqual(data['counts']['eligible'], 0)
+        self.assertEqual(data['counts']['multiple'], 1)
+        self.assertEqual(data['counts']['returned'], 1)
+        self.update(case, 102, 'Open', 'Actioned')
+        ParsedMessage.objects.filter(pk=case.pk).update(complaint_status='Actioned')
+        data = complaint_report_summary(overview=True)['overview']
+        self.assertEqual(data['times']['action'], [49, 1])
+        self.assertEqual(data['counts']['missed'], 1)
+        self.assertEqual(data['counts']['rejected'], 1)
+
     def test_nairobi_boundaries_and_resolution_date_cohort(self):
         self.assertEqual(period_bucket(datetime(2026, 3, 31, 22, tzinfo=ZoneInfo('UTC')), 'month'), '2026-04')
         case = self.make_case(hours=48, closed=True, duration=36)

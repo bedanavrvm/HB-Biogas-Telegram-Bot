@@ -61,7 +61,40 @@ Saving a comment never closes a complaint. In **Complaint History**, select
 For a new occurrence after verified closure, use **Repeat complaint**. It gets a
 new reference and deadline. Historical imports can retain older controls.
 
-Use **Reported by** in queue filters to choose All, From JBL or From HB. In Data Overview each reporting team has a separate view. **Resolution Time** is the median for timed app closures. Choose **All cases** on the resolution chart for individual dots and **Median** to switch back. **On Time** counts eligible app closures at or before their recorded deadlines. **Returned for action** counts a complaint once per period even if returned multiple times.
+Use **Reported by** in queue filters to choose All, From JBL or From HB.
+
+## Data Overview
+
+Select JBL or HB complaints. The receiving team is HB for JBL reports and JBL
+for HB reports. Choose Reported for intake cohorts or Closed for completed cases.
+Cards show the current state of the selection. Closed cohorts have no active cases.
+
+- **Operations** shows where active cases are waiting. Due soon means 24 hours
+  or less. Overdue means the original deadline has passed, including verification.
+  Activity uses event dates and counts distinct complaints per period. Backlog
+  includes earlier outstanding cases and is hidden for incomplete histories.
+- **Performance** shows the median first receiving-team response and coverage.
+  Action Time adds the periods with the receiving team. Verification Time adds
+  all review periods on closed cases. Total spans reporting through closure.
+  Choose All cases and select a duration to inspect individual dots. The case
+  selector also opens overlapping observations.
+- **On Time** compares action time to the captured target, including equality.
+  Only currently Actioned and Closed complaints with reliable action timing and
+  a captured target qualify. Returns resume action time and remove cases from
+  this percentage until actioned again. Live reminder deadlines are unchanged.
+  Quality counts the first verification decision once per case and shows
+  repeat returns separately.
+- **Insights** ranks types, shows sample sizes and counts explicitly linked
+  repeats. Recurrence intervals begin at the prior closure. Select a JBL branch
+  column to sort and a cell to filter. HB has no branch matrix.
+
+Imported cases are initially excluded. Estimated historical durations appear
+separately and never contribute to action SLA. Missing timing is left blank.
+Select a card, chart segment or case group to filter the register. Choose
+Download Excel and filtered results for those cases. Resolution Time includes
+all elapsed hours. The appended columns contain response and action dates,
+action and verification hours, captured target, action SLA, active overdue hours,
+returns, first verification outcome and repeat reference.
 
 ## Escalation setup and troubleshooting
 
