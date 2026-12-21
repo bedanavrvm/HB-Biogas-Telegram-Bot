@@ -131,6 +131,7 @@ def hydrate_timing(cases, *, now=None, overview=False):
         })
         if overview:
             from .complaint_overview import enrich
+            facts['actions'] = [stamp for _, new, stamp in events if new == 'Actioned']
             enrich(case, facts, events, start, now)
         case.complaint_timing = facts
     return cases

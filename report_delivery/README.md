@@ -22,7 +22,7 @@ comments; scheduled duration cells retain numeric two-decimal minute formatting.
 
 The shared fluid email uses up to 900px on desktop: title and date stamp,
 a short factual summary for Complaints overview/Open-case follow-up, attachment
-note, three or four KPIs, full-width Needs attention, two complementary complaint
+note, up to six KPIs, full-width Needs attention, two complementary complaint
 charts and top-five tables, then the footer. There is no long verdict paragraph
 or app link in either HTML or plain text. Segoe UI/Helvetica Neue/Arial fallbacks
 use 15px body, 14px tables, 12px KPI labels and 28px numbers (20px duration phrases).
@@ -37,28 +37,12 @@ box walls. Comparison arrows say more/fewer, higher/lower or longer/quicker and
 use higher/lower-is-better colours; reported volume is neutral. Absolute on-time
 rates are green at 80%+, amber at 60-79%, red below 60%, independently of movement.
 
-Complaint cards use captured counts, the existing median (not a newly
-invented average), actual SLA targets and previous-period target counts. Every
-tile shows its previous value and absolute/rate-point/time change where the
-source supplies a safe comparison. Higher/lower-is-better rules govern direction;
-reported volume is neutral. Current backlog has no invented historical baseline.
-Tiles have a label, value and one comparison line. Missing comparisons say
-"No earlier data yet"; current backlog says "Current snapshot". Resolution uses
-days from 24 hours, otherwise hours; positive durations below one hour say
-"Under 1 hour", never a false zero. First response means the first recorded
-HomeBiogas comment or resolution. Target-rated counts reconcile with distinct
-resolved totals, with missing targets/timing explained once outside the tiles.
-A type with one measured resolution says "Too few to rate"; if every row has
-one, the rating column becomes a single note. No n= or low-volume jargon.
-Nairobi period stamps use 5 Oct - 11 Oct 2026, with comparison dates/data-as-of.
-Shorter matched comparison windows are explicitly distinguished from headline
-totals; they never silently replace the selected scope.
-
-Needs attention prioritizes late measured resolutions, long outliers and current
-overdue/open work. Daily medians may differ from the whole-period tile median;
-the chart explains its basis and long resolutions get aggregate context. Zero target rows
-and empty age tables are not repeated. Customer facts remain in the protected
-app/Excel, not the email body. Emails deliberately have no app links. Previously
+Complaint cards show the measured median, captured targets and a comparison
+where available. The current backlog has no previous-period comparison.
+Durations use minutes, hours or days. First response follows the receiving
+team. Needs attention highlights late actions, outstanding responses and
+overall overdue work. Nairobi dates use dd/mm/yyyy. Customer-level detail
+stays in the authorized workbook. Emails deliberately have no app links. Previously
 supported authenticated Reports entry routes remain available, but email rendering
 does not use them. Email delivery does not grant recipients Mini App access.
 Sources without comparison/exception facts
@@ -69,16 +53,15 @@ The existing project logo is embedded as a local base64 inline attachment using
 remote image URL, tracking pixel or new hosting is needed. If the packaged logo
 is unavailable, text branding remains and the report can still be sent.
 Two complaint chart panels use offline PNGs with the existing Pillow dependency.
-Activity/resolution/response trends use lines with markers; a single interval
-uses bars. On-time/late and response coverage use doughnuts with counts and
-percentages. Open-case age uses chronological horizontal bars. Blue, green,
+Activity and timing trends use lines with markers. A single interval
+uses bars. Current position and deadline bands use horizontal bars. Blue, green,
 red and amber match the Mini App's meanings. Cartesian axes are darker and
 thicker than the grid; zero-denominator compositions show an honest empty state.
 Graphs have a bounded height (at most 220px at their 420px desktop display width).
 Category/branch counts use a top-five HTML table instead of more large images.
 A successfully rendered graph is not repeated as a table; unreadable/unsupported
 graphs and rendering failures use a clearly labelled five-date preview instead.
-The plain-text email and Excel retain complete selected datasets. Images have meaningful
+Plain text retains the captured figures. Scheduled Excel attachments are capped at 2,000 rows. Images have meaningful
 data alternatives and a visible latest-value summary. PNGs use the same
 inline Content-ID mechanism as the logo. No interactive tabs, remote assets,
 public download links, browser process or additional dependency is required.
@@ -142,61 +125,34 @@ or activating additional schedules. No cross-workflow customer joins are made.
 
 ### Complaints report choices and comparisons
 
-- **Summary:** Reported and distinct complaints resolved in-period, current Open,
-  on-time rate, median resolution/first HB response with sample sizes. Paired
-  activity and on-time/late charts, then paired complaint-type/branch tables. Current open/overdue work appears in Needs
-  attention, not a separate age table.
-- **Turnaround performance:** median resolution/first HB response, on-time rate
-  and distinct reopened complaints. Paired resolution/first-response charts, explicit late denominator /
-  percentage and missing-target counts, and five slowest types with samples.
-  The scheduled workbook
-  includes cases with resolution, first response or reopening events in-period,
-  including cases reported earlier.
-- **Open-case follow-up:** all currently unresolved complaints in the approved
-  group/branch, including older cases. Open, Over 14 days, No HB response, oldest
-  age; paired age/response-coverage charts, then overdue-type and top-five-branch tables
-  (Open, Overdue, No response yet). The
-  scheduled workbook contains currently unresolved cases without date limits.
-  This is a current snapshot, never reconstructed period-end backlog.
+In Complaints, open **Settings > Reports > Add report**. Choose one reporting team
+per schedule. Existing schedules continue to report JBL complaints. Group-wide
+IT can select HB for complaints reported to JBL. HB schedules require group-wide
+recipients and omit branch breakdowns. Saving a changed scope invalidates queued
+work for the prior revision. Apply migration report_delivery.0007 before rollout.
 
-Summary scheduled workbooks keep the existing reported-date cohort; the separate
-Resolved-in-period figure includes older complaints closed in-period. One-off
-Summary workbooks remain the native filtered Excel export. Open panels retain
-non-date selections (branch, type, search, status), but ignore reporting dates.
-Customer-level data stays in Excel, not the email body.
+- **Summary** covers complaints reported in the period. Current position includes
+  Opened, Acknowledged, Returned, Actioned and Closed. The activity trend uses
+  event dates and can include older closures. Linked repeats, type and JBL branch
+  breakdowns use the selected cases.
+- **Turnaround performance** uses the same reported cohort. It separates median
+  first response, action, verification and total time. Older complaints actioned
+  or closed during the period are counted separately. Each return resumes the
+  action clock. Action SLA includes only Actioned and Closed cases with reliable
+  app timing and a captured target. Equality meets target. Verification time
+  is excluded from action time. Live reminders still run through closure.
+- **Open-case follow-up** shows all currently active complaints regardless of
+  reporting date, grouped by stage, responsibility and deadline. It has no
+  prior-period comparison.
 
-New captures also retain the intersection of newly reported complaints with
-distinct in-period resolutions, older in-period resolutions, resolutions with
-unknown reporting dates, and resolved-in-period complaints currently reopened.
-The short introduction reconciles these counts separately from the current
-open/overdue backlog. Reporting in October and resolution in November is not an
-October resolution. Repeated closures count once per selected period; a later
-reopening is explicitly described and belongs in the current backlog. Historical
-snapshots lacking the intersection use labelled totals, never invented splits.
-These aggregate additions do not change workbook cohorts or authorization.
+Scheduled workbooks contain the first 2,000 matching rows, newest first. Totals
+cover every match. One-off emails from Data Overview use the selected register
+filters, including team and historical scope. Historical timing is shown separately
+when included and never scored. Missing measurements display a dash.
 
-Closures count a complaint once per reporting bucket; HB comments can be a first
-response, never a resolution. Resolution medians/target rates reuse current Closed
-cases with reliable timing. No-target cases are excluded from the rate, not
-counted as late. Unknown ages have a notice and are excluded from age buckets.
-
-Nairobi half-open windows compare a day/week/month/quarter/year with its previous
-period; arbitrary ranges compare the preceding equal-length range. Completed
-scheduled periods use full prior calendar periods. Ongoing periods compare equal
-elapsed time, capped by the shorter calendar period, and state the cutoff. Counts
-use absolute changes, rates percentage points, times readable durations. Volume
-changes are neutral. Zero count baselines say No previous activity; measured
-0% rates and immediate responses remain valid comparison baselines. Missing timing is
-unavailable. Selected months show every day, quarters/years every calendar month;
-longer custom ranges use calendar years. The entire selected range is retained,
-not clipped to the latest eight points. Line images support up to 31 points and
-thin only axis labels; dense/unreadable data keeps complete text/Excel and a small
-email preview.
-Axes have horizontal/vertical grid lines; complaint-count ticks are whole numbers.
-Ongoing selections state their Nairobi cutoff, not technical partial-bucket marks.
-Unbounded one-off headlines retain all-time totals, with latest-eight-day
-history and a separately labelled Today vs yesterday comparison. Unsafe chart/date
-selections disable comparisons, not broaden the cohort. No prior Open is invented.
+Completed Nairobi periods compare with the preceding period. Partial periods
+compare equal elapsed time and show the cutoff. Unbounded, drill-down and
+closed-date selections omit comparisons. Customer information stays in Excel.
 Capture remains in the existing repeatable-read transaction; retries reuse the
 exact frozen payload even when source data or templates subsequently change.
 

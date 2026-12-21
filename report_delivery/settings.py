@@ -41,7 +41,7 @@ def configuration_payload(actor, workflow):
                                 'description': PRESET_DETAILS.get(key, ('', ''))[1]} for key in PRESETS[workflow]],
             'schedules': [{'id': str(s.pk), 'revision': s.revision, 'title': s.title, 'preset': s.preset,
                            'group_configuration': s.group_configuration_id, 'branch': s.branch, 'product': s.product,
-                           'county': s.county, 'frequency': s.frequency, 'send_time': s.send_time.strftime('%H:%M'),
+                           'reporting_team': s.reporting_team or ('JBL' if workflow == 'complaint_cases' else ''), 'county': s.county, 'frequency': s.frequency, 'send_time': s.send_time.strftime('%H:%M'),
                            'active': s.active, 'skip_empty': s.skip_empty,
                            'recipients': [r.email for r in s.recipients.all()]} for s in schedules]}
 
@@ -70,6 +70,8 @@ def save_configuration(actor, workflow, payload):
               'county': str(payload.get('county') or '').strip(), 'title': str(payload.get('title') or '').strip(),
               'preset': payload.get('preset'), 'frequency': payload.get('frequency'), 'send_time': send_time,
               'active': payload.get('active') is True, 'skip_empty': payload.get('skip_empty') is True}
+    if workflow == 'complaint_cases':
+        values['reporting_team'] = payload.get('reporting_team', existing.reporting_team if existing else '') or 'JBL'
     emails = payload.get('recipients')
     if not isinstance(emails, list) or not 1 <= len(emails) <= 50:
         raise ValidationError('Add between 1 and 50 approved recipient addresses.')

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import SimpleTestCase, TestCase
 
 from core.services.complaint_timing import NAIROBI
@@ -23,8 +23,14 @@ def synthetic_case(index, reported='2026-09-10T09:00', resolved=None, *, hours=2
     end = stamp(resolved) if resolved else None
     return SimpleNamespace(pk=index, complaint_status='Closed' if end else 'Open',
         branch_region=branch, complaint_category=category,
-        complaint_control=SimpleNamespace(category_id=None, branch_ref_id=None),
-        complaint_timing={'reported_at': stamp(reported), 'resolved_at': end, 'closures': [end] if end else [],
+        complaint_control=SimpleNamespace(category_id=None, branch_ref_id=None, reference_number=f'CMP-{index}'),
+        complaint_timing={'historical': False, 'actions': [end] if end else [], 'overview': {
+            'action': hours if end else None, 'verification_time': 0 if end else None,
+            'total_time': hours if end else None, 'response_time': 6 if response else None,
+            'position': None if end else 'waiting', 'band': 'critical' if age=='over_14' else 'within',
+            'overdue': 1 if not end and age=='over_14' else None, 'target': 24 if target is not None else None,
+            'met': target if end else None, 'first': 'accepted' if end else None,
+            'returns': 0, 'repeat': '', 'interval': None}, 'reported_at': stamp(reported), 'resolved_at': end, 'closures': [end] if end else [],
             'reopened': list(reopened), 'response_at': stamp(response) if response else None,
             'resolution_hours': hours if end else None, 'hb_response_hours': 6 if response else None, 'first_response_hours': 6 if response else None,
             'on_time': target if end else None, 'age_bucket': age, 'elapsed_seconds': 17 * 86400})
@@ -99,30 +105,37 @@ class ProjectionTests(SimpleTestCase):
         case.complaint_timing['hb_response_hours'] = None
         case.complaint_timing['first_response_hours'] = 6
         result = self.project([case], filters={**self.filters, 'reporting_team': 'HB'})
-        self.assertEqual(result['summary']['Median HB response (hours)'], 6)
-        self.assertIn('HB complaints to JBL.', result['notices'])
+        self.assertEqual(result['management']['response_hours'], 6)
+        self.assertIn('JBL handles', result['charts'][0]['context'])
+        self.assertNotIn('Branches', [chart['title'] for chart in result['email_sections']])
 
-    def test_summary_separates_period_activity_from_older_backlog(self):
-        cases = [synthetic_case(1, resolved='2026-09-11T09:00'),
-                 synthetic_case(2, reported='2026-08-20T09:00'), synthetic_case(3)]
+    def test_action_target_excludes_verification_and_pending_returns(self):
+        cases = [synthetic_case(1, resolved='2026-09-17T09:00', hours=168),
+                 synthetic_case(2), synthetic_case(3), synthetic_case(4, reported='2026-08-20T09:00')]
+        cases[0].complaint_timing['overview'].update(action=12, verification_time=156, met=True)
+        cases[1].complaint_timing['overview'].update(position='verification', action=25, met=False)
+        cases[2].complaint_timing['overview'].update(position='returned', first='rejected', returns=1)
         result = self.project(cases)
-        self.assertEqual(result['summary']['Reported'], 2)
-        self.assertEqual(result['summary']['Resolved in period'], 1)
-        self.assertEqual(result['summary']['Open now'], 2)
-        self.assertEqual(result['summary']['Resolved on time (%)'], 100)
-        self.assertEqual(len(result['email_sections']), 6)
-        self.assertEqual(sum(section['presentation'] == 'chart' for section in result['email_sections']), 3)
+        self.assertEqual(result['summary']['Reported'], 3)
+        self.assertEqual(result['summary']['Active'], 2)
+        self.assertEqual(result['summary']['Closed'], 1)
+        self.assertEqual(result['summary']['On Time (%)'], 50)
+        self.assertEqual(result['charts'][0]['datasets'][0]['values'], [0,0,1,1,1])
+        performance = self.project(cases, 'cmp_tat')['summary']
+        self.assertEqual(performance['Returns'], 1)
+        self.assertEqual(performance['Verification (hours)'], 156)
+        self.assertEqual(performance['Action (hours)'], 18.5)
 
     def test_monthly_graph_includes_first_and_last_days_only_inside_selection(self):
         cases = [synthetic_case(index, reported=reported) for index, reported in enumerate([
             '2026-08-31T23:59', '2026-09-01T00:00', '2026-09-30T23:59', '2026-10-01T00:00'])]
         result = self.project(cases)
-        chart = result['email_sections'][0]
+        chart = result['email_sections'][1]
         self.assertEqual(result['summary']['Reported'], 2)
         self.assertEqual(len(chart['labels']), 30)
         self.assertEqual(chart['datasets'][0]['values'], [1] + [0] * 28 + [1])
         self.assertNotIn('bucket', chart['context'])
-        self.assertIn('per day', chart['context'])
+        self.assertIn('event date', chart['context'])
 
     def test_closures_reopened_and_targets_have_distinct_denominators(self):
         cases = [synthetic_case(i, resolved='2026-09-11T09:00', target=target)
@@ -130,18 +143,16 @@ class ProjectionTests(SimpleTestCase):
         cases[0].complaint_timing['closures'].append(stamp('2026-09-12T09:00'))
         cases[0].complaint_timing['reopened'] = [stamp('2026-09-11T10:00'), stamp('2026-09-12T10:00')]
         result = self.project(cases, 'cmp_tat')
-        self.assertEqual(result['summary']['Resolved on time (%)'], 50)
-        self.assertEqual(result['summary']['Reopened in period'], 1)
-        targets = result['email_sections'][2]
-        self.assertEqual(dict(zip(targets['labels'], targets['datasets'][0]['values'])), {'On time': 1, 'Late': 1, 'No target': 1})
-        summary = self.project(cases)
-        self.assertEqual(summary['summary']['Resolved in period'], 3)
+        self.assertEqual(result['summary']['On Time (%)'], 50)
+        self.assertEqual(result['summary']['Returns'], 0)
+        self.assertIn('1 without a target', result['eligibility'])
+        self.assertEqual(self.project(cases)['management']['resolved'], 3)
 
     def test_comment_response_is_not_resolution_and_samples_are_visible(self):
         result = self.project([synthetic_case(1, response='2026-09-11T09:00')])
-        self.assertEqual(result['summary']['Resolved in period'], 0)
-        self.assertEqual(result['summary']['Median HB response (hours)'], 6)
-        self.assertEqual(result['metric_notes']['Median HB response (hours)'], '1 first response')
+        self.assertEqual(result['summary']['Closed'], 0)
+        self.assertEqual(result['management']['response_hours'], 6)
+        self.assertEqual(result['management']['response_count'], 1)
 
     def test_top_five_plus_other_reconciles_without_repeated_graph(self):
         result = self.project([synthetic_case(i, category=f'Type {i}', branch=f'Branch {i}') for i in range(10)])
@@ -152,11 +163,11 @@ class ProjectionTests(SimpleTestCase):
 
     def test_open_follow_up_is_current_and_has_no_period_comparison(self):
         result = self.project([synthetic_case(1, reported='2026-01-01T09:00'), synthetic_case(2, age=None)], 'cmp_open')
-        self.assertEqual(result['summary']['Open now'], 2)
-        self.assertEqual(result['summary']['Over 14 days'], 1)
-        self.assertEqual(result['summary']['No HB response'], 2)
+        self.assertEqual(result['summary']['Active'], 2)
+        self.assertEqual(result['summary']['Overdue'], 1)
+        self.assertIn('2 without a recorded HB response.', result['attention'])
         self.assertIn('Current snapshot', result['comparison']['label'])
-        self.assertTrue(result['notices'])
+        self.assertIn('1 past the overall deadline.', result['attention'])
 
     def test_empty_missing_timing_and_zero_baseline_are_honest(self):
         for preset in ['complaints', 'cmp_tat', 'cmp_open']:
@@ -164,8 +175,8 @@ class ProjectionTests(SimpleTestCase):
             self.assertNotIn('Needs details', result['summary'])
             self.assertNotIn('NaN', str(result))
         result = self.project([])
-        self.assertIsNone(result['summary']['Resolved on time (%)'])
-        self.assertIsNone(result['summary']['Median resolution (hours)'])
+        self.assertIsNone(result['summary']['On Time (%)'])
+        self.assertIsNone(result['summary']['Action (hours)'])
 
     def test_unsafe_chart_filter_disables_comparison_without_changing_workbook(self):
         result = self.project([], filters={**self.filters, 'metric': 'hb_response', 'date_basis': 'response'})
@@ -193,7 +204,7 @@ class ProjectionTests(SimpleTestCase):
         result = self.project([synthetic_case(1)], 'cmp_open')
         context = email_context({**result, 'preset': 'cmp_open', 'run_at': self.now.isoformat(),
                                  'total_rows': 1, 'rows': [], 'applied_filters': self.filters})
-        self.assertEqual(context['headline'][-1]['value'], '17.0 days')
+        self.assertEqual(context['headline'][-1]['label'], 'Awaiting verification')
         self.assertFalse(context['headline'][-1]['long_value'])
         self.assertEqual(context['comparison_label'], '')
 
@@ -246,21 +257,43 @@ class ComplaintScheduleTests(TestCase):
                 date_resolved=stamp('2026-09-10T09:00') if closed else None)
             ComplaintCaseControl.objects.create(parsed_message=case, reference_number=f'CMP-TEST-{index}',
                                                sla_started_at=case.timestamp)
-        for preset, expected_name in [('cmp_open', 'SYNTHETIC 0'), ('cmp_tat', 'SYNTHETIC 1')]:
-            schedule = save_configuration(self.actor, 'complaint_cases', {
-                'id': str(uuid.uuid4()), 'group_configuration': self.group.pk, 'title': preset,
-                'preset': preset, 'branch': 'Training', 'frequency': 'monthly',
-                'recipients': ['synthetic@example.invalid'], 'active': False})
+        from openpyxl import load_workbook
+        from io import BytesIO
+
+        def rows(snapshot):
+            sheet = load_workbook(BytesIO(base64.b64decode(snapshot['xlsx_content']))).active
+            self.assertIn('Action SLA', [cell.value for cell in sheet[1]])
+            return [row[4] for row in list(sheet.values)[1:]]
+
+        values = {'group_configuration': self.group.pk, 'title': 'Test', 'branch': 'Training',
+                  'frequency': 'monthly', 'recipients': ['synthetic@example.invalid'], 'active': False}
+        with self.assertRaises(ValidationError):
+            save_configuration(self.actor, 'complaint_cases', dict(values, id=str(uuid.uuid4()), preset='complaints', reporting_team='HB'))
+        for preset in ('cmp_open', 'cmp_tat'):
+            schedule = save_configuration(self.actor, 'complaint_cases', dict(values, id=str(uuid.uuid4()), preset=preset))
             snapshot = capture_workflow_report(schedule, {'period': {'from': '2026-09-01', 'to': '2026-09-30'}})
-            self.assertEqual(snapshot['total_rows'], 1)
-            self.assertEqual([row['customer_name'] for row in snapshot['rows']], [expected_name])
+            self.assertEqual(rows(snapshot), ['SYNTHETIC 0'] if preset == 'cmp_open' else [])
             if preset == 'cmp_tat':
-                self.assertEqual(snapshot['summary']['Median resolution (hours)'], 960)
+                self.assertIn('1 closed', ' '.join(snapshot['notices']))
+                self.assertIsNone(snapshot['summary']['Total (hours)'])
         schedule.preset, schedule.frequency = 'complaints', 'yearly'
         with patch('report_delivery.complaint_reports.timezone.now', return_value=stamp('2027-01-02T12:00')):
             snapshot = capture_workflow_report(schedule, {'period': {'from': '2026-01-01', 'to': '2026-12-31'}})
         self.assertEqual(snapshot['total_rows'], 2)
-        self.assertEqual({row['customer_name'] for row in snapshot['rows']}, {'SYNTHETIC 0', 'SYNTHETIC 1'})
+        self.assertEqual(set(rows(snapshot)), {'SYNTHETIC 0', 'SYNTHETIC 1'})
         self.assertEqual(snapshot['summary']['Reported'], 2)
-        self.assertEqual(len(snapshot['charts'][0]['labels']), 12)
+        self.assertEqual(len(snapshot['charts'][1]['labels']), 12)
         self.assertEqual(snapshot['applied_filters']['date_mode'], 'year')
+
+        from core.models import AccessGrant
+        from .services import queue_schedule
+        AccessGrant.objects.create(user=self.denied, workflow='complaint_cases', role='IT', group_configuration=self.group)
+        ComplaintCaseControl.objects.filter(reference_number='CMP-TEST-2').update(addressed_to='JBL')
+        hb = save_configuration(self.denied, 'complaint_cases',
+            dict(values, id=str(uuid.uuid4()), branch='', preset='complaints', reporting_team='HB'))
+        delivery = queue_schedule(hb.pk, actor=self.denied, request_key=str(uuid.uuid4()))[0]
+        self.assertEqual(delivery.configuration['filters']['reporting_team'], 'HB')
+        snapshot = capture_workflow_report(hb, {'period': {'from':'2026-08-01','to':'2026-08-31'}})
+        self.assertEqual(rows(snapshot), ['SYNTHETIC 2'])
+        self.assertNotIn('Branches', [s['title'] for s in snapshot['email_sections']])
+        self.assertIn('HB complaints', build_payload(snapshot, 'synthetic@example.invalid', {})['subject'])

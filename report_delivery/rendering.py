@@ -145,9 +145,13 @@ def report_html(snapshot, configuration=None, *, graphs=False):
     generated = datetime.fromisoformat(snapshot['run_at'])
     generated_text = timezone.localtime(generated).strftime('%d %b %Y, %H:%M') + ' EAT'
     basis = report_basis(snapshot['preset'])
+    if snapshot.get('overview_email'):
+        context = email_context(snapshot, configuration)
+        period_text, generated_text = context['period'], context['generated']
+        basis = context['report_scope'] + ' - ' + context['basis']
     due = (configuration or {}).get('due_at')
     delayed = bool(due and generated > datetime.fromisoformat(due) + timedelta(minutes=15))
-    items = ''.join(f'<tr><td>{escape(str(key))}</td><td class="value">{escape(str(value))}</td></tr>' for key, value in snapshot['summary'].items())
+    items = ''.join(f'<tr><td>{escape(str(key))}</td><td class="value">{escape(str(value)) if value is not None else "&mdash;"}</td></tr>' for key, value in snapshot['summary'].items())
     charts = ''
     if graphs:
         charts = ''.join('<section class="chart"><h2>' + escape(chart['title']) + '</h2>' + chart_svg(chart) + '<p>' + escape(str(chart.get('context', ''))) + '</p></section>' for chart in snapshot['charts'])
@@ -161,7 +165,7 @@ def report_html(snapshot, configuration=None, *, graphs=False):
         <p>{escape(period_text)} · Generated {escape(generated_text)}</p>
         {'<p>Delayed delivery: this report was generated after its scheduled time.</p>' if delayed else ''}
         <p>{escape(filters)}</p><p>{escape(basis)}</p><table>{items}</table>
-        <p>{snapshot['total_rows']} matching cases; Excel contains {len(snapshot['rows'])} rows.
+        <p>{snapshot['total_rows']} matching cases; Excel contains {snapshot.get('exported_rows', len(snapshot['rows']))} rows.
         Export limit: {snapshot['export_limit']} rows. Summary and charts cover all matching cases.</p>
         {charts}<p>Confidential: for approved recipients only.</p></body></html>'''
 
@@ -328,6 +332,13 @@ def email_context(snapshot, configuration=None):
     context['frequency'] = {'daily': 'Daily', 'weekly': 'Weekly', 'monthly': 'Monthly',
                             'quarterly': 'Quarterly', 'yearly': 'Yearly'}.get(configuration.get('frequency'), 'On demand')
     friendly_scope = []
+    if snapshot.get('overview_email'):
+        team = filters.get('reporting_team', 'JBL')
+        friendly_scope.append(team + ' complaints')
+        context['filters'] = [item for item in scope if item['label'] not in ('Reporting team','Metric','Metric value','Historical scope','Branch','County')]
+        context['generated'] = stamp.strftime('%d/%m/%Y %H:%M EAT')
+    present(snapshot, context)
+    period_text = context['period']
     for key in ('branch', 'county', 'product'):
         value = filters.get(key)
         if not value:
@@ -342,7 +353,6 @@ def email_context(snapshot, configuration=None):
     context['subject'] = (f'{context["bot_name"]} | {context["miniapp_name"]} | '
                           f'{context["title"]} - {context["frequency"]} | '
                           f'{period_text}' + (f' / {context["report_scope"]}' if friendly_scope else ''))
-    present(snapshot, context)
     return context
 
 

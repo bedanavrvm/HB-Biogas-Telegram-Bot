@@ -38,6 +38,8 @@ class ApprovedRecipient(ScopedConfiguration):
 
 
 class ReportSchedule(ScopedConfiguration):
+    reporting_team = models.CharField(max_length=3, blank=True, choices=[('JBL', 'JBL'), ('HB', 'HB')],
+        db_comment='Reporting team for Complaints schedules. Blank retains the original JBL scope.')
     title = models.CharField(max_length=100, db_comment='Short operator-facing schedule name.')
     preset = models.CharField(max_length=12, choices=[('pipeline', 'Pipeline'), ('outcomes', 'Outcomes'),
         ('finance', 'Finance'), ('tat', 'Tat'), ('complaints', 'Summary'),

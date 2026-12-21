@@ -204,7 +204,7 @@ for(const preset of ['tat','finance','empty','cmp_tat','cmp_open','month','year'
     if(['month','year'].includes(preset)) {
       await expect(page.locator('.report-graph')).toHaveCount(2);
       expect(await page.locator('.report-graph').first().evaluate(img=>img.naturalWidth)).toBe(840);
-      await expect(page.getByText('Complaints reported and resolved by date. Resolutions include older complaints.',{exact:true})).toBeVisible();
+      await expect(page.getByText(/Cases per (day|month) by event date. Closures can include older cases./)).toBeVisible();
       await expect(page.getByText(/partial bucket|Latest.*bucket/)).toHaveCount(0);
     }
     await page.screenshot({path:info.outputPath(`management-${preset}-${width}.png`),fullPage:true});
@@ -238,7 +238,7 @@ for (const width of [320,430,600,1280]) for (const colorScheme of ['light','dark
     await expect(page.locator('.metric-comparison.metric-worse').filter({hasText:'▼ 50 pts lower'})).toBeVisible();
     await expect(page.locator('.metric-value.metric-worse').filter({hasText:'0%'})).toBeVisible();
     await expect(page.getByRole('link')).toHaveCount(0);
-    for(const label of ['Time','Cases']) {
+    for(const label of ['Stage','Outcome']) {
       const heading=page.getByRole('columnheader',{name:label,exact:true});
       await expect(heading).toBeVisible();
       expect((await heading.boundingBox()).height).toBeLessThan(30);
@@ -246,7 +246,7 @@ for (const width of [320,430,600,1280]) for (const colorScheme of ['light','dark
     const bad=await page.locator('.metric-value.metric-worse').filter({hasText:'0%'}).evaluate(el=>getComputedStyle(el).color);
     expect(bad).toBe(colorScheme==='dark'?'rgb(255, 168, 157)':'rgb(180, 35, 24)');
     if(colorScheme==='dark') expect(await page.locator('.breakdown-table td').last().evaluate(el=>getComputedStyle(el).color)).toBe('rgb(198, 205, 216)');
-    await expect(page.locator('.report-graph')).toHaveCount(1);
+    await expect(page.locator('.report-graph')).toHaveCount(2);
     await page.screenshot({path:info.outputPath(`decision-email-${colorScheme}-${width}.png`),fullPage:true});
   });
 }
@@ -281,7 +281,7 @@ for (const preset of ['polish_overview','polish_tat','polish_open']) for (const 
       expect(Math.abs(charts[0].width-charts[1].width)).toBeLessThan(1);
       expect(Math.abs(charts[0].height-charts[1].height)).toBeLessThan(1);
     }
-    await expect(page.locator('.metric-comparison')).toHaveCount(4);
+    await expect(page.locator('.metric-comparison')).toHaveCount(preset==='polish_open'?4:6);
     expect(await page.locator('.metric-content').evaluateAll(items=>Math.max(...items.map(el=>el.offsetHeight))-Math.min(...items.map(el=>el.offsetHeight)))).toBeLessThanOrEqual(1);
     for (const row of await page.locator('.panel-row').all()) {
       const cells=await row.locator(':scope > tbody > tr > .panel-cell').evaluateAll(items=>items.map(el=>el.getBoundingClientRect().toJSON()));
@@ -294,11 +294,11 @@ for (const preset of ['polish_overview','polish_tat','polish_open']) for (const 
       }
     }
     if(preset==='polish_tat') {
-      await expect(page.locator('.metric-label').first()).toHaveText('Resolved on time');
-      await expect(page.locator('.metric-value').nth(1)).toHaveText('Under 1 hour');
-      await expect(page.getByText(/Longest resolution: 8.0 days/)).toBeVisible();
+      await expect(page.locator('.metric-label').first()).toHaveText('First response');
+      await expect(page.locator('.metric-value').nth(1)).toHaveText('6.0 min');
+      await expect(page.getByText('Timing coverage',{exact:true})).toBeVisible();
     }
-    if(preset==='polish_open') await expect(page.getByRole('heading',{name:'Open-case age',exact:true})).toHaveCount(1);
+    if(preset==='polish_open') await expect(page.getByRole('heading',{name:'Deadline',exact:true})).toHaveCount(1);
     await page.screenshot({path:info.outputPath(`${preset}-${colorScheme}-${width}.png`),fullPage:true});
   });
 }

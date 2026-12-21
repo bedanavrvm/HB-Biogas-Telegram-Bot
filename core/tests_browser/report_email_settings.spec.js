@@ -14,7 +14,7 @@ test('Complaint report choices explain the cohort and save the selected preset',
     window.confirm=()=>true;window.saved=[];
     const data={enabled:true,presets:['complaints','cmp_tat','cmp_open'],groups:[{id:1,label:'Synthetic'}],
       preset_options:[{value:'complaints',label:'Summary',description:'Period activity and current open cases.'},
-        {value:'cmp_tat',label:'Turnaround performance',description:'Resolution and HB response times.'},
+        {value:'cmp_tat',label:'Turnaround performance',description:'First response, action, verification and returns for complaints reported in the period.'},
         {value:'cmp_open',label:'Open-case follow-up',description:'All currently unresolved complaints, including older cases.'}],
       branches_by_group:{'1':[{value:'',label:'All branches'}]},schedules:[]};
     MiniAppReportEmailSettings.mount(document.getElementById('settings'),async payload=>{
@@ -23,10 +23,16 @@ test('Complaint report choices explain the cohort and save the selected preset',
     });
   });
   await page.getByRole('button',{name:'Manage reports'}).click();
-  for(const [preset,label,description] of [['complaints','Summary','Period activity'],['cmp_tat','Turnaround performance','Resolution and HB'],['cmp_open','Open-case follow-up','including older cases']]){
+  for(const [preset,label,description] of [['complaints','Summary','Period activity'],['cmp_tat','Turnaround performance','First response, action'],['cmp_open','Open-case follow-up','including older cases']]){
     await page.getByRole('button',{name:'Add report'}).click();
     await page.getByRole('combobox',{name:'Report',exact:true}).selectOption(preset);
     await expect(page.locator('#reportPresetHelp')).toContainText(description);
+    const team=page.getByLabel('Reporting team');
+    await expect(team).toHaveValue('JBL');
+    if(preset==='cmp_tat'){
+      await team.selectOption('HB');
+      await expect(page.locator('select[name=branch]')).toBeHidden();
+    }
     await page.getByRole('combobox',{name:'Frequency',exact:true}).selectOption('monthly');
     await expect(page.locator('#reportPeriodHelp')).toContainText(preset==='cmp_open'?'current open cases':'previous calendar month');
     await page.getByRole('combobox',{name:'Frequency',exact:true}).selectOption('yearly');
@@ -38,6 +44,7 @@ test('Complaint report choices explain the cohort and save the selected preset',
     await page.screenshot({path:info.outputPath(`complaint-email-${preset}-320.png`),fullPage:true});
     await page.getByRole('button',{name:'Save',exact:true}).click();
   }
+  expect(await page.evaluate(()=>window.saved.map(item=>item.reporting_team))).toEqual(['JBL','HB','JBL']);
   expect(await page.evaluate(()=>window.saved.map(item=>item.preset))).toEqual(['complaints','cmp_tat','cmp_open']);
   expect(await page.evaluate(()=>window.saved.every(item=>item.frequency==='yearly'))).toBe(true);
 });

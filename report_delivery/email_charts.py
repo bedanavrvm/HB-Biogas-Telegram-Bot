@@ -172,7 +172,8 @@ def chart_png(chart):
         required_height = 440
     else:
         required_height = legend_height + sum(max(1, len(lines)) * 34 + len(series) * 34 + 8 for lines in wrapped) + 90
-    if required_height > 440 or legend_height > 110:
+    # Single-series bars and labels share each slot. Check the actual slot below.
+    if (len(series) > 1 and required_height > 440) or legend_height > 110:
         return None
     height = 440
     image = Image.new('RGB', (image_width, height), '#ffffff')

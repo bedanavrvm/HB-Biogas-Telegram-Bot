@@ -167,7 +167,10 @@ class SettingsTests(TestCase):
         snapshot=capture_workflow_report(schedule,{'period':{'from':today,'to':today}})
         self.assertEqual(snapshot['total_rows'],1)
         self.assertEqual(snapshot['summary']['Reported'],1)
-        self.assertEqual([r['customer_name'] for r in snapshot['rows']],['Synthetic 0'])
+        import base64, io
+        from openpyxl import load_workbook
+        sheet = load_workbook(io.BytesIO(base64.b64decode(snapshot['xlsx_content']))).active
+        self.assertEqual([row[4] for row in list(sheet.values)[1:]], ['SYNTHETIC 0'])
 
     def test_real_tat_adapter_handles_empty_period(self):
         schedule=save_configuration(self.user,'tat_tracker',self.payload)

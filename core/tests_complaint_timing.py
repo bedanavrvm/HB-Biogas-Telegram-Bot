@@ -218,6 +218,13 @@ class ComplaintTimingTests(TestCase):
         data = complaint_report_summary(overview=True)['overview']
         self.assertEqual(data['times']['action'], [48, 1])
         self.assertEqual(data['times']['verification_time'], [144, 1])
+        from report_delivery.complaint_reports import complaint_email_projection
+        from core.services.complaint_register import _report_queryset
+        email = complaint_email_projection(_report_queryset(), {}, preset='cmp_tat', now=self.now)
+        self.assertEqual(email['summary']['On Time (%)'], 100)
+        self.assertEqual(email['summary']['Action (hours)'], 48)
+        self.assertEqual(email['summary']['Verification (hours)'], 144)
+        self.assertEqual(email['summary']['Total (hours)'], 192)
         self.assertEqual(data['times']['total_time'], [192, 1])
         self.assertEqual(data['times']['response_time'], [2, 1])
         self.assertEqual(data['counts']['accepted'], 1)
@@ -249,7 +256,14 @@ class ComplaintTimingTests(TestCase):
             period = complaint_report_summary(overview=True, filters=dates)['overview']
             self.assertEqual(period['periods'][0]['backlog'], 1)
             self.assertEqual(period['counts']['all'], 0)
-            page = complaint_report_page(filters=dict(dates, metric='overview', metric_value='backlog'))
+            from report_delivery.complaint_reports import complaint_email_projection
+            from core.services.complaint_register import _report_queryset
+            selection = dict(dates, metric='overview', metric_value='backlog')
+            email = complaint_email_projection(_report_queryset(), selection, now=self.now)
+            file, count = export_register_xlsx(actor=get_user_model().objects.create(username='backlog'), request_id='backlog', filters=selection, overview=True)
+            self.assertEqual(email['summary']['Selected'], count)
+            self.assertEqual(load_workbook(BytesIO(file)).active['B2'].value, current.complaint_control.reference_number)
+            page = complaint_report_page(filters=selection)
             self.assertEqual(page['count'], 1)
 
     def test_overview_historical_estimates_separate_and_query_count_bounded(self):

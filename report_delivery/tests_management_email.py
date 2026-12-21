@@ -17,6 +17,7 @@ class ManagementEmailTests(SimpleTestCase):
         cases += [synthetic_case(10+i, reported='2026-09-28T09:00', resolved='2026-10-04T09:00', hours=48, target=i < 2) for i in range(4)]
         for case in cases:
             case.complaint_control.sla_target_hours = 72
+            case.complaint_timing['overview']['target'] = 72
         filters = {'date_from': '2026-10-05', 'date_to': '2026-10-11', 'branch': 'Training', 'group_id': '-100000000'}
         with patch('core.services.complaint_register._apply_report_filters', return_value=object()), patch('report_delivery.complaint_reports.timed_cases', return_value=iter(cases)):
             projection = complaint_email_projection(object(), filters, preset=preset, now=stamp('2026-10-12T12:00'))
@@ -26,31 +27,31 @@ class ManagementEmailTests(SimpleTestCase):
 
     def test_counts_target_and_plain_sample_wording(self):
         context = email_context(self.snapshot())
-        resolution = next(item for item in context['headline'] if item['label'] == 'Median resolution')
+        resolution = next(item for item in context['headline'] if item['label'] == 'Action')
         self.assertEqual(resolution['value'], '6.9 days')
         self.assertIn('Target 3.0 days', context['eligibility_note'])
         self.assertEqual(resolution['note'], '')
-        self.assertEqual(context['period'], '5 Oct - 11 Oct 2026')
-        self.assertEqual(context['previous_period'], '28 Sep - 4 Oct 2026')
+        self.assertEqual(context['period'], '05/10/2026-11/10/2026')
+        self.assertEqual(context['previous_period'], '28/09/2026-04/10/2026')
 
     def test_zero_rate_is_worse_lower_duration_is_better_volume_is_neutral(self):
         snapshot = self.snapshot()
         context = email_context(snapshot)
-        metric = next(item for item in context['headline'] if item['label'] == 'Resolved on time')
+        metric = next(item for item in context['headline'] if item['label'] == 'On Time')
         self.assertEqual(metric['ink'], '#b42318')
         self.assertEqual(metric['previous'], '50%')
         self.assertEqual(metric['change'], '▼ 50 pts lower')
         self.assertEqual(metric['status'], 'Worse')
-        snapshot['comparison']['metrics']['Median resolution (hours)']['paired_values'] = {'current': 24, 'previous': 48}
+        snapshot['comparison']['metrics']['Action (hours)']['paired_values'] = {'current': 24, 'previous': 48}
         context = email_context(snapshot)
-        self.assertEqual(next(item for item in context['metrics'] if item['label'] == 'Median resolution')['status'], 'Better')
+        self.assertEqual(next(item for item in context['metrics'] if item['label'] == 'Action')['status'], 'Better')
         self.assertEqual(context['headline'][0]['status'], 'Change')
 
     def test_email_has_no_app_links_intro_or_sample_jargon(self):
         snapshot = self.snapshot()
         snapshot['applied_filters'].update(search='private customer text', init_data='private-auth', token='secret')
         context = email_context(snapshot)
-        self.assertIn('3 of 3 complaints resolved late (100%)', context['attention'][0]['text'])
+        self.assertIn('3 of 3 missed the action target (100%)', context['attention'][0]['text'])
         self.assertEqual(context['report_url'], '')
         payload = build_payload(snapshot, 'management@example.invalid', {})
         for content in (payload['html'], payload['text']):
@@ -62,12 +63,12 @@ class ManagementEmailTests(SimpleTestCase):
         snapshot = self.snapshot('cmp_tat')
         before = deepcopy(snapshot)
         payload = build_payload(snapshot, 'management@example.invalid', {})
-        self.assertEqual(len([a for a in payload['attachments'] if a.get('content_id', '').startswith('jawabu-report-chart')]), 1)
+        self.assertEqual(len([a for a in payload['attachments'] if a.get('content_id', '').startswith('jawabu-report-chart')]), 2)
         self.assertNotIn('Open-case age', payload['html'])
         self.assertNotIn('Resolution targets</h2>', payload['html'])
-        self.assertIn('3 of 3 complaints resolved late (100%)', payload['html'])
+        self.assertIn('3 of 3 missed the action target (100%)', payload['html'])
         self.assertIn('max-width:900px', payload['html'])
-        self.assertLess(payload['html'].index('Needs attention'), payload['html'].index('Resolution time</h2>'))
+        self.assertLess(payload['html'].index('Needs attention'), payload['html'].index('Response and action</h2>'))
         self.assertLess(payload['html'].index('attached Excel'), payload['html'].index('Needs attention'))
         self.assertEqual(snapshot, before)
         self.assertEqual(payload['attachments'][0]['content'], before['xlsx_content'])
@@ -75,12 +76,10 @@ class ManagementEmailTests(SimpleTestCase):
     def test_single_case_type_suppresses_median_and_mixed_targets_are_honest(self):
         snapshot = self.snapshot('cmp_tat')
         snapshot['management']['targets_hours'] = ['24', '72']
-        section = next(section for section in snapshot['email_sections'] if section['title'] == 'Slowest complaint types')
-        section['datasets'][1]['values'] = [1]
         context = email_context(snapshot)
         self.assertEqual(context['top_table']['display_headers'], ['Cases'])
-        self.assertIn('Too few to rate', context['top_table']['context'])
-        self.assertIn('Targets vary: 1.0 days - 3.0 days', context['eligibility_note'])
+        self.assertEqual(context['top_table']['title'], 'Timing coverage')
+        self.assertIn('Targets vary from 1 day to 3.0 days', context['eligibility_note'])
         self.assertFalse(any('Longest median' in item['text'] for item in context['attention']))
 
     def test_current_open_snapshot_has_no_invented_previous_value(self):
@@ -95,7 +94,7 @@ class ManagementEmailTests(SimpleTestCase):
                                       comparison_on_time=0, comparison_target_count=2)
         context = email_context(snapshot)
         self.assertIn('Matched window', context['headline'][0]['comparison_line'])
-        self.assertIn('10 Oct 2026', context['notices'][-1])
+        self.assertIn('10/10/2026', context['notices'][-1])
 
     def test_positive_short_duration_never_rounds_to_a_false_zero(self):
         from .management_email import duration
@@ -121,22 +120,20 @@ class ManagementEmailTests(SimpleTestCase):
         snapshot = self.cohort_snapshot(cases)
         self.assertEqual(snapshot['management']['reported_resolved'], 2)
         self.assertEqual(snapshot['management']['older_resolved'], 3)
-        summary = email_context(snapshot)['summary_sentence']
-        self.assertIn('6 new complaints were reported', summary)
-        self.assertIn('2 of these were resolved', summary)
-        self.assertIn('3 older complaints', summary)
-        self.assertIn('5 complaints remain open overall', summary)
+        self.assertEqual(snapshot['summary']['Reported'], 6)
+        self.assertEqual(snapshot['summary']['Active'], 4)
+        self.assertIn('3 closed', ' '.join(snapshot['notices']))
 
     def test_same_period_closure_is_distinct_and_current_reopening_is_explicit(self):
         case = synthetic_case(1, reported='2026-10-05T09:00', resolved='2026-10-11T09:00')
         case.complaint_timing['closures'].append(stamp('2026-10-12T09:00'))
         case.complaint_status = 'Reopened'
+        case.complaint_timing['overview'].update(position='waiting', met=None, band='unknown')
         case.complaint_timing['reopened'] = [stamp('2026-10-13T09:00')]
         snapshot = self.cohort_snapshot([case])
         self.assertEqual(snapshot['management']['reported_resolved'], 1)
-        self.assertEqual(snapshot['management']['resolved_now_reopened'], 1)
-        self.assertEqual(snapshot['management']['open'], 1)
-        self.assertIn('has since reopened', email_context(snapshot)['summary_sentence'])
+        self.assertEqual(snapshot['summary']['Active'], 1)
+        self.assertEqual(snapshot['summary']['Closed'], 0)
 
     def test_following_month_resolution_is_not_attributed_to_reporting_month(self):
         snapshot = self.cohort_snapshot([synthetic_case(1, reported='2026-10-31T23:59', resolved='2026-11-01T00:00')])
@@ -145,8 +142,8 @@ class ManagementEmailTests(SimpleTestCase):
 
     def test_summary_pairs_activity_with_doughnut_not_attention(self):
         context = email_context(self.snapshot())
-        self.assertEqual([chart['title'] for chart in context['graph_sections']], ['Reported vs resolved', 'On-time vs late'])
-        self.assertEqual([chart['definition']['type'] for chart in context['graph_sections']], ['line', 'doughnut'])
+        self.assertEqual([chart['title'] for chart in context['graph_sections']], ['Current position', 'Reported vs closed'])
+        self.assertEqual([chart['definition']['type'] for chart in context['graph_sections']], ['bar', 'line'])
         self.assertEqual(len(context['graph_pairs'][0]), 2)
         payload = build_payload(self.snapshot(), 'management@example.invalid', {})
         self.assertIn('class="attention-section"', payload['html'])
@@ -161,7 +158,7 @@ class ManagementEmailTests(SimpleTestCase):
         self.assertFalse(payload['subject'].endswith(' / '))
         brand = payload['html'].split('class="brand-name', 1)[1].split('</td>', 1)[0]
         self.assertIn('Data as of', brand)
-        stamp = payload['html'].split('class="report-stamp"', 1)[1].split('</p>', 1)[0]
+        stamp = payload['html'].split('class="report-stamp', 1)[1].split('</p>', 1)[0]
         self.assertNotIn('Data as of', stamp)
         self.assertNotIn('<br>', stamp)
 
@@ -189,7 +186,7 @@ class ManagementEmailTests(SimpleTestCase):
         facts = snapshot['management']
         self.assertEqual((facts['reported_resolved'], facts['older_resolved'], facts['other_resolved']), (1, 1, 1))
         self.assertEqual(sum(facts[key] for key in ('reported_resolved', 'older_resolved', 'other_resolved')), facts['resolved'])
-        self.assertIn('1 other complaint', email_context(snapshot)['summary_sentence'])
+        self.assertIn('1 closed with unknown', ' '.join(snapshot['notices']))
 
     def test_historical_snapshot_does_not_invent_same_period_intersection(self):
         snapshot = self.snapshot()
@@ -197,7 +194,7 @@ class ManagementEmailTests(SimpleTestCase):
             snapshot['management'].pop(key, None)
         summary = email_context(snapshot)['summary_sentence']
         self.assertNotIn('of these were resolved', summary)
-        self.assertIn('this total can include older complaints', summary)
+        self.assertIn('Closures can include older', snapshot['charts'][1]['context'])
 
     def test_chart_axes_are_distinct_from_grid_and_units_remain_explicit(self):
         from io import BytesIO
@@ -224,7 +221,7 @@ class ManagementEmailTests(SimpleTestCase):
     def test_empty_target_and_zero_duration_have_honest_displays(self):
         snapshot = self.cohort_snapshot([])
         payload = build_payload(snapshot, 'management@example.invalid', {})
-        self.assertIn('No resolved complaints with a recorded target.', payload['html'])
+        self.assertIn('Action SLA unavailable for this selection.', payload['html'])
         self.assertNotIn('NaN', payload['html'])
         snapshot = self.snapshot('cmp_tat')
         chart = snapshot['email_sections'][0]

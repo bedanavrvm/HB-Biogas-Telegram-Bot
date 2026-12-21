@@ -144,7 +144,7 @@ def capture_export(delivery):
         else:
             from core.services.complaint_register import export_register_xlsx, _report_queryset
             from .complaint_reports import complaint_email_projection
-            workbook, count = export_register_xlsx(actor=actor, request_id=request_id, filters=filters)
+            workbook, count = export_register_xlsx(actor=actor, request_id=request_id, filters=filters, overview=True)
             projection = complaint_email_projection(_report_queryset(), filters)
             summary, charts = projection['summary'], projection['charts']
         snapshot = {'preset': config['preset'], 'summary': summary, 'charts': charts, 'rows': [],

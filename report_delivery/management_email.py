@@ -3,6 +3,8 @@ from datetime import date, datetime
 from decimal import Decimal
 
 HIGHER_IS_BETTER = {
+    'On Time (%)': True, 'Overdue': False, 'Returns': False,
+    'First response (hours)': False, 'Action (hours)': False, 'Verification (hours)': False, 'Total (hours)': False,
     'Resolved in period': True, 'Resolved': True, 'Completed actions': True,
     'Resolved on time (%)': True, 'Within or near target (%)': True,
     'Median resolution (hours)': False, 'Median HB response (hours)': False,
@@ -78,6 +80,13 @@ def duration(label, value):
         return '—'
     if label.endswith(' (minutes)'):
         number /= 60
+    if label in ('Action (hours)', 'Verification (hours)', 'Total (hours)', 'First response (hours)'):
+        if 0 < number < Decimal('0.001'):
+            return '<1 min'
+        if number < 1:
+            return f'{number * 60:,.1f} min'
+        if number >= 24:
+            return '1 day' if number == 24 else f'{number / 24:,.1f} days'
     if number == 0:
         return '0 hours'
     if number < 1:
@@ -124,11 +133,11 @@ def _metric(label, item, snapshot, facts):
                 comparison=None, comparison_scope='', comparison_ink='#526173',
                 comparison_line='Current snapshot' if snapshot['preset'] == 'cmp_open' else 'No earlier data yet')
     if value is not None:
-        if label in {'Resolved in period', 'Resolved', 'Disbursed'} and value > 0:
+        if label in {'Closed', 'Resolved in period', 'Resolved', 'Disbursed'} and value > 0:
             item['ink'] = '#17643b'
-        elif label == 'Reopened in period' and value > 0:
+        elif label in ('Overdue', 'Reopened in period') and value > 0:
             item['ink'] = '#b42318'
-        elif label == 'Resolved on time (%)':
+        elif label in ('Resolved on time (%)', 'On Time (%)'):
             item['ink'] = '#17643b' if value >= 80 else '#a36b08' if value >= 60 else '#b42318'
     paired = snapshot.get('comparison', {}).get('metrics', {}).get(label, {}).get('paired_values')
     if paired and paired.get('previous') is not None and paired.get('current') is not None:
@@ -222,9 +231,64 @@ def _prepare_sections(context):
     return sections
 
 
+def _present_overview(snapshot, context, metrics):
+    filters = snapshot['applied_filters']
+    current = snapshot['preset'] == 'cmp_open'
+    def period(first, last):
+        return '-'.join(dict.fromkeys(date.fromisoformat(d).strftime('%d/%m/%Y') for d in (first, last) if d))
+    facts = snapshot['management']
+    previous = period(facts.get('previous_from'), facts.get('previous_to'))
+    if facts.get('comparison_cutoff'):
+        cutoff = datetime.fromisoformat(facts['comparison_cutoff'])
+        context['notices'] = [*context['notices'], f'Comparisons use matching elapsed time through {cutoff:%d/%m/%Y %H:%M} EAT.']
+    dates = period(filters.get('date_from'), filters.get('date_to'))
+    if not current:
+        if not filters.get('date_to') and dates:
+            dates = 'From ' + dates
+        elif not filters.get('date_from') and dates:
+            dates = 'Through ' + dates
+        context['period'] = dates or 'All dates'
+    targets = facts.get('targets_hours', [])
+    eligibility = snapshot['eligibility']
+    if targets:
+        low, high = (duration('Action (hours)', v) for v in (targets[0],targets[-1]))
+        eligibility += f' Target {low}.' if low == high else f' Targets vary from {low} to {high}.'
+    if facts.get('response_count') and snapshot['preset'] == 'complaints':
+        eligibility += f" Median first response {duration('First response (hours)', facts['response_hours'])} ({facts['response_count']} cases)."
+    sections = _prepare_sections(context)
+    graphs, tables = [], []
+    for section in sections:
+        definition = section['definition']
+        section['label_header'] = definition.get('label_header', section['label_header'])
+        if section['presentation'] == 'chart':
+            if not any(v is not None for d in definition['datasets'] for v in d['values']):
+                section['empty_message'] = 'No measurements available.'
+            graphs.append(section)
+        else:
+            tables.append(section)
+    headline = list(metrics.values())
+    width = 3 if len(headline) == 6 else 4
+    if not previous and not current:
+        for item in headline:
+            item['comparison_line'] = ''
+    context.update(headline=headline, metrics=headline, headline_width=100//width, metric_columns=width,
+                   current_snapshot=current, exceptions_available=True,
+                   summary_sentence=snapshot['sentence'], eligibility_note=eligibility, report_url='', top_table=tables[0] if tables else None,
+                   attention=[{'text': t} for t in snapshot['attention']],
+                   graph_sections=graphs, table_sections=tables, graph_pairs=[graphs],
+                   table_pairs=[tables[i:i+2] for i in range(0,len(tables),2)], text_sections=sections,
+                   previous_period=previous, previous_period_short=previous, previous_period_tiny=previous,
+                   period_short=context['period'], period_tiny=context['period'],
+                   basis=('Deadlines run through verification.' if current else
+                          'Action time excludes verification. Returned cases resume the action clock.'),
+                   comparison_label='', breakdowns=sections)
+
+
 def present(snapshot, context):
     facts = snapshot.get('management', {})
     metrics = {label: _metric(label, item, snapshot, facts) for label, item in zip(snapshot['summary'], context['metrics'])}
+    if snapshot.get('overview_email'):
+        return _present_overview(snapshot, context, metrics)
     keys = list(metrics)
     if snapshot['preset'] == 'complaints' and 'Reported' in metrics:
         keys = [key for key in ('Reported', 'Resolved in period', 'Resolved on time (%)', 'Median resolution (hours)') if key in metrics]

@@ -760,12 +760,29 @@ def hb_export_queryset(group, actor):
 
 
 def export_register_xlsx(*, actor, request_id: str, filters=None, base_queryset=None, overview=False) -> tuple[bytes, int]:
+    queryset = _apply_report_filters(_base_queryset() if base_queryset is None else base_queryset, filters or {}).order_by('-timestamp', '-pk')
+    from core.services.complaint_timing import timed_cases
+    content, count, headers = register_workbook(timed_cases(queryset, overview=overview), filters, overview=overview)
+    from core.services.compliance_audit import record_event
+    record_event(
+        workflow='complaint_cases', action='register.exported', category='data_export', origin='human',
+        subject_type='complaint_register', subject_id='global', actor=actor, authority_user=actor,
+        request_id=request_id, source_model='ParsedMessage', source_event_id=request_id,
+        deduplication_key=f'complaint-register-export:{actor.pk}:{request_id}',
+        after_values={'scope': 'filtered' if filters is not None else 'all_groups', 'row_count': count,
+                      'reporting_team': (filters or {}).get('reporting_team') or 'JBL',
+                      'fields': headers},
+        sensitive=True,
+    )
+    return content, count
+
+
+def register_workbook(cases, filters, *, overview):
+    """Render already authorized and timed cases for downloads or scheduled deliveries."""
     from core.services.complaint_cases import public_case_status
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
 
-    groups = _group_rows()
-    queryset = _apply_report_filters(_base_queryset() if base_queryset is None else base_queryset, filters or {}).order_by('-timestamp', '-pk')
     workbook = Workbook()
     sheet = workbook.active
     sheet.title = 'HB to JBL Complaints' if (filters or {}).get('reporting_team') == 'HB' else 'Complaint Cases'
@@ -777,8 +794,7 @@ def export_register_xlsx(*, actor, request_id: str, filters=None, base_queryset=
     for cell in sheet[1]:
         cell.font = Font(bold=True)
     count = 0
-    from core.services.complaint_timing import timed_cases
-    for count, case in enumerate(timed_cases(queryset, overview=overview), start=1):
+    for count, case in enumerate(cases, start=1):
         row = serialize_report_case(case)
         values = ()
         if overview:
@@ -827,18 +843,8 @@ def export_register_xlsx(*, actor, request_id: str, filters=None, base_queryset=
     output = BytesIO()
     workbook.save(output)
 
-    from core.services.compliance_audit import record_event
-    record_event(
-        workflow='complaint_cases', action='register.exported', category='data_export', origin='human',
-        subject_type='complaint_register', subject_id='global', actor=actor, authority_user=actor,
-        request_id=request_id, source_model='ParsedMessage', source_event_id=request_id,
-        deduplication_key=f'complaint-register-export:{actor.pk}:{request_id}',
-        after_values={'scope': 'filtered' if filters is not None else 'all_groups', 'row_count': count,
-                      'reporting_team': (filters or {}).get('reporting_team') or 'JBL',
-                      'fields': [cell.value for cell in sheet[1]]},
-        sensitive=True,
-    )
-    return output.getvalue(), count
+    return output.getvalue(), count, [cell.value for cell in sheet[1]]
+
 
 
 def export_filename(*, filtered=False, reporting_team='JBL') -> str:

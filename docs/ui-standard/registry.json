@@ -2455,9 +2455,9 @@
     },
     {
       "path": "core/static/miniapp/report_email_settings.js",
-      "sha256": "60f58e2abd3ec069b290dc2249e879a4b41fd34725c113260931d7e6e32eee0b",
-      "review_reference": "docs/ui-standard/reviews/2026-12-17-complaints-settings.md",
-      "reason": "Requested Complaints settings tabs, team roster and reminder controls. Playwright fixture checks. No Phase 6 migration."
+      "sha256": "b558d66a68f446589209e652edb51e7ffd054c9f684522ccbfe338edc9873c45",
+      "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-email.md",
+      "reason": "Complaints email schedule reporting team, scoped branch visibility and script cache version."
     },
     {
       "path": "core/static/miniapp/complaint_cases.js",
@@ -2533,9 +2533,9 @@
     },
     {
       "path": "core/templates/complaint_cases/app.html",
-      "sha256": "5b203f27f7c385a23829f1ea868509bc877d02c7b3b4433ee268c239b8768720",
-      "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-overview.md",
-      "reason": "Current position includes Closed and filters the register separately from active stages. Synthetic Playwright review."
+      "sha256": "e2ad664f6699beaff824acdf4a48f7186d0a056e2d5feb794ffc0cc60380d1db",
+      "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-email.md",
+      "reason": "Complaints email schedule reporting team, scoped branch visibility and script cache version."
     },
     {
       "path": "core/static/miniapp/complaint_cases.css",

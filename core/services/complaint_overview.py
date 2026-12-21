@@ -111,7 +111,7 @@ def outstanding(facts, at):
                 sum(t <= at for t in facts['closures']) <= sum(t <= at for t in facts['reopened']))
 
 
-def summarize(cases, filters, start, end, grouping, now, limit):
+def summarize(cases, filters, start, end, grouping, now, limit, *, collect_points=True, preselected=False):
     from .complaint_cases import ComplaintCaseError
     basis = filters.get('date_basis') or 'reported'
     counts, branches, types = Counter(), defaultdict(Counter), defaultdict(Counter)
@@ -145,10 +145,11 @@ def summarize(cases, filters, start, end, grouping, now, limit):
         for label in {bucket(t) for t in f['closures'] if inside(t)}:
             activity[label]['resolved'] += 1
         stamp = reported if basis == 'reported' else f['resolved_at'] if not r['position'] else None
-        if not inside(stamp):
+        if not preselected and not inside(stamp):
             continue
-        label = bucket(stamp)
-        activity.setdefault(label, Counter())
+        label = bucket(stamp) if inside(stamp) else None
+        if label:
+            activity.setdefault(label, Counter())
         control = case.complaint_control
         category = (control.category.label if control.category_id else case.complaint_category) or 'Not provided'
         branch = (control.branch_ref.name if control.branch_ref_id else case.branch_region) or 'Not provided'
@@ -174,7 +175,7 @@ def summarize(cases, filters, start, end, grouping, now, limit):
             name = ('historical_' if historical else '') + key
             times[name].append(r[key])
             series[label][name].append(r[key])
-            if key != 'response_time':
+            if collect_points and key != 'response_time':
                 points.append(dict(id=str(case.pk), reference=control.reference_number,
                     date=bucket_day(stamp), hours=r[key], metric=name, met=r['met'], target=r['target']))
     periods = []

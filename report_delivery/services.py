@@ -153,6 +153,8 @@ def completed_period(schedule, occurrence):
 def _configuration(schedule, recipient, occurrence):
     period = completed_period(schedule, occurrence)
     filters = {key: getattr(schedule, key) for key in ('branch', 'product', 'county') if getattr(schedule, key)}
+    if schedule.workflow == 'complaint_cases':
+        filters['reporting_team'] = schedule.reporting_team or 'JBL'
     # Pipeline is a current backlog snapshot, not a historical pipeline.
     filters.update({'date_mode': 'all'} if schedule.preset == 'pipeline' else {'date_mode': 'custom', **period})
     filters['granularity'] = 'month' if schedule.frequency in {'quarterly', 'yearly'} else 'day'
@@ -264,6 +266,8 @@ def validate_delivery(delivery):
         raise ValidationError('Configuration changed; queue a fresh report after reviewing its scope.')
     if delivery.configuration['group'] != schedule.group_configuration_id or delivery.configuration['preset'] != schedule.preset:
         raise ValidationError('The report scope changed.')
+    if schedule.workflow == 'complaint_cases' and delivery.configuration['filters'].get('reporting_team', 'JBL') != (schedule.reporting_team or 'JBL'):
+        raise ValidationError('The reporting team changed.')
     for key in ('branch', 'product', 'county'):
         if delivery.configuration['filters'].get(key, '') != getattr(schedule, key):
             raise ValidationError('The report filters changed.')

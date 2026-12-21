@@ -26,18 +26,18 @@ class EmailPolishTests(SimpleTestCase):
         cases = [synthetic_case(i, reported='2026-10-05T09:00', resolved='2026-10-05T09:06', hours=.1) for i in range(4)]
         cases.append(synthetic_case(5, reported='2026-10-03T09:00', resolved='2026-10-11T09:00', hours=192, target=False))
         context = email_context(self.snapshot(cases, 'cmp_tat'))
-        median = next(item for item in context['headline'] if item['label'] == 'Median resolution')
-        self.assertEqual(median['value'], 'Under 1 hour')
-        self.assertTrue(any('8.0 days' in item['text'] and '4 complaints resolved within 24 hours' in item['text'] for item in context['attention']))
-        self.assertEqual(context['headline'][0]['label'], 'Resolved on time')
-        self.assertIn('full period', context['graph_sections'][0]['context'])
+        median = next(item for item in context['headline'] if item['label'] == 'Total')
+        self.assertEqual(median['value'], '6.0 min')
+        self.assertEqual(context['headline'][0]['label'], 'First response')
+        self.assertIn('minutes', context['graph_sections'][0]['context'])
+        self.assertNotIn('8.0 days', str(context['attention']))
         self.assertNotIn('overview_graph', context)
 
     def test_target_denominator_percent_and_absolute_colour(self):
-        cases = [synthetic_case(i, resolved='2026-10-06T09:00', target=target)
+        cases = [synthetic_case(i, reported='2026-10-05T09:00', resolved='2026-10-06T09:00', target=target)
                  for i, target in enumerate([True, True, False, None, None])]
         context = email_context(self.snapshot(cases))
-        metric = next(item for item in context['headline'] if item['label'] == 'Resolved on time')
+        metric = next(item for item in context['headline'] if item['label'] == 'On Time')
         self.assertEqual(metric['value'], '67%')
         self.assertEqual(metric['ink'], '#a36b08')
         self.assertIn('3 of 5', context['eligibility_note'])
@@ -45,7 +45,7 @@ class EmailPolishTests(SimpleTestCase):
         self.assertNotIn('Based on', str(context['headline']))
 
     def test_each_report_has_distinct_panels_and_no_duplicate_images(self):
-        cases = [synthetic_case(1, resolved='2026-10-06T09:00', response='2026-10-05T12:00'), synthetic_case(2)]
+        cases = [synthetic_case(1, reported='2026-10-05T09:00', resolved='2026-10-06T09:00', response='2026-10-05T12:00'), synthetic_case(2, reported='2026-10-05T09:00')]
         for preset in ('complaints', 'cmp_tat', 'cmp_open'):
             with self.subTest(preset=preset):
                 snapshot = self.snapshot(cases, preset)
@@ -61,14 +61,14 @@ class EmailPolishTests(SimpleTestCase):
                 self.assertEqual(snapshot, before)
                 self.assertNotIn('<a ', payload['html'])
                 if preset == 'cmp_open':
-                    self.assertEqual(payload['html'].count('>Open-case age</h2>'), 1)
+                    self.assertEqual(payload['html'].count('>Deadline</h2>'), 1)
 
     def test_all_small_types_have_one_note_instead_of_repeated_ratings(self):
-        cases = [synthetic_case(i, resolved='2026-10-06T09:00', category=f'Type {i}') for i in range(3)]
+        cases = [synthetic_case(i, reported='2026-10-05T09:00', resolved='2026-10-06T09:00', category=f'Type {i}') for i in range(3)]
         context = email_context(self.snapshot(cases, 'cmp_tat'))
         table = context['top_table']
         self.assertEqual(table['display_headers'], ['Cases'])
-        self.assertIn('Too few to rate', table['context'])
+        self.assertEqual(table['title'], 'Timing coverage')
         self.assertTrue(all(len(row['values']) == 1 for row in table['rows']))
 
     def test_chart_punctuation_and_bounds_and_daily_bars(self):
@@ -93,19 +93,19 @@ class EmailPolishTests(SimpleTestCase):
         self.assertIn('6 more', metric['comparison_line'])
 
     def test_missing_timing_is_not_misrepresented_as_a_missing_target(self):
-        cases = [synthetic_case(i, resolved='2026-10-06T09:00', target=True) for i in range(5)]
-        cases[3].complaint_timing['resolution_hours'] = None
-        cases[4].complaint_status = 'Open'
+        cases = [synthetic_case(i, reported='2026-10-05T09:00', resolved='2026-10-06T09:00', target=True) for i in range(5)]
+        cases[3].complaint_timing['overview'].update(action=None,met=None)
+        cases[4].complaint_timing['overview'].update(action=None,met=None)
         context = email_context(self.snapshot(cases))
         self.assertIn('3 of 5', context['eligibility_note'])
-        self.assertIn('2 without usable resolution timing or no longer closed', context['eligibility_note'])
+        self.assertIn('2 without reliable app action timing', context['eligibility_note'])
         self.assertNotIn('without a target', context['eligibility_note'])
 
     def test_absolute_rate_colour_is_separate_from_improvement(self):
-        snapshot = self.snapshot([synthetic_case(1, resolved='2026-10-06T09:00', target=True)])
-        snapshot['summary']['Resolved on time (%)'] = 67
-        snapshot['comparison']['metrics']['Resolved on time (%)'] = {'paired_values': {'current': 67, 'previous': 50}}
-        metric = next(item for item in email_context(snapshot)['headline'] if item['label'] == 'Resolved on time')
+        snapshot = self.snapshot([synthetic_case(1, reported='2026-10-05T09:00', resolved='2026-10-06T09:00', target=True)])
+        snapshot['summary']['On Time (%)'] = 67
+        snapshot['comparison']['metrics']['On Time (%)'] = {'paired_values': {'current': 67, 'previous': 50}}
+        metric = next(item for item in email_context(snapshot)['headline'] if item['label'] == 'On Time')
         self.assertEqual(metric['ink'], '#a36b08')
         self.assertEqual(metric['comparison_ink'], '#17643b')
         self.assertEqual(metric['status'], 'Better')
@@ -118,14 +118,14 @@ class EmailPolishTests(SimpleTestCase):
         self.assertEqual(len(table['rows_display']), 5)
         self.assertEqual(len(table['rows']), 6)
         payload = build_payload(snapshot, 'synthetic@example.invalid', {})
-        self.assertIn('Other: Complaints 3', payload['text'])
+        self.assertIn('Other: Cases 3', payload['text'])
 
     def test_failed_chart_is_not_paired_with_a_successful_chart(self):
-        cases = [synthetic_case(1, resolved='2026-10-06T09:00', response='2026-10-05T12:00'), synthetic_case(2)]
+        cases = [synthetic_case(1, reported='2026-10-05T09:00', resolved='2026-10-06T09:00', response='2026-10-05T12:00'), synthetic_case(2, reported='2026-10-05T09:00')]
         snapshot = self.snapshot(cases)
         from .email_charts import chart_png as real_chart_png
         def fail_one(chart):
-            return None if chart['title'] == 'On-time vs late' else real_chart_png(chart)
+            return None if chart['title'] == 'Current position' else real_chart_png(chart)
         with patch('report_delivery.email_charts.chart_png', side_effect=fail_one), patch('report_delivery.rendering.render_to_string', wraps=__import__('django.template.loader', fromlist=['render_to_string']).render_to_string) as render:
             build_payload(snapshot, 'synthetic@example.invalid', {})
         context = render.call_args_list[0].args[1]

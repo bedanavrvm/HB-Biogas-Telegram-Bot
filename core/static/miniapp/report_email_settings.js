@@ -74,7 +74,7 @@
     }
     function render() {
       content.replaceChildren(); status.textContent=data.enabled ? (data.presets?.includes('complaints') ? 'Approved recipients only.' : 'Approved recipients only. Sending runs in the background.') : 'Email delivery is not configured. You can save schedules now.';
-      for(const s of data.schedules || []) { const row=node('div','', 'report-email-row'); const copy=node('div','', 'report-email-copy'); copy.append(node('strong',s.title),node('small',`${s.active?'Active':'Paused'} · ${s.frequency} · ${s.recipients.length} recipient(s)`)); row.append(copy,button(`Edit ${s.title}`,()=>edit(s),'M16 3l5 5-12 12H4v-5L16 3z')); const sendButton=button(`Send ${s.title}`,()=>send(s),'M22 2L9 15M22 2l-7 20-6-7-7-6L22 2z'); sendButton.dataset.reportSend=s.id;sendButton.disabled=!data.enabled||sending.has(s.id); row.append(sendButton); content.append(row); }
+      for(const s of data.schedules || []) { const row=node('div','', 'report-email-row'); const copy=node('div','', 'report-email-copy'); copy.append(node('strong',s.title),node('small',`${s.reporting_team ? s.reporting_team+' · ' : ''}${s.active?'Active':'Paused'} · ${s.frequency} · ${s.recipients.length} recipient(s)`)); row.append(copy,button(`Edit ${s.title}`,()=>edit(s),'M16 3l5 5-12 12H4v-5L16 3z')); const sendButton=button(`Send ${s.title}`,()=>send(s),'M22 2L9 15M22 2l-7 20-6-7-7-6L22 2z'); sendButton.dataset.reportSend=s.id;sendButton.disabled=!data.enabled||sending.has(s.id); row.append(sendButton); content.append(row); }
       content.append(button('Add report',()=>edit(null)));
       if(editing)renderForm();
     }
@@ -110,7 +110,20 @@
       form.elements.frequency.setAttribute('aria-describedby',periodHint.id);form.elements.frequency.addEventListener('change',updatePeriodHint);form.elements.preset.addEventListener('change',updatePeriodHint);updatePeriodHint();form.append(periodHint);
       const branches=(data.branches_by_group?.[String(editing.group_configuration)] || [{value:'',label:'All branches'}]).map(b=>[b.value,b.label]);
       if(editing.branch && !branches.some(b=>b[0]===editing.branch))branches.push([editing.branch,editing.branch]);
+      if(data.presets.includes('complaints') && branches.some(([value])=>!value)){
+        field('reporting_team','Reporting team',[['JBL','JBL'],['HB','HB']]);
+        form.elements.reporting_team.value=editing.reporting_team || 'JBL';
+      }
       field('branch','Branch',branches);
+      if(form.elements.reporting_team){
+        const syncTeam=()=>{
+          const hb=form.elements.reporting_team.value==='HB';
+          form.elements.branch.closest('label').hidden=hb;
+          if(hb)form.elements.branch.value='';
+        };
+        form.elements.reporting_team.addEventListener('change',syncTeam);
+        syncTeam();
+      }
       if(!data.presets.includes('complaints'))field('product','Product code (blank = all)',null,'text');
       if(data.presets.includes('pipeline'))field('county','County (optional)',null,'text');
       field('recipients','Recipients');

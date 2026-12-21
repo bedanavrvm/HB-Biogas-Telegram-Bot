@@ -6,8 +6,8 @@ PRESETS = {'jawabu_portal': ['pipeline', 'outcomes', 'finance'], 'tat_tracker': 
            'complaint_cases': ['complaints', 'cmp_tat', 'cmp_open']}
 PRESET_DETAILS = {
     'tat': ('TAT outcomes', 'Completed-period turnaround and outcomes.'),
-    'complaints': ('Summary', 'Period activity, previous-period comparison and current open cases.'),
-    'cmp_tat': ('Turnaround performance', 'Resolution and HB response times, targets and reopened complaints.'),
+    'complaints': ('Summary', 'Reported complaints, current positions, action targets and trends.'),
+    'cmp_tat': ('Turnaround performance', 'First response, action, verification and returns for complaints reported in the period.'),
     'cmp_open': ('Open-case follow-up', 'All currently unresolved complaints, including older cases.'),
 }
 
@@ -17,6 +17,11 @@ def validate_source(schedule):
         raise ValidationError('Choose a report belonging to this app.')
     if schedule.workflow != 'jawabu_portal' and schedule.county:
         raise ValidationError('County filtering is currently available for Portal email reports only.')
+    team = getattr(schedule, 'reporting_team', '')
+    if team and (schedule.workflow != 'complaint_cases' or team not in ('JBL', 'HB')):
+        raise ValidationError('Choose a valid Complaints reporting team.')
+    if team == 'HB' and schedule.branch:
+        raise ValidationError('HB reports require group-wide access.')
     if schedule.workflow == 'complaint_cases' and schedule.product:
         raise ValidationError('Complaints are not grouped by loan product.')
 
@@ -53,33 +58,23 @@ def capture_workflow_report(schedule, configuration):
                    ('product_label', 'Product'), ('status', 'Status'), ('current_stage', 'Current stage'),
                    ('created_at', 'Case created'), ('finished_at', 'Case finished'), ('elapsed_minutes', 'TAT (minutes)'), ('sla_state', 'Target result')]
     else:
-        from core.services.complaint_register import _report_queryset, _apply_report_filters, serialize_report_case
+        from base64 import b64encode
+        from core.services.complaint_register import _report_queryset, register_workbook
         from .complaint_reports import complaint_email_projection
         filters['group_id'] = str(schedule.group_configuration.group_id)
+        filters['reporting_team'] = schedule.reporting_team or 'JBL'
         filters['date_mode'] = {'daily': 'day', 'weekly': 'week', 'monthly': 'month', 'quarterly': 'quarter', 'yearly': 'year'}[schedule.frequency]
-        base = _report_queryset().filter(group_id=str(schedule.group_configuration.group_id))
-        # Narrow the base before all aggregate, option, timing and row queries.
-        if schedule.branch:
-            base = _apply_report_filters(base, {'branch': schedule.branch}, timing=False)
-        projection = complaint_email_projection(base, filters, preset=schedule.preset)
-        summary, charts = projection['summary'], projection['charts']
-        row_filters = {'branch': schedule.branch, 'status': ''} if schedule.preset == 'cmp_open' else filters
-        queryset = _apply_report_filters(base, row_filters).order_by('-timestamp', '-pk')
-        if schedule.preset == 'cmp_open':
-            queryset = queryset.exclude(complaint_status='Closed')
-        elif schedule.preset == 'cmp_tat':
-            queryset = base.filter(pk__in=projection.pop('_activity_case_ids')).order_by('-timestamp', '-pk')
-        total = queryset.count()
-        rows = [serialize_report_case(case) for case in queryset[:2000]]
-        columns = [('complaint_id', 'Reference'), ('date_reported', 'Reported'), ('customer_name', 'Customer'),
-                   ('customer_id', 'National ID'), ('phone_number', 'Phone'), ('branch_region', 'Branch'),
-                   ('complaint_category', 'Category'), ('status', 'Status'), ('resolution_details', 'Resolution'),
-                   ('resolution_comments', 'HB comments'), ('date_resolved', 'Resolved')]
+        base = _report_queryset().filter(group_id=filters['group_id']).order_by('-timestamp', '-pk')
+        now = timezone.now()
+        projection = complaint_email_projection(base, filters, preset=schedule.preset, now=now, include_rows=True)
+        cases = projection.pop('_cases')
+        workbook, exported, _ = register_workbook(cases[:2000], filters, overview=True)
+        return {**projection, 'preset': schedule.preset, 'period': period, 'rows': [],
+                'total_rows': len(cases), 'export_limit': 2000, 'exported_rows': exported,
+                'xlsx_content': b64encode(workbook).decode(), 'applied_filters': filters, 'run_at': now.isoformat()}
     result = {'preset': schedule.preset, 'period': period, 'summary': summary, 'charts': charts,
             'rows': rows, 'total_rows': total, 'export_limit': 2000,
             'columns': [{'key': key, 'label': label, 'type': 'number' if key == 'elapsed_minutes' else 'text',
                          **({'number_format': '0.00'} if key == 'elapsed_minutes' else {})} for key, label in columns],
             'applied_filters': filters, 'run_at': timezone.now().isoformat()}
-    if schedule.workflow == 'complaint_cases':
-        result.update(projection)
     return result
