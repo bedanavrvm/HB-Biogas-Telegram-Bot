@@ -1,5 +1,8 @@
 """Reserve daily deliveries independently for each channel and recipient."""
 from collections import defaultdict
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from functools import partial
+from contextlib import ExitStack
 from datetime import timedelta
 from html import escape
 import time
@@ -181,13 +184,45 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, command=
     start = time.monotonic()
     options = dict(now=now, preview=preview, manual_group=manual_group, command=command,
                    on_missing=on_missing, details=details)
-    counts = dispatch_jbl(seconds=seconds, **options)
-    for key, value in dispatch_hb(deadline=start + seconds, **options).items():
+    # Only provider I/O overlaps. Reserve and record receipts on the request thread.
+    pending = {}
+    limit = 3
+    with ThreadPoolExecutor(max_workers=limit) as pool:
+        def finish(key):
+            future, record = pending.pop(key)
+            record(future.result())
+
+        def schedule(key, submit, record):
+            if key in pending:
+                finish(key)
+            pending[key] = pool.submit(submit), record
+            if len(pending) == limit:
+                done, _ = wait([job for job, _ in pending.values()], return_when=FIRST_COMPLETED)
+                for address, (job, _) in list(pending.items()):
+                    if job in done:
+                        finish(address)
+
+        if manual_group is not None and not preview:
+            options['schedule'] = schedule
+        try:
+            counts = dispatch_jbl(seconds=seconds, **options)
+            hb = dispatch_hb(deadline=start + seconds, **options)
+        finally:
+            # Persist other receipts even if one provider raises unexpectedly.
+            with ExitStack() as remaining:
+                for key in reversed(pending):
+                    remaining.callback(finish, key)
+    for key, value in hb.items():
         counts[key] = counts.get(key, 0) + value
-    return counts
+    return dict(counts)
 
 
-def dispatch_jbl(*, seconds=15, now=None, preview=False, manual_group=None, command='', on_missing=None, details=None):
+def immediate(key, submit, record):
+    record(submit())
+
+
+def dispatch_jbl(*, seconds=15, now=None, preview=False, manual_group=None, command='', on_missing=None,
+                 details=None, schedule=immediate):
     from core.models import ParsedMessage
     if command and manual_group is None:
         raise ValueError('Manual sends require a group.')
@@ -257,7 +292,7 @@ def dispatch_jbl(*, seconds=15, now=None, preview=False, manual_group=None, comm
             ids.sort(key=starts.__getitem__)
         for offset in range(0, len(ids), 10):
             if time.monotonic() >= deadline:
-                return dict(counts)
+                return counts
             lines = [f'<b>Overdue complaints</b> \u00b7 {day.day}-{day:%b-%Y}']
             if target.channel == 'email':
                 lines = []
@@ -307,19 +342,24 @@ def dispatch_jbl(*, seconds=15, now=None, preview=False, manual_group=None, comm
                     lines.append(f'<a href="{escape(url)}">{escape(name or "Complaint")}</a> \u00b7 {age} days \u00b7 {stage}')
             if not reserved:
                 continue
-            state, message_id = submission(lambda: deliver(target, lines, reserved, day))
-            receipts = Reminder.objects.filter(pk__in=reserved)
-            receipts.update(state=state, message_id=message_id)
-            if state == 'retry':
-                exhausted = receipts.filter(attempts__gte=4).update(state='failed')
-                if exhausted:
-                    counts['failed'] += exhausted
-                    counts['retry'] += len(reserved) - exhausted
-                    continue
-            counts[state] += len(reserved)
-            if state != 'sent' and on_missing:
-                for reference, branch, case_id in cases:
-                    on_missing({'reference': reference, 'branch': branch, 'case_id': case_id,
-                                'label': 'Reminder delivery',
-                                'reason': delivery_issue(target, state)})
-    return dict(counts)
+
+            def record(result, reserved=reserved, cases=cases, target=target):
+                state, message_id = result
+                receipts = Reminder.objects.filter(pk__in=reserved)
+                receipts.update(state=state, message_id=message_id)
+                if state == 'retry':
+                    exhausted = receipts.filter(attempts__gte=4).update(state='failed')
+                    if exhausted:
+                        counts['failed'] += exhausted
+                        counts['retry'] += len(reserved) - exhausted
+                        return
+                counts[state] += len(reserved)
+                if state != 'sent' and on_missing:
+                    for reference, branch, case_id in cases:
+                        on_missing({'reference': reference, 'branch': branch, 'case_id': case_id,
+                                    'label': 'Reminder delivery',
+                                    'reason': delivery_issue(target, state)})
+
+            submit = partial(deliver, target, lines, reserved, day)
+            schedule((target.channel, target.address), partial(submission, submit), record)
+    return counts

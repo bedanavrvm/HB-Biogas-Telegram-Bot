@@ -464,8 +464,22 @@ class VerificationTests(TestCase):
                 self.assertIn(phrase, body)
             self.assertNotIn('EXCLUDED CLIENT', body)
         self.assertEqual(reminders.dispatch(now=now), {})
+        from threading import Barrier
+        from unittest.mock import DEFAULT
+        overlap = Barrier(2, timeout=3)
+
+        def simultaneous(*args, **kwargs):
+            overlap.wait()
+            return DEFAULT
+
+        send.side_effect = email.side_effect = simultaneous
         manual = dict(now=now, manual_group=self.group.group_id, command='it-command')
-        self.assertEqual(reminders.dispatch(**manual)['resends'], 6)
+        result = reminders.dispatch(**manual)
+        self.assertEqual(result['resends'], 6)
+        self.assertEqual(dict(HBDigest.objects.filter(command='it-command').values_list('channel', 'message_ids')),
+                         {'dm': ['telegram-id'], 'email': ['email-id']})
+        self.assertEqual(result['sent'], 6)
+        send.side_effect = email.side_effect = None
         self.assertEqual(reminders.dispatch(**manual), {})
         self.assertEqual(email.call_count, 2)
         self.assertEqual(send.call_count, 2)

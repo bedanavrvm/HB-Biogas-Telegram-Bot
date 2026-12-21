@@ -1,6 +1,7 @@
 """One private HB worklist per Complaints group, staff member and channel."""
 from collections import Counter
 from datetime import timedelta
+from functools import partial
 from html import escape
 import time
 from zoneinfo import ZoneInfo
@@ -78,7 +79,8 @@ def recipients(group):
             yield actor
 
 
-def dispatch_hb(*, now, deadline, preview, manual_group, command, on_missing, details):
+def dispatch_hb(*, now, deadline, preview, manual_group, command, on_missing, details,
+                schedule=reminders.immediate):
     local = now.astimezone(ZoneInfo('Africa/Nairobi'))
     counts = Counter()
     if manual_group is None and local.hour < 9:
@@ -146,25 +148,33 @@ def dispatch_hb(*, now, deadline, preview, manual_group, command, on_missing, de
                         receipt.attempts += 1
                         receipt.state, receipt.attempted_at = 'sending', now
                         receipt.save()
-                if channel == 'email':
-                    payload = build_reminder(address, day, url, rows, hb_digest=True)
-                    state, ack = reminders.submission(lambda: submit_email(payload, key=f'complaints-hb-{receipt.pk}'))
-                    if ack:
-                        receipt.message_ids.append(ack)
-                else:
-                    for body in messages(rows, day):
-                        state, ack = reminders.submission(lambda: reminders.send(address, body))
-                        if state != 'sent':
-                            if receipt.message_ids:
-                                state = 'uncertain'
-                            break
-                        receipt.message_ids.append(ack)
-                if state == 'retry' and (command or receipt.attempts >= 4):
-                    state = 'failed'
-                receipt.state = state
-                receipt.save(update_fields=['message_ids', 'state'])
-                counts[state] += len(rows)
-                if state != 'sent' and on_missing:
-                    on_missing({'label': 'HB summary', 'reference': 'HB', 'branch': 'All branches',
-                                'reason': f'{channel} {state} for {label}'})
+
+                def record(result, receipt=receipt, channel=channel, label=label, size=len(rows)):
+                    state, ids = result
+                    receipt.message_ids.extend(ids)
+                    if state == 'retry' and (command or receipt.attempts >= 4):
+                        state = 'failed'
+                    receipt.state = state
+                    receipt.save(update_fields=['message_ids', 'state'])
+                    counts[state] += size
+                    if state != 'sent' and on_missing:
+                        on_missing({'label': 'HB summary', 'reference': 'HB', 'branch': 'All branches',
+                                    'reason': f'{channel} {state} for {label}'})
+
+                submit = partial(_deliver, channel, address, day, url, rows, receipt.pk)
+                schedule((channel, address), submit, record)
     return counts
+
+
+def _deliver(channel, address, day, url, rows, receipt_id):
+    if channel == 'email':
+        payload = build_reminder(address, day, url, rows, hb_digest=True)
+        state, ack = reminders.submission(lambda: submit_email(payload, key=f'complaints-hb-{receipt_id}'))
+        return state, [ack] if ack else []
+    ids = []
+    for body in messages(rows, day):
+        state, ack = reminders.submission(lambda: reminders.send(address, body))
+        if state != 'sent':
+            return ('uncertain' if ids else state), ids
+        ids.append(ack)
+    return 'sent', ids
