@@ -2527,15 +2527,15 @@
     },
     {
       "path": "core/static/miniapp/complaint_cases.js",
-      "sha256": "c75e7b6f92a4a43fc12ee39ecc0c4e67d04feb4e591fb25dcf4d5b1b873d834a",
+      "sha256": "667aa91bcec0ec785696c79ee313da7b4b9bd43ada9b5852f1d8dd406c30d3e0",
       "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-cards.md",
-      "reason": "Use the existing branch and officer pair for manager intake independently of team administration."
+      "reason": "Continue due publication work immediately and refresh sync status without replacing drafts."
     },
     {
       "path": "core/templates/complaint_cases/app.html",
-      "sha256": "974b385a6d6cc61bde6feb0ecc7a5a01f5ebdf5292f60a044ec1d805dded9de3",
+      "sha256": "43691300b8e6c48482b2fe519c7c2397692dbdaf45c56d18168289a518a9fd77",
       "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-cards.md",
-      "reason": "Load the manager intake picker revision."
+      "reason": "Load the updated Complaints publication script."
     },
     {
       "path": "core/static/miniapp/complaint_cases.css",

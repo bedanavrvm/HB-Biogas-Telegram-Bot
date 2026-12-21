@@ -311,8 +311,12 @@ python manage.py drain_complaint_publications --apply --limit 10 --max-seconds 5
 
 Removing `--reminders` stops new scheduled reminders while publication continues.
 Removing `--apply` returns the job to preview and stops live processing by this cron.
-The Mini App heartbeat processes Sheet updates only. Drive evidence waits for
-the cron even if the complaint row has already synced.
+While the Mini App is visible and online, it immediately requests publication
+after saving. Each request processes one compatible Sheet batch or one Drive
+file up to 1 MiB. The app continues for up to five requests while work is due,
+then refreshes the open complaint. New rows and edits have equal priority.
+Cron handles larger files, remaining work, disconnected sessions and scheduled
+retries. Provider backoff still applies to both paths.
 
 ### 4. Verify and troubleshoot
 

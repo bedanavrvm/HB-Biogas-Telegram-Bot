@@ -26,3 +26,11 @@ Playwright checked the two controls on one row at 320 px (manager.png),
 the change to a different branch with a single eligible officer, and the
 officer ID in the submitted multipart form. HB intake keeps this field
 hidden and disabled. The mobile tests used synthetic responses.
+
+## Publication timing
+
+The existing status indicator and form layout stay in place. In the mobile
+creation test, a simulated Drive response signals queued work. Playwright
+checks that a second request starts within two seconds, the upload indicator
+clears and the next comment draft survives. The test captures the detail view
+at 320, 390 and 768 px. This checks client scheduling with simulated responses.

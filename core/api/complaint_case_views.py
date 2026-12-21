@@ -1302,7 +1302,7 @@ def complaint_workflow_action(request, action, case_id=''):
             return JsonResponse({'ok': True, 'routing': services.directory(group, actor)})
         if action == 'pump':
             from complaint_publications.worker import pump
-            return JsonResponse({'ok': True, 'processed': pump(group)})
+            return JsonResponse({'ok': True, **pump(group)})
         if action == 'assign':
             services.assign(group, actor, case_id, payload)
             result = case_detail(group, case_id, actor)

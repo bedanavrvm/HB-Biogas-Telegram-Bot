@@ -229,6 +229,8 @@ def queue_sheet(group, case, *, evidence=None, refresh_key=''):
     if not cases.complaint_sheet_projection_enabled(group, case):
         return None
     control = cases.ensure_case_control(case, group)
+    # The reverse relation can predate a revision saved through a separately locked control.
+    control.refresh_from_db(fields=['revision'])
     if evidence:
         # An unclaimed job reads the latest links. A running writer may already have its snapshot.
         queued = IntegrationOperation.objects.filter(operation_type=SHEET_OPERATION, source_id=str(control.pk),
@@ -240,7 +242,7 @@ def queue_sheet(group, case, *, evidence=None, refresh_key=''):
         deduplication_key=f'complaint-browser-sheet:{control.pk}:{control.revision}' + (f':refresh:{refresh_key}' if refresh_key else f':evidence:{evidence.pk}' if evidence else ''),
         source_model='ComplaintCaseControl', source_id=str(control.pk), max_attempts=8,
         metadata={'group_id': group.group_id, 'revision': control.revision,
-                  'priority': 1 if refresh_key else 2 if case.synced_to_sheets else 3})
+                  'priority': 1 if refresh_key else 2})
     if job.status not in {'succeeded', 'dead_letter'}:
         ComplaintCaseControl.objects.filter(pk=control.pk).update(sync_status='pending', sync_error='')
     return job
@@ -287,7 +289,7 @@ def queued_operations():
     ).exclude(metadata__has_key='legacy_import').annotate(priority=Case(
         When(created_at__lte=now - timedelta(minutes=15), then=Value(0)),
         When(Q(metadata__priority=1) | Q(metadata__has_key='retry_of'), then=Value(1)),
-        When(metadata__priority=3, then=Value(3)), default=Value(2),
+        default=Value(2),
     )).order_by('priority', 'created_at', 'pk')
 
 

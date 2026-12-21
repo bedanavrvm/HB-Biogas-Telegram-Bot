@@ -242,8 +242,15 @@ test('a failed PDF preview keeps the selected original and shows the error', asy
 test('Manager intake creation sends originals with the save and retains the next comment draft', async ({page}, info) => {
   await page.evaluate(() => {
     window.__createWrites = [];
+    window.pumpCalls = 0;
+    const drive = new Promise(resolve => { window.finishDrive = resolve; });
     const post = window.ComplaintCasesMiniAppApi.postJson;
     window.ComplaintCasesMiniAppApi.postJson = async (url, data) => {
+      if (url === 'publication/pump/') {
+        window.pumpCalls++;
+        if (window.pumpCalls === 1) await drive;
+        return {processed:1, more:window.pumpCalls === 1};
+      }
       if (url === 'cases/CMP-SYNTHETIC/') return {case:{sync_status:'success', evidence:[
         {id:'synthetic-evidence', name:'synthetic.png', status:'success', preview_url:'/preview', drive_link:'https://drive.google.com/file/d/example/view'}]}};
       return post(url,data);
@@ -283,6 +290,8 @@ test('Manager intake creation sends originals with the save and retains the next
   await page.locator('#commentForm [name=comment_text]').fill('Keep my verification findings.');
   await expect(page.locator('#evidenceList .file-state')).toHaveAttribute('aria-label','Saved. Upload pending');
   await expect(page.locator('#evidenceList button')).toHaveText('View');
+  await page.evaluate(() => window.finishDrive());
+  await expect.poll(() => page.evaluate(() => window.pumpCalls), {timeout:2000}).toBe(2);
   await expect(page.locator('#activityList a.history-file')).toHaveAttribute('href','https://drive.google.com/file/d/example/view');
   await expect(page.locator('#evidenceList .file-state')).toHaveCount(0);
   expect(await page.evaluate(() => window.__createWrites)).toEqual([{url:'cases/create/',files:1,officer:'3'}]);

@@ -237,17 +237,23 @@ class VerificationTests(TestCase):
             self.assertEqual(response.json()['case']['status'], 'CLOSED')
 
     @patch('complaint_publications.worker.publish')
-    def test_pump_scoped_and_throttled(self, publish):
-        from django.core.cache import cache
+    def test_pump_skips_backoff_and_processes_new_work_immediately(self, publish):
+        from django.utils import timezone
         from complaint_publications.worker import pump
         from complaint_publications.services import queue_sheet
-        cache.delete(f'complaints:pump:{self.group.group_id}')
         self.group.complaint_sheet_projection_enabled = True
         self.group.save(update_fields=['complaint_sheet_projection_enabled'])
         job = queue_sheet(self.config, CaseWorkflow.objects.get().control.parsed_message)
-        self.assertEqual(pump(self.config), 1)
-        self.assertEqual(pump(self.config), 0)
+        def defer(job, **kwargs):
+            job.next_retry_at = timezone.now() + timedelta(minutes=1)
+            job.save(update_fields=['next_retry_at'])
+        publish.side_effect = defer
+        self.assertEqual(pump(self.config), {'processed': 1, 'more': False})
+        self.assertEqual(pump(self.config), {'processed': 0, 'more': False})
         publish.assert_called_once_with(job, seconds=10, batch=[])
+        fresh = queue_sheet(self.config, CaseWorkflow.objects.get().control.parsed_message, refresh_key='new')
+        self.assertEqual(pump(self.config), {'processed': 1, 'more': False})
+        publish.assert_called_with(fresh, seconds=10, batch=[])
 
     def test_migration_preserves_feedback_and_queues_current_snapshot_once(self):
         from django.apps import apps

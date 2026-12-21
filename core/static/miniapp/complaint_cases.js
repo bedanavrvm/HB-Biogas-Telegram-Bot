@@ -1086,16 +1086,29 @@
       node.textContent = actions.action ? 'Mark Actioned' : 'Close Complaint';
   }
 
-  let pumpTimer;
-  function wakePublication(group = state.groupId, attempts = 4) {
-    clearTimeout(pumpTimer);
-    pumpTimer = setTimeout(async () => {
-      if (document.hidden || !navigator.onLine) return;
-      try {
+  const pumping = new Set();
+  const requested = new Set();
+  async function wakePublication(group = state.groupId) {
+    if (pumping.has(group)) {
+      requested.add(group);
+      return;
+    }
+    pumping.add(group);
+    try {
+      for (let remaining = 5; remaining && !document.hidden && navigator.onLine; remaining--) {
+        requested.delete(group);
         const result = await json('publication/pump/', {group_id:group, client_request_id:requestId('sheet')});
-        if (attempts && result.processed) wakePublication(group, attempts - 1);
-      } catch { /* Scheduled drain owns retries when the app disconnects. */ }
-    }, attempts === 4 ? 500 : 15000);
+        if (!result.more && !requested.has(group)) break;
+      }
+    } catch { /* Scheduled drain owns retries when the app disconnects. */ }
+    finally {
+      pumping.delete(group);
+      const item = state.currentCase;
+      if (item && (item.group_id || state.groupId) === group && publicationPending(item) && !$('detailView').hidden) {
+        watchPublication(item, 0);
+      }
+      if (requested.delete(group)) void wakePublication(group);
+    }
   }
 
   async function bootstrap() {
@@ -1523,8 +1536,8 @@
   }
   function watchPublication(item, delay = 3000) {
     clearTimeout(publicationTimer);
-    publicationTimer = setTimeout(async () => {
-      const current = () => state.currentCase === item && !$('detailView').hidden;
+    const timer = setTimeout(async () => {
+      const current = () => timer === publicationTimer && state.currentCase === item && !$('detailView').hidden;
       if (!current()) return;
       if (!document.hidden && navigator.onLine) {
         try {
@@ -1546,8 +1559,9 @@
           }
         } catch { /* A later read can recover without resubmitting the change. */ }
       }
-      if (current() && publicationPending(item)) watchPublication(item, Math.min(delay * 2, 30000));
+      if (current() && publicationPending(item)) watchPublication(item, Math.min(delay * 2 || 3000, 30000));
     }, delay);
+    publicationTimer = timer;
   }
 
   function renderEvidence(items) {

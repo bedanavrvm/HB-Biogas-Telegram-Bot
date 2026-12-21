@@ -330,19 +330,18 @@ def publish(operation, *, seconds=40, batch=()):
 
 
 def pump(group):
-    """One bounded job per interval. Cron owns large files and disconnected sessions."""
-    from django.core.cache import cache
+    """Claim one batch or small file. Large uploads stay with cron."""
     from .services import queued_operations
-    if not cache.add(f'complaints:pump:{group.group_id}', 1, 12):
-        return 0
-    jobs = list(queued_operations().filter(operation_type=SHEET_OPERATION,
-        metadata__group_id=str(group.group_id))[:10])
-    small = queued_operations().filter(operation_type=DRIVE_OPERATION, metadata__group_id=str(group.group_id),
-        complaint_upload_files__size__lte=1024 * 1024, complaint_upload_files__attempt__committed_at__isnull=False).first()
+    ready = queued_operations().filter(metadata__group_id=str(group.group_id))
+    sheets = ready.filter(operation_type=SHEET_OPERATION)
+    uploads = ready.filter(operation_type=DRIVE_OPERATION, complaint_upload_files__size__lte=1024 * 1024,
+        complaint_upload_files__attempt__committed_at__isnull=False)
+    jobs = list(sheets[:10])
+    small = uploads.first()
     if small and (not jobs or (small.priority, small.created_at) < (jobs[0].priority, jobs[0].created_at)):
         publish(small, seconds=10)
     elif jobs:
         publish(jobs[0], seconds=10, batch=jobs[1:])
     else:
-        return 0
-    return 1
+        return {'processed': 0, 'more': False}
+    return {'processed': 1, 'more': sheets.exists() or uploads.exists()}

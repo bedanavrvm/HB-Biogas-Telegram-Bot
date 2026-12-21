@@ -179,6 +179,32 @@ class ComplaintReliabilityTests(TestCase):
         self.assertEqual(self.post('complaint_cases_create', fields, actor=100).status_code, 200)
         self.assertEqual(jobs.count(), 1)
 
+    def test_acknowledgement_queues_current_revision_after_creation_synced(self):
+        from complaint_publications.services import queued_operations
+        created = self.post('complaint_cases_create', self.creation(), actor=100)
+        case = cases.ParsedMessage.objects.get(pk=created.json()['case']['id'])
+        control = case.complaint_control
+        IntegrationOperation.objects.filter(source_id=str(control.pk)).update(status='succeeded')
+        cases.ParsedMessage.objects.filter(pk=case.pk).update(synced_to_sheets=True)
+        cases.ComplaintCaseControl.objects.filter(pk=control.pk).update(sync_status='success')
+        response = self.post('complaint_cases_comment', {'comment_text': 'Checking'}, case=case)
+        self.assertEqual(response.status_code, 200, response.content)
+        job = queued_operations().get(source_id=str(control.pk))
+        self.assertEqual(job.metadata['revision'], 2)
+
+    def test_small_evidence_then_sheet_without_cooldown(self):
+        from complaint_publications.worker import pump
+        response = self.post('complaint_cases_create', self.creation(), actor=100, file=True)
+        self.assertEqual(response.status_code, 201, response.content)
+        def complete(job, **kwargs):
+            job.status = 'succeeded'
+            job.save(update_fields=['status'])
+        with patch('complaint_publications.worker.publish', side_effect=complete) as publish:
+            self.assertEqual(pump(self.config), {'processed': 1, 'more': True})
+            self.assertEqual(pump(self.config), {'processed': 1, 'more': False})
+            self.assertEqual([call.args[0].operation_type for call in publish.call_args_list],
+                             [DRIVE_OPERATION, SHEET_OPERATION])
+
     def test_create_commits_originals_before_success_and_changed_retry_is_rejected(self):
         fields = self.creation()
         with patch('core.services.complaint_cases.GoogleDriveMediaStorage') as drive:
