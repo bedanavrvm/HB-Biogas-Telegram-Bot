@@ -441,6 +441,20 @@ test('routing and first response keep the existing report column identity', asyn
   await page.screenshot({path:info.outputPath('complaint-report-routing.png')});
 });
 
+test('Current position separates Closed from active and overdue cases',async({page})=>{
+  await page.setViewportSize({width:375,height:812});
+  await openReport(page);
+  const choices=page.getByLabel('Select Current position cases');
+  await expect(choices.locator('option').filter({hasText:'Closed'})).toHaveText(['Closed | 4 complaints']);
+  const chart=await page.evaluate(()=>Chart.getChart('positionChart').data);
+  expect(chart.labels).toEqual(['Opened','Acknowledged','Returned','Actioned','Closed']);
+  expect(chart.datasets.map(d=>d.data.at(-1))).toEqual([null,null,4]);
+  expect(chart.datasets[2].backgroundColor).toBe('#168354');
+  await choices.selectOption({label:'Closed | 4 complaints'});
+  await expect.poll(()=>page.evaluate(()=>__reportQueries.filter(q=>q.route==='reports/data/').at(-1).params))
+    .toMatchObject({metric:'overview',metric_value:'closed'});
+});
+
 test('overview cards, branches and team changes keep the selected register scoped',async({page})=>{
   await openReport(page);
   await page.locator('.metric-overdue').click();

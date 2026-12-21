@@ -5,6 +5,8 @@ cards, chart help, carousel, list, filter dialog and register. The three section
 group operations, performance and insights. Ranked buttons allow full category
 labels, percentages and case counts. Branch cells expose the selected measure
 and branch by accessible name. HB reporting omits this matrix.
+Current position shows Closed as a green bar and a single selectable option.
+The mobile regression checks its register query and excludes it from both active series.
 
 Run the synthetic fixture in core/tests_browser/complaint_reporting.spec.js
 with Playwright. The fixture loads the real shell and local chart assets with

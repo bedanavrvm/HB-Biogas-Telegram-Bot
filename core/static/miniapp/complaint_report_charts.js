@@ -145,12 +145,13 @@
     if(periods.some(p=>p.backlog!=null))activity.push({label:'Backlog',type:'line',data:periods.map(p=>p.backlog),borderColor:amber});
     const specifications = [
       {key:'position',horizontal:true,stacked:true,
-        rows:buckets(positions,['Awaiting '+receiver,'Acknowledged','Returned','Verify by '+verifier]),
-        datasets:[{label:'Other active',borderColor:blue,data:positions.map(k=>(c[k]||0)-(c[k+'_overdue']||0))},
-          {label:'Overdue',borderColor:red,data:positions.map(k=>c[k+'_overdue']||0)}],
-        select:(row,j)=>metric(row.key+(j?'_overdue':'_other')),
+        rows:buckets([...positions,'closed'],['Opened','Acknowledged','Returned','Actioned','Closed']),
+        datasets:[{label:'Other active',borderColor:blue,data:[...positions.map(k=>(c[k]||0)-(c[k+'_overdue']||0)),null]},
+          {label:'Overdue',borderColor:red,data:[...positions.map(k=>c[k+'_overdue']||0),null]},
+          {label:'Closed',borderColor:green,data:[...positions.map(()=>null),c.closed||0]}],
+        select:(row,j)=>metric(row.key==='closed'?'closed':row.key+(j?'_overdue':'_other')),
         note:(c.active||0)+' active \u00b7 '+(c.overdue||0)+' overdue',
-        help:'Current stage. The original deadline continues through verification. Other active includes unknown deadlines.'},
+        help:receiver+' handles opened, acknowledged and returned cases. '+verifier+' verifies actioned cases. Only active cases can be overdue. Other active includes unknown deadlines.'},
       {key:'age',horizontal:true,rows:buckets(bands.map(k=>'band_'+k),['Within target','Due in 24h','Late up to 3d','Late >3 to 7d','Late >7d','No deadline']),
         colors:[green,amber,red,'#a32438',purple,'#8190a1'],select:r=>metric(r.key),
         help:'Time remaining or overdue against the original deadline. Unknown deadlines are separate.'},
@@ -292,11 +293,11 @@
       const label=r=>r.displayLabel||(timeChart?formatPeriod(r.label,grouping):r.label);
       datasets.forEach((d,j)=>rows.forEach((r,i)=>{
         if(d.data[i]==null)return;
-        select.add(new Option((datasets.length>1?d.label+' | ':'')+(dots?'':label(r)+' | ')+describe(i,j),j+'-'+i));
+        select.add(new Option((datasets.length>1&&d.label!==label(r)?d.label+' | ':'')+(dots?'':label(r)+' | ')+describe(i,j),j+'-'+i));
       }));
       const applySelection=(j,i)=>{
         if(dots)return options.onCase(rows[i].id);
-        onSelect(spec.select(rows[i],j),(datasets.length>1?datasets[j].label:head.querySelector('h3').textContent)+' | '+label(rows[i]));
+        onSelect(spec.select(rows[i],j),(datasets.length>1&&datasets[j].label!==label(rows[i])?datasets[j].label:head.querySelector('h3').textContent)+' | '+label(rows[i]));
       };
       select.onchange=()=>{if(select.value)applySelection(...select.value.split('-').map(Number));};
       choices.append(select); slide.appendChild(choices);

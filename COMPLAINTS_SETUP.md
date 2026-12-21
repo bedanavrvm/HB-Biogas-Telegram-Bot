@@ -69,7 +69,8 @@ Select JBL or HB complaints. The receiving team is HB for JBL reports and JBL
 for HB reports. Choose Reported for intake cohorts or Closed for completed cases.
 Cards show the current state of the selection. Closed cohorts have no active cases.
 
-- **Operations** shows where active cases are waiting. Due soon means 24 hours
+- **Operations** shows all five positions, including Closed in green.
+  Only active cases can be overdue. Due soon means 24 hours
   or less. Overdue means the original deadline has passed, including verification.
   Activity uses event dates and counts distinct complaints per period. Backlog
   includes earlier outstanding cases and is hidden for incomplete histories.

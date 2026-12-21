@@ -2521,9 +2521,9 @@
     },
     {
       "path": "core/static/miniapp/complaint_report_charts.js",
-      "sha256": "484e7230191bc1ef33dfd261299cb6040749bca870f102ac23035b72f6ff4a98",
+      "sha256": "b8288190304d69bd47739ebe32b52fb776775beb09428aa881bcc8b01365db9f",
       "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-overview.md",
-      "reason": "Telegram complaint overview tabs, action SLA, timing and scoped case selection. Synthetic Playwright review."
+      "reason": "Current position includes Closed and filters the register separately from active stages. Synthetic Playwright review."
     },
     {
       "path": "core/static/miniapp/complaint_cases.js",
@@ -2533,9 +2533,9 @@
     },
     {
       "path": "core/templates/complaint_cases/app.html",
-      "sha256": "f42da9061006149e961d3316fef8f7d4f24bd74544f810d1d2b695977375db9a",
+      "sha256": "5b203f27f7c385a23829f1ea868509bc877d02c7b3b4433ee268c239b8768720",
       "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-overview.md",
-      "reason": "Telegram complaint overview tabs, action SLA, timing and scoped case selection. Synthetic Playwright review."
+      "reason": "Current position includes Closed and filters the register separately from active stages. Synthetic Playwright review."
     },
     {
       "path": "core/static/miniapp/complaint_cases.css",
