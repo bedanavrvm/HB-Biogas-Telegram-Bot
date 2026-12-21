@@ -185,7 +185,13 @@ class VerificationTests(TestCase):
         self.assertEqual(reminders.dispatch(now=due)['sent'], 1)
         reminders.dispatch(now=due)
         send.assert_called_once()
-        self.assertIn('tg://user?id=200', send.call_args.args[1])
+        body = send.call_args.args[1]
+        self.assertIn('<b><i><a href="tg://user?id=200">', body)
+        self.assertIn('</a></i></b>', body)
+        self.assertIn('\U0001f7e2 Open', body)
+        self.assertNotIn('Opened', body)
+        day = due.astimezone(reminders.ZoneInfo('Africa/Nairobi'))
+        self.assertIn(f'{day.day}-{day:%b-%Y}', body)
         self.assertEqual(Reminder.objects.count(), 1)
         later = due.astimezone(reminders.ZoneInfo('Africa/Nairobi')) + timedelta(days=1)
         self.assertFalse(reminders.due(later.replace(hour=8)).exists())
@@ -314,6 +320,31 @@ class VerificationTests(TestCase):
         channels.configure(self.config, operator, {'channels': [], 'previous_channels': data['channels'],
                                                   'client_request_id': 'disable'})
         self.assertEqual(reminders.dispatch(now=due + timedelta(days=2), preview=True), {})
+
+    @override_settings(TELEGRAM_BOT_TOKEN='test', TELEGRAM_BOT_USERNAME='test', COMPLAINT_CASES_MINI_APP_SHORT_NAME='cases')
+    @patch('complaint_workflow.reminders.send')
+    def test_manual_send_after_dm_permission_was_denied(self, send):
+        from . import channels
+        operator = self.actor('400')
+        services.save_team(self.config, operator, {'branch': 'Nakuru', 'officers': [self.officer.pk],
+                                                    'manager': self.manager.pk, 'revision': 0})
+        channels.configure(self.config, operator, {'channels': ['dm'], 'previous_channels': ['group'],
+                                                   'client_request_id': 'private'})
+        due = CaseWorkflow.objects.get().control.sla_due_at
+        response = reminders.requests.Response()
+        response.status_code = 403
+        send.side_effect = [reminders.requests.HTTPError(response=response), reminders.requests.ReadTimeout(), 'accepted']
+        group = self.group.group_id
+        result = reminders.dispatch(now=due, manual_group=group, command='first')
+        self.assertEqual(result['failed'], 1)
+        self.assertEqual(reminders.dispatch(now=due), {})
+        self.assertEqual(reminders.dispatch(now=due, manual_group=group, command='first'), {})
+        self.assertEqual(reminders.dispatch(now=due, manual_group=group, command='second')['sent'], 1)
+        self.assertEqual(send.call_args_list[0].args[0], send.call_args_list[2].args[0])
+        issues = []
+        reminders.dispatch(now=due, preview=True, on_missing=issues.append)
+        self.assertEqual(len(issues), 1)
+        self.assertIn('dm uncertain', issues[0]['reason'])
 
     @override_settings(TELEGRAM_BOT_TOKEN='test', TELEGRAM_BOT_USERNAME='test', COMPLAINT_CASES_MINI_APP_SHORT_NAME='cases')
     @patch('complaint_workflow.reminders.send')

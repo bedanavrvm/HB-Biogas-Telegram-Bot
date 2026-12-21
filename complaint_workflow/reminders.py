@@ -12,7 +12,7 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef, Prefetch
 from django.utils import timezone
 
-from core.services.complaint_cases import build_complaint_cases_launcher_url, public_case_status
+from core.services.complaint_cases import build_complaint_cases_launcher_url
 from .models import BranchTeam, CaseWorkflow, Reminder
 from .services import eligible
 from . import channels
@@ -75,7 +75,7 @@ def destinations(flow, enabled):
         recipient = str(person.pk)
         telegram = str(getattr(getattr(person, 'staff_profile', None), 'telegram_id', '') or '')
         if telegram.isdigit():
-            mentions.append(f'<a href="tg://user?id={telegram}">{escape(name)}</a>')
+            mentions.append(f'<b><i><a href="tg://user?id={telegram}">{escape(name)}</a></i></b>')
             if 'dm' in enabled and ready['dm']:
                 targets.append(Target(group_id, 'dm', recipient, telegram, name))
         elif 'dm' in enabled or 'group' in enabled:
@@ -135,6 +135,13 @@ def deliver(target, lines, reserved, day):
     return send(target.address, '\n'.join(lines))
 
 
+def delivery_issue(target, state):
+    if target.channel != 'dm':
+        return f'{target.channel} {state}'
+    hint = ' - allow DMs or start the bot, then send again' if state == 'failed' else ''
+    return f'dm {state} for {target.label}{hint}'
+
+
 def reservation(flow, target, now, command):
     # Newest first. A repeated HTTP request must never become a new resend.
     receipts = [r for r in flow.today if (r.channel, r.recipient) == (target.channel, target.recipient)]
@@ -145,6 +152,8 @@ def reservation(flow, target, now, command):
         return None
     if latest.state == 'sent' and command:
         return 'resend'
+    if command and target.channel == 'dm' and latest.state == 'failed':
+        return 'new'
     if latest.state == 'retry' and latest.attempts < 4 and latest.attempted_at <= now - timedelta(minutes=5):
         return 'retry'
     return None
@@ -194,15 +203,13 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, command=
                             **({'label': 'Partial reminder routing'} if targets else {})})
         for target in targets:
             if preview and on_missing:
-                for receipt in flow.today:
-                    if (receipt.channel, receipt.recipient) == (target.channel, target.recipient) and receipt.state in (
-                            'failed', 'uncertain', 'retry'):
-                        branch = control.branch_ref or flow.routing_branch
-                        on_missing({'reference': control.reference_number, 'branch': branch.name,
-                                    'case_id': control.parsed_message.message_id,
-                                    'label': 'Reminder delivery',
-                                    'reason': f'{target.channel} {receipt.state}' + (
-                                        ' - enable bot messages in Settings' if target.channel == 'dm' else '')})
+                receipt = next((r for r in flow.today if (r.channel, r.recipient) == (target.channel, target.recipient)), None)
+                if receipt and receipt.state in ('failed', 'uncertain', 'retry'):
+                    branch = control.branch_ref or flow.routing_branch
+                    on_missing({'reference': control.reference_number, 'branch': branch.name,
+                                'case_id': control.parsed_message.message_id,
+                                'label': 'Reminder delivery',
+                                'reason': delivery_issue(target, receipt.state)})
             action = reservation(flow, target, now, command)
             if action:
                 if action == 'resend':
@@ -223,7 +230,7 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, command=
         for offset in range(0, len(ids), 10):
             if time.monotonic() >= deadline:
                 return dict(counts)
-            lines = [f'<b>Overdue complaints</b> \u00b7 {day:%d/%m/%Y}']
+            lines = [f'<b>Overdue complaints</b> \u00b7 {day.day}-{day:%b-%Y}']
             if target.channel == 'email':
                 lines = []
             elif target.channel == 'group':
@@ -255,7 +262,7 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, command=
                     branch = control.branch_ref or flow.routing_branch
                     cases.append((control.reference_number, branch.name, case.message_id))
                     age = (now - control.sla_started_at).days
-                    stage = public_case_status(case).title()
+                    stage = case.complaint_status
                     name = display_name(case.customer_name) or control.reference_number or 'Complaint'
                     if target.channel == 'email':
                         officer = control.assigned_to
@@ -264,8 +271,11 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, command=
                                       'officer_id': officer.pk,
                                       'officer': display_name(officer.get_full_name() or officer.get_username())})
                         continue
-                    if stage == 'Actioned':
-                        stage = 'Actioned \u00b7 awaiting JBL verification'
+                    stage = {
+                        'Open': '\U0001f7e2 Open',
+                        'Acknowledged': '\U0001f7e0 Acknowledged',
+                        'Actioned': '\U0001f535 Actioned \u00b7 awaiting JBL verification',
+                    }[stage]
                     lines.append(f'<a href="{escape(url)}">{escape(name or "Complaint")}</a> \u00b7 {age} days \u00b7 {stage}')
             if not reserved:
                 continue
@@ -294,6 +304,5 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, command=
                 for reference, branch, case_id in cases:
                     on_missing({'reference': reference, 'branch': branch, 'case_id': case_id,
                                 'label': 'Reminder delivery',
-                                'reason': target.channel + ' ' + state + (
-                                    ' - enable bot messages in Settings' if target.channel == 'dm' else '')})
+                                'reason': delivery_issue(target, state)})
     return dict(counts)

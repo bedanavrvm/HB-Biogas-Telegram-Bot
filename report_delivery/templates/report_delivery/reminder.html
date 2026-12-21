@@ -14,12 +14,12 @@ td,th{font-family:'Segoe UI','Helvetica Neue',Arial,sans-serif;line-height:1.45}
   body,.outer{background:#151a23!important}.paper{background:#202733!important;color:#f2f4f8!important}
   .metrics{background:#2c3545!important}.muted{color:#c6cdd8!important}
   h1,.metric strong{color:#e0e6ff!important}.customer{color:#90caff!important}
-  .age,.metric .age{color:#ffa89d!important}.review{color:#85ddb0!important}.waiting{color:#f3c675!important}
+  .age,.metric .age{color:#ffa89d!important}.open{color:#85ddb0!important}.review{color:#90caff!important}.waiting{color:#f3c675!important}
   td,th{border-color:#465063!important}
 }
 </style></head>
 <body style="margin:0;background:#f2f4f8">
-<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">Awaiting HB: {{ hb }} &middot; Awaiting JBL: {{ jbl }}</div>
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">Awaiting HB Response: {{ hb }} &middot; Awaiting JBL Response: {{ jbl }}</div>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
 <td class="outer" align="center" style="padding:24px 12px;background:#f2f4f8">
 <!--[if mso]><table role="presentation" width="660"><tr><td><![endif]-->
@@ -30,26 +30,26 @@ td,th{font-family:'Segoe UI','Helvetica Neue',Arial,sans-serif;line-height:1.45}
 <td align="right" class="muted" style="color:#526173;font-size:13px">{{ date }}</td>
 </tr></table>
 <h1 style="font-size:25px;color:#2e3480;margin:20px 0 4px">{{ title }}</h1>
-{% if branch %}<p class="muted" style="font-size:14px;color:#526173;margin:0">{{ branch }}</p>{% endif %}
-<table role="presentation" class="metrics" width="100%" cellspacing="0" cellpadding="0" style="background:#f2f4f8;border-radius:8px;margin:16px 0;text-align:center">
+{% if branch %}<h2 class="muted" style="font-size:17px;font-weight:600;color:#526173;margin:0">{{ branch }}</h2>{% endif %}
+<table role="presentation" class="metrics" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;background:#f2f4f8;border-radius:8px;margin:16px 0;text-align:center">
 <tr>
-<td class="metric" width="34%" style="padding:12px 0;font-size:13px"><strong class="age" style="font-size:23px;color:#b33332">{{ count }}</strong><br>Overdue</td>
-<td class="metric" width="33%" style="padding:12px 0;font-size:13px;border-left:1px solid #d8deea"><strong style="font-size:23px;color:#2e3480">{{ hb }}</strong><br>Awaiting HB</td>
-<td class="metric" width="33%" style="padding:12px 0;font-size:13px;border-left:1px solid #d8deea"><strong style="font-size:23px;color:#2e3480">{{ jbl }}</strong><br>Awaiting JBL</td>
+<td class="metric" valign="top" width="33.33%" style="box-sizing:border-box;padding:12px 0;font-size:13px"><strong class="age" style="font-size:23px;color:#b33332">{{ count }}</strong><br>Overdue</td>
+<td class="metric" valign="top" width="33.33%" style="box-sizing:border-box;padding:12px 0;font-size:13px;border-left:1px solid #d8deea"><strong style="font-size:23px;color:#2e3480">{{ hb }}</strong><br>Awaiting HB Response</td>
+<td class="metric" valign="top" width="33.33%" style="box-sizing:border-box;padding:12px 0;font-size:13px;border-left:1px solid #d8deea"><strong style="font-size:23px;color:#2e3480">{{ jbl }}</strong><br>Awaiting JBL Response</td>
 </tr></table>
-<table class="cases" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;text-align:left;font-size:14px">
+<table class="cases" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;font-size:14px">
 <thead><tr class="muted" style="color:#526173;font-size:13px">
-<th scope="col" width="44%" align="left">Customer</th><th scope="col" width="21%" align="center">Days open</th><th scope="col" width="35%" align="left" style="padding-left:6px">Status</th>
+<th scope="col" width="33.33%" align="center" style="text-align:center">Customer</th><th scope="col" width="33.33%" align="center" style="text-align:center">Days open</th><th scope="col" width="33.33%" align="center" style="text-align:center">Status</th>
 </tr></thead>
 <tbody>{% for row in rows %}<tr>
-<td style="padding:12px 4px 12px 0;border-top:1px solid #e4e7ec;overflow-wrap:anywhere;word-break:break-word">
+<td align="center" style="text-align:center;padding:12px 0;border-top:1px solid #e4e7ec;overflow-wrap:anywhere;word-break:break-word">
 <a class="customer" style="color:#1459ad;font-weight:700;text-decoration:underline" href="{{ row.url }}">{{ row.name }}</a>
-{% if not branch %}<br><span class="muted" style="font-size:12px;color:#526173">{{ row.branch }}</span>{% endif %}
-{% if show_officers %}<br><span class="muted" style="font-size:12px;color:#526173">Officer: {{ row.officer }}</span>{% endif %}
+{% if not branch %}<br><span class="muted" style="font-size:12px;color:#526173"><strong>{{ row.branch }}</strong></span>{% endif %}
+{% if show_officers %}<br><span class="muted" style="font-size:12px;color:#526173">{{ row.officer }}</span>{% endif %}
 </td>
-<td class="age" align="center" style="border-top:1px solid #e4e7ec;color:#b33332;font-size:16px;font-weight:700">{{ row.age }}</td>
-<td style="padding:12px 0 12px 6px;border-top:1px solid #e4e7ec;overflow-wrap:anywhere;font-weight:600">
-{% if row.stage == 'Actioned' %}<span class="review" style="color:#087253">Awaiting verification</span>{% elif row.stage == 'Acknowledged' %}<span class="waiting" style="color:#915900">Acknowledged</span>{% else %}{{ row.stage }}{% endif %}
+<td class="age" align="center" style="text-align:center;border-top:1px solid #e4e7ec;color:#b33332;font-size:16px;font-weight:700">{{ row.age }}</td>
+<td align="center" style="text-align:center;padding:12px 0;border-top:1px solid #e4e7ec;overflow-wrap:anywhere;font-weight:600">
+{% if row.stage == 'Actioned' %}<span class="review" style="color:#1459ad">Awaiting verification</span>{% elif row.stage == 'Acknowledged' %}<span class="waiting" style="color:#915900">Acknowledged</span>{% elif row.stage == 'Open' %}<span class="open" style="color:#087253">Open</span>{% else %}{{ row.stage }}{% endif %}
 </td></tr>{% endfor %}</tbody></table>
 <p align="center" style="margin:18px 0 4px"><a href="{{ queue_url }}" style="display:inline-block;background:#2e3480;color:#fff;border-radius:7px;padding:12px 24px;text-decoration:none;font-weight:bold;font-size:15px">Open Complaints</a></p>
 </td></tr>
