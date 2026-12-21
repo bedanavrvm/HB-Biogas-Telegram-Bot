@@ -12,13 +12,13 @@ def build_reminder(address, day, queue_url, rows, *, hb_digest=False):
     jbl = count - hb - verification if hb_digest else verification
     metrics = ([(hb, 'HB action'), (jbl, 'JBL action'), (verification, 'HB verification')] if hb_digest else
                [(count, 'Overdue'), (hb, 'Awaiting HB Response'), (jbl, 'Awaiting JBL Response')])
-    branches = {row['branch'] for row in rows}
+    branches = {row['branch'] for row in rows} if not hb_digest else set()
     logo = brand_logo()
     context = {
         'hb_digest': hb_digest,
         'title': 'HB Complaints' if hb_digest else ('Overdue Complaint' if count == 1 else 'Overdue Complaints'),
         'date': f'{day.day}-{day:%b-%Y}',
-        'branch': rows[0]['branch'] if not hb_digest and len(branches) == 1 else '',
+        'branch': rows[0]['branch'] if len(branches) == 1 else '',
         'show_officers': not hb_digest and len({row['officer_id'] for row in rows}) > 1,
         'count': count, 'hb': hb, 'jbl': jbl, 'metrics': metrics,
         'rows': rows if hb_digest else sorted(rows, key=lambda row: row['started']),

@@ -30,6 +30,14 @@ class ReminderEmailTests(SimpleTestCase):
             self.assertIn('7-Nov-2026', body)
             self.assertNotIn('Opened', body)
 
+    def test_hb_digest_omits_branches(self):
+        rows = [dict(row, addressed_to='HB', section='Awaiting HB action') for row in sample_rows()[1:]]
+        payload = build_reminder('staff@example.org', date(2026, 11, 7), 'https://example.org/', rows, hb_digest=True)
+        for field in ('subject', 'html', 'text'):
+            self.assertNotIn('West', payload[field])
+            self.assertNotIn('branch', payload[field].lower())
+            self.assertIn('2 pending', payload[field].lower())
+
     def test_manager_digest(self):
         payload = build_reminder('staff@example.org', date(2026, 11, 23), 'https://example.org/', sample_rows())
         html = payload['html']

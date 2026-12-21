@@ -28,7 +28,7 @@ def worklist(group, now):
     controls = ComplaintCaseControl.objects.filter(pending | verify, parsed_message__group_id=group.group_id,
         addressed_to__in=['HB', 'JBL']).select_related('parsed_message').only(
             'addressed_to', 'reference_number', 'sla_started_at', 'sla_due_at', 'parsed_message__message_id',
-            'parsed_message__customer_name', 'parsed_message__branch_region', 'parsed_message__timestamp',
+            'parsed_message__customer_name', 'parsed_message__timestamp',
             'parsed_message__created_at', 'parsed_message__complaint_status').order_by('sla_started_at', 'pk')
     sections = {heading: [] for heading in HEADINGS}
     for control in controls:
@@ -41,7 +41,7 @@ def worklist(group, now):
             'section': heading, 'addressed_to': control.addressed_to,
             'name': display_name(case.customer_name) or control.reference_number or 'Complaint',
             'url': build_complaint_cases_launcher_url(group.group_id, case_id=case.message_id),
-            'age': max(0, (now - started).days), 'branch': case.branch_region,
+            'age': max(0, (now - started).days),
             'stage': case.complaint_status, 'overdue': bool(control.sla_due_at and control.sla_due_at <= now),
         })
     return [row for section in sections.values() for row in section]
