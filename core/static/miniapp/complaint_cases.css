@@ -283,7 +283,18 @@ button{transition:border-color .16s ease,background-color .16s ease,color .16s e
 .complaint-map-actions button{width:auto;flex:0 0 auto;min-height:40px}.complaint-map-actions a{color:var(--accent);font-size:13px;font-weight:600}.complaint-location-map p:empty{display:none}
 
 .complaint-cases-app .case-age { flex-wrap: wrap; }
-.complaint-cases-app .case-age .reported-date { color: #137442; font-weight: 700; margin-inline-start: .25rem; }
+.complaint-cases-app .case-age .reported-date,
+.complaint-cases-app .case-age .actioned-date { color: #137442; font-weight: 700; margin-inline-start: .25rem; }
+.complaint-cases-app .case-age .actioned-date { color: var(--danger); }
+.detail-navigation { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.detail-navigation .back-button { margin:0; flex:none; width:auto; padding-inline:4px; }
+.detail-navigation #repeatComplaint { flex:0 0 40px; min-width:40px; width:40px; height:40px; color:var(--accent); }
+#evidencePanel summary { display:flex; align-items:center; gap:6px; cursor:pointer; font-size:16px; font-weight:700; }
+#evidencePanel summary::-webkit-details-marker { display:none; }
+#evidencePanel summary .lucide:last-child { margin-left:auto; }
+#evidencePanel[open] summary .lucide:last-child { transform:rotate(90deg); }
+#evidencePanel summary .lucide { color:var(--accent); }
+#evidencePanel[open] summary { margin-bottom:12px; }
 .complaint-cases-app #verifyPanel > button { margin-block: .75rem; }
 .complaint-cases-app #workflowPanel p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 .complaint-cases-app #workflowPanel summary { cursor: pointer; padding: .75rem 0; font-weight: 650; }

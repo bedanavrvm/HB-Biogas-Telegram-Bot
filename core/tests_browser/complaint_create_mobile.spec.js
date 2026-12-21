@@ -192,6 +192,10 @@ test('saved PDF evidence has a visible raster preview and controls', async ({pag
   });
   await page.locator('#createView [data-back]').click();
   await page.locator('#caseList .case-row').click();
+  await expect(page.locator('#attachmentCount')).toHaveText('(1)');
+  await page.locator('#evidencePanel summary').click();
+  await expect(page.locator('#evidenceList button')).toBeHidden();
+  await page.locator('#evidencePanel summary').click();
   await page.locator('#evidenceList button').click();
   await expect(page.locator('#mediaViewerContent img')).toBeVisible();
   await expect(page.locator('#mediaViewerContent iframe')).toHaveCount(0);
@@ -425,12 +429,12 @@ test('reported dates, verification, and repeat complaint at mobile width', async
       actions:{verify:true}, related_cases:[], updates:[], evidence:[]};
     const api = window.ComplaintCasesMiniAppApi, post = api.postJson;
     api.postJson = async (path, data) => {
-      if (path === 'cases/') return {cases:[item, {...item, case_id:'second', status:'OPEN', reported_at:'01/12/2026 10:30'}]};
+      if (path === 'cases/') return {cases:[item, {...item, case_id:'second', status:'OPEN', age_label:'Open for 1 day', reported_at:'01/12/2026 10:30'}]};
       if (path === 'cases/second/') return {case:{...item,case_id:'second',status:'OPEN',addressed_to:'HB',return_note:'Valve still leaking',returned_by:'TEST OFFICER',returned_at:'01/12/2026 10:30',actions:{verification_comment:true}}};
       if (path === 'cases/training-id/') return {case:item};
       if (path === 'cases/training-id/verify/') {
         window.__verification = data;
-        Object.assign(item, {status:'CLOSED', revision:4, actions:{repeat:true}}); return {case:item};
+        Object.assign(item, {status:'CLOSED', age_label:'Closed after 9 days', actioned_at:'01/12/2026 11:25', revision:4, actions:{repeat:true}}); return {case:item};
       }
       return post(path, data);
     };
@@ -463,6 +467,16 @@ test('reported dates, verification, and repeat complaint at mobile width', async
   await page.locator('[data-case-id=training-id]').click();
   await expect(page.locator('#detailStatus')).toHaveText('Closed');
   expect(await page.evaluate(() => window.__verification.expected_revision)).toBe(3);
+  await expect(page.locator('#workflowPanel')).toBeHidden();
+  await expect(page.locator('.detail-navigation #repeatComplaint')).toHaveAccessibleName('Repeat complaint');
+  await page.locator('#evidencePanel summary').click();
+  await expect(page.locator('#evidenceList')).toBeHidden();
+  expect((await page.locator('#repeatComplaint').boundingBox()).width).toBeLessThanOrEqual(44);
+  await page.screenshot({path:info.outputPath('closed-detail.png'),fullPage:true});
+  await page.locator('#detailBackBtn').click();
+  await expect(page.locator('.actioned-date')).toHaveText('01/12/2026');
+  await page.screenshot({path:info.outputPath('closed-card.png'),fullPage:true});
+  await page.locator('[data-case-id=training-id]').click();
   await page.locator('#repeatComplaint').click();
   await expect(page.locator('#createCaseForm [name=client_name]')).toHaveValue('TRAINING CLIENT');
   await expect(page.locator('#createCaseForm [name=repeat_of]')).toHaveValue('training-id');

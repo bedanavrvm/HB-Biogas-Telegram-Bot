@@ -1033,7 +1033,7 @@
 
   function renderWorkflow(item, actions, preserveDraft) {
     const local = !item.global_read;
-    $('workflowPanel').hidden = !(actions.verify || (local && actions.repeat));
+    $('workflowPanel').hidden = !actions.verify;
     $('returnedSummary').hidden = !item.return_note;
     $('returnedNote').textContent = item.return_note || '';
     $('returnedTime').textContent = [item.returned_by, item.returned_at].filter(Boolean).join(' / ');
@@ -1282,7 +1282,8 @@
       const age = document.createElement('p');
       age.className = `case-age ${resolved ? 'resolved' : (item.needs_details ? 'attention' : 'pending')}`;
       age.append(iconNode(resolved ? 'circle-check' : 'clock'), textNode('span', item.age_label || ''));
-      if (!resolved && item.reported_at) age.append(textNode('span', item.reported_at.slice(0, 10), 'reported-date'));
+      const date = resolved ? item.actioned_at : item.reported_at;
+      if (date) age.append(textNode('span', date.slice(0, 10), resolved ? 'actioned-date' : 'reported-date'));
       body.append(
         textNode('p', `#${start + index} · ${item.reference_number || item.case_id}`, 'case-reference'),
         textNode('h2', item.customer_name || 'Unnamed customer'),
@@ -1444,6 +1445,7 @@
       $('detailSync').appendChild(resync);
     }
 
+    if (!preserveDraft) $('evidencePanel').open = true;
     renderEvidence(item.evidence || []); renderActivity(item.updates || []);
     $('evidencePanel').hidden = !!item.global_read && !item.evidence?.length; $('activityPanel').hidden = false;
     const actions = item.actions || {
@@ -1542,6 +1544,7 @@
   }
 
   function renderEvidence(items) {
+    $('attachmentCount').textContent = '(' + items.length + ')';
     const node = $('evidenceList'); node.replaceChildren();
     state.persistedEvidence = (items || []).filter(item => item.preview_url);
     if (!items.length) { node.appendChild(textNode('p', 'No attachments available.', 'muted')); return; }

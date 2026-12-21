@@ -2527,21 +2527,21 @@
     },
     {
       "path": "core/static/miniapp/complaint_cases.js",
-      "sha256": "1cb7651dc7dc9a92ce0847a11d7e53280cd9901a61fb880dedabae77c9892a61",
-      "review_reference": "docs/ui-standard/reviews/2026-12-18-complaints-escalation.md",
-      "reason": "Show resend counts and distinguish repeat confirmations alongside routing diagnostics. Include per-group delivery choices and personal reminder preferences."
+      "sha256": "8d991114ab8599556e71a5bfd4ad48c6f75c172b1d4a5c45dc16e0ada3b59cd3",
+      "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-cards.md",
+      "reason": "Show the last action date on closed cards, count attachments and preserve repeat permissions."
     },
     {
       "path": "core/templates/complaint_cases/app.html",
-      "sha256": "40759ee3cf0451a8974ac8fee7d70edfa11b0254a07ce015300890315b52a810",
-      "review_reference": "docs/ui-standard/reviews/2026-12-18-complaints-escalation.md",
-      "reason": "Refresh the reminder script version for IT resend controls. Include per-group delivery choices and personal reminder preferences."
+      "sha256": "54759fa55d14be558877147186415ba8f0db90f708a812396de61a8f27f7ee7a",
+      "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-cards.md",
+      "reason": "Move Repeat to the detail navigation and use a disclosure for saved attachments."
     },
     {
       "path": "core/static/miniapp/complaint_cases.css",
-      "sha256": "1a477aa86a77a1f4d4c34a7267902afb2c8246b895a6c31ac88ec773dd4da753",
-      "review_reference": "docs/ui-standard/reviews/2026-12-18-complaints-escalation.md",
-      "reason": "Wrap repair instructions beside the case reference. Include per-group delivery choices and personal reminder preferences."
+      "sha256": "ccf6b44d61ca3b9bb74b6f436901555405c568d3ac889b1f3547f37970239a4e",
+      "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-cards.md",
+      "reason": "Align the header icon, attachment summary and contrasting action date."
     }
   ],
   "source_roots": [

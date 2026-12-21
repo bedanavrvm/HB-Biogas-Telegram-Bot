@@ -62,6 +62,9 @@ class VerificationTests(TestCase):
         fixed = self.transition(returned, '300', 'Actioned', 'Replaced')
         closed = self.transition(fixed, '200', 'Closed')
         self.assertEqual(closed['status'], 'CLOSED')
+        self.assertTrue(fixed['actioned_at'])
+        self.assertEqual(cases.list_cases(self.config, self.actor('200'), status='closed')[0]['actioned_at'],
+                         fixed['actioned_at'])
         self.assertEqual(self.transition(fixed, '200', 'Closed')['revision'], closed['revision'])
         self.assertFalse(closed['actions']['reopen'])
         repeat = self.create('100', 'repeat-case', repeat_of=item['case_id'])

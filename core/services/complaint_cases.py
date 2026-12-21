@@ -477,6 +477,7 @@ def list_cases_page(
     cases = cases.annotate(hb_comment_count=Count(
         'case_updates', filter=Q(case_updates__source='mini_app_comment'),
     ), comment_count=Count('case_updates', filter=Q(case_updates__source__in=COMMENT_SOURCES), distinct=True),
+        queue_actioned_at=F('complaint_control__workflow__actioned_at'),
         queue_reported_at=Coalesce('timestamp', 'created_at'),
         queue_resolved_at=Coalesce('date_resolved', 'timestamp', 'created_at'))
     if status in {'pending', 'active'}:
@@ -2415,6 +2416,7 @@ def serialize_case(case: ParsedMessage) -> dict[str, Any]:
         'recorded_at_iso': timezone.localtime(case.created_at).isoformat(),
         'days_open': age_days,
         'age_label': age_label,
+        'actioned_at': format_datetime(getattr(case, 'queue_actioned_at', None)) if resolved else '',
         'source_attribution': source,
         'risk_level': case.risk_level,
         'priority': control.priority,
