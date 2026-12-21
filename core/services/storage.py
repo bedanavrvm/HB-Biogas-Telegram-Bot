@@ -388,7 +388,7 @@ def get_unsynced_messages(limit: int = 100, max_attempts: int = 5) -> list:
         ParsedMessage.objects.filter(
             synced_to_sheets=False,
             sync_attempts__lt=max_attempts,
-        ).exclude(complaint_control__addressed_to='JBL').order_by('timestamp')[:limit]
+        ).exclude(complaint_control__addressed_to='JBL', complaint_control__sync_status='not_required').order_by('timestamp')[:limit]
     )
 
 

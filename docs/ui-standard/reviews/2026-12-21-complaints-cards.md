@@ -34,3 +34,10 @@ creation test, a simulated Drive response signals queued work. Playwright
 checks that a second request starts within two seconds, the upload indicator
 clears and the next comment draft survives. The test captures the detail view
 at 320, 390 and 768 px. This checks client scheduling with simulated responses.
+
+## Returned for action
+
+The HB detail view reuses the Actioned summary accent border, background,
+spacing and multiline text. The mobile Playwright test opens a synthetic
+complaint as HB staff at 360 px, checks the border and preserved line breaks
+and captures returned.png. The reason, name and timestamp fit in the panel.

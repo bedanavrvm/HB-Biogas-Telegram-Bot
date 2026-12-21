@@ -6,14 +6,18 @@ Implemented locally on 02/12/2026. Django retains the receiving team when the
 complaint is created; users see a compact **To JBL** or **To HomeBiogas** badge.
 There is no recipient selector.
 
-## Reporting-team separation — 04/12/2026
+## Shared Sheet and separate reports
 
-The Google Sheet is the JBL-reported register. HB-to-JBL complaints retain their
-records, actions, history and evidence in Django, and do not queue Sheet writes.
-Migration 0217 marks their existing Sheet status as not required without deleting
-cases or audit evidence. Old queued Sheet jobs finish without contacting Google;
-Drive evidence publication remains available. This migration does not remove any
-existing Google Sheet rows.
+With Sheet publication enabled, new complaints from both teams use the same
+23-column register. **Addressed To** identifies the receiver. JBL means HB
+reported the complaint, and HomeBiogas means JBL reported it. **Reported By**
+remains the staff name. No additional team column is needed.
+
+Older HB cases enter the register on the next saved edit, comment or workflow
+change. No bulk backfill runs. A pending Drive upload alone does not publish
+an untouched HB case. Comments from JBL go to **JBL Comments** and comments
+from HB go to **Resolution Comments** in either direction. History labels a
+plain comment **COMMENT** and records status changes separately.
 
 Reports default to JBL complaints, with a separate HB complaints toggle. No
 combined reporting cohort is offered or accepted by the server. Historical-data
@@ -91,7 +95,7 @@ authority and is never submitted as a complaint field.
 
 ## Sheets and exports
 
-The register adds **Addressed To**. **Reported By** and **Verification Comments**
+The register adds **Addressed To**. **Reported By** and **JBL Comments**
 replace the old JBL-specific headings. Known old headings remain accepted when
 reading historical workbooks. Publication upgrades an otherwise valid Complaint
 register under the existing Sheet mutex, renaming the two headers in place and

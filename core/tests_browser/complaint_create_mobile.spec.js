@@ -543,16 +543,20 @@ for (const width of [320,390,768,1280]) test('complaint layout '+width,async ({p
   await expect(page.locator('#detailView')).not.toContainText('Historical source snapshot');
 });
 
-test('HB staff see the JBL sender and assigned officer',async ({page})=>{
+test('HB staff see the JBL sender and assigned officer',async ({page},info)=>{
+  await page.setViewportSize({width:360,height:800});
   await page.evaluate(()=>{
     const item={case_id:'test',reference_number:'CMP-123',status:'OPEN',customer_name:'TRAINING CUSTOMER',
-      addressed_to:'HB', assigned_to:'TEST OFFICER',actions:{},updates:[],evidence:[]};
+      addressed_to:'HB', assigned_to:'TEST OFFICER',return_note:'Valve still leaking.\nPlease revisit.',returned_by:'TEST OFFICER',returned_at:'01/12/2026 10:30',actions:{},updates:[],evidence:[]};
     window.ComplaintCasesMiniAppApi.postJson=async path=>path==='cases/'?{cases:[item]}:{case:item};
   });
   await page.locator('#createView [data-back]').click();
   await expect(page.locator('[data-case-id=test]')).toContainText(/From JBL/i);
   await page.locator('[data-case-id=test]').click();
   await expect(page.locator('#caseOwner')).toHaveText(/TEST OFFICER/);
+  await expect(page.locator('#returnedSummary')).toHaveCSS('border-inline-start-width','3px');
+  await expect(page.locator('#returnedNote')).toHaveCSS('white-space','pre-wrap');
+  await page.locator('#returnedSummary').screenshot({path:info.outputPath('returned.png')});
   await expect(page.locator('#complaint-correction')).toBeHidden();
 });
 

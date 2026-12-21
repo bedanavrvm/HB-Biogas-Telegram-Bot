@@ -181,6 +181,7 @@ class VerificationTests(TestCase):
         self.assertFalse(Reminder.objects.exists())
 
     def test_hb_verifies_jbl_fix(self):
+        self.config.complaint_sheet_projection_enabled = False
         item = self.create('300', 'hb-native-case')
         fixed = self.transition(item, '100', 'Actioned', 'Repaired')
         self.assertEqual(fixed['sync_status'], 'not_required')

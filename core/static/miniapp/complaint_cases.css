@@ -358,11 +358,11 @@ button{transition:border-color .16s ease,background-color .16s ease,color .16s e
   #waitingForTeam::before, .file-state .uploading {animation:complaint-refresh 1.6s linear infinite}
 }
 #acknowledgeLabel input {width:18px; height:18px; min-height:0}
-#verifyPanel .action-summary {
+:is(#verifyPanel .action-summary, #returnedSummary) {
   border-inline-start:3px solid var(--accent); padding:8px 12px; overflow-wrap:anywhere;
   background:color-mix(in srgb,var(--accent) 7%,transparent);
 }
-#verifyPanel .action-summary p {margin:5px 0; white-space:pre-wrap}
+:is(#verifyPanel .action-summary, #returnedSummary) p {margin:5px 0; white-space:pre-wrap}
 #verifyPanel > p {font-weight:600; margin:4px 0}
 #activityList .history-file {overflow-wrap:anywhere; padding:6px 0; width:fit-content; max-width:100%}
 #activityList a.history-file {color:var(--accent);text-decoration:underline}

@@ -50,7 +50,7 @@ def refresh(case, service, apply, preview=None, *, comments_only=False):
 
 
 class Command(BaseCommand):
-    help = 'Preview Drive links on existing JBL Complaint rows. Use --apply with reviewed references.'
+    help = 'Preview Drive links on existing Complaint rows. Use --apply with reviewed references.'
 
     def add_arguments(self, parser):
         parser.add_argument('--group-id', required=True)
@@ -71,10 +71,10 @@ class Command(BaseCommand):
         if not service._is_strict_complaint_register or not service.is_available() or not service.validate_sheet_structure()[0]:
             raise CommandError('Complaint register unavailable or invalid.')
         cases = ParsedMessage.objects.filter(
-            group_id=group.group_id, complaint_control__addressed_to='HB',
+            group_id=group.group_id,
             complaint_control__reference_number__isnull=False,
             complaint_evidence__upload_status='success',
-        ).distinct().order_by('complaint_control__reference_number')
+        ).exclude(complaint_control__addressed_to='JBL', complaint_control__sync_status='not_required').distinct().order_by('complaint_control__reference_number')
         if refs:
             cases = cases.filter(complaint_control__reference_number__in=refs)
         preview = None if options['apply'] else read_columns(service)

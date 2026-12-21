@@ -196,8 +196,6 @@ def _apply_filters(queryset, filters: dict[str, Any], groups: dict[str, GroupShe
 
 
 def _sync_state(case: ParsedMessage, groups: dict[str, GroupSheetConfiguration]) -> str:
-    if case.complaint_control.addressed_to == 'JBL':
-        return 'not_required'
     value = case.complaint_control.sync_status
     if not _projection_enabled(case.group_id, groups) and value in {'pending', 'failed'}:
         return 'suspended'
@@ -597,7 +595,7 @@ def serialize_register_case(case: ParsedMessage, groups: dict[str, GroupSheetCon
     control = case.complaint_control
     assigned = control.assigned_to
     assigned_label = assigned.get_full_name().strip() or assigned.get_username() if assigned else ''
-    projection_enabled = _projection_enabled(case.group_id, groups) and control.addressed_to == 'HB'
+    projection_enabled = _projection_enabled(case.group_id, groups)
     return {
         'id': str(case.pk), 'case_id': case.message_id,
         'reference_number': control.reference_number,

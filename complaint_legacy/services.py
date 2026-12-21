@@ -273,4 +273,4 @@ def historical_notes(case, field, *, sections=None):
 
 COMPLAINT_LABELS={'resolution_comments':'Resolution Comments','historical_hb_comments':'HB Comments',
     'historical_hb_reconfirmation':'HBG Case Status Re-Confirmation','historical_jbl_feedback':'Jawabu Comments (Feedback)',
-    'historical_jbl_comments':'JBL Comments','jbl_verification_comments':'JBL Verification Comments','resolution_history':'Resolution History'}
+    'historical_jbl_comments':'JBL Comments','jbl_verification_comments':'JBL Comments','resolution_history':'Resolution History'}

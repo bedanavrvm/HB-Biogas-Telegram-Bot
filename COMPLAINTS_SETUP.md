@@ -32,7 +32,7 @@ group, branch and the current stage.
 | Set up managers and officers | **Settings → Teams → Team & Escalation Map**. Complaints IT edits the map. Managers can view it. |
 | Find previous complaints | Open the case and follow a related complaint by its reference and date. A matching customer alone does not make an issue a repeat. |
 | Report the same issue again | **Closed → open the original case → Repeat complaint**. Check the prefilled details and enter the new complaint. Tap the **x** beside the repeat reference and confirm to unlink it while keeping the copied details. |
-| Download a register | **Data Overview → JBL complaints** or **HB complaints → Download Excel**. Each download uses the selected team. The Google Sheet contains JBL-reported complaints only. |
+| Download a register | **Data Overview → JBL complaints** or **HB complaints → Download Excel**. Each download uses the selected team. The shared Google Sheet uses **Addressed To**. JBL means HB reported the complaint. HomeBiogas means JBL reported it. Existing HB complaints enter the Sheet on their next edit. |
 | Check a delayed update | Open the case and check **Sheet Sync**. Authorized staff can use the **Retry publication** icon at the right of Sheet Sync or review **Settings → Recovery**. Do not submit the complaint again. |
 
 ### Who closes a complaint?

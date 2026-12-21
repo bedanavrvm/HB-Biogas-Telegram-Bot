@@ -2533,15 +2533,15 @@
     },
     {
       "path": "core/templates/complaint_cases/app.html",
-      "sha256": "43691300b8e6c48482b2fe519c7c2397692dbdaf45c56d18168289a518a9fd77",
+      "sha256": "5507ee38cc3c93f84dafffdd6dd41fe205585d24f305d50140b5f760831a1952",
       "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-cards.md",
-      "reason": "Load the updated Complaints publication script."
+      "reason": "Load the shared return summary styling."
     },
     {
       "path": "core/static/miniapp/complaint_cases.css",
-      "sha256": "ccf6b44d61ca3b9bb74b6f436901555405c568d3ac889b1f3547f37970239a4e",
+      "sha256": "a78cde0e52ac0114f9af07be490262ae5e89a5abade30fbb7aa0152982758c93",
       "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-cards.md",
-      "reason": "Align the header icon, attachment summary and contrasting action date."
+      "reason": "Share the existing action summary accent, spacing and line wrapping with returned complaints."
     }
   ],
   "source_roots": [

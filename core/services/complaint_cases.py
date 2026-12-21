@@ -125,10 +125,7 @@ def is_complaint_workflow(group_config) -> bool:
 
 
 def complaint_sheet_projection_enabled(group_config, case=None) -> bool:
-    """Return the backwards-compatible Complaint Cases publication gate."""
-    from core.services.complaint_routing import addressed_team
-    return bool(getattr(group_config, 'complaint_sheet_projection_enabled', True)) and (
-        case is None or addressed_team(case) == 'HB')
+    return bool(getattr(group_config, 'complaint_sheet_projection_enabled', True))
 
 
 def available_categories(group_config):
@@ -617,9 +614,7 @@ def case_detail(group_config, case_id: str, actor: ComplaintCaseActor | None = N
         from complaint_workflow.services import actions, detail
         payload['actions'].update(actions(group_config, actor, case))
         payload.update(detail(group_config, actor, case))
-    payload['sheet_projection_enabled'] = complaint_sheet_projection_enabled(group_config, case)
-    if case.complaint_control.addressed_to == 'JBL':
-        payload['sync_status'] = 'not_required'
+    payload['sheet_projection_enabled'] = complaint_sheet_projection_enabled(group_config, case) and payload['sync_status'] != 'not_required'
     if not payload['sheet_projection_enabled'] and payload['sync_status'] in {'pending', 'failed'}:
         payload['sync_status'] = 'suspended'
     from core.services.complaint_corrections import permitted, values as correction_values
@@ -650,9 +645,7 @@ def case_detail(group_config, case_id: str, actor: ComplaintCaseActor | None = N
 def publication_status(group_config, actor, case_id):
     case = _case_for_group(group_config.group_id, case_id, actor=actor, prefetch_updates=False)
     status = case.complaint_control.sync_status
-    if case.complaint_control.addressed_to == 'JBL':
-        status = 'not_required'
-    elif status in {'failed', 'pending'} and not complaint_sheet_projection_enabled(group_config, case):
+    if status in {'failed', 'pending'} and not complaint_sheet_projection_enabled(group_config, case):
         status = 'suspended'
     return {'sync_status': status, 'evidence': case_evidence(group_config, actor, case)}
 
@@ -821,6 +814,10 @@ def _feedback_text(case, source, *, runs=None):
     from complaint_legacy.services import historical_notes
     field = 'resolution_comments' if source == 'mini_app_comment' else 'jbl_verification_comments'
     text = historical_notes(case, field) or ''
+    from core.services.complaint_routing import addressed_team
+    # Comment sources record receiver vs reporter. The register columns belong to teams.
+    if addressed_team(case) == 'JBL':
+        source = 'mini_app_verification_comment' if source == 'mini_app_comment' else 'mini_app_comment'
     separator = '\n\n'
     for update in case.case_updates.filter(source=source).prefetch_related('evidence').order_by('created_at', 'pk'):
         if text:
@@ -891,7 +888,7 @@ def comment_case(group_config, actor: ComplaintCaseActor, case_id: str, fields: 
             raise ComplaintCaseConflict('This complaint changed. Review the latest details; your comment is retained.',
                                         current_revision=control.revision)
         if kind == 'hb' and case.complaint_status == 'Closed':
-            raise ComplaintCaseError('Resolution comments can only be saved while the complaint is open.')
+            raise ComplaintCaseError('Comments can only be saved while the complaint is open.')
         from core.models import PortalVoiceTranscriptionAttempt
         voice_field = PortalVoiceTranscriptionAttempt.FIELD_COMPLAINT_RESOLUTION_COMMENT
         voice = _validate_complaint_voice(fields=fields, actor=actor, group_config=group_config,
@@ -1041,7 +1038,7 @@ def create_complaint_case(
                         sheet_id=str(getattr(group_config, 'sheet_id', '') or ''),
                         sheet_name=str(getattr(group_config, 'sheet_name', '') or ''),
                     )
-                    projection_enabled = complaint_sheet_projection_enabled(group_config, case) and values['addressed_to'] == 'HB'
+                    projection_enabled = complaint_sheet_projection_enabled(group_config, case)
                     control = create_case_control(case, values, group_config)
                     from complaint_workflow.services import initialize
                     initialize(group_config, actor, case, control, fields)
@@ -1121,7 +1118,7 @@ def create_complaint_case(
     if create_update and uploaded_files:
         store_evidence(group_config, case, create_update, actor, uploaded_files)
     projection_enabled = complaint_sheet_projection_enabled(group_config, case)
-    if not projection_enabled and not created:
+    if not created and (not projection_enabled or control.sync_status == 'not_required'):
         # A cached create retry after cutover must not erase a real pre-cutover
         # pending/failed publication. It remains suspended until re-enabled.
         return {
@@ -1283,7 +1280,7 @@ def create_case_control(case: ParsedMessage, values: dict[str, Any], group_confi
         customer=values['customer'], customer_match_status=values['customer_match_status'],
         priority=priority, sla_target_hours=target, sla_started_at=started,
         sla_due_at=started + timedelta(hours=target),
-        sync_status='pending' if complaint_sheet_projection_enabled(group_config, case) and values.get('addressed_to', 'HB') == 'HB' else 'not_required',
+        sync_status='pending' if complaint_sheet_projection_enabled(group_config, case) else 'not_required',
     )
     return ensure_control_reference(control)
 
@@ -1886,8 +1883,6 @@ def retry_case_sync(group_config, actor: ComplaintCaseActor, case_id: str, *, re
         case = _case_for_group(group_config.group_id, case_id, actor=actor)
         if not actor_can(group_config, actor, 'complaint.case.sync.retry', case):
             raise ComplaintCaseError('Your role cannot retry publication for this case.')
-        if case.complaint_control.addressed_to == 'JBL':
-            return case_detail(group_config, case_id, actor)
         operation, _ = reserve_operation(integration=IntegrationOperation.INTEGRATION_GOOGLE_SHEETS,
             operation_type='complaint_case.sync_retry_request', source_model='ComplaintCaseControl',
             source_id=str(ensure_case_control(case, group_config).pk), requested_by=actor.user,
@@ -1905,8 +1900,6 @@ def retry_case_sync(group_config, actor: ComplaintCaseActor, case_id: str, *, re
     if not actor_can(group_config, actor, 'complaint.case.sync.retry', case):
         raise ComplaintCaseError('Your role cannot retry publication for this case.')
     control = ensure_case_control(case, group_config)
-    if control.addressed_to == 'JBL':
-        return case_detail(group_config, case_id, actor)
     days_open = elapsed_days(case)
     updates = {
         'status': public_case_status(case),
@@ -2046,7 +2039,7 @@ def resolution_history_entries(case: ParsedMessage, *, separate_files=False) -> 
     entries = []
     updates = case.case_updates.exclude(source='browser_staff_comment').prefetch_related('evidence').order_by('created_at', 'pk')
     for update in updates:
-        action = 'VERIFICATION COMMENT' if update.source == 'mini_app_verification_comment' else 'RESOLUTION COMMENT' if update.source == 'mini_app_comment' else 'CLOSED' if update.new_status == 'Closed' and update.old_status != 'Closed' else 'REOPENED' if update.new_status == 'Reopened' and update.old_status == 'Closed' else 'UPDATED'
+        action = 'COMMENT' if update.source in COMMENT_SOURCES else 'CLOSED' if update.new_status == 'Closed' and update.old_status != 'Closed' else 'REOPENED' if update.new_status == 'Reopened' and update.old_status == 'Closed' else 'UPDATED'
         if update.old_status != update.new_status and update.source in ('mini_app', 'mini_app_comment'):
             action = {('Actioned','Open'): 'RETURNED FOR ACTION', ('Actioned','Closed'): 'VERIFIED AND CLOSED'}.get(
                 (update.old_status, update.new_status), update.new_status.upper())

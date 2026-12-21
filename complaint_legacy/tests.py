@@ -229,7 +229,7 @@ class ComplaintLegacyTests(ImportFixture,TestCase):
         self.assertEqual(response.status_code,200)
         book=load_workbook(BytesIO(response.content));headers=[c.value for c in book['Case Management'][1]]
         self.assertEqual(headers[:4],['#','Complaint ID','Date Reported','Status'])
-        self.assertEqual(headers[17:22],['Resolution Comments','Verification Comments','Date Resolved','Days Open','Resolution History'])
+        self.assertEqual(headers[17:22],['Resolution Comments','JBL Comments','Date Resolved','Days Open','Resolution History'])
         self.assertEqual(len(headers),24);self.assertEqual(headers[-2:],['Addressed To','Source Row']);book.close()
 
     def test_live_lease_blocks_other_commands_and_expired_lease_recovers(self):

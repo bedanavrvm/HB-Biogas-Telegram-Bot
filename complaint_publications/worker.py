@@ -46,7 +46,7 @@ def _publish_register(group, service, leader, records, candidates):
 
     now = timezone.now()
     controls = {str(c.pk): c for c in ComplaintCaseControl.objects.select_related('parsed_message').filter(
-        parsed_message__in=records, parsed_message__group_id=group.group_id, addressed_to='HB')}
+        parsed_message__in=records, parsed_message__group_id=group.group_id)}
     if leader.source_id not in controls:
         raise PublicationUnavailable('Complaint ownership changed.')
     existing = controls[leader.source_id].parsed_message.synced_to_sheets
@@ -144,7 +144,7 @@ def publish(operation, *, seconds=40, batch=()):
             operation.operation_type == SHEET_OPERATION and not control):
         IntegrationOperation.objects.filter(pk=operation.pk).update(status='dead_letter', last_error_code='source_missing', next_retry_at=None)
         return {'missing': True}
-    if control and control.addressed_to == 'JBL':
+    if control and control.addressed_to == 'JBL' and control.sync_status == 'not_required':
         def not_required():
             ComplaintCaseControl.objects.filter(pk=control.pk).update(sync_status='not_required', sync_error='')
             return {'action': 'not_required'}

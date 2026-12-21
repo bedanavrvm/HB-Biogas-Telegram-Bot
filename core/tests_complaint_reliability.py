@@ -68,7 +68,7 @@ class ComplaintReliabilityTests(TestCase):
             Worksheet.batch_update(sheet, body)
             raise ReadTimeout()
         sheet.batch_update = Mock(side_effect=lost)
-        response = self.post('complaint_cases_create', self.creation(), actor=100)
+        response = self.post('complaint_cases_create', self.creation(), actor=300)
         self.assertEqual(response.status_code, 201, response.content)
         created = cases.ParsedMessage.objects.get(pk=response.json()['case']['id'])
         job = IntegrationOperation.objects.get(operation_type=SHEET_OPERATION, source_id=str(created.complaint_control.pk))
@@ -83,6 +83,7 @@ class ComplaintReliabilityTests(TestCase):
             job.refresh_from_db()
             self.assertEqual(job.status, 'succeeded')
             self.assertEqual(len(sheet.rows), 2)
+            self.assertEqual(sheet.rows[1][sheet.rows[0].index('Addressed To')], 'JBL')
             created.refresh_from_db()
             self.assertTrue(created.synced_to_sheets)
             jobs = [queue_sheet(self.config, created, refresh_key='one')]
@@ -157,15 +158,20 @@ class ComplaintReliabilityTests(TestCase):
         self.case.refresh_from_db()
         self.assertEqual(self.case.complaint_status, 'Open')
 
-    def test_hb_intake_and_disabled_projection_skip_sheet_on_creation(self):
+    def test_hb_intake_queues_sheet_only_when_projection_enabled(self):
         response = self.post('complaint_cases_create', self.creation(), actor=300)
         self.assertEqual(response.status_code, 201, response.content)
+        self.assertTrue(response.json()['case']['sheet_projection_enabled'])
+        jobs = IntegrationOperation.objects.filter(operation_type=SHEET_OPERATION)
+        self.assertEqual(jobs.count(), 1)
         self.group.complaint_sheet_projection_enabled = False
         self.group.save(update_fields=['complaint_sheet_projection_enabled'])
-        fields = {**self.creation(), 'client_request_id': 'synthetic-disabled-sheet'}
-        response = self.post('complaint_cases_create', fields, actor=100)
-        self.assertEqual(response.status_code, 201, response.content)
-        self.assertFalse(IntegrationOperation.objects.filter(operation_type=SHEET_OPERATION).exists())
+        for actor in (100, 300):
+            fields = {**self.creation(), 'client_request_id': f'synthetic-disabled-sheet-{actor}'}
+            response = self.post('complaint_cases_create', fields, actor=actor)
+            self.assertEqual(response.status_code, 201, response.content)
+            self.assertEqual(response.json()['case']['sync_status'], 'not_required')
+        self.assertEqual(jobs.count(), 1)
 
     def test_telegram_create_queues_one_sheet_job_without_followup(self):
         from complaint_publications.services import queued_operations

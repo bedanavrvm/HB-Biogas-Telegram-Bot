@@ -230,7 +230,10 @@ def queue_sheet(group, case, *, evidence=None, refresh_key=''):
         return None
     control = cases.ensure_case_control(case, group)
     # The reverse relation can predate a revision saved through a separately locked control.
-    control.refresh_from_db(fields=['revision'])
+    control.refresh_from_db(fields=['revision', 'sync_status'])
+    if evidence and control.addressed_to == 'JBL' and control.sync_status == 'not_required':
+        # Finishing an old Drive upload is not a new complaint edit.
+        return None
     if evidence:
         # An unclaimed job reads the latest links. A running writer may already have its snapshot.
         queued = IntegrationOperation.objects.filter(operation_type=SHEET_OPERATION, source_id=str(control.pk),
@@ -358,8 +361,6 @@ def case_state(group, actor, case):
             files.append({**file_state(row), 'origin': origin, 'comment_key': comment_key})
     sheet = IntegrationOperation.objects.filter(operation_type=SHEET_OPERATION,
         source_id=str(control.pk)).order_by('-created_at', '-pk').first()
-    if control.addressed_to == 'JBL':
-        sheet = None
     from core.models import DurableJobRunnerHeartbeat
     heartbeat = DurableJobRunnerHeartbeat.objects.filter(runner_key=RUNNER).first()
     fresh = bool(heartbeat and heartbeat.heartbeat_at and heartbeat.heartbeat_at >= timezone.now() - timedelta(minutes=15))
@@ -381,7 +382,7 @@ def case_state(group, actor, case):
 
 def recovery_cases(group, actor):
     rows = ParsedMessage.objects.filter(group_id=group.group_id).filter(
-        Q(complaint_control__addressed_to='HB', complaint_control__sync_status__in=['failed', 'pending', 'suspended']) |
+        Q(complaint_control__sync_status__in=['failed', 'pending', 'suspended']) |
         Q(complaint_evidence__browser_publications__operation__status__in=[
             'pending', IntegrationOperation.STATUS_RETRYABLE, 'running', 'dead_letter'])).distinct()
     return rows if cases.actor_can(group, actor, 'complaint.queue.view') else rows.none()
@@ -398,9 +399,7 @@ def request_retry(group, actor, case, *, refresh_snapshot=False, request_id=''):
         if refresh_snapshot:
             raise cases.ComplaintCaseError('Enable this group’s Sheet projection before refreshing its snapshot.')
         return case_state(group, actor, case)
-    if control.addressed_to == 'JBL':
-        if refresh_snapshot:
-            raise cases.ComplaintCaseError('HB complaints are stored in Complaints and exported to Excel; they do not use the JBL Sheet.')
+    if control.addressed_to == 'JBL' and control.sync_status == 'not_required':
         return case_state(group, actor, case)
     if refresh_snapshot:
         key = cases.create_request_id(request_id)

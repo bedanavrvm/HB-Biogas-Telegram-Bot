@@ -167,59 +167,47 @@ class ComplaintRoutingTests(TestCase):
         self.assertEqual(self.case.complaint_timing['first_response_hours'], 3)
         self.assertIsNone(self.case.complaint_timing['hb_response_hours'])
 
-    def test_snapshot_and_sheet_projection_keep_jbl_register_separate(self):
+    def test_register_identifies_both_teams_on_create_and_update(self):
         control = cases.ensure_case_control(self.case, self.config)
-        control.addressed_to = 'JBL'; control.save(update_fields=['addressed_to'])
-        self.case.refresh_from_db()
         schema = SheetSchema.from_config({'schema_version': 2})
-        projection = schema.values_for_message(self.case)
-        self.assertEqual(projection[schema.normalize('Addressed To')], 'JBL')
-        service = Mock(spec=['update_case_row']); service.update_case_row.return_value = True
-        with patch('core.services.complaint_cases.get_sheets_service') as factory:
-            with self.assertRaises(cases.ComplaintCaseError):
-                cases.update_sheet_case(self.config, self.case, {})
-            factory.assert_not_called()
-        control.addressed_to = 'HB'; control.save(update_fields=['addressed_to'])
-        self.case.refresh_from_db()
-        # Exercise the real snapshot writer; provider itself is mocked.
-        with patch('core.services.complaint_cases.get_sheets_service', return_value=service):
-            self.assertTrue(cases.update_sheet_case(self.config, self.case, {}))
-        self.assertEqual(service.update_case_row.call_args.args[1]['addressed_to'], 'HomeBiogas')
+        service = Mock(spec=['update_case_row'])
+        service.update_case_row.return_value = True
+        for target, label in [('JBL', 'JBL'), ('HB', 'HomeBiogas')]:
+            control.addressed_to = target
+            control.revision += 1
+            control.save()
+            self.case.refresh_from_db()
+            projection = schema.values_for_message(self.case)
+            self.assertEqual(projection[schema.normalize('Addressed To')], label)
+            self.assertNotIn(schema.normalize('Reporting Team'), projection)
+            with patch('core.services.complaint_cases.get_sheets_service', return_value=service):
+                self.assertTrue(cases.update_sheet_case(self.config, self.case, {}))
+            values = service.update_case_row.call_args.args[1]
+            self.assertEqual(values['addressed_to'], label)
 
-    def test_hb_workflow_and_queued_sheet_jobs_never_contact_google_sheets(self):
-        from complaint_publications import services, worker
-        from core.models import IntegrationOperation
-        from core.services.external_resilience import reserve_operation
-        created = cases.create_complaint_case(self.config, self.actor('300'), self.fields('hb-backend-only'), [])
+    def test_hb_comments_use_team_columns_and_plain_labels(self):
+        from complaint_publications.services import browser_write, queued_operations
+        created = cases.create_complaint_case(self.config, self.actor('300'), self.fields('hb-existing'), [])
         case = ParsedMessage.objects.get(pk=created['case']['id'])
-        self.assertFalse(created['sheet_projection_enabled'])
-        self.assertEqual(created['case']['sync_status'], 'not_required')
         control = case.complaint_control
-        with patch('core.services.complaint_cases.get_sheets_service') as factory, patch('core.services.complaint_cases.append_parsed_message_to_sheet') as append:
-            cases.finish_created_case(self.config, self.actor('300'), case.message_id,
-                creation_request_id='hb-backend-only', uploaded_files=[])
-            result = cases.comment_case(self.config, self.actor('100'), case.message_id,
-                {'client_request_id': 'hb-comment-local', 'expected_revision': control.revision, 'comment_text': 'JBL response.'})
-            cases.resolve_case(self.config, self.actor('100'), case.message_id,
-                {'client_request_id': 'hb-resolve-local', 'expected_revision': result['revision'], 'resolution_text': 'Resolved by JBL.'}, [])
-            self.assertIsNone(services.queue_sheet(self.config, case))
-            factory.assert_not_called(); append.assert_not_called()
-        control.refresh_from_db()
-        self.assertEqual(control.sync_status, 'not_required')
-        self.group.enabled = False
-        self.group.complaint_sheet_projection_enabled = False
-        self.group.save(update_fields=['enabled', 'complaint_sheet_projection_enabled'])
-        job, _ = reserve_operation(integration='google_sheets', operation_type=services.SHEET_OPERATION,
-            source_model='ComplaintCaseControl', source_id=str(control.pk), deduplication_key='old-hb-sheet-job',
-            metadata={'group_id': self.group.group_id, 'revision': control.revision})
-        with patch('core.services.complaint_cases.get_sheets_service') as factory:
-            self.assertEqual(worker.publish(job), {'action': 'not_required'})
-            factory.assert_not_called()
-        job.refresh_from_db()
-        self.assertEqual(job.status, IntegrationOperation.STATUS_SUCCEEDED)
-        state = services.case_state(self.config, self.actor('100'), case)
-        self.assertEqual(state['sheet']['status'], 'not_required')
-        self.assertFalse(state['needs_attention'])
+        control.sync_status = 'not_required'
+        control.save()
+        from complaint_publications.services import queue_sheet
+        self.assertIsNone(queue_sheet(self.config, case, evidence=Mock()))
+        self.assertFalse(queued_operations().exists())
+        for user, kind, path, text in [('100','hb','comment','JBL response'), ('300','jbl','verification-comment','HB follow-up')]:
+            actor = self.actor(user)
+            data = {'client_request_id': 'synthetic-' + path, 'expected_revision': control.revision, 'comment_text': text}
+            with browser_write(self.config, actor, f'cases/{case.pk}/{path}/', data, []):
+                cases.comment_case(self.config, actor, case.message_id, data, kind=kind)
+            control.refresh_from_db()
+            self.assertEqual(control.sync_status, 'pending')
+            self.assertTrue(queued_operations().filter(source_id=str(control.pk), metadata__revision=control.revision).exists())
+        values, _ = cases.resolution_sheet_cells(case)
+        self.assertIn('JBL response', values['jbl_verification_comments'])
+        self.assertIn('HB follow-up', values['resolution_comments'])
+        self.assertNotIn('VERIFICATION COMMENT', values['resolution_history'])
+        self.assertIn('COMMENT', values['resolution_history'])
 
     def test_report_and_excel_cohorts_never_combine_hb_and_jbl(self):
         from io import BytesIO
