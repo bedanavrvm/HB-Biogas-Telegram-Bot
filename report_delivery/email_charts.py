@@ -162,8 +162,12 @@ def chart_png(chart):
         tick_labels = []
         for label in labels:
             try:
-                day = datetime.strptime(label, '%d %b %Y')
-                tick_labels.append(f'{day.day} {day:%b}')
+                if '-' in label:
+                    day = datetime.strptime(label, '%d-%b-%Y')
+                    tick_labels.append(f'{day.day}-{day:%b}')
+                else:
+                    day = datetime.strptime(label, '%d %b %Y')
+                    tick_labels.append(f'{day.day} {day:%b}')
             except ValueError:
                 tick_labels.append(label)
         ticks = [_wrap(measure, label, small, tick_width - 4) for label in tick_labels]

@@ -231,16 +231,20 @@ def _prepare_sections(context):
     return sections
 
 
+def complaint_date(day):
+    return f'{day.day}-{day:%b-%Y}'
+
+
 def _present_overview(snapshot, context, metrics):
     filters = snapshot['applied_filters']
     current = snapshot['preset'] == 'cmp_open'
     def period(first, last):
-        return '-'.join(dict.fromkeys(date.fromisoformat(d).strftime('%d/%m/%Y') for d in (first, last) if d))
+        return ' - '.join(dict.fromkeys(complaint_date(date.fromisoformat(d)) for d in (first, last) if d))
     facts = snapshot['management']
     previous = period(facts.get('previous_from'), facts.get('previous_to'))
     if facts.get('comparison_cutoff'):
         cutoff = datetime.fromisoformat(facts['comparison_cutoff'])
-        context['notices'] = [*context['notices'], f'Comparisons use matching elapsed time through {cutoff:%d/%m/%Y %H:%M} EAT.']
+        context['notices'] = [*context['notices'], f'Comparisons use matching elapsed time through {complaint_date(cutoff)} {cutoff:%H:%M} EAT.']
     dates = period(filters.get('date_from'), filters.get('date_to'))
     if not current:
         if not filters.get('date_to') and dates:
@@ -277,8 +281,8 @@ def _present_overview(snapshot, context, metrics):
                    attention=[{'text': t} for t in snapshot['attention']],
                    graph_sections=graphs, table_sections=tables, graph_pairs=[graphs],
                    table_pairs=[tables[i:i+2] for i in range(0,len(tables),2)], text_sections=sections,
-                   previous_period=previous, previous_period_short=previous, previous_period_tiny=previous,
-                   period_short=context['period'], period_tiny=context['period'],
+                   previous_period=previous, previous_period_short=previous, previous_period_tiny=previous.replace(' - ', '–'),
+                   period_short=context['period'], period_tiny=context['period'].replace(' - ', '–'),
                    basis=('Deadlines run through verification.' if current else
                           'Action time excludes verification. Returned cases resume the action clock.'),
                    comparison_label='', breakdowns=sections)

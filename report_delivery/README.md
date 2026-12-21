@@ -9,7 +9,12 @@ you can explicitly set `REPORT_EMAIL_FROM=JBL BOT <it@your-verified-domain>`.
 Explicitly configured display names are preserved. Existing frozen submissions
 retain their original bytes and attachments on retry.
 
-New subjects use `{TELEGRAM_BOT_DISPLAY_NAME} | {Mini App} | {Report name} -
+Complaints emails use `JBL Bot | Complaints(JBL) | Complaints overview - Monthly | 1-Jan-2026 - 31-Jan-2026`.
+The source is JBL or HB. The title, frequency and period reflect the report.
+Branch and county restrictions appear in the body. Email dates use the same
+day, abbreviated month and four-digit year as the subject.
+
+Other report subjects use `{TELEGRAM_BOT_DISPLAY_NAME} | {Mini App} | {Report name} -
 {Frequency} | {Timeframe}` with `/ {scope}` only for an actual branch, county or
 product restriction. Unrestricted subjects omit "All approved cases". The header identifies the same app/cadence
 without a long heading. Scheduled cadence is captured in delivery configuration;

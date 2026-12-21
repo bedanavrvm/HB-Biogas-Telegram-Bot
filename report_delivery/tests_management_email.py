@@ -31,8 +31,8 @@ class ManagementEmailTests(SimpleTestCase):
         self.assertEqual(resolution['value'], '6.9 days')
         self.assertIn('Target 3.0 days', context['eligibility_note'])
         self.assertEqual(resolution['note'], '')
-        self.assertEqual(context['period'], '05/10/2026-11/10/2026')
-        self.assertEqual(context['previous_period'], '28/09/2026-04/10/2026')
+        self.assertEqual(context['period'], '5-Oct-2026 - 11-Oct-2026')
+        self.assertEqual(context['previous_period'], '28-Sep-2026 - 4-Oct-2026')
 
     def test_zero_rate_is_worse_lower_duration_is_better_volume_is_neutral(self):
         snapshot = self.snapshot()
@@ -94,7 +94,7 @@ class ManagementEmailTests(SimpleTestCase):
                                       comparison_on_time=0, comparison_target_count=2)
         context = email_context(snapshot)
         self.assertIn('Matched window', context['headline'][0]['comparison_line'])
-        self.assertIn('10/10/2026', context['notices'][-1])
+        self.assertIn('10-Oct-2026', context['notices'][-1])
 
     def test_positive_short_duration_never_rounds_to_a_false_zero(self):
         from .management_email import duration

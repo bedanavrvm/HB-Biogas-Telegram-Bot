@@ -22,6 +22,17 @@ class EmailPolishTests(SimpleTestCase):
         return {**projection, 'preset': preset, 'run_at': '2026-10-12T12:00:00+03:00',
                 'total_rows': len(cases), 'rows': [], 'applied_filters': filters, 'xlsx_content': 'c3ludGhldGlj'}
 
+    def test_complaint_subject_and_body_dates(self):
+        snapshot = self.snapshot([])
+        snapshot['applied_filters']['branch'] = 'Training'
+        payload = build_payload(snapshot, 'synthetic@example.invalid', {})
+        self.assertEqual(payload['subject'],
+                         'JBL Bot | Complaints(JBL) | Complaints overview - On demand | 5-Oct-2026 - 11-Oct-2026')
+        for body in (payload['text'], payload['html']):
+            self.assertIn('12-Oct-2026 12:00 EAT', body)
+            self.assertIn('28-Sep-2026 - 4-Oct-2026', body)
+            self.assertIn('Training', body)
+
     def test_daily_outlier_is_explained_without_changing_period_median(self):
         cases = [synthetic_case(i, reported='2026-10-05T09:00', resolved='2026-10-05T09:06', hours=.1) for i in range(4)]
         cases.append(synthetic_case(5, reported='2026-10-03T09:00', resolved='2026-10-11T09:00', hours=192, target=False))

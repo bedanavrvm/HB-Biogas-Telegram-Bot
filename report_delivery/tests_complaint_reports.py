@@ -296,4 +296,5 @@ class ComplaintScheduleTests(TestCase):
         snapshot = capture_workflow_report(hb, {'period': {'from':'2026-08-01','to':'2026-08-31'}})
         self.assertEqual(rows(snapshot), ['SYNTHETIC 2'])
         self.assertNotIn('Branches', [s['title'] for s in snapshot['email_sections']])
-        self.assertIn('HB complaints', build_payload(snapshot, 'synthetic@example.invalid', {})['subject'])
+        self.assertEqual(build_payload(snapshot, 'synthetic@example.invalid', {'frequency':'monthly'})['subject'],
+                         'JBL Bot | Complaints(HB) | Complaints overview - Monthly | 1-Aug-2026 - 31-Aug-2026')

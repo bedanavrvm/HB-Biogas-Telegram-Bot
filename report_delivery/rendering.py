@@ -237,7 +237,7 @@ def build_payload(snapshot, email, configuration):
 
 
 def email_context(snapshot, configuration=None):
-    from .management_email import date_range, present
+    from .management_email import complaint_date, date_range, present
     def date_label(value):
         day = datetime.fromisoformat(str(value)[:10])
         return f'{day.day} {day:%b %Y}'
@@ -333,10 +333,10 @@ def email_context(snapshot, configuration=None):
                             'quarterly': 'Quarterly', 'yearly': 'Yearly'}.get(configuration.get('frequency'), 'On demand')
     friendly_scope = []
     if snapshot.get('overview_email'):
-        team = filters.get('reporting_team', 'JBL')
+        team = 'HB' if filters.get('reporting_team') == 'HB' else 'JBL'
         friendly_scope.append(team + ' complaints')
         context['filters'] = [item for item in scope if item['label'] not in ('Reporting team','Metric','Metric value','Historical scope','Branch','County')]
-        context['generated'] = stamp.strftime('%d/%m/%Y %H:%M EAT')
+        context['generated'] = f'{complaint_date(stamp)} {stamp:%H:%M} EAT'
     present(snapshot, context)
     period_text = context['period']
     for key in ('branch', 'county', 'product'):
@@ -350,9 +350,13 @@ def email_context(snapshot, configuration=None):
             value = matching[0] if matching else 'Selected product'
         friendly_scope.append(' '.join(str(value).split()))
     context['report_scope'] = ', '.join(friendly_scope)
-    context['subject'] = (f'{context["bot_name"]} | {context["miniapp_name"]} | '
-                          f'{context["title"]} - {context["frequency"]} | '
-                          f'{period_text}' + (f' / {context["report_scope"]}' if friendly_scope else ''))
+    if snapshot.get('overview_email'):
+        prefix = f'JBL Bot | Complaints({team})'
+    else:
+        prefix = f'{context["bot_name"]} | {context["miniapp_name"]}'
+        if friendly_scope:
+            period_text += f' / {context["report_scope"]}'
+    context['subject'] = f'{prefix} | {context["title"]} - {context["frequency"]} | {period_text}'
     return context
 
 

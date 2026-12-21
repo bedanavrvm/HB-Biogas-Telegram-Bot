@@ -10,6 +10,7 @@ from decimal import Decimal
 from django.utils import timezone
 
 from core.services.complaint_timing import NAIROBI, timed_cases
+from .management_email import complaint_date
 
 
 def month_start_shift(day, months):
@@ -175,8 +176,9 @@ def complaint_email_projection(base, filters, *, preset='complaints', now=None, 
     position = bars('Current position', positions, [c[k] for k in keys], [blue, amber, red, purple, green],
                     f'{receiver} handles opened, acknowledged and returned complaints. {verifier} verifies actioned cases.')
     periods = data['periods']
-    labels = [datetime.strptime(p['label'], '%Y-%m-%d').strftime('%d/%m/%Y') if grouping == 'day'
-              else '/'.join(reversed(p['label'].split('-'))) for p in periods]
+    labels = [complaint_date(date.fromisoformat(p['label'])) if grouping == 'day'
+              else datetime.strptime(p['label'], '%Y-%m').strftime('%b-%Y') if grouping == 'month'
+              else p['label'] for p in periods]
     tables, notices, attention = [], [], []
     if drill:
         notices.append('Excel uses the exact selected filters.')

@@ -1,7 +1,8 @@
 {{ bot_name }} | {{ miniapp_name }} | {{ title }} - {{ frequency }}
 Data as of {{ generated }}
 {{ period }}{% if previous_period %} vs {{ previous_period }}{% endif %}
-{% if summary_sentence %}
+{% if report_scope %}{{ report_scope }}
+{% endif %}{% if summary_sentence %}
 {{ summary_sentence }}{% endif %}
 
 Full detail in the attached Excel.
