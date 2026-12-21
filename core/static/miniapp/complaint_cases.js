@@ -777,7 +777,7 @@
     routes.replaceChildren();
     preview.disabled = confirm.disabled = true;
     confirm.hidden = true;
-    result.textContent = send ? 'Sending…' : 'Checking overdue cases…';
+    result.textContent = send ? 'Sending…' : 'Checking reminders…';
     try {
       const {counts, missing_routes = [], deliveries = []} = await json('settings/reminders/', {send, client_request_id:requestId('reminders')});
       const missing = counts.missing_routing ? ' · Missing routing: ' + counts.missing_routing : '';
@@ -800,6 +800,10 @@
         routes.append(row);
       }
       for (const item of missing_routes) {
+        if (!item.case_id) {
+          routes.append(textNode('p', item.reason, 'muted'));
+          continue;
+        }
         const row = document.createElement('button');
         row.type = 'button';
         row.append(textNode('strong', item.reference, 'case-reference'), textNode('span', item.branch),

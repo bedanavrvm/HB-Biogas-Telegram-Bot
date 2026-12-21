@@ -44,7 +44,7 @@ async function openCreate(page, role = 'OFFICER', native = false) {
         if (url === 'settings/reminders/' && data.send) window.lastSend = data.client_request_id;
         if (url === 'settings/reminders/') return {counts:data.send?{sent:2}:{ready:2,missing_routing:1,resends:window.lastSend?2:0},
           deliveries:[{channel:'dm',recipient:'TRAINING OFFICER',cases:2}],missing_routes:data.send?[]:[{reference:'CMP-101',case_id:'training-case',branch:'Training Branch',
-            reason:'Assign a JBL officer. Set up the branch team'}]};
+            reason:'Assign a JBL officer. Set up the branch team'}, {reference:'HB',reason:'Link Telegram for HB staff'}]};
         if (url === 'settings/team/' && data.channels) {
           routing.alerts.channels = data.channels;
           routing.alerts.connect_dm = data.channels.includes('dm');
@@ -113,7 +113,7 @@ for (const width of [320,390,768]) test('IT settings '+width,async ({page},info)
   await page.locator('#previewReminders').click();
   await expect(page.locator('#reminderResult')).toContainText('Ready to send: 2 · Missing routing: 1');
 
-  await expect(page.locator('#reminderRoutes p')).toContainText('TRAINING OFFICER');
+  await expect(page.locator('#reminderRoutes p')).toContainText(['TRAINING OFFICER', 'Link Telegram for HB staff']);
   const route = page.locator('#reminderRoutes button');
   await expect(route).toContainText('CMP-101');
   await expect(route).toContainText('Training Branch');

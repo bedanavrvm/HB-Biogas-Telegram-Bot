@@ -2527,15 +2527,15 @@
     },
     {
       "path": "core/static/miniapp/complaint_cases.js",
-      "sha256": "8d991114ab8599556e71a5bfd4ad48c6f75c172b1d4a5c45dc16e0ada3b59cd3",
+      "sha256": "7e6729c29a090e313345a312fd1f95817ac43fa5b35f2dd181b2ee1e70be4efb",
       "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-cards.md",
-      "reason": "Show the last action date on closed cards, count attachments and preserve repeat permissions."
+      "reason": "Keep group-wide HB routing diagnostics outside case navigation."
     },
     {
       "path": "core/templates/complaint_cases/app.html",
-      "sha256": "54759fa55d14be558877147186415ba8f0db90f708a812396de61a8f27f7ee7a",
+      "sha256": "28d2d02bb38f6efbe04b719c9a3d6f283a44b00b36bfba11cdbd714214f0fa63",
       "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-cards.md",
-      "reason": "Move Repeat to the detail navigation and use a disclosure for saved attachments."
+      "reason": "Load the updated reminder preview for HB summaries."
     },
     {
       "path": "core/static/miniapp/complaint_cases.css",

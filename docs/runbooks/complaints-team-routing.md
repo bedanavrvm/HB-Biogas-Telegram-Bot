@@ -59,7 +59,9 @@ both need current Complaints access and linked Telegram accounts.
 
 JBL managers choose an officer alongside Branch. Other JBL officers own their
 new cases by default. A repeat retains the previous eligible officer. HB reports
-require neither a JBL officer nor routing branch and never enter escalation.
+require neither a JBL officer nor routing branch. They appear in the
+[HB daily summary](complaints-browser-publications.md#hb-daily-summary) and stay
+outside JBL branch escalations.
 County is required. Constituency and nearest landmark remain optional for HB.
 
 Complaints IT can set the group target for new complaints in Settings > Teams.

@@ -19,7 +19,7 @@ td,th{font-family:'Segoe UI','Helvetica Neue',Arial,sans-serif;line-height:1.45}
 }
 </style></head>
 <body style="margin:0;background:#f2f4f8">
-<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">Awaiting HB Response: {{ hb }} &middot; Awaiting JBL Response: {{ jbl }}</div>
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">{% if hb_digest %}{{ count }} pending across all branches{% else %}Awaiting HB Response: {{ hb }} &middot; Awaiting JBL Response: {{ jbl }}{% endif %}</div>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
 <td class="outer" align="center" style="padding:24px 12px;background:#f2f4f8">
 <!--[if mso]><table role="presentation" width="660"><tr><td><![endif]-->
@@ -33,21 +33,23 @@ td,th{font-family:'Segoe UI','Helvetica Neue',Arial,sans-serif;line-height:1.45}
 {% if branch %}<h2 class="muted" style="font-size:17px;font-weight:600;color:#526173;margin:0">{{ branch }}</h2>{% endif %}
 <table role="presentation" class="metrics" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;background:#f2f4f8;border-radius:8px;margin:16px 0;text-align:center">
 <tr>
-<td class="metric" valign="top" width="33.33%" style="box-sizing:border-box;padding:12px 0;font-size:13px"><strong class="age" style="font-size:23px;color:#b33332">{{ count }}</strong><br>Overdue</td>
-<td class="metric" valign="top" width="33.33%" style="box-sizing:border-box;padding:12px 0;font-size:13px;border-left:1px solid #d8deea"><strong style="font-size:23px;color:#2e3480">{{ hb }}</strong><br>Awaiting HB Response</td>
-<td class="metric" valign="top" width="33.33%" style="box-sizing:border-box;padding:12px 0;font-size:13px;border-left:1px solid #d8deea"><strong style="font-size:23px;color:#2e3480">{{ jbl }}</strong><br>Awaiting JBL Response</td>
+{% for value, label in metrics %}
+<td class="metric" valign="top" width="33.33%" style="box-sizing:border-box;padding:12px 0;font-size:13px{% if not forloop.first %};border-left:1px solid #d8deea{% endif %}"><strong {% if forloop.first %}class="age"{% endif %} style="font-size:23px;color:{% if forloop.first %}#b33332{% else %}#2e3480{% endif %}">{{ value }}</strong><br>{{ label }}</td>
+{% endfor %}
 </tr></table>
 <table class="cases" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;font-size:14px">
 <thead><tr class="muted" style="color:#526173;font-size:13px">
 <th scope="col" width="33.33%" align="center" style="text-align:center">Customer</th><th scope="col" width="33.33%" align="center" style="text-align:center">Days open</th><th scope="col" width="33.33%" align="center" style="text-align:center">Status</th>
 </tr></thead>
-<tbody>{% for row in rows %}<tr>
+<tbody>{% for row in rows %}
+{% if hb_digest %}{% ifchanged row.section %}<tr><th colspan="3" scope="rowgroup" align="left" class="metrics" style="background:#f2f4f8;padding:8px;text-align:left">{{ row.section }}</th></tr>{% endifchanged %}{% endif %}
+<tr>
 <td align="center" style="text-align:center;padding:12px 0;border-top:1px solid #e4e7ec;overflow-wrap:anywhere;word-break:break-word">
 <a class="customer" style="color:#1459ad;font-weight:700;text-decoration:underline" href="{{ row.url }}">{{ row.name }}</a>
-{% if not branch %}<br><span class="muted" style="font-size:12px;color:#526173"><strong>{{ row.branch }}</strong></span>{% endif %}
+{% if not branch and row.branch %}<br><span class="muted" style="font-size:12px;color:#526173"><strong>{{ row.branch }}</strong></span>{% endif %}
 {% if show_officers %}<br><span class="muted" style="font-size:12px;color:#526173">{{ row.officer }}</span>{% endif %}
 </td>
-<td class="age" align="center" style="text-align:center;border-top:1px solid #e4e7ec;color:#b33332;font-size:16px;font-weight:700">{{ row.age }}</td>
+<td {% if not hb_digest or row.overdue %}class="age"{% endif %} align="center" style="text-align:center;border-top:1px solid #e4e7ec;{% if not hb_digest or row.overdue %}color:#b33332;{% endif %}font-size:16px;font-weight:700">{{ row.age }}{% if row.overdue %}<br><small>Overdue</small>{% endif %}</td>
 <td align="center" style="text-align:center;padding:12px 0;border-top:1px solid #e4e7ec;overflow-wrap:anywhere;font-weight:600">
 {% if row.stage == 'Actioned' %}<span class="review" style="color:#1459ad">Awaiting verification</span>{% elif row.stage == 'Acknowledged' %}<span class="waiting" style="color:#915900">Acknowledged</span>{% elif row.stage == 'Open' %}<span class="open" style="color:#087253">Open</span>{% else %}{{ row.stage }}{% endif %}
 </td></tr>{% endfor %}</tbody></table>

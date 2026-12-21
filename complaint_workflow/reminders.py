@@ -159,7 +159,35 @@ def reservation(flow, target, now, command):
     return None
 
 
+def submission(submit):
+    message_id = ''
+    try:
+        message_id = submit()
+        state = 'sent'
+    except SubmissionError as exc:
+        state = 'uncertain' if exc.ambiguous else 'retry' if exc.retryable else 'failed'
+    except requests.HTTPError as exc:
+        state = 'retry' if exc.response.status_code == 429 or exc.response.status_code >= 500 else 'failed'
+    except requests.ConnectTimeout:
+        state = 'retry'
+    except (requests.RequestException, ValueError, KeyError, TypeError, IndexError):
+        state = 'uncertain'
+    return state, message_id
+
+
 def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, command='', on_missing=None, details=None):
+    from .hb_digest import dispatch_hb
+    now = now or timezone.now()
+    start = time.monotonic()
+    options = dict(now=now, preview=preview, manual_group=manual_group, command=command,
+                   on_missing=on_missing, details=details)
+    counts = dispatch_jbl(seconds=seconds, **options)
+    for key, value in dispatch_hb(deadline=start + seconds, **options).items():
+        counts[key] = counts.get(key, 0) + value
+    return counts
+
+
+def dispatch_jbl(*, seconds=15, now=None, preview=False, manual_group=None, command='', on_missing=None, details=None):
     from core.models import ParsedMessage
     if command and manual_group is None:
         raise ValueError('Manual sends require a group.')
@@ -279,18 +307,7 @@ def dispatch(*, seconds=15, now=None, preview=False, manual_group=None, command=
                     lines.append(f'<a href="{escape(url)}">{escape(name or "Complaint")}</a> \u00b7 {age} days \u00b7 {stage}')
             if not reserved:
                 continue
-            message_id = ''
-            try:
-                message_id = deliver(target, lines, reserved, day)
-                state = 'sent'
-            except SubmissionError as exc:
-                state = 'uncertain' if exc.ambiguous else 'retry' if exc.retryable else 'failed'
-            except requests.HTTPError as exc:
-                state = 'retry' if exc.response.status_code == 429 or exc.response.status_code >= 500 else 'failed'
-            except requests.ConnectTimeout:
-                state = 'retry'
-            except (requests.RequestException, ValueError, KeyError, TypeError, IndexError):
-                state = 'uncertain'
+            state, message_id = submission(lambda: deliver(target, lines, reserved, day))
             receipts = Reminder.objects.filter(pk__in=reserved)
             receipts.update(state=state, message_id=message_id)
             if state == 'retry':

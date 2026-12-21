@@ -77,3 +77,24 @@ class Reminder(models.Model):
         db_table = 'complaints_reminder_delivery'
         db_table_comment = 'Daily send reservations and receipts retained with native complaints.'
         constraints = [models.UniqueConstraint(fields=['workflow', 'day', 'channel', 'recipient', 'command'], name='complaints_destination_command')]
+
+
+class HBDigest(models.Model):
+    id = models.BigAutoField(primary_key=True, db_comment='Private HB summary delivery identity.')
+    group = models.ForeignKey('core.GroupSheetConfiguration', on_delete=models.CASCADE, related_name='hb_digests',
+        db_comment='Complaints group covered by the summary.')
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='hb_complaint_digests',
+        db_comment='HB staff member authorized at send time.')
+    day = models.DateField(db_comment='Nairobi delivery date.')
+    channel = models.CharField(max_length=8, db_comment='Private Telegram DM or email.')
+    command = models.CharField(max_length=64, blank=True, default='', db_comment='IT command fingerprint, blank for cron.')
+    state = models.CharField(max_length=16, db_comment='Sending, sent, retry, uncertain or failed.')
+    attempts = models.PositiveSmallIntegerField(default=1, db_comment='Number of reservations for this delivery.')
+    attempted_at = models.DateTimeField(db_comment='Latest reservation time.')
+    message_ids = models.JSONField(default=list, db_comment='Provider receipts including Telegram continuation messages.')
+
+    class Meta:
+        db_table = 'complaints_hb_digest_delivery'
+        db_table_comment = 'HB summary delivery history retained until recipient or group deletion.'
+        constraints = [models.UniqueConstraint(fields=['group', 'day', 'recipient', 'channel', 'command'],
+                                               name='complaints_hb_digest_once')]

@@ -41,15 +41,36 @@ reminders. Use the following scheduled command for both functions.
 python manage.py drain_complaint_publications --apply --reminders --limit 10 --max-seconds 50
 ```
 
-Omit `--reminders` for publication alone. Only JBL reports receive reminders, starting at the captured deadline
+Omit `--reminders` for publication alone. JBL branch escalations start at the captured deadline
 (default 120 hours). Subsequent reminders run from 09:00 Nairobi time each day while
 the case stays active. Each group message mentions the assigned officer
 and branch manager and links up to ten complaints. Scheduled runs skip deliveries already sent that day.
 Complaints IT can use **Settings > Teams > Preview reminders** to see how many
-deliveries were already sent today. Confirm to send all eligible overdue reminders
+deliveries were already sent today. Confirm to send both JBL escalations and eligible private HB summaries
 again, including those already sent. Repeat preview and confirm for each resend.
 Each confirmation keeps a separate receipt. Replaying the same request is safe. An uncertain delivery waits until the
 next day. Check failed and uncertain receipts after provider outages.
+
+### HB daily summary
+
+Apply migration `complaint_workflow.0005_hb_digest` before updating the worker.
+The same cron command sends a private group-wide summary on its first run at or
+after 09:00 Nairobi time. Keep the cron schedule running through the day.
+IT can also preview and send from Settings > Teams before 09:00. A manual send
+counts for the day. A new confirmation can resend. Counts represent case
+deliveries, so one summary covering ten cases contributes ten per destination.
+
+Enable Telegram DM and/or email in Teams. Active staff with the Complaints
+HB_STAFF grant and queue access receive all branches within their group,
+including cases without an assigned officer. Telegram needs a linked account
+and bot permission. Email uses the staff address and respects suppressions.
+No HB summary goes to the group chat or WhatsApp.
+
+The summary includes JBL complaints waiting on HB, HB reports waiting on JBL,
+and HB reports ready for HB verification. Closed cases and cases awaiting JBL
+verification are excluded. All pending ages qualify. Overdue uses the stored
+deadline when present. Long Telegram lists continue in additional messages.
+An uncertain or partially delivered digest is held for the day to avoid duplicates.
 
 Without `--apply`, the command only counts due work: it makes no provider calls
 and deletes no staged bytes. The worker uses the deployment's existing database,

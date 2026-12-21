@@ -217,6 +217,38 @@
       "application_area": "Complaints",
       "children": [],
       "classification": "authoritative_record",
+      "column_count": 10,
+      "cross_domain_parents": [
+        "auth.User",
+        "core.GroupSheetConfiguration"
+      ],
+      "direct_orm_writers": [
+        "complaint_workflow/hb_digest.py"
+      ],
+      "django_model": "complaint_workflow.HBDigest",
+      "domain": "complaints",
+      "explicit_indexes": [],
+      "lifecycle": "active",
+      "parents": [
+        "auth.User",
+        "core.GroupSheetConfiguration"
+      ],
+      "purpose": "Group-wide private HB reminder receipts.",
+      "retention": "Retain until group or recipient deletion.",
+      "source_of_truth": true,
+      "table": "complaints_hb_digest_delivery",
+      "used_by": [
+        "complaint_workflow/catalogue.py",
+        "complaint_workflow/hb_digest.py",
+        "complaint_workflow/migrations/0005_hb_digest.py",
+        "complaint_workflow/models.py",
+        "complaint_workflow/tests.py"
+      ]
+    },
+    {
+      "application_area": "Complaints",
+      "children": [],
+      "classification": "authoritative_record",
       "column_count": 5,
       "cross_domain_parents": [
         "auth.User"
@@ -303,6 +335,8 @@
         "complaint_workflow/models.py",
         "complaint_workflow/reminders.py",
         "complaint_workflow/tests.py",
+        "report_delivery/reminder_email.py",
+        "report_delivery/tests_reminder_email.py",
         "sheet_publications/management/commands/drain_sheet_publications.py"
       ]
     },
@@ -315,7 +349,8 @@
         "core.GroupSheetConfiguration"
       ],
       "direct_orm_writers": [
-        "complaint_workflow/channels.py"
+        "complaint_workflow/channels.py",
+        "complaint_workflow/tests.py"
       ],
       "django_model": "complaint_workflow.ReminderPolicy",
       "domain": "complaints",
@@ -332,7 +367,8 @@
         "complaint_workflow/catalogue.py",
         "complaint_workflow/channels.py",
         "complaint_workflow/migrations/0003_reminder_channels.py",
-        "complaint_workflow/models.py"
+        "complaint_workflow/models.py",
+        "complaint_workflow/tests.py"
       ]
     },
     {
@@ -931,6 +967,7 @@
         "complaint_legacy/tests_projection.py",
         "complaint_publications/services.py",
         "complaint_publications/worker.py",
+        "complaint_workflow/hb_digest.py",
         "complaint_workflow/migrations/0002_verified_closure.py",
         "complaint_workflow/models.py",
         "complaint_workflow/services.py",
@@ -1640,6 +1677,7 @@
         "complaint_legacy.ImportUpload",
         "complaint_publications.UploadAttempt",
         "complaint_workflow.BranchTeam",
+        "complaint_workflow.HBDigest",
         "complaint_workflow.ReminderPolicy",
         "complaint_workflow.WhatsAppConsent",
         "core.AccessGrant",
@@ -1724,6 +1762,7 @@
         "complaint_publications/services.py",
         "complaint_publications/worker.py",
         "complaint_workflow/channels.py",
+        "complaint_workflow/hb_digest.py",
         "complaint_workflow/migrations/0002_verified_closure.py",
         "complaint_workflow/models.py",
         "complaint_workflow/services.py",

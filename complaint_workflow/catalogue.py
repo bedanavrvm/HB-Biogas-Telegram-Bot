@@ -9,6 +9,7 @@ MODEL_METADATA = {
         ('BranchTeam', 'Escalation roster independent of grants.', 'Retain until owning group deletion.'),
         ('ReminderPolicy', 'IT-selected escalation channels.', 'Retain until group deletion.'),
         ('WhatsAppConsent', 'Staff WhatsApp reminder opt-in.', 'Remove on withdrawal, account or group deletion.'),
+        ('HBDigest', 'Group-wide private HB reminder receipts.', 'Retain until group or recipient deletion.'),
         ('Reminder', 'Daily channel and recipient reminder reservations and receipts.', 'Retain with owning case. No automatic purge.'),
     )
 }
