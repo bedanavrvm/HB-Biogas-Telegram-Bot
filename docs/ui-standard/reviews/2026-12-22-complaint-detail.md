@@ -17,6 +17,12 @@ publication request to check pending and success without reloading. Other
 checks cover dialing, officer assignment, HB attribution and comment drafts.
 No live publication or Phase 6 migration.
 
+The detail badges use colour and text without leading dots. The description
+has no chat icon. Successful sync uses the bundled Lucide Cloud outline and
+keeps its separate green pulse. The complaint layout tests check the rendered
+cloud, both badge styles and the plain description. All ten focused Playwright
+checks passed. The 320px and 390px native screenshots were inspected locally.
+
 The waiting line uses a mail and clock for acknowledgement, a wrench for
 acknowledged or returned cases, and a person with alternating question and
 check marks for verification. Only the text announces the responsible team.

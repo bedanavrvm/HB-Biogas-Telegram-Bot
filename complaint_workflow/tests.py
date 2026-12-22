@@ -516,7 +516,12 @@ class VerificationTests(TestCase):
         self.assertEqual(send.call_args.args[0], '300')
         payload = email.call_args.args[0]
         self.assertEqual(payload['to'], ['hb@example.org'])
-        for body in [send.call_args.args[1], payload['html'], payload['text']]:
+        table = send.call_args.args[1]
+        self.assertEqual(table.count(reminders.TABLE_START), 3)
+        self.assertEqual(table.count('</table>'), 3)
+        self.assertIn('🔵 Verify', table)
+        self.assertEqual(send.call_args.kwargs['fallback'].count('<blockquote expandable>'), 3)
+        for body in [table, send.call_args.kwargs['fallback'], payload['html'], payload['text']]:
             for phrase in (*HEADINGS, 'AWAITING CLIENT', 'VERIFICATION CLIENT', 'Overdue'):
                 self.assertIn(phrase, body)
             self.assertNotIn('EXCLUDED CLIENT', body)
@@ -552,11 +557,15 @@ class VerificationTests(TestCase):
         from .hb_digest import messages
         from datetime import date
         rows = [dict(name='A & B', url=f'https://example.org/{i}', age=3, overdue=False,
-                     section='Awaiting HB action') for i in range(120)]
+                     stage='Open', section='Awaiting HB action') for i in range(120)]
         parts = list(messages(rows, date(2026, 11, 7)))
         self.assertGreater(len(parts), 1)
-        self.assertTrue(all(len(text) < 4096 and 'Awaiting HB action' in text for text in parts))
-        self.assertEqual(''.join(parts).count('A &amp; B'), len(rows))
+        for tables_or_quotes in zip(*parts):
+            self.assertTrue(all(len(text) < 4096 and 'Awaiting HB action' in text for text in tables_or_quotes))
+            self.assertEqual(''.join(tables_or_quotes).count('A &amp; B'), len(rows))
+            for row in rows:
+                self.assertEqual(''.join(tables_or_quotes).count(f'href="{row["url"]}"'), 1)
+        self.assertTrue(all(table.endswith('</table>') and quote.endswith('</blockquote>') for table, quote in parts))
 
     @override_settings(TELEGRAM_BOT_TOKEN='test', TELEGRAM_BOT_USERNAME='test', COMPLAINT_CASES_MINI_APP_SHORT_NAME='cases',
                        RESEND_API_KEY='test', COMPLAINT_REMINDER_EMAIL_FROM='alerts@example.org')

@@ -1342,7 +1342,7 @@
     const label = 'Sheet Sync: ' + syncLabel(value);
     stateNode.title = label;
     stateNode.dataset.state = value || '';
-    const symbol = {success:'cloud-check', pending:'upload', failed:'x'}[value] || 'clock';
+    const symbol = {success:'cloud', pending:'upload', failed:'x'}[value] || 'clock';
     const text = textNode('span', label);
     if (value === 'success' || value === 'pending') text.className = 'detail-accessible';
     stateNode.replaceChildren(iconNode(symbol), text);

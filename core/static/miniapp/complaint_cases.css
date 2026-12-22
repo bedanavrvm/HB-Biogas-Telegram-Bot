@@ -312,19 +312,18 @@ button{transition:border-color .16s ease,background-color .16s ease,color .16s e
 .case-summary .case-reference .lucide {box-sizing:border-box;width:30px;height:30px;flex-basis:30px;padding:6px;border-radius:8px;background:var(--soft)}
 .detail-badges {gap:4px;margin-left:auto}
 .detail-badges .status-pill {font-size:11px;font-weight:650}
-.detail-badges .status-pill::before,#sheetState[data-state="success"]::before {content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+#sheetState[data-state="success"]::before {content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .case-summary .complaint-correction-toggle {position:absolute;right:12px;top:12px;background:var(--soft)}
 .detail-customer {margin:9px 0 5px}
 #detailName {margin:0;font-size:16px;line-height:1.35}
 .detail-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 .detail-grid > span,.detail-note {display:flex;align-items:center;gap:6px;min-width:0;padding:6px 8px;border-radius:8px;background:var(--soft);font-size:12px;line-height:1.4;font-weight:500;font-variant-numeric:tabular-nums}
 .detail-grid > span:last-child:nth-child(odd) {grid-column:1/-1}
-.detail-grid .lucide,.detail-customer .lucide,.detail-note .lucide {color:var(--secondary-text);width:15px;height:15px;flex-basis:15px}
+.detail-grid .lucide,.detail-customer .lucide {color:var(--secondary-text);width:15px;height:15px;flex-basis:15px}
 #detailIdentifiers > span {font-size:13px;font-weight:650;min-height:36px}
 #detailIdentifiers a,.detail-grid .complaint-type .lucide {color:var(--tg-theme-link-color,#1674d1)}
 .detail-grid .complaint-type {font-size:13px;font-weight:700}
 .detail-note {margin:8px 0;align-items:flex-start;background:var(--bg);border:1px solid var(--line)}
-.detail-note .lucide {margin-top:3px}
 #detailDescription {margin:0;font-size:14px;font-weight:400;white-space:pre-wrap}
 #detailSync {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:7px;border-top:1px solid var(--line)}
 #sheetState {color:var(--secondary-text);font-size:12px}

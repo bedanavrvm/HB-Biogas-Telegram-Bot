@@ -134,18 +134,25 @@ def send(group_id, body, *, fallback=None):
     return str(response.json()['result']['message_id'])
 
 
+TABLE_START = ('<table bordered striped compact>'
+               '<tr><th>Customer</th><th align="right">Age</th><th>Status</th></tr>')
+
+
+def telegram_row(link, age, stage, *, overdue=False):
+    status = {'Open': '🟢 Open', 'Acknowledged': '🟠 Acknowledged',
+              'Actioned': '🔵 Verify'}.get(stage, escape(stage))
+    age_label = f'{age}d' + (' 🔴 Overdue' if overdue else '')
+    return (f'<tr><td>{link}</td><td align="right">{age_label}</td><td>{status}</td></tr>',
+            f'{link}\n{age_label} · {status}')
+
+
 def deliver(target, lines, reserved, day):
     if target.channel == 'group':
         count = len(lines)
         heading = ('<b>⚠️ Overdue Complaints</b>',
                    f'{day.day}-{day:%b-%Y} · {count} {"case" if count == 1 else "cases"}', target.label)
-        rows, entries = [], []
-        for link, age, status in lines:
-            rows.append(f'<tr><td>{link}</td><td align="right">{age}d</td><td>{status}</td></tr>')
-            entries.append(f'{link}\n{age}d · {status}')
-        table = (f'<p>{"<br>".join(heading)}</p><table bordered striped compact>'
-                 '<tr><th>Customer</th><th align="right">Age</th><th>Status</th></tr>'
-                 + ''.join(rows) + '</table>')
+        rows, entries = zip(*lines)
+        table = f'<p>{"<br>".join(heading)}</p>' + TABLE_START + ''.join(rows) + '</table>'
         quote = '\n'.join(heading) + '\n<blockquote expandable>' + '\n\n'.join(entries) + '</blockquote>'
         return send(target.address, table, fallback=quote)
     if target.channel == 'email':
@@ -363,16 +370,16 @@ def dispatch_jbl(*, seconds=15, now=None, preview=False, manual_group=None, comm
                                       'officer_id': officer.pk,
                                       'officer': display_name(officer.get_full_name() or officer.get_username())})
                         continue
+                    link = f'<a href="{escape(url)}">{escape(name)}</a>'
+                    if target.channel == 'group':
+                        lines.append(telegram_row(link, age, stage))
+                        continue
                     stage = {
                         'Open': '\U0001f7e2 Open',
                         'Acknowledged': '\U0001f7e0 Acknowledged',
                         'Actioned': '\U0001f535 Actioned \u00b7 awaiting JBL verification',
                     }[stage]
-                    link = f'<a href="{escape(url)}">{escape(name)}</a>'
-                    if target.channel == 'group':
-                        lines.append((link, age, '🔵 Verify' if case.complaint_status == 'Actioned' else stage))
-                    else:
-                        lines.append(f'{link} \u00b7 {age} days \u00b7 {stage}')
+                    lines.append(f'{link} \u00b7 {age} days \u00b7 {stage}')
             if not reserved:
                 continue
 

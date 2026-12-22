@@ -49,19 +49,30 @@ def worklist(group, now):
 
 def messages(rows, day):
     title = f'<b>HB complaints</b> · {day.day}-{day:%b-%Y}'
-    body, heading = title, None
+    body, quote, heading = f'<p>{title}</p>', title, None
     for row in rows:
-        line = f'<a href="{escape(row["url"])}">{escape(row["name"][:100])}</a> · {row["age"]}d'
-        if row['overdue']:
-            line += ' · 🔴 Overdue'
-        if len(body) + len(line) + 80 > 3900:
-            yield body
-            body, heading = title, None
+        link = f'<a href="{escape(row["url"])}">{escape(row["name"])}</a>'
+        line, entry = reminders.telegram_row(link, row['age'], row['stage'], overdue=row['overdue'])
+        section = f'<b>{escape(row["section"])}</b>'
+        header = f'<p>{section}</p>' + reminders.TABLE_START
+        # The table is longer than its fallback. Split only between complete rows.
+        extra = len('</table>' + header) if heading != row['section'] else 0
+        if heading and len(body) + extra + len(line) + len('</table>') > 3900:
+            yield body + '</table>', quote + '</blockquote>'
+            body, quote, heading = f'<p>{title}</p>', title, None
         if heading != row['section']:
+            if heading:
+                body += '</table>'
+                quote += '</blockquote>'
             heading = row['section']
-            body += f'\n\n<b>{heading}</b>'
-        body += '\n' + line
-    yield body
+            body += header
+            quote += f'\n\n{section}\n<blockquote expandable>'
+        else:
+            quote += '\n\n'
+        body += line
+        quote += entry
+    if heading:
+        yield body + '</table>', quote + '</blockquote>'
 
 
 def recipients(group):
@@ -172,8 +183,8 @@ def _deliver(channel, address, day, url, rows, receipt_id):
         state, ack = reminders.submission(lambda: submit_email(payload, key=f'complaints-hb-{receipt_id}'))
         return state, [ack] if ack else []
     ids = []
-    for body in messages(rows, day):
-        state, ack = reminders.submission(lambda: reminders.send(address, body))
+    for body, quote in messages(rows, day):
+        state, ack = reminders.submission(lambda: reminders.send(address, body, fallback=quote))
         if state != 'sent':
             return ('uncertain' if ids else state), ids
         ids.append(ack)

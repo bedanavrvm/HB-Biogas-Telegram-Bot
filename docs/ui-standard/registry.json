@@ -2545,25 +2545,25 @@
     },
     {
       "path": "core/static/miniapp/complaint_cases.css",
-      "sha256": "cdcf6bfe71bfb08ed7631eff1b52e41c7174bc9c4986e2ae913e6bcdd26429c8",
+      "sha256": "df47223687835a2bad95ede87a14e767b594f8e0f375731628ad6f6ae2d35f95",
       "review_reference": "docs/ui-standard/reviews/2026-12-22-complaint-detail.md",
       "reason": "Complaint detail card and stage-specific waiting indicators using local icons and reduced-motion support."
     },
     {
       "path": "core/static/miniapp/complaint_cases.js",
-      "sha256": "877c5b7a1c63ef690d12b5ab538e8e06b088097f14a5e2ff9ec14c933d284761",
+      "sha256": "fd2f09229efdb5146f900890317e121d4d95f7426160315c906e983309d36230",
       "review_reference": "docs/ui-standard/reviews/2026-12-22-complaint-detail.md",
       "reason": "Complaint detail card and stage-specific waiting indicators using local icons and reduced-motion support."
     },
     {
       "path": "core/templates/complaint_cases/lucide_icons.html",
-      "sha256": "aa272d9da66d46f807648c299ff4227c7d9c4b49f6c748818c939fad714f67c3",
+      "sha256": "ea81e416353175603c76902a4c3c6b49e41ff7d8a408f56f4e62339b46499c24",
       "review_reference": "docs/ui-standard/reviews/2026-12-22-complaint-detail.md",
       "reason": "Complaint detail card and stage-specific waiting indicators using local icons and reduced-motion support."
     },
     {
       "path": "core/templates/complaint_cases/app.html",
-      "sha256": "27c31b7db0a0df0641e54e23b1d980a3e4a618a54acbff30770894a30e5f13ab",
+      "sha256": "4cb3dedbc06112b160bc8d7ecb3851120329e962afe20d798e1288146bf18afd",
       "review_reference": "docs/ui-standard/reviews/2026-12-22-complaint-detail.md",
       "reason": "Complaint detail card and stage-specific waiting indicators using local icons and reduced-motion support."
     }

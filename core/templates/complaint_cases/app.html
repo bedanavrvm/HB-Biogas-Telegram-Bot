@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'miniapp/base.css' %}?v=15">
-  <link rel="stylesheet" href="{% static 'miniapp/complaint_cases.css' %}?v=20261222-waiting">
+  <link rel="stylesheet" href="{% static 'miniapp/complaint_cases.css' %}?v=20261222-cloud">
 </head>
 <body class="complaint-cases-app" data-initial-case="{{ initial_case|escape }}" data-group-id="{{ group_id|escape }}" data-initial-view="{{ initial_view|default:'queueView' }}">
   {% include "complaint_cases/lucide_icons.html" %}
@@ -187,7 +187,7 @@
         </div>
         <div class="detail-customer"><svg class="lucide" aria-hidden="true"><use href="#lucide-user"></use></svg><h3 id="detailName"></h3></div>
         <div id="detailIdentifiers" class="detail-grid"></div>
-        <div class="detail-note"><svg class="lucide" aria-hidden="true"><use href="#lucide-message-circle"></use></svg><p id="detailDescription"></p></div>
+        <div class="detail-note"><p id="detailDescription"></p></div>
         <div id="detailMeta" class="detail-grid"></div>
         <p id="detailSource" class="source-line"></p>
         <div id="detailSync"><span id="sheetState" role="status"></span></div>
@@ -260,6 +260,6 @@
   <script>window.PORTAL_CONFIG={leafletStyles:"{% static 'miniapp/vendor-leaflet-1.9.4.css' %}",leafletScript:"{% static 'miniapp/vendor-leaflet-1.9.4.js' %}"};</script>
   <script src="{% static 'miniapp/asset_loader.js' %}?v=1"></script>
   {{ complaint_map|json_script:"complaintMapConfig" }}
-  <script src="{% static 'miniapp/complaint_cases.js' %}?v=20261222-waiting"></script>
+  <script src="{% static 'miniapp/complaint_cases.js' %}?v=20261222-cloud"></script>
 </body>
 </html>

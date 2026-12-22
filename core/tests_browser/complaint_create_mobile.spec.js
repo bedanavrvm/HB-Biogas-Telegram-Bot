@@ -533,6 +533,11 @@ for (const width of [320,390,768,1280]) test('complaint layout '+width,async ({p
   await page.locator('[data-case-id=test]').click();
   await page.screenshot({path:info.outputPath('native.png')});
   await expect(page.locator('#detailMeta > span')).toHaveCount(4);
+  await expect(page.locator('.detail-note svg')).toHaveCount(0);
+  expect(await page.locator('.detail-badges .status-pill').evaluateAll(nodes =>
+    nodes.every(node => getComputedStyle(node, '::before').content === 'none'))).toBe(true);
+  await expect(page.locator('#sheetState use')).toHaveAttribute('href','#lucide-cloud');
+  expect(await page.locator('#sheetState svg').evaluate(svg => svg.getBBox().width)).toBeGreaterThan(0);
   await expect(page.locator('#sheetState')).toHaveAttribute('data-state','success');
   await expect(page.locator('#detailSync button')).toHaveCount(1);
   expect(await page.locator('.case-summary').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);

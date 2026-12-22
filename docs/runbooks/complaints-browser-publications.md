@@ -74,7 +74,10 @@ No HB summary goes to the group chat or WhatsApp.
 The summary includes JBL complaints waiting on HB, HB reports waiting on JBL,
 and HB reports ready for HB verification. Closed cases and cases awaiting JBL
 verification are excluded. All pending ages qualify. Overdue uses the stored
-deadline when present. Long Telegram lists continue in additional messages.
+deadline when present. Telegram DMs show a Customer, Age and Status table
+for each nonempty section. Tap a customer to open the complaint. Long tables
+repeat the section heading on continuation messages. An unsupported format
+falls back to expandable lists.
 An uncertain or partially delivered digest is held for the day to avoid duplicates.
 
 Without `--apply`, the command only counts due work: it makes no provider calls
