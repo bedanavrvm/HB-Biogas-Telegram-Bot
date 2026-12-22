@@ -378,13 +378,32 @@ button{transition:border-color .16s ease,background-color .16s ease,color .16s e
 #waitingForTeam:not([hidden]), .file-state, .history-file, #acknowledgeLabel:not([hidden]) {
   display:flex; gap:7px; align-items:center;
 }
-#waitingForTeam::before {
-  content:""; width:12px; height:12px; border:2px solid currentColor;
-  border-right-color:transparent; border-radius:50%; color:var(--accent);
+.waiting-art {position:relative;width:36px;height:32px;flex:none;color:var(--tg-theme-link-color,#2563eb)}
+#waitingForTeam[data-stage="action"] .waiting-art {color:var(--warning)}
+#waitingForTeam[data-stage="verification"] .waiting-art {color:var(--success)}
+.waiting-art .lucide {position:absolute;width:16px;height:16px}
+.waiting-art .waiting-mail {left:2px;top:7px;width:24px;height:24px}
+.waiting-art .waiting-clock {right:0;top:0;background:var(--bg);border-radius:50%}
+[data-stage="action"] .waiting-art::before {
+  content:"";position:absolute;left:2px;top:0;box-sizing:border-box;width:32px;height:32px;
+  border:2px solid color-mix(in srgb,currentColor 20%,transparent);border-top-color:currentColor;border-radius:50%;
 }
+.waiting-art .waiting-wrench {left:10px;top:8px}
+.waiting-art .waiting-user {left:0;top:8px;width:22px;height:22px}
+.waiting-art .waiting-circle-help,.waiting-art .waiting-check {right:0;top:1px}
+.waiting-art .waiting-check {opacity:0}
+@keyframes waiting-tilt {11%{transform:rotate(14deg)}34%{transform:rotate(-14deg)}45%{transform:rotate(0)}}
+@keyframes waiting-work {7.5%,37.5%{transform:rotate(28deg)}22.5%,52.5%{transform:rotate(-28deg)}60%{transform:rotate(0)}}
+@keyframes waiting-swap {0%{opacity:1}62.5%,100%{opacity:0}}
 @media (prefers-reduced-motion:no-preference) {
-  #waitingForTeam::before, .file-state .uploading {animation:complaint-refresh 1.6s linear infinite}
+  .file-state .uploading {animation:complaint-refresh 1.6s linear infinite}
+  .waiting-clock {animation:waiting-tilt 2s linear infinite}
+  [data-stage="action"] .waiting-art::before {animation:complaint-refresh 4s linear infinite}
+  .waiting-wrench {animation:waiting-work 2s linear infinite}
+  .waiting-circle-help {animation:waiting-swap 2.4s step-end infinite}
+  .waiting-check {animation:waiting-confirm 2.4s step-end infinite}
 }
+@keyframes waiting-confirm {0%{opacity:0}62.5%,100%{opacity:1}}
 #acknowledgeLabel input {width:18px; height:18px; min-height:0}
 :is(#verifyPanel .action-summary, #returnedSummary) {
   border-inline-start:3px solid var(--accent); padding:8px 12px; overflow-wrap:anywhere;

@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'miniapp/base.css' %}?v=15">
-  <link rel="stylesheet" href="{% static 'miniapp/complaint_cases.css' %}?v=20261222-detail">
+  <link rel="stylesheet" href="{% static 'miniapp/complaint_cases.css' %}?v=20261222-waiting">
 </head>
 <body class="complaint-cases-app" data-initial-case="{{ initial_case|escape }}" data-group-id="{{ group_id|escape }}" data-initial-view="{{ initial_view|default:'queueView' }}">
   {% include "complaint_cases/lucide_icons.html" %}
@@ -260,6 +260,6 @@
   <script>window.PORTAL_CONFIG={leafletStyles:"{% static 'miniapp/vendor-leaflet-1.9.4.css' %}",leafletScript:"{% static 'miniapp/vendor-leaflet-1.9.4.js' %}"};</script>
   <script src="{% static 'miniapp/asset_loader.js' %}?v=1"></script>
   {{ complaint_map|json_script:"complaintMapConfig" }}
-  <script src="{% static 'miniapp/complaint_cases.js' %}?v=20261222-detail"></script>
+  <script src="{% static 'miniapp/complaint_cases.js' %}?v=20261222-waiting"></script>
 </body>
 </html>

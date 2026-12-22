@@ -456,7 +456,8 @@ test('reported dates, verification, and repeat complaint at mobile width', async
   await expect(page.locator('#returnedSummary')).toContainText('Valve still leaking');
   await expect(page.locator('#returnedTime')).toContainText('01/12/2026 10:30');
   await expect(page.locator('#acknowledgeLabel')).toHaveCount(0);
-  await expect(page.locator('#waitingForTeam')).toHaveText('Awaiting HB response');
+  await expect(page.locator('#waitingForTeam')).toHaveText('Awaiting HB action');
+  await expect(page.locator('.waiting-wrench')).toBeVisible();
   await page.locator('#commentTab').click();
   await expect(page.locator('#commentHelp')).toContainText('HB must mark it Actioned before JBL can close');
   await expect(page.locator('#verifyFix')).toBeHidden();
@@ -575,6 +576,42 @@ test('HB staff see the JBL sender and assigned officer',async ({page},info)=>{
   await expect(page.locator('#complaint-correction')).toBeHidden();
 });
 
+test('Awaiting indicators follow the responsible team and motion preference', async ({page},info)=>{
+  await page.setViewportSize({width:320,height:800});
+  await page.evaluate(()=>{
+    const cases=['OPEN','ACKNOWLEDGED','ACTIONED','CLOSED'].map(status=>({
+      case_id:status,reference_number:'CMP-'+status,status,workflow_version:2,
+      addressed_to:status==='OPEN'?'HB':'JBL',customer_name:'TEST CLIENT',actions:{},updates:[],evidence:[]
+    }));
+    window.ComplaintCasesMiniAppApi.postJson=async path=>path==='cases/'?{cases}:
+      {case:cases.find(row=>path==='cases/'+row.case_id+'/')};
+  });
+  await page.locator('#createView [data-back]').click();
+  const waiting=page.locator('#waitingForTeam');
+  for(const [status,label,icon] of [['OPEN','HB acknowledgement','clock'],['ACKNOWLEDGED','JBL action','wrench'],['ACTIONED','HB verification','circle-help']]){
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.locator('[data-case-id="'+status+'"]').click();
+    await expect(waiting).toHaveText('Awaiting '+label);
+    await expect(waiting.locator('.waiting-art')).toHaveAttribute('aria-hidden','true');
+    const animated=waiting.locator('.waiting-'+icon);
+    await expect(animated).toHaveCSS('animation-name',/^waiting-/);
+    if(status==='ACTIONED'){
+      for(const [time,opacity] of [[500,'0'],[1800,'1']]){
+        await waiting.evaluate((el,ms)=>el.getAnimations({subtree:true}).forEach(a=>{a.pause();a.currentTime=ms;}),time);
+        await expect(waiting.locator('.waiting-check')).toHaveCSS('opacity',opacity);
+        await expect(animated).toHaveCSS('opacity',opacity==='1'?'0':'1');
+      }
+    }
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await expect(animated).toHaveCSS('animation-name','none');
+    expect(await waiting.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+    await waiting.screenshot({path:info.outputPath(status+'.png')});
+    await page.locator('#detailBackBtn').click();
+  }
+  await page.locator('[data-case-id=CLOSED]').click();
+  await expect(waiting).toBeHidden();
+});
+
 for (const [width,team] of [[320,'HB'],[390,'JBL'],[768,'HB']]) test('Telegram action '+width, async ({page},info)=>{
   await page.setViewportSize({width,height:800});
   await page.evaluate(team=>{
@@ -596,6 +633,7 @@ for (const [width,team] of [[320,'HB'],[390,'JBL'],[768,'HB']]) test('Telegram a
   await page.locator('#createView [data-back]').click();
   await page.locator('[data-case-id=work]').click();
   await action('Mark Actioned');
+  await expect(page.locator('#waitingForTeam')).toBeHidden();
   await page.locator('#detailBackBtn').click();
   await action('');
   await page.locator('[data-case-id=verify]').click();

@@ -16,3 +16,10 @@ The synthetic shell renders native and legacy cases at 320, 390, 768 and
 publication request to check pending and success without reloading. Other
 checks cover dialing, officer assignment, HB attribution and comment drafts.
 No live publication or Phase 6 migration.
+
+The waiting line uses a mail and clock for acknowledgement, a wrench for
+acknowledged or returned cases, and a person with alternating question and
+check marks for verification. Only the text announces the responsible team.
+The Playwright test "Awaiting indicators" checks both motion settings and
+the verification swap. OPEN.png, ACKNOWLEDGED.png and ACTIONED.png show
+the static variants at 320px. The reported dates test covers returned work.

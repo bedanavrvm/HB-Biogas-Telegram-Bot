@@ -2545,27 +2545,27 @@
     },
     {
       "path": "core/static/miniapp/complaint_cases.css",
-      "sha256": "7693c762e6c32b776ff91e6c8689ee593abc2a6ae7b72b6477d2bba450475640",
+      "sha256": "cdcf6bfe71bfb08ed7631eff1b52e41c7174bc9c4986e2ae913e6bcdd26429c8",
       "review_reference": "docs/ui-standard/reviews/2026-12-22-complaint-detail.md",
-      "reason": "User-requested detail card using existing pills, phone formatter, local icons and permission-gated controls."
+      "reason": "Complaint detail card and stage-specific waiting indicators using local icons and reduced-motion support."
     },
     {
       "path": "core/static/miniapp/complaint_cases.js",
-      "sha256": "3bffaeaaefef98ebd46d1920fd96ca870bc6c08ad0e8c5400e5c35f7ea05e304",
+      "sha256": "877c5b7a1c63ef690d12b5ab538e8e06b088097f14a5e2ff9ec14c933d284761",
       "review_reference": "docs/ui-standard/reviews/2026-12-22-complaint-detail.md",
-      "reason": "User-requested detail card using existing pills, phone formatter, local icons and permission-gated controls."
+      "reason": "Complaint detail card and stage-specific waiting indicators using local icons and reduced-motion support."
     },
     {
       "path": "core/templates/complaint_cases/lucide_icons.html",
-      "sha256": "bb62a3077ca60cf4bef0c1cf3206ad510640cd9f3a04a2c44977031122ee14ed",
+      "sha256": "aa272d9da66d46f807648c299ff4227c7d9c4b49f6c748818c939fad714f67c3",
       "review_reference": "docs/ui-standard/reviews/2026-12-22-complaint-detail.md",
-      "reason": "User-requested detail card using existing pills, phone formatter, local icons and permission-gated controls."
+      "reason": "Complaint detail card and stage-specific waiting indicators using local icons and reduced-motion support."
     },
     {
       "path": "core/templates/complaint_cases/app.html",
-      "sha256": "9d523c6792a1653310db77dca5bdd8f3ad43a7ae205be879349f61f7300590e2",
+      "sha256": "27c31b7db0a0df0641e54e23b1d980a3e4a618a54acbff30770894a30e5f13ab",
       "review_reference": "docs/ui-standard/reviews/2026-12-22-complaint-detail.md",
-      "reason": "User-requested detail card using existing pills, phone formatter, local icons and permission-gated controls."
+      "reason": "Complaint detail card and stage-specific waiting indicators using local icons and reduced-motion support."
     }
   ],
   "source_roots": [

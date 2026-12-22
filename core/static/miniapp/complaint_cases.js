@@ -1531,8 +1531,19 @@
     $('fixTeam').textContent = 'Actioned by ' + receiver;
     const waiting = $('waitingForTeam');
     waiting.hidden = item.workflow_version !== 2 || closed || actions.verify || state.canResolve || item.needs_details;
-    waiting.textContent = item.status === 'ACTIONED' ? 'Awaiting ' + reporter + ' verification'
-      : 'Awaiting ' + receiver + (item.status === 'ACKNOWLEDGED' ? ' action' : ' response');
+    waiting.replaceChildren();
+    if (!waiting.hidden) {
+      const verification = item.status === 'ACTIONED';
+      const action = item.status === 'ACKNOWLEDGED' || item.return_note || item.returned_at;
+      const stage = verification ? 'verification' : action ? 'action' : 'acknowledgement';
+      const art = document.createElement('span');
+      art.className = 'waiting-art';
+      art.setAttribute('aria-hidden', 'true');
+      const icons = verification ? ['user', 'circle-help', 'check'] : action ? ['wrench'] : ['mail', 'clock'];
+      for (const icon of icons) art.append(iconNode(icon, 'waiting-' + icon));
+      waiting.dataset.stage = stage;
+      waiting.append(art, textNode('span', 'Awaiting ' + (verification ? reporter : receiver) + ' ' + stage));
+    }
     selectHbAction(preserveDraft ? state.hbAction : 'default');
     $('detailBackLabel').textContent = state.returnWorkspace === 'global' ? 'Overview' : 'Complaints';
     if (!preserveDraft) {
