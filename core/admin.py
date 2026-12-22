@@ -1457,7 +1457,7 @@ class ProductVersionAdmin(CompactModelAdmin):
         ('Amount and tenor', {'fields': (('currency', 'min_amount', 'max_amount'), ('min_tenor', 'max_tenor', 'tenor_unit'))}),
         ('Interest and repayment', {'fields': (
             ('interest_method', 'interest_rate', 'interest_rate_period'), 'repayment_frequency',
-            ('quote_amount_field_key', 'quote_tenor_field_key'),
+            ('quote_amount_field_key', 'quote_tenor_field_key'), 'payment_packages',
         )}),
         ('Publication audit', {'fields': (('created_by', 'created_at'), ('published_by', 'published_at'), 'updated_at'), 'classes': ('collapse',)}),
     )

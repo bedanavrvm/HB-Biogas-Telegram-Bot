@@ -5,7 +5,7 @@ const {mountPortalShell} = require('./fixtures/portal_shell');
 const asset = name => path.resolve(__dirname, '../static/miniapp', name);
 
 async function mount(page, {response = 'accepted', confirm = true, sharedDialog = false,
-  filename = 'Training signed payment 89.pdf', mimeType = 'application/pdf', canUpload = true} = {}) {
+  filename = 'Training signed payment 89.pdf', mimeType = 'application/pdf', canUpload = true, revise = false} = {}) {
   await mountPortalShell(page, `<div id="portal-screen" data-screen="payments" data-payment-batch-id="training-batch">
     <section id="payments-detail"><header class="payment-detail-header"><button id="payments-detail-back">Back</button>
       <div class="payment-detail-heading"><h2 id="payments-detail-title"></h2><p id="payments-detail-meta"></p></div><strong id="payments-detail-total"></strong></header>
@@ -18,20 +18,24 @@ async function mount(page, {response = 'accepted', confirm = true, sharedDialog 
   await page.addScriptTag({path: asset('portal_helpers.js')});
   if (sharedDialog) await page.addScriptTag({path: asset('portal_dialogs.js')});
   await page.addScriptTag({path: asset('portal_payments.js')});
-  await page.evaluate(async ({response, confirm, canUpload}) => {
+  await page.evaluate(async ({response, confirm, canUpload, revise}) => {
     window.uploads = []; window.confirmations = [];
     window.confirm = message => { confirmations.push(message); return confirm; };
     let completed = false;
-    const batch = () => ({id: 'training-batch', payment_number: 89, current_document_id: 'training-document-v2', can_upload_signed_scan: canUpload,
+    const batch = () => ({id: 'training-batch', payment_number: 89, current_document_id: 'training-document-v2', can_generate: revise, revision: 4, can_upload_signed_scan: canUpload,
       status: completed ? 'completed' : 'awaiting_scan', status_label: completed ? 'Completed' : 'Awaiting signed scan',
       counts: {total: 1, approved: 1, pending: 0, returned: 0}, cases: [], activity: [], held_items: [], total_amount: '1000'});
     PortalMiniAppPayments.init({
       el: id => document.getElementById(id), escapeHtml: value => String(value ?? ''), getCookie: () => '',
-      state: {capabilities: new Set(['portal.payment.view', 'portal.payment.prepare', 'portal.documents.sign'])},
+      state: {capabilities: new Set([...(revise ? ['portal.payment.generate'] : []), 'portal.payment.view', 'portal.payment.prepare', 'portal.documents.sign'])},
       apiFetch: async url => ({ok: true, data: {ok: true, batch: batch(), batches: [batch()]}}),
       setButtonLoading(button, loading) {button.disabled = loading;},
       showToast(message, type) {document.getElementById('test-feedback').textContent = message; window.lastToast = {message, type};},
       portalApi: {postForm: async (url, form) => {
+        if (form.has('revised_excel')) {
+          uploads.push([url,form.get('document_id'),form.get('revision'),form.get('revised_excel').name]);
+          return {ok:true,data:{ok:true,batch:{...batch(),status:'in_review',reviewing_revision:true}}};
+        }
         uploads.push({url, filename: form.get('signed_scan')?.name, attested: form.get('attested_complete')});
         if (form.get('attested_complete') !== 'true') return {ok: false, status: 400, data: {ok: false,
           error: 'Confirm that the scan is complete, signed, stamped, readable, and matches this exact document version.'}};
@@ -43,10 +47,22 @@ async function mount(page, {response = 'accepted', confirm = true, sharedDialog 
       }},
     });
     await PortalMiniAppPayments.load();
-  }, {response, confirm, canUpload});
+  }, {response, confirm, canUpload, revise});
   if (canUpload) await page.locator('#payments-scan-file').setInputFiles({name: filename,
     mimeType, buffer: Buffer.from('synthetic-signed-payment')});
 }
+
+test('corrected Excel reopens review on the current document', async ({page}) => {
+  await page.setViewportSize({width: 360, height: 800});
+  await mount(page, {revise:true});
+  await page.setInputFiles('#payment-revised-file', {name:'revision.xlsx',
+    mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer:Buffer.from('fixture')});
+  await expect(page.locator('#payment-revised-label')).toHaveText('revision.xlsx');
+  await page.click('#payment-revise');
+  await expect(page.locator('#payments-scan-file')).toHaveCount(0);
+  expect(await page.evaluate(() => window.uploads)).toEqual([
+    ['/payments/batches/training-batch/generate/', 'training-document-v2','4','revision.xlsx']]);
+});
 
 test('a capability without configured sign-off authority does not expose upload', async ({page}) => {
   await mount(page, {canUpload: false});

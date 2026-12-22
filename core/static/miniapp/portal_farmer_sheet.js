@@ -1159,7 +1159,15 @@
       formEl.insertAdjacentHTML('beforeend', withdrawalMarkup(farmer));
       wireWithdrawal(formEl, farmer);
       window.PortalLaf?.mount({farmer, mode, root: formEl, apiFetch: deps.apiFetch,
-        onChange: () => { if (mode === 'jbl_visit') updateJblRepaymentFields(); }});
+        onChange: values => {
+          if (mode !== 'jbl_visit') return;
+          updateJblRepaymentFields();
+          const amount = values?.monthly_instalment ?? values?.monthly_installment;
+          if (amount && el('jbl-instalment') && !el('jbl-instalment').value && !el('jbl-no-instalment').checked) {
+            el('jbl-instalment').value = amount;
+            updatePackageOptions(false);
+          }
+        }});
     }
     sheetOverlay?.classList.add('open');
     window.MiniAppUtils?.bindAccessibleForm?.(el('sheet-form'), {
@@ -1500,6 +1508,14 @@
         <div class="form-section form-grid jbl-details-grid">
           <div class="form-row" data-jbl-field="repayment_date"><label for="jbl-repayment-day">Repayment day <span class="required-marker" aria-hidden="true">*</span></label><input type="number" id="jbl-repayment-day" min="1" max="31" step="1" inputmode="numeric" placeholder="5th or 12th" value="${deps.escapeHtml(farmer.repayment_day || '')}" disabled><small class="jbl-field-error" data-error-message-for="repayment_date"></small></div>
           <div class="form-row" data-jbl-field="repayment_tenor"><label for="jbl-repayment-tenor">Period (1–24 months) <span class="required-marker" aria-hidden="true">*</span></label><input type="number" id="jbl-repayment-tenor" min="1" max="24" step="1" inputmode="numeric" placeholder="Months" value="${deps.escapeHtml(farmer.repayment_tenor_months || '')}" disabled><small class="jbl-field-error" data-error-message-for="repayment_tenor"></small></div>
+          <div class="form-row" data-jbl-field="monthly_instalment">
+          <label for="jbl-instalment">Monthly instalment (KES)</label>
+          <input type="number" id="jbl-instalment" inputmode="decimal" min="0.01" step="0.01" value="${deps.escapeHtml(farmer.payment_terms?.instalment || '')}">
+          <small class="jbl-field-error" data-error-message-for="monthly_instalment"></small>
+          </div>
+          <div class="form-row"><label class="payment-check"><input type="checkbox" id="jbl-no-instalment" ${farmer.payment_terms?.not_on_laf ? 'checked' : ''}> Not on LAF</label></div>
+          <div class="form-row form-row-wide"><label for="jbl-package">Payment product</label>
+          <select id="jbl-package"></select><small class="field-help" id="jbl-match" aria-live="polite"></small></div>
         </div>
         <small class="field-help" id="jbl-repayment-help">Enter the agreed terms from the LAF.</small>
       </section>
@@ -2164,7 +2180,7 @@
   function jblVisitDraftValues() {
     const values = {};
     (state().jblVisitDraftFields || []).forEach(id => {
-      values[id] = el(id)?.value || '';
+      values[id] = id === 'jbl-no-instalment' ? String(el(id)?.checked) : el(id)?.value || '';
     });
     return values;
   }
@@ -2203,7 +2219,8 @@
       status.dispatchEvent(new Event('change', {bubbles: true}));
     }
     Object.entries(draft.values).forEach(([id, value]) => {
-      if (id === 'jbl-status') return;
+      if (id === 'jbl-status' || id === 'jbl-package') return;
+      if (id === 'jbl-no-instalment') { el(id).checked = value === 'true'; return; }
       const field = el(id);
       if (!field) return;
       if (field.tagName === 'SELECT' && id !== 'jbl-reason-code' && value && !Array.from(field.options).some(option => option.value === value)) {
@@ -2212,6 +2229,10 @@
       field.value = value;
     });
     updateJblOutcomeRequirements();
+    if ('jbl-instalment' in draft.values) {
+      updatePackageOptions(false);
+      if ('jbl-package' in draft.values) el('jbl-package').value = draft.values['jbl-package'];
+    }
     el('jbl-reason-code')?.dispatchEvent(new Event('change', {bubbles: true}));
     if (jblLocationRefresh && ('jbl-county' in draft.values || 'jbl-sub-county' in draft.values)) {
       jblLocationRefresh(draft.values['jbl-county'] || '', draft.values['jbl-sub-county'] || '');
@@ -2513,6 +2534,31 @@
       || [0, 1].every(side => selected.some(item => item.side === side));
   }
 
+  function updatePackageOptions(initial) {
+    const select = el('jbl-package');
+    const input = el('jbl-instalment');
+    const missing = el('jbl-no-instalment').checked;
+    input.disabled = select.disabled || missing;
+    input.required = !input.disabled;
+    const amount = missing ? 0 : Number(input.value);
+    const months = el('jbl-repayment-tenor').value;
+    const entries = Object.entries(state().paymentPackages || {}).map(([key, pkg]) =>
+      ({key, name:pkg.name, expected:pkg.instalments[months]}));
+    if (amount) entries.sort((a,b) => Math.abs((a.expected ?? Infinity)-amount) - Math.abs((b.expected ?? Infinity)-amount));
+    const exact = entries.filter(item => item.expected === amount);
+    select.replaceChildren(new Option('Confirm during review', ''));
+    for (const item of entries) {
+      const delta = Math.abs(item.expected - amount);
+      const hint = item.expected && amount ? ' · ' + item.expected.toLocaleString('en-KE') + (delta ? ' (Δ ' + delta.toLocaleString('en-KE') + ')' : ' · Exact') : '';
+      select.add(new Option(item.name + hint, item.key));
+    }
+    const prior = state().selectedFarmer?.payment_terms;
+    select.value = initial && prior?.package?.key && String(prior.months) === months
+      ? prior.package.key : exact.length === 1 ? exact[0].key : '';
+    el('jbl-match').textContent = amount && !select.value && entries[0]?.expected
+      ? 'Closest: ' + entries.filter(item => item.expected).slice(0,2).map(item => item.name + ' · ' + item.expected.toLocaleString('en-KE')).join(' / ') : '';
+  }
+
   function updateJblRepaymentFields() {
     const section = el('jbl-repayment-section');
     if (!section) return;
@@ -2520,6 +2566,16 @@
     const forward = JBL_FORWARD_VISIT_STATUSES.has(el('jbl-status')?.value || '');
     section.hidden = !ready;
     el('jbl-repayment-upload-hint').hidden = ready || !forward;
+    const packageSelect = el('jbl-package');
+    packageSelect.disabled = el('jbl-no-instalment').disabled = !ready || !forward;
+    if (!packageSelect.options.length) {
+      el('jbl-instalment').oninput = el('jbl-repayment-tenor').oninput =
+        el('jbl-no-instalment').onchange = () => updatePackageOptions(false);
+      updatePackageOptions(true);
+    } else {
+      el('jbl-instalment').disabled = packageSelect.disabled || el('jbl-no-instalment').checked;
+      el('jbl-instalment').required = !el('jbl-instalment').disabled;
+    }
     ['jbl-repayment-day', 'jbl-repayment-tenor'].forEach(id => {
       const input = el(id);
       input.disabled = !ready || !forward;
@@ -2527,7 +2583,7 @@
       input.setAttribute('aria-required', String(input.required));
     });
     section.querySelectorAll('.required-marker').forEach(marker => { marker.hidden = !forward; });
-    el('jbl-repayment-help').textContent = forward ? 'Enter the agreed repayment day and period from the LAF before forwarding.' : 'Not required for this outcome. Existing repayment terms are kept.';
+    el('jbl-repayment-help').textContent = forward ? 'Use the signed LAF. Confirm the package if the amount was rounded.' : 'Not required for this outcome. Existing repayment terms are kept.';
   }
 
   function validateJblVisitFields() {
@@ -2569,6 +2625,8 @@
     });
     if (forward && hasCompleteJblLaf()) {
       const day = el('jbl-repayment-day')?.value.trim() || '';
+      if (!el('jbl-no-instalment').checked && !(Number(el('jbl-instalment').value) > 0))
+        errors.monthly_instalment = 'Enter the instalment or select Not on LAF.';
       const months = el('jbl-repayment-tenor')?.value.trim() || '';
       if (!/^[0-9]{1,2}$/.test(day) || Number(day) < 1 || Number(day) > 31) errors.repayment_date = 'Enter a repayment day from 1 to 31.';
       if (!/^[0-9]{1,2}$/.test(months) || Number(months) < 1 || Number(months) > 24) errors.repayment_tenor = 'Enter a repayment period from 1 to 24 whole months.';
@@ -3484,6 +3542,7 @@
       visitStatus, physical,
       nextVisitDate: visitStatus === 'Rescheduled' ? el('jbl-next-visit-date')?.value || '' : '',
       repaymentDate: forward ? el('jbl-repayment-day')?.value || '' : null,
+      paymentTerms: forward ? [el('jbl-instalment')?.value, el('jbl-no-instalment')?.checked, el('jbl-package')?.value] : null,
       repaymentTenor: forward ? el('jbl-repayment-tenor')?.value || '' : null,
       officer: el('jbl-officer')?.value || '',
       county: el('jbl-county')?.value || '',
@@ -3520,6 +3579,9 @@
     formData.set('next_visit_date', visitStatus === 'Rescheduled' ? el('jbl-next-visit-date')?.value || '' : '');
     if (forward && !heldIntake) {
       formData.set('repayment_date', el('jbl-repayment-day')?.value || '');
+      formData.set('monthly_instalment', el('jbl-instalment')?.value || '');
+      formData.set('not_on_laf', String(!!el('jbl-no-instalment')?.checked));
+      formData.set('payment_package', el('jbl-package')?.value || '');
       formData.set('repayment_tenor', el('jbl-repayment-tenor')?.value || '');
     }
     formData.set('reason_code', visitReason);

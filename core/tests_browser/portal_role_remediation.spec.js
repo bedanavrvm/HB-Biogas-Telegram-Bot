@@ -21,6 +21,7 @@ async function mountReview(page, mode = 'final_review') {
     window.fixtureState = {
       capabilities:new Set(['portal.credit.write','portal.final_review.write','portal.case.read','portal.jbl_media.view','portal.jbl_visit.write','portal.jbl_media.write']),
       metaStatuses:['Visited, Awaiting Credit Analysis','Rescheduled','Rejected by JBL'],
+      paymentPackages:{silver:{name:'Silver',instalments:{18:3600}}, premium:{name:'Premium',instalments:{18:4112}}},
       metaCounties:['Training county'],
       jblVisitDraftFields:['jbl-date','jbl-status','jbl-repayment-day','jbl-repayment-tenor'],
       metaDecisions:['Pending','Approved','Rejected','Deferred / On Hold'], metaImabOptions:['Yes','No','Pending'],
@@ -438,6 +439,15 @@ test('Visit repayment terms follow complete LAF selection and preserve their dra
   await expect(page.locator('#jbl-repayment-section')).not.toHaveClass(/jbl-support-card/);
   await expect(page.locator('#jbl-repayment-day')).toHaveAttribute('required','');
   await page.fill('#jbl-repayment-day','17');await page.fill('#jbl-repayment-tenor','18');
+  await page.fill('#jbl-instalment','3700');
+  await expect(page.locator('#jbl-package')).toHaveValue('');
+  await expect(page.locator('#jbl-match')).toContainText('Silver');
+  await page.fill('#jbl-instalment','3600');
+  await expect(page.locator('#jbl-package')).toHaveValue('silver');
+  await expect(page.locator('#jbl-instalment')).toHaveAttribute('required','');
+  await page.check('#jbl-no-instalment');
+  await expect(page.locator('#jbl-instalment')).toBeDisabled();
+  await page.uncheck('#jbl-no-instalment');
   await page.locator('#jbl-laf-media-previews .jbl-media-remove').click();
   await expect(page.locator('#jbl-repayment-section')).toBeHidden();
   await expect(page.locator('#jbl-repayment-day')).toHaveValue('17');
@@ -498,6 +508,7 @@ test('Server document page errors stay visible and retain the visit draft',async
   await page.evaluate(()=>{
     window.visitReply={ok:false,status:400,data:{error:'Missing evidence',field_errors:{client_id_front:'Capture Client ID front.',laf_page_2:'Capture LAF Page 2.'}}};
   });
+  await page.check('#jbl-no-instalment');
   await page.locator('#jbl-comment').fill('Retain this draft after rejection');
   await page.locator('#btn-submit-jbl').click();
   for(const category of ['CLIENT_ID','LAF'])await expect(page.locator(`[data-media-category="${category}"] > .miniapp-field-error`)).toBeVisible();

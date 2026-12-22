@@ -45,9 +45,9 @@ Omit `--reminders` for publication alone. JBL branch escalations start at the ca
 (default 120 hours). Subsequent reminders run from 09:00 Nairobi time each day while
 the case stays active. Each group message mentions the assigned officer
 and branch manager and links up to ten complaints, earliest deadline first.
-Tap a customer name in the Telegram table to open the complaint. Age counts
-completed 24-hour periods. **Verify** means HB has actioned the case and JBL
-needs to confirm the fix. If Telegram rejects the rich format as unsupported,
+Group reminders and JBL direct messages show Customer and Age. Tap a customer
+name to open the complaint. Age counts completed 24-hour periods.
+If Telegram rejects the rich format as unsupported,
 the bot sends an expandable list instead. A timeout never triggers this fallback.
 Scheduled runs skip deliveries already sent that day.
 Complaints IT can use **Settings > Teams > Preview reminders** to see how many
@@ -74,8 +74,8 @@ No HB summary goes to the group chat or WhatsApp.
 The summary includes JBL complaints waiting on HB, HB reports waiting on JBL,
 and HB reports ready for HB verification. Closed cases and cases awaiting JBL
 verification are excluded. All pending ages qualify. Overdue uses the stored
-deadline when present. Telegram DMs show a Customer, Age and Status table
-for each nonempty section. Tap a customer to open the complaint. Long tables
+deadline when present. Telegram DMs share one Customer and Age table across
+all sections in a message. Overdue appears beside the customer name. Long tables
 repeat the section heading on continuation messages. An unsupported format
 falls back to expandable lists.
 An uncertain or partially delivered digest is held for the day to avoid duplicates.

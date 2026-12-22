@@ -172,6 +172,7 @@
     const cards = (preview.rows || []).map((row, index) => `<details class="payment-preview-case">
       <summary><span><strong>${index + 1}. ${paymentValue(row.name) || 'UNNAMED CUSTOMER'}</strong><small>${paymentValue(row.cust_no) || 'NO CUSTOMER NUMBER'} · Order ${paymentValue(row.order_no) || '—'}</small></span><span class="payment-preview-case-total"><b>${paymentAmount(row.hb_invoice_amount) || '—'}</b><small>${paymentValue(row.payment_mode) || 'PAYMENT MODE NOT SET'} <span aria-hidden="true">⌄</span></small></span></summary>
       <dl>${fact('Name in IMAB', row.name_imab)}${fact('Branch', row.branch)}${fact('Loan officer', row.loan_officer)}${fact('Primary mobile', row.mobile_no)}${fact('Expected invoice', row.expected_invoice_amount, {amount: true})}${fact('Discount', row.discount, {amount: true})}${fact('HBG deposit', row.deposit_paid_hbg, {amount: true})}${fact('JBL deposit', row.deposit_paid_jbl, {amount: true})}${fact('Loan amount', row.loan_amount, {amount: true})}${fact('Repayment', row.repayment_dates)}${fact('Tenor', row.tenor)}${fact('Product', row.product)}${fact('Call-up comments', row.call_up_comments)}</dl>
+      ${row.pricing_warnings?.length ? `<p class="payment-preview-warning">${deps.escapeHtml(row.pricing_warnings.join(' · '))}</p>` : ''}
     </details>`).join('');
     const rows = (preview.rows || []).map((row, index) => `<tr>
       <td>${index + 1}</td><td>${deps.escapeHtml(deps.fmtDate(row.requisition_date))}</td>
@@ -180,7 +181,7 @@
       <td>${paymentValue(row.mobile_no)}</td><td>${paymentValue(row.secondary_mobile)}</td>
       <td>${paymentValue(row.branch)}</td><td>${paymentValue(row.loan_officer)}</td>
       <td class="amount">${paymentAmount(row.hb_invoice_amount)}</td>
-      <td class="amount">${paymentAmount(row.expected_invoice_amount)}</td>
+      <td class="amount">${paymentAmount(row.expected_invoice_amount)}${row.pricing_warnings?.length ? `<small>${deps.escapeHtml(row.pricing_warnings.join(' · '))}</small>` : ''}</td>
       <td class="amount">${paymentAmount(row.discount)}</td>
       <td class="amount">${paymentAmount(row.deposit_paid_hbg)}</td>
       <td class="amount">${paymentAmount(row.deposit_paid_jbl)}</td>
@@ -189,10 +190,13 @@
       <td>${paymentValue(row.product)}</td><td>${paymentValue(row.call_up_comments)}</td><td>${paymentValue(row.payment_mode)}</td>
     </tr>`).join('');
     const totals = preview.totals || {};
+    const check = preview.reconciliation;
+    const total = key => check?.incomplete.includes(key) ? 'Incomplete' : paymentAmount(totals[key]);
     return `<article class="payment-print-preview">
       <header><h3>JBL Payment Schedule${preview.draft ? ' — Draft' : ''}</h3><div><strong>Payment No:</strong> ${preview.draft ? 'Not assigned' : deps.escapeHtml(preview.payment_number || '-')}</div><div><strong>Clients:</strong> ${deps.escapeHtml(preview.ready_count || 0)}</div></header>
       ${preview.draft ? '<p class="payment-preview-draft">Draft preview only. No official payment number has been assigned.</p>' : ''}
       ${(preview.blocked || []).length ? `<details class="payment-preview-warning"><summary>${deps.escapeHtml(preview.blocked.length)} selected case(s) need attention before generation</summary><ul>${preview.blocked.map(item => `<li><strong>${deps.escapeHtml(item.customer_name || 'Unnamed customer')}</strong>: ${deps.escapeHtml((item.missing || []).join(', ') || 'Review payment details')}</li>`).join('')}</ul></details>` : ''}
+      ${check ? `<div class="payment-total-strip"><span>Expected <strong>${total('expected_invoice_amount')}</strong></span><span>Loan <strong>${total('loan_amount')}</strong></span><span>Variance (${check.compared}/${preview.rows.length}) <strong>${paymentAmount(check.variance)}</strong></span><span>Check <strong>${check.attention}</strong></span></div>` : ''}
       <div class="payment-total-strip"><span>Balance due <strong>${paymentAmount(totals.hb_invoice_amount) || '0'}</strong></span><span>Discount <strong>${paymentAmount(totals.discount) || '0'}</strong></span><span>HBG deposit <strong>${paymentAmount(totals.deposit_paid_hbg) || '0'}</strong></span><span>JBL deposit <strong>${paymentAmount(totals.deposit_paid_jbl) || '0'}</strong></span></div>
       <div class="payment-preview-switch" role="group" aria-label="Payment preview view"><button type="button" class="active" data-payment-preview-view="customers" aria-pressed="true">By customer</button><button type="button" data-payment-preview-view="sheet" aria-pressed="false">Full sheet</button></div>
       <div class="payment-preview-cases">${cards || '<p>No payment rows available.</p>'}</div>

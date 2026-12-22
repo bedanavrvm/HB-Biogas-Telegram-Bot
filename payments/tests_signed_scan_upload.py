@@ -18,6 +18,8 @@ from payments.services import add_cases, create_batch, review_case, submit_for_r
 
 class PaymentScanUploadTests(TestCase):
     def setUp(self):
+        from core.models import ComplianceAuditChainState
+        ComplianceAuditChainState.objects.get_or_create(singleton=1)
         self.actor = get_user_model().objects.create_superuser('synthetic-payment-signoff', '', 'test-only')
         DocumentSignoffPolicy.objects.update_or_create(document_type='payment', defaults={
             'workflow': 'jawabu_portal', 'approval_role': 'BUSINESS_ADMIN',
@@ -57,11 +59,50 @@ class PaymentScanUploadTests(TestCase):
                content_type='application/pdf'):
         values = {'signed_scan': SimpleUploadedFile(filename, b'%PDF-synthetic-signed-payment', content_type=content_type)}
         if attested:
-            values['attested_complete'] = 'true'
+            import hashlib
+            values.update(attested_complete='true', expected_version=str(self.document.version),
+                          expected_source_checksum=hashlib.sha256(bytes(self.document.file_content)).hexdigest())
         request = RequestFactory().post('/', values, HTTP_X_REQUEST_ID=request_id)
         request.portal_user = self.actor
         request.portal_access = self.access
         return portal_document_physical_signoff_upload(request, 'payment', str(self.document.pk))
+
+    def test_revised_excel_requires_new_approval_before_signing(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        from core.tests_payment_documents import synthetic_payment_template_bytes
+        from payments.revisions import upload, compare
+        from payments.services import PaymentBatchError, generate_reviewed_workbook, _refresh_batch_digest
+        _refresh_batch_digest(self.batch)
+        self.batch.save()
+        self.document.file_content = synthetic_payment_template_bytes()
+        self.document.validation_summary = {'preview_rows': [
+            {'farmer_id': str(self.farmer.pk), 'hb_invoice_amount': '1000'}]}
+        self.document.save()
+        book = load_workbook(BytesIO(self.document.file_content))
+
+        def edited(value):
+            book.active['N8'] = value
+            output = BytesIO()
+            book.save(output)
+            return output.getvalue()
+
+        with self.assertRaises(PaymentBatchError):
+            compare(self.document, edited('=1+2'))
+        batch = upload(self.batch.pk, str(self.document.pk), edited(1050),
+                       self.batch.revision, self.actor, 'revision-1')
+        self.document.refresh_from_db()
+        self.assertEqual(self.document.status, 'superseded')
+        self.assertEqual(batch.current_document.status, 'preview')
+        self.assertEqual(batch.current_document.version, 3)
+        batch = review_case(batch.pk, self.farmer.pk, decision='approved', comment='Checked.',
+                            expected_revision=batch.revision, actor=self.actor)
+        with self.captureOnCommitCallbacks(execute=True):
+            batch = generate_reviewed_workbook(batch.pk, expected_revision=batch.revision, actor=self.actor)
+        self.storage.return_value.upload.assert_called_once()
+        self.document = batch.current_document
+        self.assertEqual(load_workbook(BytesIO(self.document.file_content)).active['N8'].value, 1050)
+        self.assertEqual(self.upload().status_code, 200)
 
     def test_missing_attestation_reproduces_rejection_before_storage_or_completion(self):
         response = self.upload(attested=False)

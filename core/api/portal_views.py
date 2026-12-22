@@ -2471,7 +2471,7 @@ PORTAL_JBL_VISIT_DRAFT_FIELDS = (
     'jbl-visit-occurred',
     'jbl-next-visit-date',
     'jbl-repayment-day',
-    'jbl-repayment-tenor',
+    'jbl-repayment-tenor', 'jbl-instalment', 'jbl-no-instalment', 'jbl-package',
     'jbl-reason-code',
     'jbl-officer',
     'jbl-county',
@@ -2487,6 +2487,7 @@ PORTAL_JBL_VISIT_DRAFT_FIELDS = (
 @csrf_exempt
 @require_http_methods(["GET"])
 def portal_meta(request):
+    from payments.pricing import packages
     access_error = _portal_any_capability_error(request)
     if access_error:
         return access_error
@@ -2534,6 +2535,7 @@ def portal_meta(request):
         'branches': branches,
         'counties': [item['name'] for item in location_catalog['counties']],
         'location_catalog': location_catalog,
+        'payment_packages': packages(),
         'jbl_visit_current_statuses': [c[0] for c in JawabuFarmerMaster.JBL_VISIT_STATUS_CHOICES],
         'jbl_visit_statuses': [
             'Visited, Awaiting Credit Analysis', 'Rescheduled', 'Deferred / On Hold',
@@ -3963,7 +3965,7 @@ _PORTAL_JBL_VISIT_DRAFT_FIELD_LIMITS = {
     'jbl-visit-occurred': 5,
     'jbl-next-visit-date': 10,
     'jbl-repayment-day': 16,
-    'jbl-repayment-tenor': 16,
+    'jbl-repayment-tenor': 16, 'jbl-instalment': 16, 'jbl-no-instalment': 5, 'jbl-package': 64,
     'jbl-reason-code': 8,
     'jbl-officer': 255,
     'jbl-county': 255,
@@ -4361,6 +4363,7 @@ def portal_complete_jbl_visit(request, farmer_id: str):
             visit_occurred=visit_occurred, next_visit_date=body.get('next_visit_date'),
             repayment_date=body.get('repayment_date') if 'repayment_date' in body else None,
             repayment_tenor=body.get('repayment_tenor') if 'repayment_tenor' in body else None,
+            payment_input=body,
             visit_status=visit_status,
             reason_code=str(body.get('reason_code') or '').strip().casefold(),
             officer=str(body.get('officer') or '').strip() or sender,
@@ -6287,7 +6290,7 @@ def portal_payment_batch_case_review(request, batch_id, farmer_id):
     from payments.services import PaymentBatchError, review_case, serialize_batch
     try:
         batch = review_case(
-            batch.id, farmer_id, decision=body.get('decision'), comment=body.get('comment'),
+            batch.id, farmer_id, decision=body.get('decision'), comment=body.get('comment'), pricing=body.get('pricing'),
             expected_revision=body.get('revision'), actor=getattr(request, 'portal_user', None),
             request_id=_portal_request_id(request, body),
         )
@@ -6315,10 +6318,18 @@ def portal_payment_batch_generate(request, batch_id):
             return authority_error
     body = _portal_request_data(request)
     try:
-        batch = generate_reviewed_workbook(
-            batch.id, expected_revision=body.get('revision'), actor=getattr(request, 'portal_user', None),
-            actor_label=_portal_sender_from_request(request), request_id=_portal_request_id(request, body),
-        )
+        if request.FILES or body.get('action') == 'revise':
+            from payments.revisions import upload
+            file = request.FILES.get('revised_excel')
+            if not file or not file.name.lower().endswith('.xlsx') or file.size > 10 * 1024**2:
+                raise PaymentBatchError('Choose a revised .xlsx file up to 10 MB.')
+            batch = upload(batch.id, body.get('document_id'), file.read(), body.get('revision'),
+                           request.portal_user, _portal_request_id(request, body))
+        else:
+            batch = generate_reviewed_workbook(
+                batch.id, expected_revision=body.get('revision'), actor=getattr(request, 'portal_user', None),
+                actor_label=_portal_sender_from_request(request), request_id=_portal_request_id(request, body),
+            )
         return JsonResponse({'ok': True, 'batch': _serialize_portal_payment_batch(request, batch)})
     except PaymentBatchError as exc:
         return _portal_payment_batch_error(request, exc)
@@ -6417,6 +6428,7 @@ def portal_payment_batch_preview(request, batch_id):
             {'customer_name': item.farmer.customer_name, 'missing': ['Case is no longer active.']}
             for item in memberships if str(item.farmer_id) not in found_ids
         )
+    from payments.pricing import reconciliation
     amount_keys = ('hb_invoice_amount', 'expected_invoice_amount', 'discount', 'deposit_paid_hbg', 'deposit_paid_jbl', 'loan_amount')
     totals = {}
     for key in amount_keys:
@@ -6431,7 +6443,7 @@ def portal_payment_batch_preview(request, batch_id):
         'draft': not bool(batch.current_document_id),
         'payment_number': batch.payment_number if batch.current_document_id else '',
         'order_numbers': sorted({str(row.get('order_no')) for row in rows if row.get('order_no')}),
-        'ready_count': len(rows), 'rows': rows, 'totals': totals, 'blocked': blocked,
+        'ready_count': len(rows), 'rows': rows, 'totals': totals, 'blocked': blocked, 'reconciliation': reconciliation(rows),
     }})
 
 
@@ -8442,6 +8454,7 @@ def portal_create_and_complete_jbl_lead(request):
             farmer, categorized_files=categorized_files, visit_date=visit_date, visit_status=visit_status, visit_occurred=visit_occurred, next_visit_date=body.get('next_visit_date'),
             repayment_date=body.get('repayment_date') if 'repayment_date' in body else None,
             repayment_tenor=body.get('repayment_tenor') if 'repayment_tenor' in body else None,
+            payment_input=body,
             reason_code=str(body.get('reason_code') or '').strip().casefold(),
             officer=str(body.get('officer') or '').strip() or _portal_sender_from_request(request), comment=str(body.get('comment') or '').strip(),
             sender=_portal_sender_from_request(request), latitude=latitude, longitude=longitude,
@@ -9897,13 +9910,14 @@ def portal_payment_preview_data(request, order_number: str):
 
     readiness = payment_readiness(order_number)
     rows = [item.get('row') or {} for item in readiness.get('ready', [])]
+    from payments.pricing import reconciliation
     amount_keys = ('hb_invoice_amount', 'expected_invoice_amount', 'discount', 'deposit_paid_hbg', 'deposit_paid_jbl', 'loan_amount')
     totals = {}
     for key in amount_keys:
         values = [row.get(key) for row in rows if row.get(key) not in (None, '')]
         totals[key] = str(sum(values)) if values else None
     return JsonResponse({'ok': readiness.get('blocked_count', 0) == 0, 'preview': {
-        'order_number': order_number, 'payment_number': payment_number, 'rows': rows, 'totals': totals,
+        'order_number': order_number, 'payment_number': payment_number, 'rows': rows, 'totals': totals, 'reconciliation': reconciliation(rows),
         'ready_count': readiness.get('ready_count', 0), 'blocked': readiness.get('blocked', []),
     }, 'workbook_preview': None})
 

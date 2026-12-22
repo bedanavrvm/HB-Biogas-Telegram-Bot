@@ -135,22 +135,22 @@ def send(group_id, body, *, fallback=None):
 
 
 TABLE_START = ('<table bordered striped compact>'
-               '<tr><th>Customer</th><th align="right">Age</th><th>Status</th></tr>')
+               '<tr><th align="left">Customer</th><th align="center" valign="middle">Age</th></tr>')
 
 
-def telegram_row(link, age, stage, *, overdue=False):
-    status = {'Open': '🟢 Open', 'Acknowledged': '🟠 Acknowledged',
-              'Actioned': '🔵 Verify'}.get(stage, escape(stage))
-    age_label = f'{age}d' + (' 🔴 Overdue' if overdue else '')
-    return (f'<tr><td>{link}</td><td align="right">{age_label}</td><td>{status}</td></tr>',
-            f'{link}\n{age_label} · {status}')
+def telegram_row(link, age, *, overdue=False):
+    customer = link + (' <b>Overdue</b>' if overdue else '')
+    return (f'<tr><td align="left">{customer}</td><td align="center" valign="middle">{age}d</td></tr>',
+            f'{customer} · {age}d')
 
 
 def deliver(target, lines, reserved, day):
-    if target.channel == 'group':
+    if target.channel in ('group', 'dm'):
         count = len(lines)
-        heading = ('<b>⚠️ Overdue Complaints</b>',
-                   f'{day.day}-{day:%b-%Y} · {count} {"case" if count == 1 else "cases"}', target.label)
+        heading = ['<b>Overdue Complaints</b>',
+                   f'{day.day}-{day:%b-%Y} · {count} {"case" if count == 1 else "cases"}']
+        if target.channel == 'group':
+            heading.append(target.label)
         rows, entries = zip(*lines)
         table = f'<p>{"<br>".join(heading)}</p>' + TABLE_START + ''.join(rows) + '</table>'
         quote = '\n'.join(heading) + '\n<blockquote expandable>' + '\n\n'.join(entries) + '</blockquote>'
@@ -173,7 +173,7 @@ def deliver(target, lines, reserved, day):
             timeout=(3, 7), allow_redirects=False)
         response.raise_for_status()
         return str(response.json()['messages'][0]['id'])[:128]
-    return send(target.address, '\n'.join(lines))
+    raise ValueError('Unknown reminder channel')
 
 
 def delivery_issue(target, state):
@@ -332,8 +332,6 @@ def dispatch_jbl(*, seconds=15, now=None, preview=False, manual_group=None, comm
             if time.monotonic() >= deadline:
                 return counts
             lines = []
-            if target.channel == 'dm':
-                lines.append(f'<b>Overdue complaints</b> \u00b7 {day.day}-{day:%b-%Y}')
             reserved, cases = [], []
             with transaction.atomic():
                 keys = ids[offset:offset+10]
@@ -370,16 +368,9 @@ def dispatch_jbl(*, seconds=15, now=None, preview=False, manual_group=None, comm
                                       'officer_id': officer.pk,
                                       'officer': display_name(officer.get_full_name() or officer.get_username())})
                         continue
-                    link = f'<a href="{escape(url)}">{escape(name)}</a>'
-                    if target.channel == 'group':
-                        lines.append(telegram_row(link, age, stage))
-                        continue
-                    stage = {
-                        'Open': '\U0001f7e2 Open',
-                        'Acknowledged': '\U0001f7e0 Acknowledged',
-                        'Actioned': '\U0001f535 Actioned \u00b7 awaiting JBL verification',
-                    }[stage]
-                    lines.append(f'{link} \u00b7 {age} days \u00b7 {stage}')
+                    if target.channel in ('group', 'dm'):
+                        link = f'<a href="{escape(url)}">{escape(name)}</a>'
+                        lines.append(telegram_row(link, age))
             if not reserved:
                 continue
 

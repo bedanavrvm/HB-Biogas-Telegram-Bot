@@ -211,7 +211,8 @@ class VerificationTests(TestCase):
         self.assertIn('>5d</td>', body)
         self.assertIn('<b><i><a href="tg://user?id=200">', body)
         self.assertIn('</a></i></b>', body)
-        self.assertIn('\U0001f7e2 Open', body)
+        self.assertIn('<th align="center" valign="middle">Age</th>', body)
+        self.assertIn('<td align="center" valign="middle">5d</td>', body)
         self.assertNotIn('Opened', body)
         day = due.astimezone(reminders.ZoneInfo('Africa/Nairobi'))
         self.assertIn(f'{day.day}-{day:%b-%Y}', body)
@@ -252,8 +253,8 @@ class VerificationTests(TestCase):
         self.assertIn('10 cases', table)
         self.assertEqual(table.count('<tr>'), 11)
         self.assertIn('SYNTHETIC &amp; TEST &lt;A&gt; / SECOND CUSTOMER</a>', table)
-        self.assertLess(table.index('🔵 Verify'), table.index('🟠 Acknowledged'))
-        self.assertIn('🟢 Open', table)
+        self.assertEqual(table.count('</td>'), 20)
+        self.assertNotRegex(table, 'Status|Verify|Acknowledged|Open|[🟢🔴🟠🔵]')
         quote = post.call_args.kwargs['json']['text']
         self.assertIn('<blockquote expandable><a href="https://', quote)
         self.assertNotIn('<table', quote)
@@ -376,6 +377,9 @@ class VerificationTests(TestCase):
         self.assertEqual(result['sent'], 4)
         self.assertEqual(result['retry'], 1)
         self.assertEqual(telegram.call_count, 3)
+        for call in telegram.call_args_list:
+            self.assertIn(reminders.TABLE_START, call.args[1])
+            self.assertNotRegex(call.args[1] + call.kwargs['fallback'], 'Status|[🟢🔴🟠🔵]')
         self.assertIn('>SYNTHETIC CLIENT</a>', telegram.call_args.args[1])
         payload = email.call_args.args[0]
         self.assertIn('>SYNTHETIC CLIENT</a>', payload['html'])
@@ -517,9 +521,11 @@ class VerificationTests(TestCase):
         payload = email.call_args.args[0]
         self.assertEqual(payload['to'], ['hb@example.org'])
         table = send.call_args.args[1]
-        self.assertEqual(table.count(reminders.TABLE_START), 3)
-        self.assertEqual(table.count('</table>'), 3)
-        self.assertIn('🔵 Verify', table)
+        self.assertEqual(table.count(reminders.TABLE_START), 1)
+        self.assertEqual(table.count('</table>'), 1)
+        self.assertEqual(table.count('colspan="2"'), 3)
+        self.assertIn('</a> <b>Overdue</b></td>', table)
+        self.assertNotRegex(table + send.call_args.kwargs['fallback'], 'Status|Verify|[🟢🔴🟠🔵]')
         self.assertEqual(send.call_args.kwargs['fallback'].count('<blockquote expandable>'), 3)
         for body in [table, send.call_args.kwargs['fallback'], payload['html'], payload['text']]:
             for phrase in (*HEADINGS, 'AWAITING CLIENT', 'VERIFICATION CLIENT', 'Overdue'):

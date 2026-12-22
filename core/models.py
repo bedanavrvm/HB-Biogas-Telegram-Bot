@@ -2542,6 +2542,8 @@ class JawabuFarmerMaster(models.Model):
         help_text='Loan tenor captured before order/payment generation.',
     )
     repayment_tenor_months = models.PositiveSmallIntegerField(null=True, blank=True)
+    payment_terms = models.JSONField(default=dict, blank=True, editable=False,
+        db_comment='Portal LAF instalment and confirmed payment pricing snapshot, independent of SysUp.')
     payment_product = models.CharField(
         max_length=128, blank=True, default='',
         help_text='Payment document product value captured before order/payment generation.',
@@ -3491,6 +3493,9 @@ class ProductVersion(models.Model):
     repayment_frequency = models.CharField(
         max_length=16, choices=REPAYMENT_FREQUENCY_CHOICES, default=REPAYMENT_MONTHLY,
     )
+    payment_packages = models.JSONField(default=dict, blank=True,
+        help_text='Portal payment package overrides by key. See the Portal payment pricing runbook.',
+        db_comment='Versioned Portal supplier prices, financing terms and monthly instalment matrix.')
     quote_amount_field_key = models.SlugField(
         max_length=80, default='loan_amount',
         help_text='Origination/workflow variable containing the requested principal.',
@@ -3527,6 +3532,11 @@ class ProductVersion(models.Model):
     def clean(self):
         super().clean()
         errors = {}
+        from payments.pricing import validate_packages
+        try:
+            validate_packages(self.payment_packages)
+        except ValueError as exc:
+            errors['payment_packages'] = str(exc)
         self.currency = str(self.currency or '').upper().strip()
         if len(self.currency) != 3:
             errors['currency'] = 'Use a three-letter currency code.'
@@ -3558,7 +3568,7 @@ class ProductVersion(models.Model):
                     'product_id', 'version', 'status', 'currency', 'min_amount', 'max_amount',
                     'min_tenor', 'max_tenor', 'tenor_unit', 'interest_method', 'interest_rate',
                     'interest_rate_period', 'repayment_frequency', 'quote_amount_field_key',
-                    'quote_tenor_field_key', 'effective_from', 'effective_to', 'supersedes_id',
+                    'quote_tenor_field_key', 'payment_packages', 'effective_from', 'effective_to', 'supersedes_id',
                 )
                 changed = [
                     field for field in immutable_fields

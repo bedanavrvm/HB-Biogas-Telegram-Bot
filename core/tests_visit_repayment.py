@@ -38,7 +38,7 @@ class VisitRepaymentTests(TestCase):
     def visit(self, **values):
         from core.api.portal_views import portal_complete_jbl_visit
         request = RequestFactory().post('/synthetic-visit/', {
-            'client_request_id': 'synthetic-repayment-visit',
+            'client_request_id': 'synthetic-repayment-visit', 'monthly_instalment': '3600',
             'workflow_revision': self.farmer.workflow_revision,
             'visit_status': 'Visited, Awaiting Credit Analysis', 'visit_occurred': 'true',
             'visit_date': timezone.localdate().isoformat(), 'county': 'NAKURU', 'sub_county': 'Kieni',
@@ -67,14 +67,25 @@ class VisitRepaymentTests(TestCase):
         self.assertEqual(self.farmer.workflow_state, 'jbl_visit')
         self.assertFalse(self.farmer.pipeline_events.exists())
 
+    def test_forward_visit_requires_instalment_or_explicit_exception(self):
+        response = self.visit(repayment_date='15', repayment_tenor='12', monthly_instalment='')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('monthly_instalment', json.loads(response.content)['field_errors'])
+        response = self.visit(repayment_date='15', repayment_tenor='12', monthly_instalment='', not_on_laf='true')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.farmer.refresh_from_db()
+        self.assertTrue(self.farmer.payment_terms['not_on_laf'])
+
     def test_visit_saves_terms_in_same_revision_and_audits_them(self):
-        response = self.visit(repayment_date='15', repayment_tenor='12')
+        response = self.visit(repayment_date='15', repayment_tenor='12', payment_package='silver', monthly_instalment='4900')
         self.assertEqual(response.status_code, 200, response.content)
         self.farmer.refresh_from_db()
         self.assertEqual((self.farmer.repayment_day, self.farmer.repayment_tenor_months), (15, 12))
         self.assertEqual((self.farmer.repayment_date, self.farmer.repayment_tenor), ('15th', '12'))
         self.assertEqual(self.farmer.workflow_state, 'credit')
         event = self.farmer.pipeline_events.get(action='jbl_visit_completed')
+        self.assertEqual(event.new_values['payment_terms'], self.farmer.payment_terms)
+        self.assertEqual(self.farmer.payment_terms['package']['supplier'], 49999)
         self.assertEqual(event.new_values['repayment_day'], 15)
         self.assertEqual(event.new_values['repayment_tenor_months'], 12)
         self.assertEqual(event.revision_after, self.farmer.workflow_revision)

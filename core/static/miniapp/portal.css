@@ -5015,6 +5015,14 @@ body.portal-app .sheet-overlay :is(#sheet-info, .sheet-quick-actions, .case360-t
 .payment-primary-action.payment-primary-action-quiet { position:static; min-height:0; padding:2px 0; }
 .payment-state-note { color:var(--text-muted); font-size:12px; line-height:1.35; }
 .payment-scan-picker { min-height:44px; font-size:12px; }
+.payment-pricing { display:grid; gap:8px; min-width:0; }
+.payment-pricing select, .payment-pricing input[type=number] { width:100%; min-width:0; min-height:44px; }
+.payment-pricing .payment-check, .jbl-visit-sheet .form-row label.payment-check {
+  display:flex; align-items:center; gap:8px; min-height:44px; margin:0;
+}
+.payment-pricing .payment-check input, .jbl-visit-sheet .form-row #jbl-no-instalment {
+  width:18px; height:18px; min-height:0; margin:0; flex:none;
+}
 
 .payment-preview-switch { display:grid; grid-template-columns:1fr 1fr; gap:3px; margin:8px 0; padding:3px; border:1px solid #cbd5e1; border-radius:10px; background:#f1f5f9; }
 .payment-preview-switch button { min-height:38px; border:0; border-radius:7px; background:transparent; color:#475569; font-size:12px; font-weight:700; }

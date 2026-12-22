@@ -1604,6 +1604,7 @@
   async function readMeta() {
     const { ok, data } = await apiFetch('/meta/');
     if (!ok || !data || data.ok === false) return false;
+    state.paymentPackages = data.payment_packages || {};
     state.metaStatuses = data.jbl_visit_statuses || [];
     state.metaDecisions = data.credit_decisions || [];
     state.metaImabOptions = data.imab_created_options || [];

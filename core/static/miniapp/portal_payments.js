@@ -473,7 +473,7 @@
     const removeAction = canRemove ? '<button type="button" class="payment-remove-case">Remove</button>' : '';
     return `<details class="payment-current-case payment-review-${escape(item.decision)}${item.changed_since_review ? ' changed' : ''}${compact ? ' payment-case-row' : ''}" data-payment-case="${escape(item.farmer_id)}">
       <summary class="payment-case-heading"><span class="payment-case-title"><strong>${customerName}</strong>${compact && item.decision === 'approved' ? '' : badge}</span><span class="payment-case-summary-facts"><b>${escape(money(item.amount))}</b><small>${escape(item.payment_mode_label || 'Payment not recorded')} <i data-lucide="chevron-down" aria-hidden="true"></i></small></span></summary>
-      <div class="payment-case-expanded">${caseDetails(item)}${warning}<div class="payment-case-toolbar">${history}${modeAction}${removeAction}</div>
+      <div class="payment-case-expanded">${caseDetails(item)}${pricingFields(item,canReview)}${warning}<div class="payment-case-toolbar">${history}${modeAction}${removeAction}</div>
       ${canReview ? `<label class="payment-review-label">${item.changed_since_review ? 'Update prior comment for re-review' : 'Approval comment'}<textarea class="payment-review-comment" rows="2" placeholder="Record your reason or conditions">${escape(item.comment || '')}</textarea></label><div class="payment-case-actions"><button type="button" class="btn btn-secondary payment-return">Return</button><button type="button" class="btn btn-primary payment-approve">Approve</button></div>` : item.comment ? `<p class="payment-review-note"><strong>Review comment:</strong> ${escape(item.comment)}</p>` : ''}
       </div>
     </details>`;
@@ -600,6 +600,9 @@
     } else if (activeBatch.status === 'awaiting_scan') {
       const upload = activeBatch.can_upload_signed_scan ? '<label class="payment-scan-picker"><input type="file" id="payments-scan-file" accept="application/pdf,image/jpeg,image/png"><span id="payments-scan-label">Select signed scan</span></label><button type="button" class="btn btn-primary" id="payments-upload-scan">Upload signed copy</button>' : '<p class="payment-state-note">A configured document sign-off approver must upload the signed copy.</p>';
       target.innerHTML = upload;
+      if (activeBatch.can_generate && capability('portal.payment.generate')) {
+        target.insertAdjacentHTML('beforeend', '<label class="payment-scan-picker"><input type="file" accept=".xlsx" id="payment-revised-file"><span id="payment-revised-label">Select revised Excel</span></label><button class="btn btn-secondary" type="button" id="payment-revise">Upload revised Excel</button>');
+      }
     } else if (activeBatch.status === 'completed') {
       target.innerHTML = '';
     } else target.innerHTML = '';
@@ -835,10 +838,41 @@
     window.lucide?.createIcons?.();
   }
 
+  function pricingFields(item, canReview) {
+    const p = item.pricing;
+    if (!p) return '';
+    const terms = item.terms || {};
+    const changes = (item.corrections || []).map(c =>
+      `<p class="payment-case-warning">${escape(c.field.replaceAll('_',' '))} · ${escape(c.before || '—')} → ${escape(c.after)}</p>`).join('');
+    if (changes) return changes;
+    const options = {...deps.state?.paymentPackages};
+    if (terms.package?.key) options[terms.package.key] = terms.package;
+    const optionList = Object.entries(options).sort(([,a],[,b]) => {
+      const distance = pkg => Math.abs((pkg.instalments[item.months] ?? Infinity) - Number(terms.instalment));
+      return terms.instalment ? distance(a)-distance(b) : 0;
+    }).map(([key,pkg]) => `<option value="${escape(key)}" ${terms.package?.key === key ? 'selected' : ''}>${escape(pkg.name)}${pkg.instalments[item.months] ? ' · '+money(pkg.instalments[item.months]) : ''}</option>`).join('');
+    const display = value => value == null ? '—' : money(value);
+    return `<p>${escape(p.product || 'Product unconfirmed')} · Instalment ${display(terms.instalment)} · ${escape(item.months || '—')} months</p>
+      <p>Expected ${display(p.expected_invoice_amount)} · Loan ${display(p.loan_amount)} · Variance ${display(p.variance)}</p>
+      ${p.pricing_warnings?.length ? `<p class="payment-case-warning">${escape(p.pricing_warnings.join(' · '))}</p>` : ''}
+      ${canReview && !activeBatch.reviewing_revision ? `<div class="payment-pricing">
+        <label class="payment-review-label">Payment product<select data-package><option value="">Unconfirmed</option>${optionList}</select></label>
+        <label class="payment-review-label">Discount exception (KES)<input data-discount type="number" min="0" step=".01" placeholder="Standard" value="${escape(terms.discount || '')}"></label>
+        <label class="payment-check"><input type="checkbox" data-rodi ${terms.rodi ? 'checked' : ''}> RODI</label>
+        <label class="payment-review-label">RODI customer deposit (KES)<input data-customer-deposit type="number" min="0" step=".01" value="${escape(terms.customer_deposit || '')}"></label>
+        <label class="payment-check"><input type="checkbox" data-paid-jbl ${terms.paid_jbl ? 'checked' : ''}> Deposit paid to JBL</label>
+      </div>` : ''}`;
+  }
+
   async function reviewCase(card, decision, button) {
+    const fields = card.querySelector('.payment-pricing');
+    const pricing = fields ? {package: fields.querySelector('[data-package]').value,
+      discount: fields.querySelector('[data-discount]').value, paid_jbl: fields.querySelector('[data-paid-jbl]').checked,
+      customer_deposit: fields.querySelector('[data-customer-deposit]').value,
+      rodi: fields.querySelector('[data-rodi]').checked} : undefined;
     const comment = String(card.querySelector('.payment-review-comment')?.value || '').trim();
     if (!comment) return deps.showToast('Enter an approval comment for this case.', 'error');
-    if (await mutate(`/payments/batches/${activeBatch.id}/cases/${card.dataset.paymentCase}/review/`, {decision, comment}, button, decision === 'approved' ? 'Approving...' : 'Returning...')) {
+    if (await mutate(`/payments/batches/${activeBatch.id}/cases/${card.dataset.paymentCase}/review/`, {decision, comment, pricing}, button, decision === 'approved' ? 'Approving...' : 'Returning...')) {
       deps.showToast(decision === 'approved' ? 'Case approved.' : 'Case returned for correction.', 'success');
     }
   }
@@ -858,6 +892,26 @@
       deps.showToast('Payment batch cancelled. Its cases can be added to another batch.', 'success');
       await load({quiet: true});
     }
+  }
+
+  async function reviseExcel(button) {
+    const file = el('payment-revised-file')?.files?.[0];
+    if (!file) return deps.showToast('Select the corrected workbook.', 'warning');
+    if (!window.confirm('Replace the unsigned schedule with these corrections and reopen the changed rows for review?')) return;
+    const data = new FormData();
+    data.append('revised_excel', file);
+    data.append('action','revise');
+    data.append('document_id',activeBatch.current_document_id);
+    data.append('revision',String(activeBatch.revision));
+    const id = activeBatch.id;
+    deps.setButtonLoading(button,true,'Checking...');
+    try {
+      const response = await deps.portalApi.postForm(`/payments/batches/${id}/generate/`, data, deps.tg, {'X-CSRFToken': deps.getCookie('csrftoken') || ''});
+      if (!response.data?.ok) throw new Error(response.data?.error || 'Check the revised workbook.');
+      if (activeBatch?.id === id) { activeBatch = response.data.batch; renderDetail(); }
+      deps.showToast('Changed cases sent for review.', 'success');
+    } catch (error) { deps.showToast(error.message,'error'); }
+    finally { deps.setButtonLoading(button,false); }
   }
 
   async function uploadScan(button) {
@@ -925,6 +979,9 @@
         renderCandidates();
         if (restoreFocus) [...el('payments-list').querySelectorAll('.payment-candidate-checkbox')].find(input => input.value === id)?.focus();
         return;
+      }
+      if (event.target.id === 'payment-revised-file') {
+        el('payment-revised-label').textContent = event.target.files?.[0]?.name || 'Select revised Excel';
       }
       if (event.target.id === 'payments-scan-file') {
         const file = event.target.files?.[0]; el('payments-scan-label').textContent = file ? file.name : 'Select signed scan';
@@ -1005,6 +1062,7 @@
       if (target.closest('#payments-generate')) return mutate(`/payments/batches/${activeBatch.id}/generate/`, {}, target.closest('#payments-generate'), 'Generating...');
       if (target.closest('#payments-open-workbook')) return deps.downloadPortalFile({url: activeBatch.workbook_download_url, filename: activeBatch.workbook_filename || `Payment-${activeBatch.payment_number || 'workbook'}.xlsx`});
       if (target.closest('#payments-open-signed-copy')) return deps.openPortalLink(activeBatch.signed_scan_url);
+      if (target.closest('#payment-revise')) return reviseExcel(target.closest('#payment-revise'));
       if (target.closest('#payments-upload-scan')) return uploadScan(target.closest('#payments-upload-scan'));
       if (target.closest('#payments-cancel')) return cancelBatch(target.closest('#payments-cancel'));
       const card = target.closest('[data-payment-case]');

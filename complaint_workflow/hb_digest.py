@@ -49,20 +49,19 @@ def worklist(group, now):
 
 def messages(rows, day):
     title = f'<b>HB complaints</b> · {day.day}-{day:%b-%Y}'
-    body, quote, heading = f'<p>{title}</p>', title, None
+    body, quote, heading = f'<p>{title}</p>' + reminders.TABLE_START, title, None
     for row in rows:
         link = f'<a href="{escape(row["url"])}">{escape(row["name"])}</a>'
-        line, entry = reminders.telegram_row(link, row['age'], row['stage'], overdue=row['overdue'])
+        line, entry = reminders.telegram_row(link, row['age'], overdue=row['overdue'])
         section = f'<b>{escape(row["section"])}</b>'
-        header = f'<p>{section}</p>' + reminders.TABLE_START
+        header = f'<tr><th colspan="2" align="left">{section}</th></tr>'
         # The table is longer than its fallback. Split only between complete rows.
-        extra = len('</table>' + header) if heading != row['section'] else 0
+        extra = len(header) if heading != row['section'] else 0
         if heading and len(body) + extra + len(line) + len('</table>') > 3900:
             yield body + '</table>', quote + '</blockquote>'
-            body, quote, heading = f'<p>{title}</p>', title, None
+            body, quote, heading = f'<p>{title}</p>' + reminders.TABLE_START, title, None
         if heading != row['section']:
             if heading:
-                body += '</table>'
                 quote += '</blockquote>'
             heading = row['section']
             body += header

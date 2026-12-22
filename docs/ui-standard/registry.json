@@ -2566,6 +2566,48 @@
       "sha256": "4cb3dedbc06112b160bc8d7ecb3851120329e962afe20d798e1288146bf18afd",
       "review_reference": "docs/ui-standard/reviews/2026-12-22-complaint-detail.md",
       "reason": "Complaint detail card and stage-specific waiting indicators using local icons and reduced-motion support."
+    },
+    {
+      "path": "core/static/miniapp/portal.css",
+      "sha256": "e0c153a4e9880a876cff974a81467558f44e493d77a8b609fddb1e8ab2c26d0f",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-payment-pricing.md",
+      "reason": "Portal instalment, product confirmation, comparison and Excel revision controls reuse the repayment grid and payment review patterns."
+    },
+    {
+      "path": "core/static/miniapp/portal.js",
+      "sha256": "0137fed43fa2d07ae673b7052fd7b093ddbf790ea2a844ddaa96cfd1a45aa1c5",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-payment-pricing.md",
+      "reason": "Portal instalment, product confirmation, comparison and Excel revision controls reuse the repayment grid and payment review patterns."
+    },
+    {
+      "path": "core/static/miniapp/portal_farmer_sheet.js",
+      "sha256": "85d97aa5b9a3a3c50515d83abfd7c57691e2ff77d67681bf9b3c7655697afcb0",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-payment-pricing.md",
+      "reason": "Portal instalment, product confirmation, comparison and Excel revision controls reuse the repayment grid and payment review patterns."
+    },
+    {
+      "path": "core/static/miniapp/portal_requisitions.js",
+      "sha256": "7f4f23ecaa1dc21d85ae535f5b01fdcdf3854225ecb486420c6b658343cc04ab",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-payment-pricing.md",
+      "reason": "Portal instalment, product confirmation, comparison and Excel revision controls reuse the repayment grid and payment review patterns."
+    },
+    {
+      "path": "core/static/miniapp/portal_payments.js",
+      "sha256": "2570453275b8b8ae00a5263f8ede2d3f93237b6f71809ca5b0885f39e3f54ecf",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-payment-pricing.md",
+      "reason": "Portal instalment, product confirmation, comparison and Excel revision controls reuse the repayment grid and payment review patterns."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "6fca7fd5fddb8aec7ac092d159aba018f2b622b06494d1bed0302d811aba6780",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-payment-pricing.md",
+      "reason": "Portal instalment, product confirmation, comparison and Excel revision controls reuse the repayment grid and payment review patterns."
+    },
+    {
+      "path": "portal_lafs/static/portal_lafs/form.js",
+      "sha256": "157250a8d9e6849e74d0a5b88766859672005c17ab5250a2c6090cd65a1a7f2b",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-payment-pricing.md",
+      "reason": "Portal instalment, product confirmation, comparison and Excel revision controls reuse the repayment grid and payment review patterns."
     }
   ],
   "source_roots": [

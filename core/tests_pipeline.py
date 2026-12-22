@@ -1695,6 +1695,12 @@ class PortalMiniAppAuthTestCase(TestCase):
 
     @override_settings(PORTAL_WEBAPP_REQUIRE_TELEGRAM_AUTH=True, TELEGRAM_BOT_TOKEN='test-token', SECURE_SSL_REDIRECT=False)
     def test_jbl_visit_recovery_draft_is_staff_scoped_and_field_only(self):
+        from core.models import WorkflowRoleCapability
+        from core.services.workflow_capabilities import default_enabled_capability_keys
+        for key in default_enabled_capability_keys('jawabu_portal', 'JBL_OFFICER'):
+            WorkflowRoleCapability.objects.get_or_create(
+                workflow='jawabu_portal', role='JBL_OFFICER', capability_key=key, defaults={'effect': 'allow'})
+
         user = self.grant_portal_access(role='JBL_OFFICER', branches=['Ruiru'])
         farmer = JawabuFarmerMaster.objects.create(
             customer_name='Draft recovery farmer', national_id='49999111',
@@ -1711,6 +1717,9 @@ class PortalMiniAppAuthTestCase(TestCase):
                 'workflow_revision': 7,
                 'values': {
                     'jbl-date': '2026-08-03',
+                    'jbl-visit-occurred': 'true', 'jbl-next-visit-date': '',
+                    'jbl-repayment-day': '12', 'jbl-repayment-tenor': '18',
+                    'jbl-no-instalment': 'false', 'jbl-instalment': '3600', 'jbl-package': 'silver',
                     'jbl-status': 'JBL Visit Completed',
                     'jbl-reason-code': '',
                     'jbl-officer': 'Portal User',
@@ -1730,7 +1739,7 @@ class PortalMiniAppAuthTestCase(TestCase):
         self.assertEqual(saved.status_code, 200)
         restored = self.client.get(url, HTTP_X_TELEGRAM_INIT_DATA=self._signed_init_data())
         self.assertEqual(restored.status_code, 200)
-        self.assertEqual(restored.json()['draft']['payload']['values']['jbl-comment'], 'Draft note')
+        self.assertEqual(restored.json()['draft']['payload']['values'], payload['payload']['values'])
         self.assertEqual(restored.json()['draft']['payload']['saved_at'], 1_754_000_000_000)
         self.assertEqual(restored.json()['draft']['payload']['workflow_revision'], 7)
         self.assertEqual(restored.json()['draft']['revision'], 1)

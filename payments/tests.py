@@ -335,6 +335,23 @@ class PaymentBatchServiceTests(TestCase):
         self.assertTrue(batch.case_memberships.filter(farmer=unrelated, is_active=True).exists())
 
     @patch('payments.services.payment_readiness', side_effect=ready.__func__)
+    def test_review_pricing_snapshot_is_independent_of_sysup(self, _readiness):
+        farmer = self.farmer('03')
+        original = farmer.payment_product
+        batch = self.add(self.batch(), farmer, mode='LOAN-JAWABU')
+        batch = submit_for_review(batch.id, expected_revision=batch.revision)
+        batch = review_case(batch.pk, farmer.pk, decision='approved', comment='Prior discount confirmed',
+                            pricing={'package': 'silver', 'discount': '3000'},
+                            expected_revision=batch.revision, actor=self.user)
+        farmer.refresh_from_db()
+        self.assertEqual(farmer.payment_product, original)
+        self.assertEqual(farmer.payment_terms['discount'], '3000')
+        row = serialize_batch(batch)['cases'][0]
+        self.assertEqual(row['pricing']['loan_amount'], 51000)
+        self.assertIn('Discount exception', row['pricing']['pricing_warnings'])
+        self.assertEqual(row['decision'], 'approved')
+
+    @patch('payments.services.payment_readiness', side_effect=ready.__func__)
     def test_review_progress_is_durable_and_changed_values_invalidate_only_that_case(self, _readiness):
         first_farmer, second_farmer = self.farmer('03'), self.farmer('04')
         batch = self.batch()

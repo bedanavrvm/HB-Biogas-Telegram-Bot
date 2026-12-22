@@ -106,7 +106,7 @@
         farmer.visit_evidence = farmer.visit_evidence || {};
         if (data.active_source === 'form') farmer.visit_evidence.LAF = data.evidence_ready ? 1 : 0;
         farmer.workflow_revision = data.case_revision || farmer.workflow_revision;
-        onChange?.();
+        onChange?.(data.active_source === 'form' && data.evidence_ready ? data.version?.values : null);
       };
       const paint = () => {
         if (!panel.isConnected) return;

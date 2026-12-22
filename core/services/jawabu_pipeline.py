@@ -727,6 +727,7 @@ def log_jbl_visit(
     next_visit_date: date | str | None = None,
     repayment_date: str | None = None,
     repayment_tenor: str | None = None,
+    payment_input=None,
     reason_code: str = '',
     comment: str = '',
     sender: str = '',
@@ -796,6 +797,12 @@ def log_jbl_visit(
     repayment_before = {}
     if visit_status in JBL_FORWARD_STATUSES:
         repayment_terms, _ = jbl_repayment_terms(farmer, repayment_date=repayment_date, repayment_tenor=repayment_tenor)
+        if payment_input is not None:
+            from payments.pricing import visit_terms
+            try:
+                repayment_terms['payment_terms'] = visit_terms(payment_input, repayment_terms['repayment_tenor_months'], farmer.payment_terms)
+            except ValueError as exc:
+                return False, str(exc)
         repayment_before = {field: getattr(farmer, field) for field in repayment_terms}
         for field, value in repayment_terms.items():
             setattr(farmer, field, value)
@@ -1007,6 +1014,7 @@ def complete_jbl_visit(
     next_visit_date: date | str | None = None,
     repayment_date: str | None = None,
     repayment_tenor: str | None = None,
+    payment_input=None,
     reason_code: str = '',
     comment: str = '',
     sender: str = '',
@@ -1122,6 +1130,12 @@ def complete_jbl_visit(
     if already_completed:
         farmer.refresh_from_db()
         return True, '', {'already_completed': True, 'evidence_saved': True, 'stored_count': 0}
+    if payment_input is not None and visit_status in JBL_FORWARD_STATUSES:
+        from payments.pricing import visit_terms
+        try:
+            visit_terms(payment_input, repayment_tenor, farmer.payment_terms)
+        except ValueError as exc:
+            return False, str(exc), {'evidence_saved': False, 'field_errors': {'monthly_instalment': str(exc)}}
     if reason_code:
         from core.services.jawabu_approvals import validate_pipeline_reason, JawabuApprovalError
         try:
@@ -1183,7 +1197,7 @@ def complete_jbl_visit(
 
     try:
         transition_ok, transition_error = log_jbl_visit(
-            farmer,
+            farmer, payment_input=payment_input,
             visit_date=visit_date,
             officer=officer,
             visit_status=visit_status,
@@ -2332,6 +2346,7 @@ def farmer_to_card(
         'repayment_day': farmer.repayment_day or parse_repayment_day(farmer.repayment_date),
         'repayment_day_label': format_repayment_day(farmer.repayment_day or farmer.repayment_date).lower(),
         'repayment_tenor': farmer.repayment_tenor,
+        'payment_terms': farmer.payment_terms,
         'repayment_tenor_months': farmer.repayment_tenor_months or parse_tenor_months(farmer.repayment_tenor),
         'payment_product': farmer.payment_product,
         'product_id': farmer.product_id,

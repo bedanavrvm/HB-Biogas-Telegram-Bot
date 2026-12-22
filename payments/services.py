@@ -105,6 +105,7 @@ def payment_review_facts(farmer: JawabuFarmerMaster, payment_mode: str = '') -> 
         'farmer_id': str(farmer.pk),
         'payment_mode': str(payment_mode or '').strip().upper(),
         'binding_policy': 'payment_facts_v2',
+        **({'payment_terms': farmer.payment_terms} if farmer.payment_terms else {}),
         'customer_no': farmer.customer_no,
         'customer_name': farmer.customer_name,
         'national_id': farmer.national_id,
@@ -268,7 +269,7 @@ def _supersede_document(batch):
     if not batch.current_document_id:
         return
     document = PaymentDocument.objects.select_for_update().get(pk=batch.current_document_id)
-    if document.status in {'awaiting_scan', 'final'}:
+    if document.status in {'awaiting_scan', 'final', 'preview'}:
         document.status = 'superseded'
         document.validation_summary = {
             **(document.validation_summary or {}),
@@ -560,7 +561,7 @@ def submit_for_review(batch_id, *, expected_revision, actor=None, request_id='')
 
 
 @transaction.atomic
-def review_case(batch_id, farmer_id, *, decision: str, comment: str, expected_revision, actor=None, request_id=''):
+def review_case(batch_id, farmer_id, *, pricing=None, decision: str, comment: str, expected_revision, actor=None, request_id=''):
     decision = str(decision or '').strip().lower()
     if decision not in {PaymentCaseReview.DECISION_APPROVED, PaymentCaseReview.DECISION_RETURNED}:
         raise PaymentBatchError('Choose Approve or Return for correction.')
@@ -569,7 +570,8 @@ def review_case(batch_id, farmer_id, *, decision: str, comment: str, expected_re
         raise PaymentBatchError('Enter an approval comment for this case.')
     replayed = _replayed_batch(
         request_id, action='case_reviewed', batch_id=batch_id,
-        metadata={'farmer_id': str(farmer_id), 'decision': decision, 'comment': comment},
+        metadata={'farmer_id': str(farmer_id), 'decision': decision, 'comment': comment,
+                  **({'pricing_digest': _digest(pricing)} if pricing is not None else {})},
     )
     if replayed:
         return replayed
@@ -586,10 +588,29 @@ def review_case(batch_id, farmer_id, *, decision: str, comment: str, expected_re
     ).first()
     if not membership:
         raise PaymentBatchError('This case is not currently in the payment batch.')
+    if reopening_generated_workbook and payment_reviews_current(batch):
+        raise PaymentBatchError('The generated payment workbook is awaiting its signed copy, not another review.')
+    revision = (batch.current_document.validation_summary or {}).get('revision_changes') if batch.current_document_id else None
+    if revision and not reopening_generated_workbook:
+        _refresh_batch_digest(batch)
+        if decision == 'returned' or batch.current_document.validation_summary['source_digest'] != batch.batch_digest:
+            _supersede_document(batch)
+            _invalidate_current_reviews(batch)
+        elif str(farmer_id) not in revision or pricing is not None:
+            raise PaymentBatchError('Review only the corrected rows of this workbook.')
+    elif pricing is not None and decision == 'approved':
+        from .pricing import review_terms
+        farmer = membership.farmer
+        try:
+            terms = review_terms(farmer, pricing)
+        except ValueError as exc:
+            raise PaymentBatchError(str(exc)) from exc
+        if terms != farmer.payment_terms:
+            farmer.payment_terms = terms
+            farmer.workflow_revision += 1
+            farmer.save(update_fields=['payment_terms', 'workflow_revision', 'updated_at'])
     digest = case_payment_digest(membership.farmer, membership.payment_mode)
     if reopening_generated_workbook:
-        if payment_reviews_current(batch):
-            raise PaymentBatchError('The generated payment workbook is awaiting its signed copy, not another review.')
         _supersede_document(batch)
     review, _ = PaymentCaseReview.objects.select_for_update().get_or_create(membership=membership)
     from core.services.activity_changes import recorded_changes
@@ -621,6 +642,7 @@ def review_case(batch_id, farmer_id, *, decision: str, comment: str, expected_re
         batch, 'case_reviewed', actor=actor, request_id=request_id,
         metadata={
             'farmer_id': str(farmer_id), 'decision': decision, 'comment': comment,
+            **({'pricing_digest': _digest(pricing)} if pricing is not None else {}),
             'changes': review_changes,
             'generated_workbook_superseded': reopening_generated_workbook,
             'review_binding_policy': 'payment_facts_v2',
@@ -655,6 +677,7 @@ def generate_reviewed_workbook(batch_id, *, expected_revision, actor=None, actor
         ]
         if stale_case_ids:
             invalidated = _invalidate_current_reviews(batch)
+            _supersede_document(batch)
             batch.status = PaymentBatch.STATUS_IN_REVIEW
             batch.confirmed_by = None
             batch.confirmed_at = None
@@ -666,6 +689,9 @@ def generate_reviewed_workbook(batch_id, *, expected_revision, actor=None, actor
                 metadata={'farmer_ids': stale_case_ids, 'invalidated_reviews': invalidated},
             )
         else:
+            if batch.current_document_id and batch.current_document.validation_summary.get('revision_changes'):
+                from .revisions import accept_revision
+                return accept_revision(batch, actor, actor_label, request_id)
             comments = {str(item.farmer_id): item.review.comment for item in memberships}
             case_payment_modes = {str(item.farmer_id): item.payment_mode for item in memberships}
             farmer_ids = list(comments)
@@ -733,6 +759,7 @@ def generate_reviewed_workbook(batch_id, *, expected_revision, actor=None, actor
         if (
             batch.revision != generation_revision
             or batch.batch_digest != generation_digest
+            or not payment_reviews_current(batch)
             or batch.status != PaymentBatch.STATUS_REVIEW_COMPLETE
         ):
             conflict = True
@@ -883,7 +910,7 @@ def serialize_batch(batch: PaymentBatch, *, include_cases=True, visible_farmer_i
         'deposit_paid_hbg': 'Deposit', 'deposit_paid_jbl': 'Deposit', 'payment_mode': 'Payment mode',
         'preferred_repayment_day': 'Repayment terms', 'preferred_repayment_source': 'Repayment terms',
         'repayment_tenor_months': 'Repayment terms', 'repayment_tenor': 'Repayment terms',
-        'payment_product': 'Product', 'product_version_id': 'Product',
+        'payment_terms': 'Payment terms', 'payment_product': 'Product', 'product_version_id': 'Product',
         'final_decision': 'Final approval', 'final_decided_at': 'Final approval',
     }
     for item in memberships:
@@ -900,7 +927,14 @@ def serialize_batch(batch: PaymentBatch, *, include_cases=True, visible_farmer_i
             current_facts = json.loads(json.dumps(payment_review_facts(item.farmer, item.payment_mode), cls=DjangoJSONEncoder))
             prior = previous_facts.get(str(item.farmer_id), {})
             changed_fields = sorted({label for key, label in field_groups.items() if prior and prior.get(key) != current_facts.get(key)}) if changed else []
+            from .pricing import calculate
+            from core.services.requisition import requisition_deposit_values
+            preview = calculate(item.farmer, item.payment_mode, *requisition_deposit_values(item.farmer))
+            corrections = (batch.current_document.validation_summary or {}).get('revision_changes', {}) if batch.current_document_id else {}
             cases.append({
+                'pricing': preview, 'terms': item.farmer.payment_terms,
+                'months': item.farmer.repayment_tenor_months,
+                'corrections': corrections.get(str(item.farmer_id), []),
                 'farmer_id': str(item.farmer_id),
                 'case_reference': display_case_reference(item.farmer),
                 'customer_name': item.farmer.customer_name,
@@ -993,6 +1027,8 @@ def serialize_batch(batch: PaymentBatch, *, include_cases=True, visible_farmer_i
         'receipt_batch_id': receipt_id, 'held_items': held_items,
         'payment_mode_summary': payment_mode_summary, 'payment_mode_counts': mode_counts,
         'status': batch.status, 'status_label': batch.get_status_display(),
+        'reviewing_revision': bool(batch.current_document_id and batch.current_document.status == 'preview'
+                                   and batch.current_document.validation_summary.get('revision_changes')),
         'requires_re_review': requires_re_review,
         'approval_queue_status': PaymentBatch.STATUS_IN_REVIEW if requires_re_review else batch.status,
         'revision': batch.revision, 'counts': counts, 'total_amount': str(total),

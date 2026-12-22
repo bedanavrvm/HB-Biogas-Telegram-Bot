@@ -102,11 +102,17 @@ def _detect_header_row(ws) -> int:
 
 def _column_mapping_from_headers(ws, header_row: int) -> dict[str, int]:
     mapping = {}
+    # A generated schedule can have customer text immediately below the headings.
+    first_is_data = any(
+        str(ws.cell(header_row, col).value or '').strip().upper().rstrip('.:') == 'NO'
+        and str(ws.cell(header_row + 1, col).value or '').isdigit()
+        for col in range(1, ws.max_column + 1)
+    )
     for col in range(1, ws.max_column + 1):
         header_text = str(ws.cell(row=header_row, column=col).value or '')
         text = ' '.join(
             str(ws.cell(row=row, column=col).value or '')
-            for row in (header_row, header_row + 1)
+            for row in range(header_row, header_row + (1 if first_is_data else 2))
         )
         words = _words(text)
         header_words = _words(header_text)
@@ -123,7 +129,11 @@ def _column_mapping_from_headers(ws, header_row: int) -> dict[str, int]:
             mapping['name_imab'] = col
         elif words == {'NAME'} or ('NAME' in words and 'IMAB' not in words):
             mapping.setdefault('name', col)
-        elif 'PRIMARY' in words and 'MOBILE' in words:
+        elif header_upper in ('ID NO', 'ID NO.', 'NATIONAL ID'):
+            mapping['national_id'] = col
+        elif header_upper in ('VISIT DATE', 'JBL VISIT DATE'):
+            mapping['visit_date'] = col
+        elif header_upper in ('MOBILE NO', 'MOBILE NO.') or ('PRIMARY' in words and 'MOBILE' in words):
             mapping['mobile_no'] = col
         elif 'SECONDARY' in words and 'MOBILE' in words:
             mapping['secondary_mobile'] = col
@@ -216,7 +226,7 @@ def _sum_columns_from_config(config: dict[str, str], columns: dict[str, int]) ->
         except ValueError:
             pass
     if result:
-        return tuple(result)
+        return tuple(dict.fromkeys(result + [columns[k] for k in ('expected_invoice_amount', 'loan_amount') if k in columns]))
     return tuple(
         columns[key]
         for key in (
@@ -438,8 +448,7 @@ def _row_payload(
     if not _final_approval_satisfies_payment_readiness(farmer):
         missing.append('Current final approval')
 
-    # SysUp's saved product label is sufficient for the payment workbook.
-    # Catalogue administration is not an officer-facing payment warning.
+    # Existing document requirements remain independent of pricing warnings.
     if farmer.product_version_id:
         from core.services.product_catalog import missing_product_requirements
 
@@ -471,13 +480,11 @@ def _row_payload(
         'branch': str(farmer.system_branch or farmer.branch or '').upper(),
         'loan_officer': str(farmer.system_loan_officer or farmer.jbl_officer or '').upper(),
         # BALANCE DUE from the source invoice is the amount used for payment.
-        # Expected Invoice Amount stays blank until its formula is agreed.
         'hb_invoice_amount': farmer.balance_due,
-        'expected_invoice_amount': None,
-        'discount': farmer.discount,
+        'national_id': farmer.national_id,
+        'visit_date': farmer.jbl_visit_date,
         'deposit_paid_hbg': hbg_deposit,
         'deposit_paid_jbl': jbl_deposit,
-        'loan_amount': None,
         'payment_mode': str((case_payment_modes or {}).get(str(farmer.id), '') or '').upper(),
         'repayment_dates': repayment_day,
         'tenor': farmer.repayment_tenor,
@@ -493,6 +500,9 @@ def _row_payload(
         'farmer_id': str(farmer.id),
         'order_call_up_comments': str(farmer.final_decision_comment or '').strip().upper(),
     }
+    from payments.pricing import calculate
+    row.update(calculate(farmer, row['payment_mode'], hbg_deposit, jbl_deposit))
+    warnings.extend(row['pricing_warnings'])
     return row, missing, warnings, invoice, identity
 
 
@@ -576,7 +586,7 @@ def _set_cell(ws, row: int, col: int | None, value):
         return
     if isinstance(value, (date, datetime)):
         cell.value = value
-        cell.number_format = 'dd-mm-yyyy'
+        cell.number_format = 'dd/mm/yyyy'
     elif isinstance(value, Decimal):
         cell.value = _xlsx_number(value)
     else:
@@ -627,7 +637,8 @@ def _write_payment_rows(ws, layout: PaymentTemplateLayout, rows: list[dict[str, 
 
     totals_row = first_data_row + count
     for col in layout.sum_columns:
-        if col == layout.columns.get('expected_invoice_amount'):
+        if any(layout.columns.get(field) == col and any(r.get(field) is None for r in rows)
+               for field in ('expected_invoice_amount', 'loan_amount')):
             ws.cell(row=totals_row, column=col, value='')
             ws.cell(row=totals_row, column=col).number_format = '#,##0'
             continue
