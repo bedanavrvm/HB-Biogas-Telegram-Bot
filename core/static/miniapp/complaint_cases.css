@@ -304,16 +304,47 @@ button{transition:border-color .16s ease,background-color .16s ease,color .16s e
 .complaint-cases-app :is(.status-pill,.report-status).acknowledged { background: #fff1c9; color: #784800; }
 .complaint-cases-app :is(.status-pill,.report-status).actioned { background: #e0edff; color: #174789; }
 
-.case-summary {position:relative}
-.case-summary .case-title {align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:5px;min-height:36px;padding-right:42px}
-.case-summary .case-title .case-reference {margin:0 auto 0 0}
-.case-summary .complaint-correction-toggle {position:absolute;right:12px;top:12px}
-#detailName {margin:4px 0 0;overflow-wrap:anywhere}
-#detailIdentifiers {margin-top:4px}
-.case-summary p:empty {display:none}
-#detailSync {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.panel.case-summary {position:relative;padding:12px;overflow-wrap:anywhere}
+.case-summary .case-title {align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:5px;min-height:44px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.case-summary:has(#complaint-correction:not([hidden])) .case-title {padding-right:42px}
+.case-summary .case-title .case-reference,.detail-customer,.detail-badges,#sheetState {display:flex;align-items:center;gap:6px}
+.case-summary .case-title .case-reference {margin:0 auto 0 0;min-width:0;font-size:18px;line-height:1.2}
+.case-summary .case-reference .lucide {box-sizing:border-box;width:30px;height:30px;flex-basis:30px;padding:6px;border-radius:8px;background:var(--soft)}
+.detail-badges {gap:4px;margin-left:auto}
+.detail-badges .status-pill {font-size:11px;font-weight:650}
+.detail-badges .status-pill::before,#sheetState[data-state="success"]::before {content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.case-summary .complaint-correction-toggle {position:absolute;right:12px;top:12px;background:var(--soft)}
+.detail-customer {margin:9px 0 5px}
+#detailName {margin:0;font-size:16px;line-height:1.35}
+.detail-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.detail-grid > span,.detail-note {display:flex;align-items:center;gap:6px;min-width:0;padding:6px 8px;border-radius:8px;background:var(--soft);font-size:12px;line-height:1.4;font-weight:500;font-variant-numeric:tabular-nums}
+.detail-grid > span:last-child:nth-child(odd) {grid-column:1/-1}
+.detail-grid .lucide,.detail-customer .lucide,.detail-note .lucide {color:var(--secondary-text);width:15px;height:15px;flex-basis:15px}
+#detailIdentifiers > span {font-size:13px;font-weight:650;min-height:36px}
+#detailIdentifiers a,.detail-grid .complaint-type .lucide {color:var(--tg-theme-link-color,#1674d1)}
+.detail-grid .complaint-type {font-size:13px;font-weight:700}
+.detail-note {margin:8px 0;align-items:flex-start;background:var(--bg);border:1px solid var(--line)}
+.detail-note .lucide {margin-top:3px}
+#detailDescription {margin:0;font-size:14px;font-weight:400;white-space:pre-wrap}
+#detailSync {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:7px;border-top:1px solid var(--line)}
+#sheetState {color:var(--secondary-text);font-size:12px}
+#sheetState .lucide {width:19px;height:19px;flex-basis:19px}
+#sheetState[data-state="success"] {color:var(--success)}
+#sheetState[data-state="pending"],#sheetState[data-state="suspended"] {color:var(--warning)}
+#sheetState[data-state="failed"] {color:var(--danger)}
+.detail-accessible {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:380px){
+  .case-summary .case-reference .lucide {display:none}
+  .detail-grid > span {padding:5px;gap:4px}
+  .detail-badges .status-pill {padding:4px 6px}
+}
 #detailSync button, #cameraOverlay #cameraCloseBtn {flex:0 0 36px;max-width:36px;width:36px;min-width:36px;height:36px;min-height:36px;padding:8px}
-#detailSync button:disabled svg {animation:complaint-refresh 1s linear infinite}
+@media(prefers-reduced-motion:no-preference){
+  #detailSync button:disabled svg {animation:complaint-refresh 1s linear infinite}
+  #sheetState[data-state="pending"] svg {animation:sheet-pulse 1.4s ease-in-out infinite}
+  #sheetState[data-state="success"]::before {animation:sheet-pulse 1.4s ease-in-out 2}
+}
+@keyframes sheet-pulse {50% {opacity:.45;transform:scale(1.18)}}
 @keyframes complaint-refresh {to{transform:rotate(360deg)}}
 #assignPanel {display:grid;gap:8px;padding-block:10px}
 .legacy-flag {display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:3px 7px;background:#ede9fe;color:#55349d}
@@ -343,10 +374,7 @@ button{transition:border-color .16s ease,background-color .16s ease,color .16s e
 #waitingForTeam {margin:0;padding:6px 12px;font-size:14px}
 #activityList .previous-comments {font-size:13px;min-height:40px;color:var(--accent)}
 
-#detailCaseId, #detailIdentifiers span, #detailMeta .complaint-type {
-  font-size: 15px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums;
-}
-#detailIdentifiers, #detailMeta {flex-wrap:wrap}
+#detailCaseId {font-variant-numeric:tabular-nums}
 #waitingForTeam:not([hidden]), .file-state, .history-file, #acknowledgeLabel:not([hidden]) {
   display:flex; gap:7px; align-items:center;
 }

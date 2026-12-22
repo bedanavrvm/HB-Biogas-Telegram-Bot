@@ -516,17 +516,32 @@ for (const width of [320,390,768,1280]) test('complaint layout '+width,async ({p
   await page.evaluate(()=>{
     const base={case_id:'test',reference_number:'CMP-123',status:'OPEN',reported_at:'01/12/2026 09:30',
       customer_name:'TRAINING CUSTOMER WITH A LONG NAME', customer_id:'12345678',customer_phone:'0700000000',
-      category:'Service',description:'Valve needs inspection.',addressed_to:'HB',sync_status:'success',
+      category:'Service',branch:'Biogas Unit',assigned_to:'TEST OFFICER',description:'Valve needs inspection.',addressed_to:'HB',sync_status:'success',
       sheet_projection_enabled:true,workflow_version:2,actions:{assign:true},updates:[],evidence:[]};
     const legacy={...base,case_id:'old',source_attribution:{type:'legacy_workbook',label:'Legacy workbook'},
       actions:{close:true},workflow_version:1,updates:[{action:'legacy_imported',note:'Historical source snapshot.',
         legacy_sections:[{label:'HB feedback',text:'Valve repaired.'}],created_at:'01/12/2026 10:00'}]};
-    window.ComplaintCasesMiniAppApi.postJson=async path=>path==='cases/'?{cases:[base,legacy]}:
-      {case:path.includes('/old/')?legacy:base};
+    window.ComplaintCasesMiniAppApi.postJson=async path=>{
+      if(path==='cases/')return {cases:[base,legacy]};
+      if(path.endsWith('/sync-retry/'))return {case:{...base,sync_status:'pending'}};
+      if(path==='publication/pump/')return new Promise(resolve=>{window.finishSync=()=>resolve({more:false});});
+      return {case:path.includes('/old/')?legacy:base};
+    };
   });
   await page.locator('#createView [data-back]').click();
   await page.locator('[data-case-id=test]').click();
   await page.screenshot({path:info.outputPath('native.png')});
+  await expect(page.locator('#detailMeta > span')).toHaveCount(4);
+  await expect(page.locator('#sheetState')).toHaveAttribute('data-state','success');
+  await expect(page.locator('#detailSync button')).toHaveCount(1);
+  expect(await page.locator('.case-summary').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  if(width===390){
+    await page.getByRole('button',{name:'Retry publication'}).click();
+    await expect(page.locator('#sheetState')).toHaveAttribute('data-state','pending');
+    await page.evaluate(()=>window.finishSync());
+    await expect(page.locator('#sheetState')).toHaveAttribute('data-state','success',{timeout:8000});
+    await expect(page.locator('#detailSync button')).toHaveCount(1);
+  }
   expect((await page.getByRole('button',{name:'Retry publication'}).boundingBox()).width).toBeLessThanOrEqual(40);
   await expect(page.locator('#assignPanel')).toBeHidden();
   await page.locator('#complaint-correction summary').click();

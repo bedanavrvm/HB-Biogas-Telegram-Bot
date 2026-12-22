@@ -1044,8 +1044,6 @@
     $('returnedSummary').hidden = !item.return_note;
     $('returnedNote').textContent = item.return_note || '';
     $('returnedTime').textContent = [item.returned_by, item.returned_at].filter(Boolean).join(' / ');
-    $('caseOwner').hidden = !item.assigned_to;
-    $('caseOwner').textContent = item.assigned_to ? 'JBL officer · ' + item.assigned_to : '';
     $('assignPanel').hidden = !(local && actions.assign);
     $('verifyPanel').hidden = !actions.verify;
     $('repeatComplaint').hidden = !(local && actions.repeat);
@@ -1339,6 +1337,25 @@
     return ({ success: 'Synced', pending: 'Pending', failed: 'Failed', not_required: 'Not Applicable', suspended: 'Paused' })[value] || value || 'Not recorded';
   }
 
+  function showSheetState(value) {
+    const stateNode = $('sheetState');
+    const label = 'Sheet Sync: ' + syncLabel(value);
+    stateNode.title = label;
+    stateNode.dataset.state = value || '';
+    const symbol = {success:'cloud-check', pending:'upload', failed:'x'}[value] || 'clock';
+    const text = textNode('span', label);
+    if (value === 'success' || value === 'pending') text.className = 'detail-accessible';
+    stateNode.replaceChildren(iconNode(symbol), text);
+  }
+
+  function detailField(icon, label, value) {
+    const field = metaItem(icon, value);
+    field.title = label;
+    field.setAttribute('role', 'group');
+    field.setAttribute('aria-label', label);
+    return field;
+  }
+
   function selectHbAction(action) {
     if (voiceRecorder?.state === 'recording') { notify('Finish your recording before switching actions.'); return; }
     const commenting = action === 'comment' && !$('commentTab').hidden;
@@ -1444,21 +1461,28 @@
     $('detailStatus').className = `status-pill ${displayStatus(item.status).toLowerCase()}`;
     $('detailNeedsDetails').hidden = !item.needs_details;
     const ids = $('detailIdentifiers'); ids.replaceChildren();
-    if (item.customer_phone) { const phone = textNode('span', item.customer_phone); phone.dataset.miniappPhone = ''; ids.appendChild(phone); }
-    if (item.customer_id) ids.appendChild(textNode('span', item.customer_id));
+    if (item.customer_phone) ids.append(detailField('phone', 'Phone', item.customer_phone));
+    if (item.customer_id) ids.append(detailField('id-card', 'National ID', item.customer_id));
     $('detailDescription').textContent = item.description || 'No description recorded.';
     const meta = $('detailMeta'); meta.replaceChildren();
-    [
-      item.category ? `Complaint Type: ${item.category}` : '',
-      item.branch ? `Branch: ${item.branch}` : 'Branch not provided',
-      item.reported_at ? `Reported: ${item.reported_at}` : '',
-    ].filter(Boolean).forEach(value => meta.appendChild(textNode('span', value)));
-    if (item.category) meta.firstElementChild.classList.add('complaint-type');
+    if (item.category) {
+      const category = detailField('tag', 'Complaint type', item.category);
+      category.className = 'complaint-type';
+      meta.append(category);
+    }
+    if (item.branch) meta.append(detailField('map-pin', 'Branch', item.branch));
+    if (item.reported_at) meta.append(detailField('clock', 'Reported', item.reported_at));
+    if (item.assigned_to) {
+      const owner = detailField('headset', 'JBL officer', item.assigned_to);
+      owner.id = 'caseOwner';
+      meta.append(owner);
+    }
     const source = item.source_attribution || {};
     $('detailSource').textContent = ['officer','legacy_workbook'].includes(source.type) ? ''
       : (source.type === 'batch' ? `${source.label} · Uploaded by ${source.actor} · ${source.created_at}` : (source.label || ''));
     $('detailSource').hidden = !$('detailSource').textContent;
-    $('detailSync').textContent = `Sheet Sync: ${syncLabel(item.sync_status)}`;
+    $('detailSync').querySelector('button')?.remove();
+    showSheetState(item.sync_status);
     if(!item.global_read && item.sheet_projection_enabled && can('complaint.case.sync.retry')){
       const resync=document.createElement('button');
       resync.type='button'; resync.className='icon-button'; resync.title='Retry publication';
@@ -1552,7 +1576,7 @@
           const changed = JSON.stringify(updated) !== JSON.stringify(item.evidence);
           item.evidence = updated;
           item.sync_status = fresh.sync_status;
-          $('detailSync').firstChild.textContent = 'Sheet Sync: ' + syncLabel(item.sync_status);
+          showSheetState(item.sync_status);
           if (changed) {
             renderEvidence(item.evidence);
             const expanded = $('activityList').querySelector('[aria-expanded="true"]');

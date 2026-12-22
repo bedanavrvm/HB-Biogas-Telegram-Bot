@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'miniapp/base.css' %}?v=15">
-  <link rel="stylesheet" href="{% static 'miniapp/complaint_cases.css' %}?v=20261221-overview">
+  <link rel="stylesheet" href="{% static 'miniapp/complaint_cases.css' %}?v=20261222-detail">
 </head>
 <body class="complaint-cases-app" data-initial-case="{{ initial_case|escape }}" data-group-id="{{ group_id|escape }}" data-initial-view="{{ initial_view|default:'queueView' }}">
   {% include "complaint_cases/lucide_icons.html" %}
@@ -180,11 +180,17 @@
         </button>
       </div>
       <article class="panel case-summary">
-        <p class="eyebrow section-kicker">Complaint Details</p>
-        <div class="case-title"><p id="detailCaseId" class="case-reference"></p><span id="detailStatus" class="status-pill"></span><span id="detailAddressedTo" class="status-pill"></span><span id="detailLegacy" class="legacy-flag" hidden>Legacy</span><span id="detailNeedsDetails" class="needs-details-pill" hidden>Needs Details</span></div>
-        <h2 id="detailName"></h2><div id="detailIdentifiers" class="identifiers"></div><p id="detailGroup" class="muted"></p>
-        <p id="detailDescription" class="description"></p><div id="detailMeta" class="meta"></div><p id="detailSource" class="source-line"></p>
-        <p id="caseOwner" class="source-line" hidden></p><p id="detailSync" class="source-line"></p>
+        <div class="case-title">
+          <h2 class="case-reference"><svg class="lucide" aria-hidden="true"><use href="#lucide-clipboard-list"></use></svg><span id="detailCaseId"></span></h2>
+          <div class="detail-badges"><span id="detailStatus" class="status-pill"></span><span id="detailAddressedTo" class="status-pill"></span></div>
+          <span id="detailLegacy" class="legacy-flag" hidden>Legacy</span><span id="detailNeedsDetails" class="needs-details-pill" hidden>Needs Details</span>
+        </div>
+        <div class="detail-customer"><svg class="lucide" aria-hidden="true"><use href="#lucide-user"></use></svg><h3 id="detailName"></h3></div>
+        <div id="detailIdentifiers" class="detail-grid"></div>
+        <div class="detail-note"><svg class="lucide" aria-hidden="true"><use href="#lucide-message-circle"></use></svg><p id="detailDescription"></p></div>
+        <div id="detailMeta" class="detail-grid"></div>
+        <p id="detailSource" class="source-line"></p>
+        <div id="detailSync"><span id="sheetState" role="status"></span></div>
         <details id="complaint-correction" hidden>
           <summary class="complaint-correction-toggle" aria-label="Edit complaint fields" title="Edit complaint fields"><svg class="lucide" aria-hidden="true"><use href="#lucide-pencil"></use></svg></summary>
         <div id="assignPanel" hidden><strong>Assign officer</strong>
@@ -254,6 +260,6 @@
   <script>window.PORTAL_CONFIG={leafletStyles:"{% static 'miniapp/vendor-leaflet-1.9.4.css' %}",leafletScript:"{% static 'miniapp/vendor-leaflet-1.9.4.js' %}"};</script>
   <script src="{% static 'miniapp/asset_loader.js' %}?v=1"></script>
   {{ complaint_map|json_script:"complaintMapConfig" }}
-  <script src="{% static 'miniapp/complaint_cases.js' %}?v=20261221-overview"></script>
+  <script src="{% static 'miniapp/complaint_cases.js' %}?v=20261222-detail"></script>
 </body>
 </html>

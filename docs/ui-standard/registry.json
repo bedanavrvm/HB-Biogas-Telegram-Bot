@@ -2542,6 +2542,30 @@
       "sha256": "3a535a5f116b46fd4e74e4dbcf23262147a18bd2437e2975ba39c6c9948aa3d9",
       "review_reference": "docs/ui-standard/reviews/2026-12-21-complaints-overview.md",
       "reason": "Telegram complaint overview tabs, action SLA, timing and scoped case selection. Synthetic Playwright review."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.css",
+      "sha256": "7693c762e6c32b776ff91e6c8689ee593abc2a6ae7b72b6477d2bba450475640",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-complaint-detail.md",
+      "reason": "User-requested detail card using existing pills, phone formatter, local icons and permission-gated controls."
+    },
+    {
+      "path": "core/static/miniapp/complaint_cases.js",
+      "sha256": "3bffaeaaefef98ebd46d1920fd96ca870bc6c08ad0e8c5400e5c35f7ea05e304",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-complaint-detail.md",
+      "reason": "User-requested detail card using existing pills, phone formatter, local icons and permission-gated controls."
+    },
+    {
+      "path": "core/templates/complaint_cases/lucide_icons.html",
+      "sha256": "bb62a3077ca60cf4bef0c1cf3206ad510640cd9f3a04a2c44977031122ee14ed",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-complaint-detail.md",
+      "reason": "User-requested detail card using existing pills, phone formatter, local icons and permission-gated controls."
+    },
+    {
+      "path": "core/templates/complaint_cases/app.html",
+      "sha256": "9d523c6792a1653310db77dca5bdd8f3ad43a7ae205be879349f61f7300590e2",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-complaint-detail.md",
+      "reason": "User-requested detail card using existing pills, phone formatter, local icons and permission-gated controls."
     }
   ],
   "source_roots": [

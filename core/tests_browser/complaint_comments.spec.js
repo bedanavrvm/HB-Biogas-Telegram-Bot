@@ -58,19 +58,21 @@ test('HB comments retain resolution drafts, keep cases open, and fit narrow scre
   await page.locator('#caseList .case-row').click();
   await expect(page.locator('#detailIdentifiers a[href="tel:+254700000000"]')).toBeVisible();
   await expect(page.locator('#detailSync')).toContainText('Not Applicable');
-  // The dialler link has a minimum height. Its neighbouring ID badge must
-  // centre its text rather than stretching the blue box around top-aligned text.
+  // Icon and number share a left inset and stay vertically centred beside the dialler.
   for (const width of [320, 390, 768]) {
     await page.setViewportSize({ width, height: 800 });
     for (const id of ['123456', '12345678']) {
       const offset = await page.locator('#detailIdentifiers > span').last().evaluate((badge, value) => {
-        badge.textContent = value;
-        const range = document.createRange(); range.selectNodeContents(badge);
+        badge.lastElementChild.textContent = value;
+        const range = document.createRange(); range.selectNodeContents(badge.lastElementChild);
         const box = badge.getBoundingClientRect(), text = range.getBoundingClientRect();
-        return { x: Math.abs(text.x + text.width / 2 - box.x - box.width / 2),
+        const icon = badge.querySelector('svg').getBoundingClientRect();
+        return { gap: text.left - icon.right, inset: icon.left - box.left,
           y: Math.abs(text.y + text.height / 2 - box.y - box.height / 2) };
       }, id);
-      expect(offset.x).toBeLessThanOrEqual(1);
+      expect(offset.gap).toBeGreaterThan(0);
+      expect(offset.inset).toBeGreaterThan(0);
+      expect(offset.inset).toBeLessThanOrEqual(12);
       expect(offset.y).toBeLessThanOrEqual(2);
     }
   }
