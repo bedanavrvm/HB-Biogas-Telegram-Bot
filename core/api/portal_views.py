@@ -2434,6 +2434,7 @@ def portal_dashboard(request):
         getattr(request, 'portal_user', None),
         access=getattr(request, 'portal_access', None),
         notification_page=request.GET.get('notification_page', 1),
+        notifications_only=request.GET.get('notifications_only') == '1',
     )
     return JsonResponse({'ok': True, 'calculated_at': timezone.now().isoformat(), **payload})
 
@@ -4446,6 +4447,29 @@ def portal_publication_attempt(request):
     )
 
     body = _portal_request_data(request)
+    if (body or {}).get('retry_visit_file'):
+        from core.services.portal_visit_storage import JOBS
+        from core.models import MediaAttachment
+        try:
+            item = MediaAttachment.objects.select_related('jawabu_farmer').get(
+                pk=body['retry_visit_file'], storage_provider='django', jawabu_farmer__isnull=False)
+        except (ValueError, ValidationError, MediaAttachment.DoesNotExist):
+            return JsonResponse({'ok': False, 'error': 'File unavailable.'}, status=404)
+        for permission in ('portal.jbl_media.view', 'portal.publication.retry'):
+            error = _portal_capability_error(request, permission, item.jawabu_farmer)
+            if error:
+                return error
+        with transaction.atomic():
+            job = JOBS.select_for_update().filter(source_id=str(item.pk)).first()
+            if not job:
+                return JsonResponse({'ok': False, 'error': 'Upload needs review.'}, status=409)
+            if job.status == IntegrationOperation.STATUS_DEAD_LETTER:
+                job.status = IntegrationOperation.STATUS_PENDING
+                job.max_attempts = job.attempts + 3
+                job.next_retry_at = None
+                job.requested_by = request.portal_user
+                job.save(update_fields=['status', 'max_attempts', 'next_retry_at', 'requested_by', 'updated_at'])
+        return JsonResponse({'ok': True, 'publication': {'status': 'pending'}}, status=202)
     if (body or {}).get('refresh_snapshot') is True:
         from core.services.portal_publication import refresh_farmer_publication
         try:
@@ -4564,16 +4588,21 @@ def portal_publication_pump(request):
     from core.models import IntegrationOperation, JawabuFarmerMaster, IntegrationCircuitState
     from core.services.external_resilience import ExternalCircuitOpen
     from core.services.portal_publication import (
-        attempt_publication, publication_queue_status, queued_publication_operations,
+        attempt_publication, publication_queue_status, queued_publication_operations, publication_batch_limit,
     )
 
+    from core.services.portal_visit_storage import next_upload, publish
     operation = queued_publication_operations().first()
+    upload = next_upload(operation)
     from portal_legacy.models import LegacyUpload
     if operation is None and LegacyUpload.objects.filter(frozen=True).exists():
         return JsonResponse({'ok': True, 'paused': True, 'reason': 'legacy_cutover_maintenance',
                              'changed': False, 'poll_after_seconds': 60})
     changed = False
-    if operation is None:
+    if upload:
+        changed = publish(upload, seconds=15)
+        operation = None
+    elif operation is None:
         from core.services.invoice_cleanup import DELETE_OPERATION, attempt_pdf_delete
         from core.services.external_resilience import ExternalOperationError
         cleanup = IntegrationOperation.objects.filter(operation_type=DELETE_OPERATION,
@@ -4596,7 +4625,7 @@ def portal_publication_pump(request):
         else:
             try:
                 before = operation.attempts
-                result = attempt_publication(operation, batch_limit=10)
+                result = attempt_publication(operation, batch_limit=publication_batch_limit(operation), max_seconds=15)
                 operation.refresh_from_db()
                 changed = operation.attempts > before or bool(result.get('superseded'))
             except ExternalCircuitOpen:
@@ -4612,8 +4641,17 @@ def portal_publication_pump(request):
     poll_after = 60 if not status['queued'] else 5 if status['due'] and not circuit_paused else (
         min(600, max(5, int((retry_at - timezone.now()).total_seconds()) + 1)) if retry_at else 20
     )
+    from core.services.portal_visit_storage import JOBS
+    uploads = JOBS.filter(status__in=[IntegrationOperation.STATUS_PENDING, IntegrationOperation.STATUS_RUNNING,
+                                    IntegrationOperation.STATUS_RETRYABLE]).count()
+    if uploads and next_upload(None):
+        poll_after = 2
+    elif status['due'] and not circuit_paused and changed and status['queued'] > 1:
+        poll_after = 2
+    elif uploads:
+        poll_after = min(poll_after, 30)
     return JsonResponse({
-        'ok': True, 'queued': status['queued'], 'changed': changed,
+        'ok': True, 'queued': status['queued'] + uploads, 'changed': changed,
         'poll_after_seconds': poll_after,
         'next_retry_at': retry_at.isoformat() if retry_at else None,
         'running': status.get('running', 0),
@@ -4651,21 +4689,27 @@ def portal_jbl_media(request, farmer_id: str):
     ).filter(
         Q(jawabu_farmer=farmer) |
         Q(jawabu_farmer__isnull=True, business_key_type='id_number', business_key_value=business_key)
-    ).exclude(drive_url='').order_by('-created_at')
+    ).filter(~Q(drive_url='') | Q(storage_provider='django', visit_content__isnull=False)).order_by('-created_at')
+    from core.services.portal_visit_storage import JOBS
+    staged = [str(item.pk) for item in attachments if item.storage_provider == 'django']
+    states = dict(JOBS.filter(source_id__in=staged).values_list('source_id', 'status'))
     media = [
         {
             'id': str(item.id),
-            'view_url': f'/api/portal/jbl-queue/{farmer.id}/media/{item.id}/open/',
+            'upload_status': states.get(str(item.pk), 'unavailable' if item.storage_provider == 'django' else 'synced'),
+            'published_bytes': item.visit_progress,
+            'size': item.size,
+            'view_url': f'/api/portal/jbl-queue/{farmer.id}/media/{item.id}/open/' if item.drive_url else '',
             # This route streams the already-authorized file into the Mini App
             # viewer.  It avoids Android's Chrome/Drive activity chooser and
             # keeps staff in their current case instead of closing the app.
             'preview_url': (
                 f'/api/portal/jbl-queue/{farmer.id}/media/{item.id}/preview/'
-                if item.drive_file_id else ''
+                if item.drive_file_id or item.storage_provider == 'django' else ''
             ),
             # ``view_url`` remains the protected redirect route for existing
             # API callers. ``open_url`` is retained for old clients only.
-            'open_url': _jbl_media_open_url(request, str(farmer.id), attachment_id=str(item.id)),
+            'open_url': _jbl_media_open_url(request, str(farmer.id), attachment_id=str(item.id)) if item.drive_url else '',
             'name': item.original_filename or {'CLIENT_ID': 'Client ID', 'LAF': 'LAF document', 'JBL_VISIT_PHOTO': 'Supporting photo'}.get(item.file_type, 'Visit media'),
             'category': item.file_type,
             'mime_type': item.mime_type,
@@ -4743,7 +4787,9 @@ def portal_preview_jbl_media(request, farmer_id: str, attachment_id: str):
     ).filter(
         Q(jawabu_farmer=farmer) |
         Q(jawabu_farmer__isnull=True, business_key_type='id_number', business_key_value=str(farmer.national_id or '').strip())
-    ).exclude(drive_file_id='').first()
+    ).filter(~Q(drive_file_id='') | Q(storage_provider='django', visit_content__isnull=False)).only(
+        'id', 'drive_file_id', 'visit_content', 'mime_type', 'original_filename', 'file_type',
+        'jawabu_farmer', 'business_key_type', 'business_key_value', 'upload_status').first()
     if not attachment:
         return JsonResponse({
             'ok': False,
@@ -4753,7 +4799,7 @@ def portal_preview_jbl_media(request, farmer_id: str, attachment_id: str):
     try:
         from core.services.order_approval import GoogleDriveMediaStorage
 
-        content = GoogleDriveMediaStorage().download(attachment.drive_file_id)
+        content = bytes(attachment.visit_content) if attachment.visit_content else GoogleDriveMediaStorage().download(attachment.drive_file_id)
     except Exception:
         logger.exception(
             'Could not stream Portal visit evidence attachment_id=%s farmer_id=%s',
@@ -5668,6 +5714,8 @@ def portal_farmer_detail(request, farmer_id: str):
     access_error = _portal_read_access_error(request, farmer)
     if access_error:
         return access_error
+    if request.GET.get('publication_only') == '1':
+        return JsonResponse({'ok': True, 'status': _portal_publication_payload(farmer)['status']})
     actor = getattr(request, 'portal_user', None)
     open_key = str(request.headers.get('X-Portal-Workspace-Open-Key') or '').strip()
     from core.services.workflow_capabilities import has_capability
@@ -5725,7 +5773,9 @@ def portal_farmer_detail(request, farmer_id: str):
             })
     card['spin_references'] = spin_references
     case360 = serialize_case360(farmer)
-    from core.services.portal_decisions import decision_context
+    case360['sheet_status'] = _portal_publication_payload(farmer)['status']
+    from core.services.portal_decisions import current_return_reason, decision_context
+    case360['return_reason'] = card['return_reason'] = current_return_reason(farmer)
     from core.services.jawabu_approvals import approval_payload
     from portal_legacy.services import case_payload
     case360['decision_context'] = decision_context(farmer, approval_payload(farmer))
@@ -5781,7 +5831,9 @@ def portal_farmer_case_correction(request, farmer_id: str):
     from core.services.portal_case_corrections import correction_payload
 
     case360 = serialize_case360(farmer)
-    from core.services.portal_decisions import decision_context
+    case360['sheet_status'] = _portal_publication_payload(farmer)['status']
+    from core.services.portal_decisions import current_return_reason, decision_context
+    case360['return_reason'] = current_return_reason(farmer)
     from core.services.jawabu_approvals import approval_payload
     from portal_legacy.services import case_payload
     case360['decision_context'] = decision_context(farmer, approval_payload(farmer))

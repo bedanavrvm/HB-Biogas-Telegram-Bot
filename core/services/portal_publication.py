@@ -160,6 +160,14 @@ def queued_publication_operations():
     ).order_by('update_priority', 'created_at', 'pk')
 
 
+def publication_batch_limit(operation, remaining=25):
+    # Large batches are worthwhile only with a sustained backlog of updates.
+    if operation.attempts or not getattr(operation, 'existing_row', False):
+        return 1
+    aged = operation.created_at <= timezone.now() - timedelta(minutes=2)
+    return min(remaining, settings.SHEET_PUBLICATION_BATCH_SIZE, 25 if aged else 10)
+
+
 def publication_queue_status() -> dict[str, Any]:
     """Opaque queue status for an authenticated Portal session."""
     active = IntegrationOperation.objects.filter(

@@ -236,6 +236,98 @@ class JblOutcomeRequirementsTests(TestCase):
         self.assertTrue(json.loads(response.content)['evidence_pending'])
         upload.assert_called_once()
 
+    def test_drive_timeout_retains_private_bytes_and_resumes_without_changing_revision(self):
+        from core.models import MediaAttachment
+        from core.services.portal_visit_storage import due_uploads, publish, retain
+        from core.services.order_approval import hash_uploaded_file
+        file = SimpleUploadedFile('visit.pdf', pdf_fixture(1), content_type='application/pdf')
+        item = MediaAttachment.objects.create(group_id='test', jawabu_farmer=self.case,
+            file_type='LAF', original_filename=file.name, mime_type=file.content_type)
+        retain(item, file, *hash_uploaded_file(file))
+        job = due_uploads().get()
+        def interrupted(**kwargs):
+            kwargs['progress_callback'](12, 'private-session')
+            raise TimeoutError()
+        with patch('core.services.order_approval.GoogleDriveMediaStorage') as storage:
+            upload = storage.return_value.upload
+            upload.side_effect = interrupted
+            self.assertFalse(publish(job))
+            item.refresh_from_db()
+            self.assertEqual(item.visit_progress, 12)
+            self.assertTrue(item.visit_content)
+            self.assertFalse(due_uploads().exists())
+            job.refresh_from_db()
+            self.assertEqual(job.last_error_code, 'timeout')
+            self.assertEqual(job.status, job.STATUS_RETRYABLE)
+            job.next_retry_at = timezone.now()
+            job.save(update_fields=['next_retry_at'])
+            upload.side_effect = None
+            upload.return_value = ('verified', 'https://example.test/visit')
+            with patch('core.services.portal_publication.reserve_farmer_publication') as reserve:
+                self.assertTrue(publish(due_uploads().get()))
+                publish(job)
+                reserve.assert_called_once()
+            self.assertEqual(upload.call_args.kwargs['resumable_uri'], 'private-session')
+            self.assertEqual(upload.call_count, 2)
+        revision = self.case.workflow_revision
+        self.case.refresh_from_db()
+        self.assertEqual(self.case.workflow_revision, revision)
+        self.assertEqual(self.case.jbl_media_urls, 'https://example.test/visit')
+
+    def test_dead_visit_upload_requires_scoped_retry_and_only_requeues_once(self):
+        from core.api.portal_views import portal_publication_attempt
+        from core.models import MediaAttachment
+        from core.services.portal_visit_storage import due_uploads, retain
+        from core.services.order_approval import hash_uploaded_file
+        from django.http import JsonResponse
+        file = SimpleUploadedFile('visit.pdf', pdf_fixture(1), content_type='application/pdf')
+        item = MediaAttachment.objects.create(group_id='test', jawabu_farmer=self.case, file_type='LAF')
+        retain(item, file, *hash_uploaded_file(file))
+        job = due_uploads().get()
+        job.status = job.STATUS_DEAD_LETTER
+        job.save()
+        request = RequestFactory().post('/publication/attempt/', {'retry_visit_file':str(item.pk)},
+                                        content_type='application/json')
+        request.portal_user = self.actor
+        with patch('core.api.portal_views._portal_capability_error',
+                   side_effect=[None, JsonResponse({}, status=403)]) as access:
+            self.assertEqual(unwrap(portal_publication_attempt)(request).status_code, 403)
+            access.assert_called_with(request, 'portal.publication.retry', self.case)
+            self.assertFalse(due_uploads().exists())
+        with patch('core.api.portal_views._portal_capability_error', return_value=None):
+            for _ in range(2):
+                self.assertEqual(unwrap(portal_publication_attempt)(request).status_code, 202)
+        self.assertEqual(due_uploads().get().pk, job.pk)
+
+    def test_cron_and_heartbeat_share_the_visit_lease(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from core.api.portal_views import portal_publication_pump
+        from core.models import MediaAttachment
+        from core.services.portal_visit_storage import due_uploads, retain
+        from core.services.order_approval import hash_uploaded_file
+        file = SimpleUploadedFile('visit.pdf', pdf_fixture(1), content_type='application/pdf')
+        item = MediaAttachment.objects.create(group_id='test', jawabu_farmer=self.case,
+            file_type='LAF', original_filename=file.name, mime_type=file.content_type)
+        retain(item, file, *hash_uploaded_file(file))
+        def during_upload(**kwargs):
+            self.assertFalse(due_uploads().exists())
+            response = unwrap(portal_publication_pump)(RequestFactory().post('/publication/pump/'))
+            self.assertEqual(response.status_code, 200)
+            self.assertFalse(json.loads(response.content)['changed'])
+            return 'file', 'https://example.test/visit'
+        with patch('core.services.order_approval.GoogleDriveMediaStorage') as storage, \
+             patch('core.api.portal_views._portal_any_capability_error', return_value=None), \
+             patch('core.services.portal_publication.reserve_farmer_publication'):
+            upload = storage.return_value.upload
+            upload.side_effect = during_upload
+            call_command('drain_portal_publications', stdout=StringIO())
+            upload.assert_not_called()
+            call_command('drain_portal_publications', apply=True, limit=1, stdout=StringIO())
+            upload.assert_called_once()
+        item.refresh_from_db()
+        self.assertEqual(item.drive_file_id, 'file')
+
     def test_visit_storage_name_is_searchable_and_path_safe(self):
         from core.services.order_approval import build_storage_filename, TelegramMediaItem
         from core.services.jawabu_case_reference import display_case_reference
@@ -265,6 +357,14 @@ class JblOutcomeRequirementsTests(TestCase):
                     uploaded_files=[SimpleUploadedFile('original.pdf', pdf_fixture(1), content_type='application/pdf')],
                     media_category='LAF', expected_revision=self.case.workflow_revision, request_id='synthetic-named-media')
                 self.assertTrue(ok, error)
+                self.case.refresh_from_db()
+        from core.services.portal_visit_storage import due_uploads, publish
+        from core.services.jawabu_approvals import visit_evidence_status
+        upload.assert_not_called()
+        self.assertEqual(visit_evidence_status(self.case)['LAF'], 1)
+        self.assertTrue(self.case.media_attachments.get().visit_content)
+        self.assertTrue(publish(due_uploads().get()))
+        self.assertIsNone(self.case.media_attachments.get().visit_content)
         upload.assert_called_once()
         self.assertIn(self.case.customer_name, upload.call_args.kwargs['filename'])
         self.assertIn('ID-' + self.case.national_id, upload.call_args.kwargs['filename'])

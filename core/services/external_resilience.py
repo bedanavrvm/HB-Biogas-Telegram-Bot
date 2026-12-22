@@ -94,6 +94,9 @@ def redacted_error_code(error: Exception) -> str:
     status = getattr(response, 'status_code', None) or getattr(error, 'status_code', None)
     if status:
         return f'http_{int(status)}'
+    from requests.exceptions import Timeout
+    if isinstance(error, (TimeoutError, Timeout)):
+        return 'timeout'
     text = f"{error} {getattr(error, 'description', '')}".lower()
     if 'timeout' in text:
         return 'timeout'
@@ -106,6 +109,9 @@ def redacted_error_code(error: Exception) -> str:
 
 def is_transient_external_error(error: Exception) -> bool:
     """Retry only network failures, 429s and server-side failures."""
+    from requests.exceptions import Timeout
+    if isinstance(error, (TimeoutError, Timeout)):
+        return True
     response = getattr(error, 'response', None)
     status = getattr(response, 'status_code', None) or getattr(error, 'status_code', None)
     try:

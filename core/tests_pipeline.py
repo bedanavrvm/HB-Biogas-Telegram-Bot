@@ -1188,7 +1188,8 @@ class JblPipelineServiceTestCase(TestCase):
 
         self.assertFalse(ok)
         self.assertIn('This case changed while you were working', error)
-        self.assertTrue(result['evidence_saved'])
+        # The locked revision check now precedes local retention.
+        self.assertFalse(result['evidence_saved'])
         attachment.refresh_from_db()
         self.assertIsNone(attachment.jawabu_farmer_id)
 
@@ -1408,6 +1409,11 @@ class JblPipelineServiceTestCase(TestCase):
         self.assertEqual(self.farmer_stage_review.final_decision, '')
         event = self.farmer_stage_review.pipeline_events.get(request_id='return-credit-1')
         self.assertEqual(event.transition_code, 'jawabu.final_review.return_to_credit')
+        from core.services.portal_decisions import current_return_reason
+        self.assertEqual(current_return_reason(self.farmer_stage_review), event.reason)
+        self.farmer_stage_review.pipeline_events.create(action='credit_decision_recorded',
+            from_state='credit', to_state='final_review')
+        self.assertEqual(current_return_reason(self.farmer_stage_review), '')
         self.assertEqual(event.reason, 'Recheck affordability against the corrected income evidence.')
         comment = self.farmer_stage_review.case_comments.get(request_id='return-credit-1')
         self.assertEqual(comment.stage_key, 'final_review')
@@ -3171,6 +3177,25 @@ class JblPipelineApiTestCase(TestCase):
         url = reverse('portal_upload_jbl_media', args=[self.farmer.id])
         response = self.client.post(url, {'files': SimpleUploadedFile('visit.pdf', b'x' * 5000, content_type='application/pdf')})
         self.assertEqual(response.status_code, 426)
+
+    @patch('core.services.order_approval.GoogleDriveMediaStorage.download')
+    def test_private_local_visit_preview_never_uses_drive_or_discloses_session(self, download):
+        from core.models import ComplianceAuditChainState
+        ComplianceAuditChainState.objects.get_or_create(singleton=1)
+        item = MediaAttachment.objects.create(group_id='portal-test', jawabu_farmer=self.farmer,
+            file_type='JBL_VISIT_PHOTO', original_filename='visit.jpg', mime_type='image/jpeg',
+            storage_provider='django', upload_status='success', visit_session='private-token',
+            visit_content=b'synthetic-photo', visit_progress=3, size=15)
+        listing = self.client.get(reverse('portal_jbl_media', args=[self.farmer.id]))
+        self.assertNotIn(b'private-token', listing.content)
+        media = listing.json()['media'][0]
+        self.assertFalse(media['open_url'])
+        self.assertEqual(media['published_bytes'], 3)
+        self.assertEqual(self.client.get(media['preview_url']).content, b'synthetic-photo')
+        other = JawabuFarmerMaster.objects.create(customer_name='OTHER CASE')
+        self.assertEqual(self.client.get(reverse('portal_preview_jbl_media',
+            args=[other.pk, item.pk])).status_code, 404)
+        download.assert_not_called()
 
     def test_jbl_media_list_api_returns_all_three_successful_evidence_types(self):
         MediaAttachment.objects.create(

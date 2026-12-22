@@ -720,8 +720,21 @@ class OrderApprovalUpdate(models.Model):
         return f"OrderApprovalUpdate {self.id_number or 'unknown'} {location}".strip()
 
 
+class MediaAttachmentManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().defer('visit_content', 'visit_session')
+
+
 class MediaAttachment(models.Model):
-    """Audit record for media uploaded from Telegram to external storage."""
+    """Visit evidence can be successfully stored locally before Drive publication."""
+
+    objects = MediaAttachmentManager()
+    visit_content = models.BinaryField(null=True, editable=False,
+        db_comment='Private validated JBL visit bytes until Drive publication succeeds.')
+    visit_session = models.TextField(default='', editable=False,
+        db_comment='Private resumable session for pending JBL visit publication. Clear on success.')
+    visit_progress = models.PositiveIntegerField(default=0, editable=False,
+        db_comment='Bytes acknowledged by Drive for this JBL visit file.')
 
     STATUS_CHOICES = [
         ('pending', 'Pending'),

@@ -4,6 +4,17 @@ STAGES = {'jbl_visit': 'JBL visit', 'credit': 'Credit analysis', 'final': 'Head 
           'order': 'Order', 'payment': 'Payment'}
 
 
+def current_return_reason(farmer):
+    if farmer.workflow_state not in {'credit', 'jbl_visit'}:
+        return ''
+    from django.db.models import F
+    last = farmer.pipeline_events.exclude(to_state='').exclude(to_state=F('from_state')).order_by(
+        '-occurred_at', '-created_at').values('action', 'to_state', 'reason').first()
+    if last and last['action'] == 'returned_for_rework' and last['to_state'] == farmer.workflow_state:
+        return last['reason']
+    return ''
+
+
 def decision_context(farmer, approvals):
     from core.services.jawabu_pipeline import current_workflow_state
     state = current_workflow_state(farmer)

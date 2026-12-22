@@ -679,7 +679,7 @@ def serialize_case360(farmer: JawabuFarmerMaster) -> dict[str, Any]:
         'validation': validation,
         'documents': {
             'farmer_id': str(farmer.pk),
-            'visit_media_count': len([url for url in farmer.jbl_media_urls.splitlines() if url.strip()]),
+            'visit_media_count': len([url for url in farmer.jbl_media_urls.splitlines() if url.strip()]) + farmer.media_attachments.filter(storage_provider='django', upload_status='success').count(),
             'items': [item for item in [
                 {
                     'id': str(requisition.pk),

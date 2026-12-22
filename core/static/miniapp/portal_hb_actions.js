@@ -102,10 +102,11 @@
       if (activeQueue === 'deposits') return `<a class="hb-action-row" href="${esc(item.detail_url)}" data-hb-action-link><span class="hb-action-row-main"><strong>${esc(item.customer_name || 'Unnamed customer')}</strong><small>${esc([item.case_reference, item.branch].filter(Boolean).join(' · '))}</small></span><span class="hb-action-row-side"><span class="badge badge-grey">${item.visit_recorded ? 'Visit recorded' : item.deposit_hold ? 'Awaiting deposit' : 'Deposit cleared'}</span><small>${esc(window.PortalMiniAppHbDeposits.money(item.recorded_amount))} paid · ${esc(window.PortalMiniAppHbDeposits.money(item.shortfall))} outstanding</small></span></a>`;
       const state = activeQueue === 'commissioning' ? item.commissioning_status : item.installation_status;
       const label = activeQueue === 'commissioning' ? item.commissioning_status_label : item.installation_status_label;
+      const waiting = activeQueue === 'installation' ? state === 'open' : ['not_commissioned', 'delayed'].includes(state);
       const secondary = activeQueue === 'commissioning' ? countdownText(item) : installationSecondary(item);
       return `<a class="hb-action-row" href="${esc(item.detail_url)}" data-hb-action-link>
         <span class="hb-action-row-main"><strong>${esc(item.customer_name || 'Unnamed customer')}</strong><small>${esc([item.case_reference, item.branch].filter(Boolean).join(' · '))}</small></span>
-        <span class="hb-action-row-side"><span class="hb-action-status ${statusClass(state)}">${esc(label)}</span><small>${esc(secondary)}</small></span>
+        <span class="hb-action-row-side"><span class="hb-action-status ${statusClass(state)}">${waiting ? `<i class="portal-wait" data-lucide="${activeQueue === 'installation' ? 'wrench' : 'clipboard-check'}" aria-hidden="true"></i>` : ''}${esc(label)}</span><small>${esc(secondary)}</small></span>
         <i data-lucide="chevron-right" aria-hidden="true"></i>
       </a>`;
     }).join('') : `<div class="empty-state compact"><strong>No ${esc(activeQueue)} work here</strong><div class="es-sub">${activeQueue === 'deposits' ? 'Cases enter after reviewed FarmUp or office intake. Change the filter to review cleared and historical cases.' : activeQueue === 'installation' ? 'Cases appear after a signed and stamped order is accepted.' : 'Cases appear here after installation is completed.'}</div></div>`;
@@ -337,8 +338,15 @@
     catch (error) { deps.showToast(error.message || 'The record could not be saved. Try again.', 'error'); return; }
     finally { deps.setButtonLoading?.(button, false); }
     if (!response.ok || !response.data?.ok) { deps.showToast(response.data?.error || 'The record could not be saved.', 'error'); return; }
+    const completedCommissioning = !correctionMode && payload.workstream === 'commissioning'
+      && response.data.action.commissioning_status === 'commissioned';
     correctionMode = false;
     formProtection?.markClean();
+    if (completedCommissioning && !notesProtection?.isDirty()) {
+      deps.showToast('Commissioning recorded.', 'success');
+      window.location.assign(byId('hb-action-back').href);
+      return;
+    }
     if (payload.workstream === 'installation' && response.data.action.installation_status === 'installed') {
       deps.showToast('Installation saved. The case is now in the commissioning queue.', 'success');
       window.location.assign('/portal/s/hb-actions/?queue=commissioning'); return;

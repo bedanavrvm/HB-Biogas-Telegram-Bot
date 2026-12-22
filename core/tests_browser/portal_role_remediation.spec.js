@@ -38,7 +38,7 @@ async function mountReview(page, mode = 'final_review') {
       locationText:()=> 'Training county',setButtonLoading:()=>{},onClose:()=>{},
       getCookie:()=>'',portalApi:{postForm:async(url,body)=>{window.requests.push({url,body});return window.visitReply;},
         postJson:async(url,body)=>{window.requests.push({url,body});return window.publicationReply || {ok:true,data:{ok:true}};}},
-      apiFetch:async(url,options)=>{window.requests.push({url,body:options?.body}); return {ok:true,data:{ok:true,media:[]}};},
+      apiFetch:async(url,options)=>{window.requests.push({url,body:options?.body}); return {ok:true,data:{ok:true,media:window.testMedia || [], status:'synced'}};},
       showToast:message=>window.toasts.push(message),reloadCurrentQueue:async()=>{},loadDashboard:async()=>{},
     });
     window.PortalMiniAppFarmerSheet.openFarmerSheet(window.fixtureCase, mode);
@@ -105,6 +105,45 @@ test('Negative credit hides IMAB, preserves existing identity, and requires only
   await page.locator('#btn-submit-credit').click();
   const body = await page.evaluate(()=>JSON.parse(window.requests.find(request=>request.url==='/credit-queue/synthetic-case/').body));
   expect(body.decision).toBe('Rejected'); expect(body).not.toHaveProperty('imab_created'); expect(body).not.toHaveProperty('customer_no');
+});
+
+test('Pending visit preview and Sheet progress update in place', async ({page}) => {
+  await page.setViewportSize({width:360,height:720});
+  await mountReview(page);
+  await page.evaluate(() => {
+    window.PortalMiniAppFarmerSheet.closeSheet();
+    window.testMedia = [{id:'visit', name:'Visit', category:'LAF', preview_url:'/synthetic',
+      upload_status:'running', size:100, published_bytes:45}];
+    window.PortalMiniAppFarmerSheet.renderCase360({farmer_id:'case',case_reference:'JBL-42',
+      sheet_status:'pending', sections:{identity:{customer_name:'TRAINING'}},
+      documents:{farmer_id:'case',visit_media_count:1}});
+  });
+  await expect(page.getByText('Sheet pending')).toBeVisible();
+  await page.locator('[data-case360-tab="documents"]').click();
+  await expect(page.getByText('Drive 45%')).toBeVisible();
+  await expect(page.locator('.case360-document-preview')).toBeVisible();
+  await expect(page.locator('.case360-document-open')).toHaveCount(0);
+  await page.evaluate(() => Object.assign(window.testMedia[0], {upload_status:'synced',open_url:'/external'}));
+  await expect(page.getByText('Sheet synced')).toBeVisible({timeout:8000});
+  await expect(page.locator('.case360-document-open')).toBeVisible({timeout:8000});
+  await expect(page.getByText('Drive 45%')).toHaveCount(0);
+});
+
+test('Returned credit case keeps its current reason visible and previous comments folded',async({page},info)=>{
+  await page.setViewportSize({width:320,height:740});
+  await mountReview(page,'credit');
+  await page.evaluate(()=>window.PortalMiniAppFarmerSheet.openFarmerSheet({...window.fixtureCase,
+    customer_name:'TRAINING FARMER WITH A LONG NAME', branch:'Training branch', case_reference:'JBL-9999',
+    current_pipeline_state:'Awaiting Credit Analysis',payment_terms:{package:{name:'BIOGAS SILVER'}},
+    return_reason:'Recheck <income> evidence',jbl_visit_comment:'Site review completed'},'credit'));
+  await expect(page.locator('#sheet-header-status svg.portal-wait')).toBeVisible();
+  await expect(page.locator('#sheet-info')).toContainText('BIOGAS SILVER');
+  await expect(page.locator('.portal-return')).toContainText('Recheck <income> evidence');
+  await expect(page.getByText('Site review completed')).toBeHidden();
+  await page.screenshot({path:info.outputPath('returned-credit.png'),animations:'disabled'});
+  await page.getByText('JBL visit comment',{exact:true}).click();
+  await expect(page.getByText('Site review completed')).toBeVisible();
+  expect(await page.locator('.sheet-body').first().evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1);
 });
 
 test('Gallery navigates, retries a failed document, and returns to the unchanged review',async({page},info)=>{
@@ -626,4 +665,28 @@ test('Visit dates keep dd/mm/yyyy under a US browser locale and retain ISO trans
     await page.locator('#jbl-date-display').fill('04-03-26');
     await expect(page.locator('#jbl-date')).toHaveValue('');
   } finally {await context.close();}
+});
+
+test('Portal frozen range compresses in portrait and restores in landscape', async ({page}) => {
+  await page.addScriptTag({path:asset('table_layouts.js')});
+  await page.addScriptTag({path:asset('vendor-ag-grid-community-36.1.0.min.js')});
+  await page.evaluate(() => {
+    const grid = document.createElement('div');
+    grid.style.cssText='width:100vw;height:250px';
+    document.body.append(grid);
+    window.agGrid.ModuleRegistry.registerModules([window.agGrid.AllCommunityModule]);
+    window.testGrid = window.agGrid.createGrid(grid, {defaultColDef:{minWidth:48},columnDefs:[
+      {colId:'row_number',width:52,pinned:'left'}, {field:'first',width:125}, {field:'second',width:180}, {field:'other',width:400}
+    ]});
+    MiniAppTableLayouts.configure([],{'report.training':{freeze_through:'second'}});
+    MiniAppTableLayouts.attach('report.training',testGrid,grid,{compactFrozen:true});
+  });
+  for (const width of [320,360,390,430,900]) {
+    await page.setViewportSize({width,height:800});
+    await expect.poll(() => page.evaluate(() => {
+      const cols = testGrid.getColumnState().filter(c=>c.pinned==='left');
+      const sum = cols.reduce((n,c)=>n+c.width,0);
+      return cols.length===3 && sum<=innerWidth/2 && (innerWidth<900 || sum===357);
+    })).toBe(true);
+  }
 });

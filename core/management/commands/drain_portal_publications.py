@@ -1,7 +1,7 @@
-"""Optional manual diagnostic drainer for durable Portal Google Sheet work.
+"""Drain due Portal Sheet and visit Drive jobs manually or on a schedule.
 
 The normal executor is an open Portal session. No Google call is made by this
-command without --apply; no cron job is required or configured.
+command without --apply.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from core.services.durable_jobs import begin_runner, finish_runner
 from core.services.portal_publication import (
     PORTAL_PUBLICATION_RUNNER,
     attempt_publication,
-    queued_publication_operations,
+    queued_publication_operations, publication_batch_limit,
 )
 
 
@@ -38,6 +38,8 @@ class Command(BaseCommand):
         if not 1 <= limit <= 25 or not 1 <= max_seconds <= 240:
             raise CommandError('--limit must be 1-25 and --max-seconds must be 1-240.')
         if not options['apply']:
+            from core.services.portal_visit_storage import due_uploads
+            self.stdout.write(f'{due_uploads().count()} due visit file(s).')
             self.stdout.write(f'DRY RUN: {due_portal_operations().count()} due Portal Sheet operation(s); no Google calls made.')
             return
 
@@ -53,6 +55,12 @@ class Command(BaseCommand):
         attempted = succeeded = deferred = missing = 0
         while attempted < limit and time.monotonic() < deadline:
             operation = due_portal_operations().first()
+            from core.services.portal_visit_storage import next_upload, publish
+            upload = next_upload(operation)
+            if upload:
+                succeeded += int(publish(upload, min(20, max(1, deadline - time.monotonic()))))
+                attempted += 1
+                continue
             if operation is None:
                 break
             if not JawabuFarmerMaster.objects.filter(pk=operation.source_id).exists():
@@ -67,7 +75,7 @@ class Command(BaseCommand):
                 continue
             before = operation.attempts
             try:
-                result = attempt_publication(operation, batch_limit=min(10, limit-attempted),
+                result = attempt_publication(operation, batch_limit=publication_batch_limit(operation, limit-attempted),
                                              max_seconds=min(20, max(1, deadline-time.monotonic())))
             except ExternalCircuitOpen:
                 break
@@ -84,6 +92,8 @@ class Command(BaseCommand):
                 deferred += 1
                 if operation.next_retry_at:
                     wait = min((operation.next_retry_at - timezone.now()).total_seconds(), deadline - time.monotonic())
+                    if next_upload(None):
+                        continue
                     if wait > 0:
                         time.sleep(wait)
                 else:

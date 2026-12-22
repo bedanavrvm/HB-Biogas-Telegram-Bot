@@ -968,9 +968,8 @@ def preflight_jbl_visit_completion(
 ) -> tuple[bool, str, bool]:
     """Validate a visit-completion payload before Drive receives any evidence.
 
-    Drive objects cannot participate in a database transaction.  This narrow
-    preflight therefore rejects invalid/stale submissions before external work,
-    while ``log_jbl_visit`` repeats the checks after upload to close races.
+    Reject invalid submissions before retaining evidence. The visit transition
+    repeats the revision check after storage to close races.
     """
     from core.services.jawabu_validation import parse_business_date, parse_coordinate
 
@@ -1839,6 +1838,7 @@ def validate_jbl_visit_upload_batch(categorized_files: dict[str, list]) -> tuple
     return True, '', ''
 
 
+@transaction.atomic
 def append_jbl_media_links(
     farmer: JawabuFarmerMaster,
     *,
@@ -1853,7 +1853,7 @@ def append_jbl_media_links(
     expected_revision: int | None = None,
     request_id: str = '',
 ) -> tuple[bool, str, dict[str, Any]]:
-    """Upload JBL visit media to Drive, append links to farmer/order sheet, and audit uploads."""
+    """Retain validated visit files and reserve their Drive uploads atomically."""
     if not uploaded_files:
         return False, 'No files were uploaded.', {}
     media_category = str(media_category or 'LAF').strip().upper()
@@ -1864,6 +1864,11 @@ def append_jbl_media_links(
     validation_error = _validate_jbl_media_files(uploaded_files, media_category)
     if validation_error:
         return False, validation_error, {}
+    farmer.refresh_from_db(from_queryset=JawabuFarmerMaster.objects.select_for_update())
+    try:
+        validate_workflow_revision(farmer, expected_revision)
+    except ValueError as exc:
+        return False, str(exc), {'evidence_saved': False}
     # The case reference remains the immutable attachment/audit key. Drive is
     # access-controlled for this workflow, so staff can locate both evidence
     # types in the one customer National-ID folder they expect operationally.
@@ -1872,15 +1877,12 @@ def append_jbl_media_links(
         return False, 'A client National ID is required before visit evidence can be stored.', {}
     storage_key = f'case-{farmer.pk}'
 
-    group_config = _jawabu_group_config()
+    group_config = _jawabu_group_config(farmer)
     if not group_config:
         return False, 'Jawabu workflow group configuration was not found.', {}
 
     from core.services.order_approval import hash_uploaded_file, store_uploaded_files_for_order
 
-    # Hashes are calculated before storage for a category-local duplicate
-    # check.  The generic uploader then reuses an existing Drive object where
-    # possible, while these Portal rows preserve the case linkage/audit trail.
     file_hashes = [(file_obj, hash_uploaded_file(file_obj)[0]) for file_obj in uploaded_files]
     content_hashes = {content_hash for _file_obj, content_hash in file_hashes}
     existing_hashes = set(
@@ -1890,10 +1892,8 @@ def append_jbl_media_links(
             content_hash__in=content_hashes,
         ).values_list('content_hash', flat=True)
     )
-    pending_files = [
-        file_obj for file_obj, content_hash in file_hashes
-        if content_hash not in existing_hashes
-    ]
+    pending_files = list({digest: file_obj for file_obj, digest in file_hashes
+                          if digest not in existing_hashes}.values())
     if not pending_files:
         category_count = farmer.media_attachments.filter(
             file_type=media_category,
@@ -1914,6 +1914,7 @@ def append_jbl_media_links(
     uploaded = store_uploaded_files_for_order(
         group_config=group_config,
         uploaded_files=pending_files,
+        stage_visit=True,
         sender=sender,
         received_at=timezone.now(),
         business_key_value=storage_key,
@@ -1935,81 +1936,60 @@ def append_jbl_media_links(
         portal_operation_id=request_id,
     )
     revision_after = int(farmer.workflow_revision or 1)
-    if uploaded.links:
-        # Drive storage cannot share Django's transaction.  Re-check the
-        # revision immediately before linking the stored evidence so this
-        # request can advance its own revision while a real competing edit is
-        # still rejected.  A retry reuses the content hash rather than making
-        # a duplicate file when the external upload already succeeded.
-        try:
-            with transaction.atomic():
-                locked_farmer = JawabuFarmerMaster.objects.select_for_update().get(pk=farmer.pk)
-                validate_workflow_revision(locked_farmer, expected_revision)
-
-                from core.models import MediaAttachment
-                linked_rows = MediaAttachment.objects.filter(
-                    jawabu_farmer=locked_farmer,
-                    business_key_type='case_reference',
-                    business_key_value=storage_key,
-                    file_type=media_category,
-                    upload_status='success',
-                    content_hash__in=content_hashes,
-                )
-                linked_rows.update(
-                    jawabu_farmer=locked_farmer,
-                    captured_at=captured_at,
-                    capture_latitude=capture_latitude,
-                    capture_longitude=capture_longitude,
-                    capture_location_unavailable_reason=str(location_unavailable_reason or '').strip(),
-                    portal_operation_id=str(request_id or ''),
-                )
-                existing = [line.strip() for line in str(locked_farmer.jbl_media_urls or '').splitlines() if line.strip()]
-                for link in uploaded.links:
-                    if link and link not in existing:
-                        existing.append(link)
-                # Evidence links are part of the published case representation.
-                revision_before, revision_after = next_workflow_revision(locked_farmer)
-                locked_farmer.jbl_media_urls = '\n'.join(existing)
-                locked_farmer.save(update_fields=['jbl_media_urls', 'workflow_revision', 'updated_at'])
-                from core.services.jawabu_approvals import invalidate_material_approvals
-                invalidate_material_approvals(
-                    farmer=locked_farmer,
-                    changed_fields={'jbl_media'},
-                    reason=f'{JBL_MEDIA_CATEGORIES[media_category]} was uploaded or linked after approval.',
-                )
-                from core.services.jawabu_case360 import record_pipeline_event
-                record_pipeline_event(
-                    locked_farmer,
-                    action='jbl_media_uploaded',
-                    stage_key='jbl_visit',
-                    actor=sender,
-                    new_values={
-                        'category': media_category,
-                        'stored_count': uploaded.stored_count,
-                        'duplicate_hashes_reused': len(existing_hashes),
-                    },
-                    actor_user=actor_user,
-                    transition_code='jawabu.jbl_visit.media_uploaded',
-                    from_state=current_workflow_state(locked_farmer),
-                    to_state=current_workflow_state(locked_farmer),
-                    revision_before=revision_before,
-                    revision_after=revision_after,
-                )
-                from core.services.portal_publication import reserve_farmer_publication
-                reserve_farmer_publication(
-                    locked_farmer, requested_by=actor_user, requested_by_label=sender,
-                )
-        except ValueError as exc:
-            return False, str(exc), {
+    if uploaded.stored_count or uploaded.links:
+        from core.models import MediaAttachment
+        linked_rows = MediaAttachment.objects.filter(
+            jawabu_farmer=farmer,
+            business_key_type='case_reference',
+            business_key_value=storage_key,
+            file_type=media_category,
+            upload_status='success',
+            content_hash__in=content_hashes,
+        )
+        linked_rows.update(
+            jawabu_farmer=farmer,
+            captured_at=captured_at,
+            capture_latitude=capture_latitude,
+            capture_longitude=capture_longitude,
+            capture_location_unavailable_reason=str(location_unavailable_reason or '').strip(),
+            portal_operation_id=str(request_id or ''),
+        )
+        existing = [line.strip() for line in str(farmer.jbl_media_urls or '').splitlines() if line.strip()]
+        for link in uploaded.links:
+            if link and link not in existing:
+                existing.append(link)
+        # Evidence links are part of the published case representation.
+        revision_before, revision_after = next_workflow_revision(farmer)
+        farmer.jbl_media_urls = '\n'.join(existing)
+        farmer.save(update_fields=['jbl_media_urls', 'workflow_revision', 'updated_at'])
+        from core.services.jawabu_approvals import invalidate_material_approvals
+        invalidate_material_approvals(
+            farmer=farmer,
+            changed_fields={'jbl_media'},
+            reason=f'{JBL_MEDIA_CATEGORIES[media_category]} was uploaded or linked after approval.',
+        )
+        from core.services.jawabu_case360 import record_pipeline_event
+        record_pipeline_event(
+            farmer,
+            action='jbl_media_uploaded',
+            stage_key='jbl_visit',
+            actor=sender,
+            new_values={
+                'category': media_category,
                 'stored_count': uploaded.stored_count,
-                'skipped_count': uploaded.skipped_count,
-                'warnings': uploaded.warnings,
-                'links': uploaded.links,
-                'media_category': media_category,
-                'evidence_saved': bool(uploaded.stored_count),
-                'workflow_revision': int(farmer.workflow_revision or 1),
-            }
-        farmer.refresh_from_db()
+                'duplicate_hashes_reused': len(existing_hashes),
+            },
+            actor_user=actor_user,
+            transition_code='jawabu.jbl_visit.media_uploaded',
+            from_state=current_workflow_state(farmer),
+            to_state=current_workflow_state(farmer),
+            revision_before=revision_before,
+            revision_after=revision_after,
+        )
+        from core.services.portal_publication import reserve_farmer_publication
+        reserve_farmer_publication(
+            farmer, requested_by=actor_user, requested_by_label=sender,
+        )
 
     from core.models import MediaAttachment
     category_rows = (
@@ -2387,7 +2367,7 @@ def farmer_to_card(
         'latitude': farmer.latitude,
         'longitude': farmer.longitude,
         'jbl_media_urls': farmer.jbl_media_urls,
-        'jbl_media_count': len([line for line in str(farmer.jbl_media_urls or '').splitlines() if line.strip()]) + (_digital_laf_media_count(farmer) if include_detail_metadata else 0),
+        'jbl_media_count': len([line for line in str(farmer.jbl_media_urls or '').splitlines() if line.strip()]) + ((_digital_laf_media_count(farmer) + farmer.media_attachments.filter(storage_provider='django', upload_status='success').count()) if include_detail_metadata else 0),
         'visit_evidence': visit_evidence_status(farmer) if include_detail_metadata else {},
         'approvals': approvals,
         'decision_context': decision_context(farmer, approvals) if include_detail_metadata else None,

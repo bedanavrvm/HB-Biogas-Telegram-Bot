@@ -140,7 +140,7 @@
       const keys=[...new Set([...Object.values(active.state.bindings||{}),...current.flatMap(r=>Object.keys(r.source_values||{}))])];
       const key=active.id+JSON.stringify(keys)+JSON.stringify(current.map(r=>Object.keys(r.proposal.changes||{})));
       if(key!==gridColumns){gridApi.setGridOption('columnDefs',columnDefs(keys));gridApi.setFilterModel(null);gridApi.applyColumnState({defaultState:{sort:null}});gridColumns=key;}
-      if(!gridApi.__personalLayout)gridApi.__personalLayout=window.MiniAppTableLayouts?.attach('legacy',gridApi,node('[data-review-grid]'));
+      if(!gridApi.__personalLayout)gridApi.__personalLayout=window.MiniAppTableLayouts?.attach('legacy',gridApi,node('[data-review-grid]'), {compactFrozen:true});
       gridApi.__personalLayout?.refresh();
       gridApi.setGridOption('rowData',current);
     }catch(error){

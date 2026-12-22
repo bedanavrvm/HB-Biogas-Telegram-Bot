@@ -26,6 +26,7 @@
     <div class="jbl-queue-card-heading">
       <div class="jbl-queue-card-identity">
         {% if farmer.display_number %}<span class="farmer-card-number" aria-label="Queue position {{ farmer.display_number }}">#{{ farmer.display_number }}</span>{% endif %}
+        {% if farmer.case_reference %}<span class="portal-case-ref">{{ farmer.case_reference }}</span>{% endif %}
         <span class="fc-name">{{ farmer.customer_name|default:farmer.national_id|default:farmer.primary_phone|default:"Unknown" }}</span>
       </div>
       {% if queue_key == "jbl" %}
@@ -62,6 +63,7 @@
   <div class="operational-queue-card-content">
     <div class="operational-queue-card-heading">
       <div class="operational-queue-card-identity">
+        {% if farmer.case_reference %}<span class="portal-case-ref">{{ farmer.case_reference }}</span>{% endif %}
         {% if farmer.display_number %}<span class="farmer-card-number" aria-label="Queue position {{ farmer.display_number }}">#{{ farmer.display_number }}</span>{% endif %}
         <span class="fc-name">{{ farmer.customer_name|default:farmer.national_id|default:farmer.primary_phone|default:"Unknown" }}</span>
       </div>

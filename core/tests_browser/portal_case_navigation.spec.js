@@ -352,7 +352,7 @@ test('Portal deferred review gates the existing stage action and blocks expired 
   await expect(page.locator('#sheet-navigation')).toBeVisible();
   await expect(page.locator('#sheet-back')).toContainText('Revisit Cases');
   await expect(page.locator('#sheet-header-state')).toHaveText('Paused');
-  await expect(page.locator('.deferred-summary')).toBeVisible();
+  await expect(page.locator('#sheet-form .revisit-summary')).toBeVisible();
   await expect(page.locator('#sheet-footer button')).toHaveCount(0);
   await page.evaluate(() => {
     window.__state.capabilities.add('portal.credit.write');

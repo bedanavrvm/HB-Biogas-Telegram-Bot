@@ -140,6 +140,9 @@ class PortalActionDashboardTests(TestCase):
         seen = []
         for page in (1, 2, 3):
             payload = dashboard_payload(None, access={'branches': ['Nakuru']}, notification_page=page)
+            inbox = dashboard_payload(None, access={'branches': ['Nakuru']}, notification_page=page,
+                                      notifications_only=True)
+            self.assertEqual(inbox, {k: v for k, v in payload.items() if k.startswith('notification_')})
             self.assertEqual(payload['notification_count'], 23)
             self.assertEqual(payload['notification_pagination']['page'], page)
             self.assertEqual(payload['notification_pagination']['pages'], 3)

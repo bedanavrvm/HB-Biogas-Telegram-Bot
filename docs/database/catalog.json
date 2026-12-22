@@ -1890,6 +1890,7 @@
         "core/services/external_resilience.py",
         "core/services/miniapp_deletion_sheets.py",
         "core/services/portal_publication.py",
+        "core/services/portal_visit_storage.py",
         "origination/tests_phone_identity.py"
       ]
     },
@@ -1971,6 +1972,7 @@
         "core/services/portal_imports.py",
         "core/services/portal_publication.py",
         "core/services/portal_recovery.py",
+        "core/services/portal_visit_storage.py",
         "core/services/tat_comments.py",
         "core/services/tat_recovery.py",
         "core/services/tat_setup.py",
@@ -2588,6 +2590,7 @@
         "core/services/jawabu_master.py",
         "core/services/jawabu_pipeline.py",
         "core/services/portal_full_reset.py",
+        "core/services/portal_visit_storage.py",
         "hb_operations/services.py",
         "hb_operations/tests.py",
         "hb_operations/tests_deposits.py",
@@ -2677,6 +2680,7 @@
         "core/services/portal_imports.py",
         "core/services/portal_publication.py",
         "core/services/portal_reporting.py",
+        "core/services/portal_visit_storage.py",
         "core/services/portal_withdrawals.py",
         "core/services/product_catalog.py",
         "core/services/product_deletion.py",
@@ -3225,7 +3229,7 @@
         "core.JawabuMediaAccessEvent"
       ],
       "classification": "authoritative_record",
-      "column_count": 26,
+      "column_count": 29,
       "cross_domain_parents": [
         "core.JawabuFarmerMaster"
       ],
@@ -3234,6 +3238,7 @@
         "core/services/jawabu_pipeline.py",
         "core/services/order_approval.py",
         "core/services/portal_full_reset.py",
+        "core/services/portal_visit_storage.py",
         "portal_legacy/tests_browser.py"
       ],
       "django_model": "core.MediaAttachment",
@@ -3248,7 +3253,7 @@
         "core.JawabuFarmerMaster",
         "core.OrderApprovalUpdate"
       ],
-      "purpose": "Audit record for media uploaded from Telegram to external storage.",
+      "purpose": "Visit evidence can be successfully stored locally before Drive publication.",
       "retention": "Retained with the owning business record according to its workflow policy.",
       "source_of_truth": true,
       "table": "core_mediaattachment",
@@ -3264,6 +3269,7 @@
         "core/services/order_approval.py",
         "core/services/portal_full_reset.py",
         "core/services/portal_reporting.py",
+        "core/services/portal_visit_storage.py",
         "core/services/workflow_timeline.py",
         "portal_legacy/tests_browser.py"
       ]

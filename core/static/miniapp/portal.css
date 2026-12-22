@@ -5578,3 +5578,32 @@ body.portal-app .payment-search-results-heading.miniapp-panel-heading{margin:0;p
 .payment-preparation .payment-receipts-panel[open] .payment-deliveries-chevron { transform:rotate(180deg); }
 .payment-preparation .payment-receipts-panel[open] .payment-receipts-list { margin-top:8px; }
 .payment-preparation .payment-deliveries-tools { display:flex; justify-content:flex-end; margin:6px 0 0; padding:0; border:0; }
+
+/* Keep the active stage visible while officers work through the case. */
+#sheet-navigation .portal-case-ref { margin-inline:8px; }
+.portal-case-ref { color:var(--brand-primary); font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.farmer-card :is(.operational-queue-card-identity,.jbl-queue-card-identity) { flex-wrap:wrap; gap:3px 6px; }
+.farmer-card .portal-case-ref { order:1; }
+.farmer-card .portal-case-ref ~ .fc-name { order:2; flex-basis:100%; overflow-wrap:anywhere; white-space:normal; }
+.farmer-card .operational-queue-status { max-width:44%; white-space:normal; line-height:1.3; }
+.portal-app svg.portal-wait { width:15px; height:15px; flex:none; vertical-align:middle; margin-right:4px; }
+.portal-sync { display:inline-flex; align-items:center; gap:5px; margin-right:auto; }
+.portal-sync svg { width:18px; height:18px; }
+.portal-sync[data-status="synced"] svg { color:var(--color-success); }
+.portal-sync[data-status="needs_attention"] { color:var(--color-warning); }
+@media (prefers-reduced-motion: no-preference) {
+  .portal-wait, .portal-sync:is([data-status="pending"],[data-status="publishing"]) svg { animation:portal-await 2.6s ease-in-out infinite; }
+}
+@keyframes portal-await { 50% { opacity:.55; transform:translateY(-1px); } }
+#sheet-overlay.operational-detail-sheet .sheet-header-main { display:grid; grid-template-columns:auto minmax(0,1fr); gap:3px 10px; }
+#sheet-overlay.operational-detail-sheet .sheet-avatar { grid-row:span 2; }
+#sheet-overlay.operational-detail-sheet .sheet-header-copy { grid-column:2; min-width:0; }
+#sheet-overlay.operational-detail-sheet .sheet-header h2 { white-space:normal; overflow-wrap:anywhere; line-height:1.25; }
+#sheet-overlay.operational-detail-sheet #sheet-header-status { grid-column:2; max-width:none; justify-self:start; text-align:left; font-size:12px; white-space:normal; }
+#sheet-overlay.operational-detail-sheet #sheet-info { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+#sheet-overlay.operational-detail-sheet #sheet-info .info-row { display:flex; align-items:start; flex-direction:column; gap:3px; min-width:0; padding:7px 10px; min-height:0; }
+#sheet-overlay.operational-detail-sheet #sheet-info .ir-value { text-align:left; overflow-wrap:anywhere; font-weight:650; white-space:normal; }
+#sheet-overlay.operational-detail-sheet #sheet-info .info-row:last-child:nth-child(odd) { grid-column:1/-1; }
+#sheet-form .case360-notice { margin:0 0 8px; }
+#sheet-form .case360-notice-body, .portal-return p { white-space:pre-wrap; overflow-wrap:anywhere; }
+.portal-return { margin-bottom:8px; }

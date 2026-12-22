@@ -84,7 +84,7 @@ UUID belongs in hidden **Master Record ID**, which remains the ownership key
 for updates, retries and reset deletion. Legacy imports follow this same split;
 their original **Source Row** is historical provenance, not a destination address.
 
-## Request-assisted sync (no cron)
+## Visible-session sync and optional cron
 
 An unfinished legacy changeover deliberately holds normal publication. The
 visible-session pump reports a successful **paused** response rather than an
@@ -96,13 +96,13 @@ is released only when the changeover completes. See the
 [legacy importer guide](../runbooks/portal-legacy-importer.md).
 
 While an authorized Portal screen is visible, its shared background request
-advances one eligible Sheet update at a time. This covers FarmUp and later
+advances one eligible Sheet batch or one private visit upload at a time. This covers FarmUp and later
 Portal case changes, including both Master Data and Eco-conserve. Users can
 leave the worklist and continue using Portal; saving and navigation do not wait
 for Google. The server owns FIFO order, pacing, backoff, leases, and retries.
 Overlapping browser tabs cannot publish the same operation twice. If every
 Portal session closes, queued work remains durable in Django and resumes when
-someone next opens Portal. There is no cron job or unattended scheduler.
+someone next opens Portal or the scheduled command runs.
 
 The supplied `start.sh` permits a bounded Google attempt up to 120 seconds
 and keeps a second web thread available. Confirm the deployed service uses it.
@@ -127,8 +127,35 @@ For diagnosis, inspect the queue without external calls:
 python manage.py drain_portal_publications
 ```
 
-The command is a manual recovery tool only. Its `--apply` form writes to the
-real Sheet; use it only when explicitly intended. When queued work has no
+For unattended processing, use the same release, database and Google credentials
+as the web service. Apply migration `core.0221_portal_visit_storage` before starting
+either service. Schedule this command every minute (`* * * * *`) to enable writes.
+
+```sh
+python manage.py drain_portal_publications --apply --limit 25 --max-seconds 50
+```
+
+Both paths claim the same jobs. A busy worker keeps its lease during resumable
+transfers. Fresh Sheet batches take up to ten compatible existing rows. After
+two minutes they can take up to 25, bounded by the configured batch size and
+remaining command budget. Appends and retries run individually.
+
+### Visit evidence
+
+Saving a JBL visit retains validated private files in Django. The existing
+visit evidence checks count them immediately. Open Case History → Documents
+for a protected preview and Drive progress. The external link appears after
+Drive verifies the file. Successful publication clears the temporary bytes
+and resumable session, and queues a Master Data link refresh without changing
+the workflow revision. Existing signed order and payment rules still apply.
+
+If a file exhausts retries, staff with media access and Portal publication
+retry permission can use **Retry** beside that file. Check Drive access and
+case identity first. A changed National ID requires review before sending
+to a different folder. Failed files remain in the database until resolved.
+Monitor queued file volume and database capacity during outages.
+
+When queued work has no
 recent attempt, Operations/IT see an inactivity warning directing them to
 open Portal. A failed update can be requeued from the authorized worklist or
 case; opening Portal alone cannot repair a permanent configuration error.

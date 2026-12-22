@@ -1893,6 +1893,7 @@ def store_uploaded_files_for_order(
     capture_longitude=None,
     capture_location_unavailable_reason: str = '',
     portal_operation_id: str = '',
+    stage_visit=False,
 ) -> UploadedMedia:
     links: list[str] = []
     warnings: list[str] = []
@@ -1955,6 +1956,11 @@ def store_uploaded_files_for_order(
                 warnings.append(
                     f"Skipped {original_filename or f'file {index}'}: over {settings.MEDIA_MAX_FILE_SIZE_MB} MB."
                 )
+                continue
+            if stage_visit:
+                from core.services.portal_visit_storage import retain
+                retain(attachment, file_obj, content_hash, actual_size)
+                stored_count += 1
                 continue
             duplicate = find_existing_uploaded_media(
                 group_config=group_config,

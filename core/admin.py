@@ -4620,7 +4620,8 @@ class MediaAttachmentAdmin(ReadOnlyAuditAdmin):
         'business_key_value', 'telegram_file_id', 'original_filename',
         'drive_file_id', 'drive_url', 'content_hash',
     ]
-    readonly_fields = [field.name for field in MediaAttachment._meta.fields]
+    exclude = ('visit_content', 'visit_session')
+    readonly_fields = [field.name for field in MediaAttachment._meta.fields if field.name not in ('visit_content', 'visit_session')]
 
 
 class JawabuApprovalDelegationForm(forms.Form):

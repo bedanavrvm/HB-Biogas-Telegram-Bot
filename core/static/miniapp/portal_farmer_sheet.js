@@ -468,7 +468,7 @@
       : sections.order?.order_number ? 'Ordered'
       : sections.final_review?.decision || sections.credit?.decision || sections.jbl_visit?.status || 'Intake received');
     return `<header class="case360-hero">
-      <div class="case360-summary-top"><div class="case360-reference"><i data-lucide="folder-open" aria-hidden="true"></i><span>${deps.escapeHtml(caseReference || 'Customer case')}</span>${isLegacy ? '<span class="case360-legacy-badge" title="Imported historical data">Legacy</span>' : ''}</div><span class="case360-status">${deps.escapeHtml(status)}</span></div>
+      <div class="case360-summary-top"><div class="case360-reference"><i data-lucide="folder-open" aria-hidden="true"></i><span>${deps.escapeHtml(caseReference || 'Customer case')}</span>${isLegacy ? '<span class="case360-legacy-badge" title="Imported historical data">Legacy</span>' : ''}</div><span class="case360-status">${waitIcon(status)}${deps.escapeHtml(status)}</span></div>
       <div class="case360-customer"><span class="case360-avatar" aria-hidden="true"><i data-lucide="user"></i></span><div class="case360-identity"><h2>${deps.escapeHtml(displayName(identity.customer_name || 'Unnamed Customer'))}</h2><div class="case360-bio">${identity.national_id ? `<span>ID ${deps.escapeHtml(identity.national_id)}</span>` : ''}${identity.primary_phone ? `<a class="portal-phone-link" href="tel:${deps.escapeHtml(String(identity.primary_phone).replace(/[^+0-9]/g, ''))}"><i data-lucide="phone" aria-hidden="true"></i>${deps.escapeHtml(identity.primary_phone)}</a>` : ''}${intake.branch ? `<span>${deps.escapeHtml(String(intake.branch).toUpperCase())}</span>` : ''}${systemName ? `<span>${deps.escapeHtml(systemName)}</span>` : ''}</div></div></div>
       <div class="case360-hero-actions">${canCorrect ? '<button type="button" class="case360-edit-toggle" aria-label="Edit case fields" title="Edit case fields"><i data-lucide="pencil" aria-hidden="true"></i><span>Edit</span></button>' : ''}</div>
     </header>${caseStageFlow(sections, workflowState, pausedStage, stages)}`;
@@ -516,6 +516,104 @@
     return 'DOC';
   }
 
+  // Poll only the active case. Never reload the form or its selected files.
+  function watchProgress(node, refresh) {
+    let delay = 3000;
+    async function poll() {
+      if (!node.isConnected) return;
+      if (!document.hidden && !node.closest('[hidden]') && navigator.onLine !== false) {
+        try {
+          if (await refresh()) return;
+        } catch (_) { /* Keep the last confirmed state on network loss. */ }
+        delay = Math.min(30000, delay * 2);
+      }
+      window.setTimeout(poll, delay);
+    }
+    window.setTimeout(poll, delay);
+  }
+
+  function showSheetProgress(root, data) {
+    if (!data.sheet_status || data.sheet_status === 'not_required') return;
+    const label = document.createElement('span');
+    label.className = 'field-help portal-sync';
+    label.setAttribute('role', 'status');
+    root.querySelector('.case360-hero-actions')?.prepend(label);
+    let watching = false;
+    function update(status) {
+      watching = ['pending', 'publishing'].includes(status);
+      const caption = ({synced: 'Sheet synced', pending: 'Sheet pending', publishing: 'Syncing',
+        needs_attention: 'Check sync'})[status] || '';
+      label.title = caption;
+      label.dataset.status = status;
+      const icon = ({synced:'cloud-check', pending:'cloud-upload', publishing:'cloud-upload',
+        needs_attention:'cloud-alert'})[status] || 'cloud';
+      label.innerHTML = `<i data-lucide="${icon}" aria-hidden="true"></i><span>${caption}</span>`;
+      window.lucide?.createIcons({root:label});
+      return !watching;
+    }
+    function watch() {
+      watchProgress(label, async () => {
+        const result = await deps.apiFetch('/farmers/' + encodeURIComponent(data.farmer_id) + '/?publication_only=1');
+        return result.status === 403 || result.status === 404 || (result.ok && update(result.data.status));
+      });
+    }
+    if (!update(data.sheet_status)) watch();
+    return () => {
+      const start = !watching;
+      update('pending');
+      if (start) watch();
+    };
+  }
+
+  function trackDrive(target, items, render) {
+    const pending = items.filter(item => item.upload_status && item.upload_status !== 'synced');
+    if (!pending.length) return;
+    const farmerId = target.dataset.farmerId;
+    let marker;
+    for (const item of pending) {
+      const index = items.indexOf(item);
+      const row = target.children[index];
+      const failed = ['dead_letter', 'unavailable'].includes(item.upload_status);
+      const label = document.createElement('small');
+      label.className = 'field-help';
+      const percent = Math.min(99, Math.floor(100 * (item.published_bytes || 0) / (item.size || 1)));
+      label.textContent = failed ? 'Drive upload failed' : percent ? `Drive ${percent}%` : 'Drive pending';
+      row.querySelector('strong, .client-media-copy')?.append(document.createElement('br'), label);
+      marker = label;
+      if (item.upload_status === 'dead_letter' && hasCapability('portal.publication.retry')) {
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'media-link';
+        retry.textContent = 'Retry';
+        retry.onclick = async () => {
+          retry.disabled = true;
+          try {
+            const response = await deps.portalApi.postJson('/publication/attempt/', {retry_visit_file:item.id}, deps.tg);
+            if (!response.ok) throw new Error();
+            if (!retry.isConnected) return;
+            item.upload_status = 'pending';
+            render(items, target);
+          } catch (_) {
+            deps.showToast('Could not retry this file.', 'error');
+            retry.disabled = false;
+          }
+        };
+        row.querySelector('.case360-document-actions, .client-media-actions')?.append(retry);
+      }
+    }
+    if (pending.every(item => ['dead_letter', 'unavailable'].includes(item.upload_status))) return;
+    watchProgress(marker, async () => {
+      const result = await deps.apiFetch('/jbl-queue/' + encodeURIComponent(farmerId) + '/media/list/');
+      if (!marker.isConnected || target.dataset.farmerId !== farmerId || [403,404].includes(result.status)) return true;
+      if (!result.ok || !result.data?.media) return false;
+      const media = result.data.media;
+      if (!pending.some(item => media.some(next => next.id === item.id &&
+          (next.upload_status !== item.upload_status || next.published_bytes !== item.published_bytes)))) return false;
+      render(items.map(item => ({...item, ...media.find(next => next.id === item.id)})), target);
+      return true;
+    });
+  }
+
   function renderCaseDocumentList(items, target) {
     if (!target) return;
     target._caseDocuments = items;
@@ -529,6 +627,7 @@
         </div>
       </article>`).join('') : '<div class="empty-state">No linked documents.</div>';
     if (window.lucide) window.lucide.createIcons();
+    trackDrive(target, items, renderCaseDocumentList);
     target.querySelectorAll('.case360-document-preview').forEach(button => button.addEventListener('click', () => {
       const item = items[Number(button.dataset.documentIndex)];
       if (item) openClientMediaPreview(item);
@@ -593,7 +692,7 @@
   function decisionDate(context) {
     const value = context?.recorded_at ? new Date(context.recorded_at) : null;
     if (!value || !Number.isFinite(value.getTime())) return '';
-    return `<p>Recorded: ${deps.escapeHtml(new Intl.DateTimeFormat('en-GB', {timeZone:'Africa/Nairobi', day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'}).format(value))}</p>`;
+    return `<p>Recorded: ${deps.escapeHtml(new Intl.DateTimeFormat('en-GB', {timeZone:'Africa/Nairobi', day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'}).format(value).replace(',', ''))}</p>`;
   }
 
   function decisionSummary(context) {
@@ -609,7 +708,7 @@
     const recorded = context.recorded_at ? deps.fmtDate(context.recorded_at) : '';
     const deferred = paused && farmer.deferred_at ? deps.fmtDate(farmer.deferred_at).split(' ')[0] : '';
     return `<section class="revisit-summary" aria-label="${deps.escapeHtml(outcome)} details">
-      <div class="revisit-summary-heading"><span class="badge ${farmer.workflow_state === 'rejected' ? 'badge-red' : 'badge-grey'}"><i data-lucide="${paused ? 'circle-pause' : farmer.workflow_state === 'rejected' ? 'circle-x' : 'log-out'}" aria-hidden="true"></i>${deps.escapeHtml(outcome)} · ${deps.escapeHtml(stage)}</span>${paused ? `<span class="revisit-review-due"><i data-lucide="calendar-check" aria-hidden="true"></i>${farmer.deferred_until ? `Due ${deps.escapeHtml(deps.fmtDate(farmer.deferred_until))}` : 'Review date not recorded'}</span>` : ''}</div>
+      <div class="revisit-summary-heading"><span class="badge ${farmer.workflow_state === 'rejected' ? 'badge-red' : 'badge-grey'}"><i data-lucide="${paused ? 'circle-pause' : farmer.workflow_state === 'rejected' ? 'circle-x' : 'log-out'}" aria-hidden="true"></i>${deps.escapeHtml(outcome)} &#8212; ${deps.escapeHtml(stage)}</span>${paused ? `<span class="revisit-review-due"><i data-lucide="calendar-check" aria-hidden="true"></i>${farmer.deferred_until ? `Due ${deps.escapeHtml(deps.fmtDate(farmer.deferred_until))}` : 'Review date not recorded'}</span>` : ''}</div>
       <div class="revisit-reason"><i data-lucide="message-square" aria-hidden="true"></i><div><strong>${deps.escapeHtml(context.reason_label || 'Reason not recorded')}</strong>${context.comment ? `<p>${deps.escapeHtml(context.comment)}</p>` : ''}</div></div>
       ${recorded || deferred ? `<div class="revisit-summary-meta">${recorded ? `<span title="Recorded"><i data-lucide="clock" aria-hidden="true"></i><span class="sr-only">Recorded: </span><time datetime="${deps.escapeHtml(context.recorded_at)}">${deps.escapeHtml(recorded)}</time></span>` : ''}${deferred ? `<span title="Deferred date"><i data-lucide="calendar-days" aria-hidden="true"></i><span class="sr-only">Deferred: </span>${deps.escapeHtml(deferred)}</span>` : ''}</div>` : ''}
       <p class="revisit-guidance"><i data-lucide="info" aria-hidden="true"></i><span>${deps.escapeHtml(guidance)}</span></p>
@@ -759,14 +858,14 @@
     const householdCards = householdRelationships.length ? `<details class="case360-section"><summary><div><h3>Confirmed Household</h3><p>Distinct identities remain linked, never merged</p></div><span class="case360-chevron" aria-hidden="true"></span></summary><div class="case360-related-cases">${householdRelationships.map(item => `<div class="case360-related-case"><strong>${deps.escapeHtml(item.name || 'Household member')}</strong><span>${item.direction === 'to_applicant' ? 'Applicant linked through this household' : deps.escapeHtml(humanLabel(item.relationship_type || ''))} · ID ${deps.escapeHtml(item.national_id || '-')} · ${deps.escapeHtml(humanLabel(item.status || ''))}</span></div>`).join('')}</div></details>` : '';
     const invoiceChangeCards = invoiceNameChanges.length ? `<details class="case360-section"><summary><div><h3>Invoice Name Changes</h3><p>Original and corrected invoice history</p></div><span class="case360-chevron" aria-hidden="true"></span></summary><div class="case360-related-cases">${invoiceNameChanges.map(item => `<div class="case360-related-case"><strong>${deps.escapeHtml(item.original_invoice || '-')} → ${deps.escapeHtml(item.replacement_invoice || 'Awaiting replacement')}</strong><span>${deps.escapeHtml(humanLabel(item.status || ''))} · ${deps.escapeHtml(item.batch_reference || '')}</span></div>`).join('')}</div></details>` : '';
     const escalationAlert = escalation ? `<div class="case360-escalation level-${deps.escapeHtml(escalation.escalation_level)}"><strong>SLA escalation: ${deps.escapeHtml(escalation.routing_role)}</strong><span>${deps.escapeHtml(formatTatMinutes(escalation.overdue_minutes))} overdue at ${deps.escapeHtml(escalation.threshold_percent)}% threshold</span></div>` : '';
-    const notices = [decisionSummary(data.decision_context), data.legacy ? `<section class="batch-warning"><strong>Legacy record</strong><p>${data.legacy.publication_ready ? 'Register publication enabled after review.' : 'Register publication held until live row bindings are reviewed.'}</p><p>${deps.escapeHtml(data.legacy.source_sheet)} &#183; source row ${deps.escapeHtml(data.legacy.source_row)}</p><p>${deps.escapeHtml(data.legacy.comment || '')}</p>${Object.entries(data.legacy.reported_references || {}).map(([label, value]) => `<p>Reported ${deps.escapeHtml(label)}: ${deps.escapeHtml(value)}</p>`).join('')}${Object.entries(data.legacy.reported_receipts || {}).map(([label, value]) => `<p>${deps.escapeHtml(label)}: KES ${deps.escapeHtml(value)}</p>`).join('')}${data.legacy.receipt_issue ? `<p role="alert">${deps.escapeHtml(data.legacy.receipt_issue)}</p>` : ''}${Object.entries(data.legacy.historical_fields || {}).map(([label,value]) => `<p><strong>Historical ${deps.escapeHtml(label)}:</strong> ${deps.escapeHtml(value)}</p>`).join('')}${Object.entries(data.legacy.historical_contacts || {}).map(([label,value]) => `<p role="status">&#9888; ${deps.escapeHtml(label)}: ${deps.escapeHtml(value)} — incomplete legacy phone</p>`).join('')}${Object.entries(data.legacy.source_notes || {}).map(([label, note]) => `<p><strong>${deps.escapeHtml(label)}:</strong> ${deps.escapeHtml(note)}</p>`).join('')}<p>${deps.escapeHtml((data.legacy.issues || []).join('; '))}</p><p>Not recorded in source: ${deps.escapeHtml((data.legacy.missing_fields || []).join(', ') || 'None of the tracked fields')}</p></section>` : '', escalationAlert].filter(Boolean);
+    const notices = [data.legacy ? `<section class="batch-warning"><strong>Legacy record</strong><p>${data.legacy.publication_ready ? 'Register publication enabled after review.' : 'Register publication held until live row bindings are reviewed.'}</p><p>${deps.escapeHtml(data.legacy.source_sheet)} &#183; source row ${deps.escapeHtml(data.legacy.source_row)}</p><p>${deps.escapeHtml(data.legacy.comment || '')}</p>${Object.entries(data.legacy.reported_references || {}).map(([label, value]) => `<p>Reported ${deps.escapeHtml(label)}: ${deps.escapeHtml(value)}</p>`).join('')}${Object.entries(data.legacy.reported_receipts || {}).map(([label, value]) => `<p>${deps.escapeHtml(label)}: KES ${deps.escapeHtml(value)}</p>`).join('')}${data.legacy.receipt_issue ? `<p role="alert">${deps.escapeHtml(data.legacy.receipt_issue)}</p>` : ''}${Object.entries(data.legacy.historical_fields || {}).map(([label,value]) => `<p><strong>Historical ${deps.escapeHtml(label)}:</strong> ${deps.escapeHtml(value)}</p>`).join('')}${Object.entries(data.legacy.historical_contacts || {}).map(([label,value]) => `<p role="status">&#9888; ${deps.escapeHtml(label)}: ${deps.escapeHtml(value)} — incomplete legacy phone</p>`).join('')}${Object.entries(data.legacy.source_notes || {}).map(([label, note]) => `<p><strong>${deps.escapeHtml(label)}:</strong> ${deps.escapeHtml(note)}</p>`).join('')}<p>${deps.escapeHtml((data.legacy.issues || []).join('; '))}</p><p>Not recorded in source: ${deps.escapeHtml((data.legacy.missing_fields || []).join(', ') || 'None of the tracked fields')}</p></section>` : '', escalationAlert].filter(Boolean);
     const caseNotices = notices.length ? `<div data-case-notices>${caseNotice(`Case Notices (${notices.length})`, notices.join(''))}</div>` : '';
     root.innerHTML = `
       ${caseHeader(sections, data.workflow_state || '', data.current_pipeline_state || '', Boolean(data.can_correct), data.case_reference || '', data.withdrawn_stage || '', Boolean(data.legacy), tat.stages || [])}
       <div class="case360-tabs" role="tablist">
         ${tabs.map(([key, label, count], index) => `<button type="button" role="tab" aria-selected="${index ? 'false' : 'true'}" data-case360-tab="${key}" class="${index ? '' : 'active'}"><span>${label}</span>${count !== '' ? `<b>${count}</b>` : ''}</button>`).join('')}
       </div>
-      <section class="case360-panel" role="tabpanel" data-case360-panel="overview">${caseNotices}${withdrawalMarkup(data)}${data.legacy && (!data.legacy.continuation_confirmed || data.legacy.needs_hb_handover) && data.can_correct ? '<details class="case360-section case360-notice" data-legacy-confirm><summary><strong>Legacy Continuation · Review Required</strong><span class="case360-chevron" aria-hidden="true"></span></summary><div class="case360-notice-body"><div data-legacy-form></div><div data-legacy-footer></div></div></details>' : ''}${data.can_correct ? caseCorrectionMarkup(data.correction) : ''}<div class="case360-view-content"><div class="case360-sections">${sectionCards}${householdCards}${invoiceChangeCards}${relatedCaseCards}</div></div></section>
+      <section class="case360-panel" role="tabpanel" data-case360-panel="overview">${returnNotice(data.return_reason)}${decisionSummary(data.decision_context)}${caseNotices}${withdrawalMarkup(data)}${data.legacy && (!data.legacy.continuation_confirmed || data.legacy.needs_hb_handover) && data.can_correct ? '<details class="case360-section case360-notice" data-legacy-confirm><summary><strong>Legacy Continuation · Review Required</strong><span class="case360-chevron" aria-hidden="true"></span></summary><div class="case360-notice-body"><div data-legacy-form></div><div data-legacy-footer></div></div></details>' : ''}${data.can_correct ? caseCorrectionMarkup(data.correction) : ''}<div class="case360-view-content"><div class="case360-sections">${sectionCards}${householdCards}${invoiceChangeCards}${relatedCaseCards}</div></div></section>
       <section class="case360-panel" role="tabpanel" data-case360-panel="timeline" hidden>
         <div class="case360-panel-heading"><div><h3>Case Timeline</h3><p>Recorded actions in chronological order</p></div><strong>${timeline.length} events</strong></div>
         ${timeline.length ? `<div class="case360-timeline">${timeline.map(renderTimelineEvent).join('')}</div>` : '<div class="empty-state">No exact events recorded yet.</div>'}
@@ -781,6 +880,7 @@
     root.hidden = false;
     if (window.lucide) window.lucide.createIcons({ attrs: { 'stroke-width': 2 } });
     wireWithdrawal(root, data, true);
+    const watchSheet = showSheetProgress(root, data);
     if (data.can_resync) {
       const button = document.createElement('button'); button.type = 'button'; button.className = 'case360-resync';
       button.setAttribute('aria-label', 'Re-sync to Sheet'); button.title = 'Re-sync to Sheet';
@@ -791,6 +891,7 @@
         try {
           const result = await deps.portalApi.postJson('/publication/attempt/', {farmer_id:data.farmer_id,refresh_snapshot:true}, deps.tg);
           if (!result.ok || !result.data?.ok) throw new Error(result.data?.error || 'Could not queue the Sheet refresh.');
+          watchSheet?.();
           deps.showToast('Sheet refresh queued.', 'success');
         } catch (error) { deps.showToast(error.message, 'error'); }
         finally { button.disabled = false; }
@@ -933,7 +1034,22 @@
     }
   }
 
+  function waitIcon(status) {
+    const icon = {
+      'Pending Visit':'map-pin', 'Awaiting JBL Visit':'map-pin', 'JBL Visit Rescheduled':'calendar-clock',
+      'Awaiting Credit Analysis':'file-search', 'Awaiting Head of Rural Review':'clipboard-check',
+      'Installation in Progress':'wrench', 'Installed — Awaiting Commissioning':'clipboard-check',
+      'Awaiting signed order':'file-signature', 'Ready for Order':'clipboard-list',
+    }[status];
+    return icon ? `<i class="portal-wait" data-lucide="${icon}" aria-hidden="true"></i>` : '';
+  }
+
+  function returnNotice(reason) {
+    return reason ? `<section class="batch-warning portal-return"><strong>Returned for review</strong><p>${deps.escapeHtml(reason)}</p></section>` : '';
+  }
+
   function summaryFields(farmer, mode) {
+    const product = farmer.payment_terms?.package?.name || farmer.product_terms?.product_name || farmer.payment_product;
     const common = [
       ['National ID', deps.fmt(farmer.national_id)],
       ['Phone', `<span data-miniapp-phone>${deps.escapeHtml(farmer.primary_phone || '-')}</span>`],
@@ -960,6 +1076,8 @@
         ['Current Order No.', deps.fmt(farmer.order_number)],
       ],
     };
+    if (farmer.branch) common.push(['Branch', deps.escapeHtml(farmer.branch)]);
+    if (product) common.push(['Product', deps.escapeHtml(product)]);
     return common.concat(byMode[mode] || []);
   }
 
@@ -1019,7 +1137,18 @@
         deferred: farmer.workflow_state === 'legacy_review' ? 'Legacy review' : farmer.workflow_state === 'rejected' ? 'Rejected' : farmer.workflow_state === 'withdrawn' ? 'Withdrawn' : farmer.reappraisal_required ? 'Reappraisal required' : 'Deferred',
       };
       headerStatus.hidden = !isOperationalDetail || isNewLead;
-      headerStatus.textContent = isOperationalDetail && !isNewLead ? statusByMode[mode] : '';
+      const stage = farmer.current_pipeline_state || {jbl_visit:'Awaiting JBL Visit',credit:'Awaiting Credit Analysis',
+        final_review:'Awaiting Head of Rural Review'}[mode];
+      headerStatus.innerHTML = headerStatus.hidden ? '' : waitIcon(stage) + deps.escapeHtml(
+        mode === 'deferred' || farmer.workflow_state === 'legacy_review' ? statusByMode[mode] : stage);
+      const ref = el('sheet-navigation')?.querySelector('.portal-case-ref');
+      ref?.remove();
+      if (farmer.case_reference && !isNewLead && isOperationalDetail) {
+        const reference = document.createElement('strong');
+        reference.className = 'portal-case-ref';
+        reference.textContent = farmer.case_reference;
+        headerState?.before(reference);
+      }
     }
     if (el('sheet-close')) el('sheet-close').hidden = isOperationalDetail;
 
@@ -1029,7 +1158,7 @@
     el('sheet-info').hidden = isNewLead;
     el('sheet-info').innerHTML = isNewLead ? '' : infoFields.map(([label, value]) => {
       const isJblStatus = label === 'JBL Status' && mode === 'credit';
-      const statusClass = mode === 'jbl_visit' && isJblStatus ? ' info-row-status' : isJblStatus ? ' info-row-credit-status' : '';
+      const statusClass = isJblStatus ? ' info-row-credit-status' : '';
       return `<li class="info-row${statusClass}"><span class="ir-label">${deps.escapeHtml(label)}</span><span class="ir-value">${isJblStatus ? `<span class="visit-status-pill">${value}</span>` : value}</span></li>`;
     }).join('');
     const mediaSection = el('sheet-client-media');
@@ -1144,11 +1273,12 @@
         const button = document.createElement('button');
         button.className = 'primary'; button.textContent = 'Open FarmUp';
         button.onclick = () => { closeSheet({ saveDraft: false }); window.PortalAppShell?.navigateUrl?.('/portal/s/farmup/'); };
+        button.dataset.mainAction = button.textContent;
         footerEl.appendChild(button);
       } else if (!withdrawn && !rejected && !farmer.reappraisal_required && next && canUpdateMode(next[0], next[2])) {
         const button = document.createElement('button');
         button.className = 'primary';
-        button.textContent = next[1];
+        button.textContent = button.dataset.mainAction = next[1];
         button.onclick = () => deps.openCurrentFarmerSheet({ id: farmer.id }, next[0]);
         footerEl.appendChild(button);
       }
@@ -1168,6 +1298,15 @@
             updatePackageOptions(false);
           }
         }});
+    }
+    if (!isNewLead && isOperationalDetail) {
+      const credit = farmer.approvals?.credit;
+      const creditNote = mode === 'final_review' && credit?.decision === farmer.credit_decision
+        && !['invalidated','expired'].includes(credit?.state) ? credit?.comment : '';
+      const visitNote = ['final_review','credit'].includes(mode) ? farmer.jbl_visit_comment : '';
+      const notes = [creditNote && caseNotice('Credit comment', deps.escapeHtml(creditNote)),
+        visitNote && caseNotice('JBL visit comment', deps.escapeHtml(visitNote))].filter(Boolean).join('');
+      formEl.insertAdjacentHTML('afterbegin', returnNotice(farmer.return_reason) + notes);
     }
     sheetOverlay?.classList.add('open');
     window.MiniAppUtils?.bindAccessibleForm?.(el('sheet-form'), {
@@ -2990,7 +3129,6 @@
     }).join('');
     return `
       ${creditRecheck}
-      ${farmer.jbl_visit_comment ? `<section class="credit-jbl-comment"><span class="credit-jbl-comment-heading"><span>JBL Comment</span><span class="credit-comment-type"><i data-lucide="message-square-text" aria-hidden="true"></i>Visit Note</span></span><p>${deps.escapeHtml(farmer.jbl_visit_comment)}</p></section>` : ''}
       <div class="form-section form-grid credit-analysis-form">
         ${spinReferences ? `<div class="credit-reference-panel"><div class="field-help"><strong>SPIN / CRB reference</strong> · reports already uploaded for this customer</div>${spinReferences}</div>` : ''}
         <div class="form-row"><label>Credit Decision <span class="required-marker" aria-hidden="true">*</span><span class="sr-only"> required</span></label><select id="credit-decision" aria-required="true"><option value="">- Select a decision -</option>${decisionOptions}</select></div>
@@ -3222,7 +3360,6 @@
         <p id="workflow-draft-state" class="field-help jbl-draft-state form-row-wide" aria-live="polite" title="Form fields save automatically.">Autosave on</p>
       </div>
       ${productConfigurationMarkup(farmer, 'final_decision')}
-      ${farmer.jbl_visit_comment ? `<div class="info-row"><span class="ir-label">BRO Comment</span><span class="ir-value">${deps.escapeHtml(farmer.jbl_visit_comment)}</span></div>` : ''}
     `;
   }
 
@@ -3338,6 +3475,7 @@
       `;
       }).join('')
       : '<span class="field-help">No Client ID, LAF, or supporting photo has been uploaded for this client.</span>';
+    trackDrive(target, media, renderClientMediaLinks);
     target.querySelectorAll('.media-preview-link').forEach(link => {
       link.addEventListener('click', () => {
         const item = media[Number(link.dataset.mediaIndex)];
@@ -3907,6 +4045,7 @@
   }
 
   window.PortalMiniAppFarmerSheet = {
+    waitIcon,
     openDocumentPreview: openClientMediaPreview,
     init,
     openFarmerSheet,

@@ -203,7 +203,7 @@ def _import_review_home(user, access, capabilities):
     return actions, queues
 
 
-def dashboard_payload(user, *, access=None, notification_page=1) -> dict:
+def dashboard_payload(user, *, access=None, notification_page=1, notifications_only=False) -> dict:
     capabilities = effective_capability_keys(user, 'jawabu_portal', access=access) if user else {
         capability for _key, _label, capability, _queryset in QUEUE_DEFINITIONS
     } | {
@@ -585,6 +585,36 @@ def dashboard_payload(user, *, access=None, notification_page=1) -> dict:
         or (item.get('kind') == 'invoice' and 'portal.invoice_identity.manage' in capabilities)
     ]
 
+    payment_actions, payment_queue = _payment_review_home(user, access, capabilities)
+    import_actions, import_queues = _import_review_home(user, access, capabilities)
+    notification_items.extend(payment_actions)
+    notification_items.extend(import_actions)
+    def home_priority(item):
+        detail = str(item.get('detail') or '').lower()
+        return (
+            0 if item.get('severity') == 'urgent' or 'overdue' in detail or 'delayed' in detail else
+            1 if 'due today' in detail or 'reappraisal' in detail else 2,
+            str(item.get('label') or ''), str(item['key']),
+        )
+
+    notification_items = list({item['key']: item for item in notification_items}.values())
+    notification_count = len(notification_items)
+    from django.core.paginator import Paginator
+    inbox_page = Paginator(range(notification_count), 10).get_page(notification_page)
+    inbox_page.object_list = nsmallest(inbox_page.end_index(), notification_items, key=home_priority)[inbox_page.start_index()-1:] if notification_count else []
+
+    inbox = {
+        'notification_items': list(inbox_page),
+        'notification_count': notification_count,
+        'notification_pagination': {
+            'page': inbox_page.number, 'pages': inbox_page.paginator.num_pages,
+            'page_size': 10, 'total': notification_count,
+            'start': inbox_page.start_index(), 'end': inbox_page.end_index(),
+        },
+    }
+    if notifications_only:
+        return inbox
+
     today = timezone.localdate()
     today_start = timezone.make_aware(datetime.combine(today, time.min))
     seven_days_start = today_start - timedelta(days=6)
@@ -654,24 +684,6 @@ def dashboard_payload(user, *, access=None, notification_page=1) -> dict:
         }
         for item in queues if item['key'] != 'deferred'
     ]
-    payment_actions, payment_queue = _payment_review_home(user, access, capabilities)
-    import_actions, import_queues = _import_review_home(user, access, capabilities)
-    notification_items.extend(payment_actions)
-    notification_items.extend(import_actions)
-    def home_priority(item):
-        detail = str(item.get('detail') or '').lower()
-        return (
-            0 if item.get('severity') == 'urgent' or 'overdue' in detail or 'delayed' in detail else
-            1 if 'due today' in detail or 'reappraisal' in detail else 2,
-            str(item.get('label') or ''), str(item['key']),
-        )
-
-    notification_items = list({item['key']: item for item in notification_items}.values())
-    notification_count = len(notification_items)
-    from django.core.paginator import Paginator
-    inbox_page = Paginator(range(notification_count), 10).get_page(notification_page)
-    inbox_page.object_list = nsmallest(inbox_page.end_index(), notification_items, key=home_priority)[inbox_page.start_index()-1:] if notification_count else []
-
     home_actions = nsmallest(6,
         (item for item in notification_items if item.get('kind') != 'system'),
         key=home_priority,
@@ -723,13 +735,7 @@ def dashboard_payload(user, *, access=None, notification_page=1) -> dict:
         },
         'queues': queues,
         'attention': attention,
-        'notification_items': list(inbox_page),
-        'notification_count': notification_count,
-        'notification_pagination': {
-            'page': inbox_page.number, 'pages': inbox_page.paginator.num_pages,
-            'page_size': 10, 'total': notification_count,
-            'start': inbox_page.start_index(), 'end': inbox_page.end_index(),
-        },
+        **inbox,
         'home': {
             'actions': home_actions,
             'queues': home_queues,

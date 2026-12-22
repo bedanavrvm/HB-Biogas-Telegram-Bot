@@ -2650,6 +2650,90 @@
       "sha256": "a7e40963464f5a00b539bfd792524da19d87da09ae7adaedf9f2675f382ffa97",
       "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-package-settings.md",
       "reason": "Portal payment package settings reuse existing settings and pricing controls with version checks on confirmation."
+    },
+    {
+      "path": "core/static/miniapp/portal.js",
+      "sha256": "7b177dc4d75e80e6a97271075109335f3a006fc0eb06f3fda217ea38274b23b6",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-publication.md",
+      "reason": "Portal publication uses existing media actions and field help. Polling and asset versions follow the same source review."
+    },
+    {
+      "path": "core/static/miniapp/portal_api.js",
+      "sha256": "b4f115defadafbbbdb7c4979d95a51f915a7d948190407649edf68a5d9812df6",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-publication.md",
+      "reason": "Portal publication uses existing media actions and field help. Polling and asset versions follow the same source review."
+    },
+    {
+      "path": "core/static/miniapp/portal_farmer_sheet.js",
+      "sha256": "a6057fd97ea637e9ed710045fa84b907cb16a68fc9fdb606ac1e05d781cd53c3",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-publication.md",
+      "reason": "Portal publication uses existing media actions and field help. Polling and asset versions follow the same source review."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "7aa547d37aa80f6c9565e48a072cab518ccbfbe633815ee7123b834cb27b20da",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-publication.md",
+      "reason": "Portal publication uses existing media actions and field help. Polling and asset versions follow the same source review."
+    },
+    {
+      "path": "core/static/miniapp/portal.js",
+      "sha256": "726fda08b5b137ae19f40561f7b72cce55746d5889b48d7be351d3738dd5e51c",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-officer-phase2.md",
+      "reason": "Portal officer views reuse case summaries, disclosure panels, primary actions and compact table layouts."
+    },
+    {
+      "path": "core/static/miniapp/portal.css",
+      "sha256": "99fafa0d97afb65454fac02e08545dab2981c472d841d66d5153a9cf9b0faf70",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-officer-phase2.md",
+      "reason": "Portal officer views reuse case summaries, disclosure panels, primary actions and compact table layouts."
+    },
+    {
+      "path": "core/static/miniapp/portal_farmer_sheet.js",
+      "sha256": "93c953b1bcd567a963464777896ab64ad77c773679b94f134fcfb5243aaa3f24",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-officer-phase2.md",
+      "reason": "Portal officer views reuse case summaries, disclosure panels, primary actions and compact table layouts."
+    },
+    {
+      "path": "core/static/miniapp/portal_curated_reports.js",
+      "sha256": "eb768d42de3087dc7e1e63b477ac766034bd0e5d9aae11a71fcc6eae851a341c",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-officer-phase2.md",
+      "reason": "Portal officer views reuse case summaries, disclosure panels, primary actions and compact table layouts."
+    },
+    {
+      "path": "core/static/miniapp/portal_farmup.js",
+      "sha256": "526b8b920202c7642329379057126a783f36252dfaea8942099aa58dfe1b459e",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-officer-phase2.md",
+      "reason": "Portal officer views reuse case summaries, disclosure panels, primary actions and compact table layouts."
+    },
+    {
+      "path": "core/static/miniapp/portal_hb_actions.js",
+      "sha256": "a744f5747ae4cfe6fcd95c8c67ac4164355f5e3e3c8e242a31eb3838778d3dbc",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-officer-phase2.md",
+      "reason": "Portal officer views reuse case summaries, disclosure panels, primary actions and compact table layouts."
+    },
+    {
+      "path": "core/static/miniapp/portal_legacy_import.js",
+      "sha256": "9c5cb89b81624d3d30d1ff11c1b2226d01c93e8cd7a1c8ea58b2db3498103656",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-officer-phase2.md",
+      "reason": "Portal officer views reuse case summaries, disclosure panels, primary actions and compact table layouts."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "d937160351cc1b740b7bc3d3d6b6c30738bf8d9bc3095ac0de6ec693dc2a2a49",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-officer-phase2.md",
+      "reason": "Portal officer views reuse case summaries, disclosure panels, primary actions and compact table layouts."
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "sha256": "14d0d85f6d27f0d7f10de69f44d87ff81ea1665024a4b45b2849fcc9c4bbb59e",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-officer-phase2.md",
+      "reason": "Portal officer views reuse case summaries, disclosure panels, primary actions and compact table layouts."
+    },
+    {
+      "path": "core/templates/portal/partials/farmer_card.html",
+      "sha256": "d8066ae5ce4f71aa011d1fedf008ae37056179634c2c270f45e3d91586714a3a",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-officer-phase2.md",
+      "reason": "Portal officer views reuse case summaries, disclosure panels, primary actions and compact table layouts."
     }
   ],
   "source_roots": [

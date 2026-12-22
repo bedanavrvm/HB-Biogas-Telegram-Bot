@@ -894,7 +894,9 @@
     notificationInbox = window.MiniAppComponents.createPagedInbox({
       root: el('portal-notification-panel'), badge: el('portal-notification-count'),
       loadPage: async page => {
-        const result = await apiFetch(`/dashboard/?notification_page=${page}`);
+        const result = Number(page) === 1 && (state.activePage === 'dashboard' || dashboardFetchPromise)
+          ? await fetchDashboardPayload()
+          : await apiFetch(`/dashboard/?notification_page=${page}&notifications_only=1`);
         if (!result.ok) throw new Error(result.data?.message || 'Notifications could not be loaded. Try again.');
         return result.data;
       },
@@ -1180,6 +1182,8 @@
     root.querySelectorAll('.htmx-farmer-card[data-farmer-id]').forEach(card => {
       if (card.dataset.bound === '1') return;
       card.dataset.bound = '1';
+      const status = card.querySelector('.jbl-pending-visit-badge, .my-visit-status-badge, .operational-queue-status');
+      if (status) status.insertAdjacentHTML('afterbegin', portalFarmerSheet.waitIcon(status.textContent.trim()));
       const requisitionCheckbox = card.querySelector('.farmer-card-checkbox');
       if (requisitionCheckbox && !hasCapability('portal.requisition.write')) {
         requisitionCheckbox.checked = false;

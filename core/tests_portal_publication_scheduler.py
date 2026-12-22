@@ -77,6 +77,17 @@ class DrainPortalPublicationsTests(TestCase):
             max_attempts=4,
         )[0]
 
+    @override_settings(SHEET_PUBLICATION_BATCH_SIZE=20)
+    def test_batch_limit_respects_backlog_age_retry_and_run_budget(self):
+        from core.services.portal_publication import publication_batch_limit
+        job = SimpleNamespace(created_at=timezone.now(), attempts=0, existing_row=True)
+        self.assertEqual(publication_batch_limit(job), 10)
+        job.created_at -= timedelta(minutes=3)
+        self.assertEqual(publication_batch_limit(job), 20)
+        self.assertEqual(publication_batch_limit(job, 3), 3)
+        job.attempts = 1
+        self.assertEqual(publication_batch_limit(job), 1)
+
     def test_existing_row_update_passes_unrelated_append_but_keeps_case_order(self):
         from core.services.portal_publication import queued_publication_operations, _master_claim_in_order
         self.operation.status = IntegrationOperation.STATUS_SUCCEEDED
