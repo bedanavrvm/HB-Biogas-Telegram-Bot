@@ -108,7 +108,25 @@ def write_missing_route(write):
     return report
 
 
-def send(group_id, body):
+def send(group_id, body, *, fallback=None):
+    if fallback is not None:
+        response = requests.post(f'https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}/sendRichMessage',
+            json={'chat_id': group_id, 'rich_message': {'html': body}}, timeout=(3, 7))
+        # Only a definitive method or formatting rejection is safe to resend.
+        if response.status_code not in (400, 404):
+            response.raise_for_status()
+            return str(response.json()['result']['message_id'])
+        try:
+            error = response.json()
+        except ValueError:
+            error = {}
+        reason = str(error.get('description', '')).lower() if isinstance(error, dict) else ''
+        unsupported = (response.status_code == 404 and reason == 'not found') or any(
+            token in reason for token in ('method not found', 'unsupported rich message', 'rich messages are not supported',
+                                          'unsupported start tag', "can't parse entities"))
+        if not unsupported or error.get('ok') is not False:
+            response.raise_for_status()
+        body = fallback
     response = requests.post(f'https://api.telegram.org/bot{settings.TELEGRAM_BOT_TOKEN}/sendMessage',
         json={'chat_id': group_id, 'text': body, 'parse_mode': 'HTML', 'disable_web_page_preview': True},
         timeout=(3, 7))
@@ -117,6 +135,19 @@ def send(group_id, body):
 
 
 def deliver(target, lines, reserved, day):
+    if target.channel == 'group':
+        count = len(lines)
+        heading = ('<b>⚠️ Overdue Complaints</b>',
+                   f'{day.day}-{day:%b-%Y} · {count} {"case" if count == 1 else "cases"}', target.label)
+        rows, entries = [], []
+        for link, age, status in lines:
+            rows.append(f'<tr><td>{link}</td><td align="right">{age}d</td><td>{status}</td></tr>')
+            entries.append(f'{link}\n{age}d · {status}')
+        table = (f'<p>{"<br>".join(heading)}</p><table bordered striped compact>'
+                 '<tr><th>Customer</th><th align="right">Age</th><th>Status</th></tr>'
+                 + ''.join(rows) + '</table>')
+        quote = '\n'.join(heading) + '\n<blockquote expandable>' + '\n\n'.join(entries) + '</blockquote>'
+        return send(target.address, table, fallback=quote)
     if target.channel == 'email':
         from report_delivery.reminder_email import build_reminder
         payload = build_reminder(target.address, day, build_complaint_cases_launcher_url(target.group), lines)
@@ -293,11 +324,9 @@ def dispatch_jbl(*, seconds=15, now=None, preview=False, manual_group=None, comm
         for offset in range(0, len(ids), 10):
             if time.monotonic() >= deadline:
                 return counts
-            lines = [f'<b>Overdue complaints</b> \u00b7 {day.day}-{day:%b-%Y}']
-            if target.channel == 'email':
-                lines = []
-            elif target.channel == 'group':
-                lines.append(target.label)
+            lines = []
+            if target.channel == 'dm':
+                lines.append(f'<b>Overdue complaints</b> \u00b7 {day.day}-{day:%b-%Y}')
             reserved, cases = [], []
             with transaction.atomic():
                 keys = ids[offset:offset+10]
@@ -339,7 +368,11 @@ def dispatch_jbl(*, seconds=15, now=None, preview=False, manual_group=None, comm
                         'Acknowledged': '\U0001f7e0 Acknowledged',
                         'Actioned': '\U0001f535 Actioned \u00b7 awaiting JBL verification',
                     }[stage]
-                    lines.append(f'<a href="{escape(url)}">{escape(name or "Complaint")}</a> \u00b7 {age} days \u00b7 {stage}')
+                    link = f'<a href="{escape(url)}">{escape(name)}</a>'
+                    if target.channel == 'group':
+                        lines.append((link, age, '🔵 Verify' if case.complaint_status == 'Actioned' else stage))
+                    else:
+                        lines.append(f'{link} \u00b7 {age} days \u00b7 {stage}')
             if not reserved:
                 continue
 

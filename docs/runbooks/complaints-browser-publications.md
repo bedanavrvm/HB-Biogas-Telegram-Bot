@@ -44,7 +44,12 @@ python manage.py drain_complaint_publications --apply --reminders --limit 10 --m
 Omit `--reminders` for publication alone. JBL branch escalations start at the captured deadline
 (default 120 hours). Subsequent reminders run from 09:00 Nairobi time each day while
 the case stays active. Each group message mentions the assigned officer
-and branch manager and links up to ten complaints. Scheduled runs skip deliveries already sent that day.
+and branch manager and links up to ten complaints, earliest deadline first.
+Tap a customer name in the Telegram table to open the complaint. Age counts
+completed 24-hour periods. **Verify** means HB has actioned the case and JBL
+needs to confirm the fix. If Telegram rejects the rich format as unsupported,
+the bot sends an expandable list instead. A timeout never triggers this fallback.
+Scheduled runs skip deliveries already sent that day.
 Complaints IT can use **Settings > Teams > Preview reminders** to see how many
 deliveries were already sent today. Confirm to send both JBL escalations and eligible private HB summaries
 again, including those already sent. Repeat preview and confirm for each resend.

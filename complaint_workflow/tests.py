@@ -206,6 +206,9 @@ class VerificationTests(TestCase):
         reminders.dispatch(now=due)
         send.assert_called_once()
         body = send.call_args.args[1]
+        self.assertIn('<table bordered striped compact>', body)
+        self.assertIn('1 case<br>', body)
+        self.assertIn('>5d</td>', body)
         self.assertIn('<b><i><a href="tg://user?id=200">', body)
         self.assertIn('</a></i></b>', body)
         self.assertIn('\U0001f7e2 Open', body)
@@ -216,6 +219,60 @@ class VerificationTests(TestCase):
         later = due.astimezone(reminders.ZoneInfo('Africa/Nairobi')) + timedelta(days=1)
         self.assertFalse(reminders.due(later.replace(hour=8)).exists())
         self.assertTrue(reminders.due(later.replace(hour=9)).exists())
+
+    @override_settings(TELEGRAM_BOT_TOKEN='test', TELEGRAM_BOT_USERNAME='test', COMPLAINT_CASES_MINI_APP_SHORT_NAME='complaints')
+    @patch('complaint_workflow.reminders.requests.post')
+    def test_group_table_batches_and_fallback(self, post):
+        services.save_team(self.config, self.actor('400'), {'branch': 'Nakuru', 'officers': [self.officer.pk],
+                                                            'manager': self.manager.pk, 'revision': 0})
+        for index in range(10):
+            self.create('100', f'reminder-batch-{index}', customer_id=str(90000000 + index),
+                        customer_phone=f'071234560{index}')
+        flows = list(CaseWorkflow.objects.order_by('control__sla_due_at', 'pk'))
+        name = 'SYNTHETIC & TEST <A> / SECOND CUSTOMER'
+        for flow, status in zip(flows, ('Actioned', 'Acknowledged')):
+            cases.ParsedMessage.objects.filter(pk=flow.control.parsed_message_id).update(
+                complaint_status=status, customer_name=name)
+        def response(code, body):
+            result = reminders.requests.Response()
+            result.status_code = code
+            result._content = body
+            return result
+        post.side_effect = [
+            response(200, b'{"result":{"message_id":123}}'),
+            response(404, b'{"ok":false,"description":"Not Found"}'),
+            response(200, b'{"result":{"message_id":124}}'),
+        ]
+        due = flows[-1].control.sla_due_at
+        self.assertEqual(reminders.dispatch_jbl(now=due)['sent'], 11)
+        self.assertEqual(reminders.dispatch_jbl(now=due), {})
+        self.assertEqual([c.args[0].split('/')[-1] for c in post.call_args_list],
+                         ['sendRichMessage', 'sendRichMessage', 'sendMessage'])
+        table = post.call_args_list[0].kwargs['json']['rich_message']['html']
+        self.assertIn('10 cases', table)
+        self.assertEqual(table.count('<tr>'), 11)
+        self.assertIn('SYNTHETIC &amp; TEST &lt;A&gt; / SECOND CUSTOMER</a>', table)
+        self.assertLess(table.index('🔵 Verify'), table.index('🟠 Acknowledged'))
+        self.assertIn('🟢 Open', table)
+        quote = post.call_args.kwargs['json']['text']
+        self.assertIn('<blockquote expandable><a href="https://', quote)
+        self.assertNotIn('<table', quote)
+        self.assertEqual(Reminder.objects.filter(message_id='123').count(), 10)
+        self.assertEqual(Reminder.objects.filter(message_id='124').count(), 1)
+
+    @override_settings(TELEGRAM_BOT_TOKEN='test')
+    @patch('complaint_workflow.reminders.requests.post')
+    def test_group_delivery_does_not_fallback_on_other_errors(self, post):
+        for code, expected in [(403, 'failed'), (429, 'retry'), (502, 'retry'), (400, 'failed'), (None, 'uncertain')]:
+            with self.subTest(code=code):
+                post.reset_mock()
+                post.side_effect = None if code else reminders.requests.ReadTimeout()
+                post.return_value.status_code = code
+                post.return_value.json.return_value = {'ok': False, 'description': 'Bad Request: chat not found'}
+                post.return_value.raise_for_status.side_effect = reminders.requests.HTTPError(response=post.return_value)
+                self.assertEqual(reminders.submission(lambda: reminders.send('test', 'table', fallback='quote')),
+                                 (expected, ''))
+                post.assert_called_once()
 
     @override_settings(TELEGRAM_BOT_TOKEN='test-bot-token', MINIAPP_ALLOW_INSECURE_DEV_AUTH=False)
     def test_api_assignment_verify_and_replay(self):
