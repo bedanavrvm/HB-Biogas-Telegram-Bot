@@ -1842,6 +1842,7 @@ def _portal_setting_options(request, actor) -> dict:
     from core.services.workflow_capabilities import has_capability
 
     access = getattr(request, 'portal_access', None)
+    from payments.pricing import can_manage as can_manage_packages
     operations_settings = has_capability(
         actor, 'jawabu_portal', 'portal.settings.operations.view', access=access,
     )
@@ -1876,6 +1877,7 @@ def _portal_setting_options(request, actor) -> dict:
             'maintenance': operations_settings and has_capability(actor, 'jawabu_portal', 'portal.health.maintenance.manage', access=access),
             'payment_sequence': operations_settings and has_capability(actor, 'jawabu_portal', 'portal.payment.sequence.manage', access=access),
             'requisition_sequence': operations_settings and has_capability(actor, 'jawabu_portal', 'portal.requisition.sequence.manage', access=access),
+            'payment_packages': can_manage_packages(actor, access),
             'tat_targets': has_capability(actor, 'jawabu_portal', 'portal.tat.targets.manage', access=access),
         },
     }
@@ -8487,6 +8489,26 @@ def _portal_tat_configuration():
 
 @portal_auth_required
 @csrf_exempt  # Telegram initData, rather than a browser cookie, authenticates this request.
+@require_http_methods(['GET', 'POST'])
+def portal_payment_packages(request):
+    from payments.pricing import can_manage, packages, save_package
+    error = _portal_capability_error(request, 'portal.payment.packages.manage')
+    if error:
+        return error
+    if not can_manage(request.portal_user, getattr(request, 'portal_access', None)):
+        return JsonResponse({'ok': False, 'error': 'Global Portal access required.'}, status=403)
+    try:
+        if request.method == 'POST':
+            result = save_package(_portal_request_data(request), request.portal_user)
+        else:
+            result = packages(include_inactive=True)
+    except ValueError as exc:
+        return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+    return JsonResponse({'ok': True, 'packages': result})
+
+
+@portal_auth_required
+@csrf_exempt
 @require_http_methods(['GET', 'POST'])
 def portal_tat_target_settings(request):
     """Read or update IT-governed Portal pipeline TAT targets."""

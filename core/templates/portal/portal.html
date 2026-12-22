@@ -716,6 +716,28 @@
     </form>
     <div id="portal-settings-operations-panel" data-required-capability="portal.settings.operations.view" hidden>
     <div id="portal-settings-operations" class="portal-settings-operations" aria-live="polite"></div>
+    <details id="portal-packages" class="portal-settings-card" hidden>
+      <summary class="portal-settings-summary"><strong>Payment packages</strong><span id="package-count"></span></summary>
+      <p class="field-help">Changes apply to new confirmations across all branches. Confirmed cases keep their prices.</p>
+      <p id="package-feedback" role="status"></p>
+      <form id="package-editor" hidden>
+        <label>Package<select id="package-picker"></select></label>
+        <div class="portal-settings-grid">
+          <label class="package-name">Product name<input name="productName" required maxlength="80"></label>
+          <label>Availability<select name="availability"><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+          <label id="package-kind">Package type<select name="kind"><option value="standard">Standard</option><option value="rodi">RODI</option></select></label>
+        </div>
+        <h3>Pricing (KES)</h3>
+        <div class="portal-settings-grid" id="package-prices"></div>
+        <h3>Monthly instalments (KES)</h3>
+        <p class="field-help">Leave unconfirmed amounts blank.</p>
+        <div id="package-months" class="portal-settings-grid"></div>
+        <div class="portal-settings-action-row">
+          <button type="button" id="package-more" class="btn btn-secondary">Other periods</button>
+          <button type="submit" class="btn btn-primary">Save package</button>
+        </div>
+      </form>
+    </details>
     <details id="portal-tat-target-settings" class="portal-settings-card" data-required-capability="portal.tat.targets.manage" hidden>
       <summary class="portal-settings-summary"><strong>Pipeline targets</strong><span id="portal-tat-target-settings-summary">Loading targets…</span></summary>
       <p class="field-help">New stages use saved targets; earlier stages retain theirs.</p><form id="portal-tat-target-form">

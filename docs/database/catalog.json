@@ -1265,6 +1265,7 @@
         "origination/tests_signing_plans.py",
         "origination/tests_unsigned_applications.py",
         "payments/tests.py",
+        "payments/tests_signed_scan_upload.py",
         "portal_fca/tests.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/tests.py",
@@ -1303,6 +1304,7 @@
         "origination/tests_signing_plans.py",
         "origination/tests_unsigned_applications.py",
         "payments/tests.py",
+        "payments/tests_signed_scan_upload.py",
         "portal_fca/tests.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/tests.py",
@@ -2573,7 +2575,7 @@
         "portal_legacy.LegacyRow"
       ],
       "classification": "authoritative_record",
-      "column_count": 101,
+      "column_count": 102,
       "cross_domain_parents": [
         "core.GroupSheetConfiguration",
         "core.OperationalLocation",
@@ -4903,6 +4905,7 @@
       "direct_orm_writers": [
         "core/services/payment_documents.py",
         "core/services/portal_full_reset.py",
+        "payments/revisions.py",
         "payments/tests.py",
         "payments/tests_signed_scan_upload.py",
         "requisitions/tests.py",
@@ -4935,6 +4938,7 @@
         "core/services/portal_recovery.py",
         "core/services/workflow_timeline.py",
         "payments/models.py",
+        "payments/revisions.py",
         "payments/services.py",
         "payments/tests.py",
         "payments/tests_signed_scan_upload.py",
@@ -5542,7 +5546,7 @@
         "origination.OriginationProductDefinition"
       ],
       "classification": "authoritative_record",
-      "column_count": 24,
+      "column_count": 25,
       "cross_domain_parents": [
         "auth.User"
       ],
@@ -5597,7 +5601,8 @@
         "origination/services/origination_setup.py",
         "origination/tests.py",
         "origination/tests_configuration_isolation.py",
-        "origination/tests_unsigned_applications.py"
+        "origination/tests_unsigned_applications.py",
+        "payments/pricing.py"
       ]
     },
     {
@@ -7109,6 +7114,7 @@
       "column_count": 7,
       "cross_domain_parents": [],
       "direct_orm_writers": [
+        "complaint_workflow/tests.py",
         "core/services/access_control.py",
         "core/services/fresh_database_baseline.py",
         "hb_operations/tests.py",
@@ -7133,6 +7139,7 @@
       "used_by": [
         "complaint_legacy/migrations/0002_it_capability.py",
         "complaint_workflow/migrations/0002_verified_closure.py",
+        "complaint_workflow/tests.py",
         "core/management/commands/repair_portal_operations_policy.py",
         "core/services/access_control.py",
         "core/services/access_control_reporting.py",
@@ -7151,6 +7158,7 @@
         "origination/tests_application_presentation.py",
         "origination/tests_references.py",
         "origination/tests_signing_presentation.py",
+        "payments/migrations/0010_package_revision.py",
         "portal_fca/migrations/0002_fca_capabilities.py",
         "portal_fca/tests.py",
         "portal_legacy/migrations/0005_it_import_capability.py",
@@ -8045,6 +8053,7 @@
         "payments/migrations/0006_bind_payment_numbers.py",
         "payments/models.py",
         "payments/receipt_batches.py",
+        "payments/revisions.py",
         "payments/services.py",
         "payments/tests.py",
         "payments/tests_delivery_allocation.py",
@@ -8247,6 +8256,36 @@
         "portal_legacy/services.py",
         "portal_legacy/tests.py",
         "requisitions/tests.py"
+      ]
+    },
+    {
+      "application_area": "Payments",
+      "children": [],
+      "classification": "immutable_event",
+      "column_count": 7,
+      "cross_domain_parents": [
+        "auth.User"
+      ],
+      "direct_orm_writers": [
+        "payments/pricing.py"
+      ],
+      "django_model": "payments.PackageRevision",
+      "domain": "payments",
+      "explicit_indexes": [],
+      "lifecycle": "active",
+      "parents": [
+        "auth.User"
+      ],
+      "purpose": "Authoritative append-only Portal pricing overrides. Permanent finance audit history.",
+      "retention": "Permanent evidence for package confirmations and payment workbooks.",
+      "source_of_truth": true,
+      "table": "payment_package_revision",
+      "used_by": [
+        "core/services/database_catalog.py",
+        "payments/migrations/0010_package_revision.py",
+        "payments/models.py",
+        "payments/pricing.py",
+        "payments/tests_package_settings.py"
       ]
     },
     {
@@ -9146,7 +9185,7 @@
         "report_delivery.ScheduleRecipient"
       ],
       "classification": "authoritative_record",
-      "column_count": 18,
+      "column_count": 22,
       "cross_domain_parents": [
         "auth.User",
         "core.GroupSheetConfiguration"

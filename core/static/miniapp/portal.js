@@ -2195,6 +2195,9 @@
     if (el('portal-preference-compact-cards')) el('portal-preference-compact-cards').checked = Boolean(personal.compact_cards);
     document.body.classList.toggle('portal-compact-cards', Boolean(personal.compact_cards));
     applyWorkspaceVisibility();
+    if (loadOperations && data.data?.operations?.payment_packages) {
+      window.PortalPackages?.init({apiFetch, setButtonLoading, showToast, state});
+    }
     if (loadOperations && hasCapability('portal.approval.delegation.authorize')) {
       await loadApprovalDelegations();
     }

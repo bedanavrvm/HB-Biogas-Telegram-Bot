@@ -264,6 +264,14 @@ MODEL_OVERRIDES: dict[str, dict[str, Any]] = {
         'lifecycle': 'active',
         'retention': 'Permanent; sequence evidence is never edited or deleted.',
     },
+    'payments.PackageRevision': {
+        'domain': 'payments',
+        'purpose': 'Authoritative append-only Portal pricing overrides. Permanent finance audit history.',
+        'classification': 'immutable_event',
+        'source_of_truth': True,
+        'lifecycle': 'active',
+        'retention': 'Permanent evidence for package confirmations and payment workbooks.',
+    },
     'payments.PaymentBatchEvent': {
         'domain': 'payments',
         'purpose': 'Append-only customer-data-minimized history of payment batch mutations.',

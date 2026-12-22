@@ -597,6 +597,13 @@ _add(
     domain_replay='Locked receipt revision or exact signed-letter checksum/identity facts; superseded evidence and completed payments remain protected',
 )
 _add(
+    'portal_payment_packages',
+    authentication=_PORTAL_AUTH, capability='portal.payment.packages.manage',
+    scope='Global Portal payment catalogue only',
+    request_key_binding=_PORTAL_KEY,
+    domain_replay='One immutable successor per package and prior revision',
+)
+_add(
     'portal_tat_target_settings',
     authentication=_PORTAL_AUTH, capability='portal.tat.targets.manage',
     scope='Enabled Portal-owned workflow configuration; never TAT Tracker or Origination authority',

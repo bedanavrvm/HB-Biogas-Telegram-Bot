@@ -2550,7 +2550,9 @@
     for (const item of entries) {
       const delta = Math.abs(item.expected - amount);
       const hint = item.expected && amount ? ' · ' + item.expected.toLocaleString('en-KE') + (delta ? ' (Δ ' + delta.toLocaleString('en-KE') + ')' : ' · Exact') : '';
-      select.add(new Option(item.name + hint, item.key));
+      const option = new Option(item.name + hint, item.key);
+      option.dataset.version = state().paymentPackages[item.key].version || '';
+      select.add(option);
     }
     const prior = state().selectedFarmer?.payment_terms;
     select.value = initial && prior?.package?.key && String(prior.months) === months
@@ -3581,7 +3583,9 @@
       formData.set('repayment_date', el('jbl-repayment-day')?.value || '');
       formData.set('monthly_instalment', el('jbl-instalment')?.value || '');
       formData.set('not_on_laf', String(!!el('jbl-no-instalment')?.checked));
-      formData.set('payment_package', el('jbl-package')?.value || '');
+      const key = el('jbl-package')?.value || '';
+      formData.set('payment_package', key);
+      formData.set('package_version', el('jbl-package')?.selectedOptions[0]?.dataset.version || '');
       formData.set('repayment_tenor', el('jbl-repayment-tenor')?.value || '');
     }
     formData.set('reason_code', visitReason);

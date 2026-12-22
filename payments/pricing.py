@@ -1,7 +1,8 @@
 """Portal payment instructions are independent of IMAB's last loan."""
 from decimal import Decimal, InvalidOperation
 
-from django.db.models import Q
+from django.db.models import Max, Q
+from .models import PackageRevision
 from django.utils import timezone
 
 from core.models import ProductVersion
@@ -40,7 +41,7 @@ def validate_packages(packages):
             raise ValueError('Use positive instalments keyed by month count from 1 to 24.')
 
 
-def packages():
+def packages(*, include_inactive=False):
     today = timezone.localdate()
     result = {key: dict(item, version='base-1') for key, item in DEFAULTS.items()}
     versions = ProductVersion.objects.filter(product__active=True, status__in=[ProductVersion.STATUS_PUBLISHED, ProductVersion.STATUS_SCHEDULED], currency='KES', effective_from__lte=today
@@ -49,7 +50,48 @@ def packages():
     for version in versions:
         for key, item in version.payment_packages.items():
             result[key] = dict(item, version=str(version.pk))
+    latest = PackageRevision.objects.values('key').annotate(last=Max('pk')).values('last')
+    for revision in PackageRevision.objects.filter(pk__in=latest).order_by('key'):
+        if revision.active or include_inactive:
+            result[revision.key] = dict(revision.terms, version=f'portal-{revision.pk}', active=revision.active)
+        else:
+            result.pop(revision.key, None)
     return result
+
+
+def can_manage(user, access):
+    from core.services.portal_permissions import portal_capability_scope
+    if access is None and not getattr(user, 'is_superuser', False):
+        return False
+    scope = portal_capability_scope(user, 'portal.payment.packages.manage', access=access)
+    return any(not (g['branch'] or g['product'] or g['group_configuration_id']) for g in scope['assignments'])
+
+
+def save_package(body, actor):
+    key, terms = body.get('key'), body.get('terms')
+    active, previous = body.get('active'), body.get('version')
+    if not isinstance(key, str) or not isinstance(previous, str) or type(active) is not bool:
+        raise ValueError('Check the package and version.')
+    validate_packages({key: terms})
+    terms = dict(terms, name=terms['name'].strip().upper())
+    if len(terms['name']) > 80 or any(v > 999999999 for v in terms['instalments'].values()):
+        raise ValueError('Check the product name and instalment amounts.')
+    catalogue = packages(include_inactive=True)
+    current = catalogue.get(key, {})
+    if previous != current.get('version', ''):
+        if PackageRevision.objects.filter(key=key, previous=previous, actor=actor, terms=terms, active=active).exists():
+            return catalogue
+        raise ValueError('This package changed. Reload before editing.')
+    if any(k != key and p['name'].strip().upper() == terms['name'] for k, p in catalogue.items()):
+        raise ValueError('A package with this name already exists.')
+    if current and active == current.get('active', True) and all(current[k] == v for k, v in terms.items()):
+        return catalogue
+    # One successor per version, including concurrent creation of a new key.
+    revision, created = PackageRevision.objects.get_or_create(
+        key=key, previous=previous, defaults=dict(terms=terms, actor=actor, active=active))
+    if not created and (revision.terms != terms or revision.active != active or revision.actor_id != actor.pk):
+        raise ValueError('This package changed. Reload before editing.')
+    return packages(include_inactive=True)
 
 
 def money(value):
@@ -62,7 +104,7 @@ def money(value):
     raise ValueError('Enter a valid KES amount with at most two decimal places.')
 
 
-def selection(key, previous):
+def selection(key, previous, version):
     if key is not None and not isinstance(key, str):
         raise ValueError('Invalid package.')
     if not key:
@@ -70,6 +112,8 @@ def selection(key, previous):
     if key == previous.get('key'):
         return previous
     item = packages().get(key)
+    if item and version != item['version'] and (version or item['version'].startswith('portal-')):
+        raise ValueError('Package terms changed. Reopen the case to confirm the current price.')
     if not item:
         raise ValueError('Select a current payment package.')
     return dict(item, key=key)
@@ -84,7 +128,7 @@ def visit_terms(body, months, prior):
     if amount == 0:
         raise ValueError('Enter a positive monthly instalment or select Not on LAF.')
     return {'instalment': str(amount) if amount else None, 'not_on_laf': missing, 'months': months,
-            'package': selection(body.get('payment_package'), prior.get('package', {}))}
+            'package': selection(body.get('payment_package'), prior.get('package', {}), body.get('package_version'))}
 
 
 def calculate(farmer, mode, deposit, lgf):
@@ -141,7 +185,7 @@ def review_terms(farmer, payload):
     if not isinstance(payload, dict) or not isinstance(payload.get('package', ''), str):
         raise ValueError('Invalid payment terms.')
     previous = farmer.payment_terms
-    package = selection(payload.get('package'), previous.get('package', {}))
+    package = selection(payload.get('package'), previous.get('package', {}), payload.get('package_version'))
     terms = {**previous, 'package': package, 'months': farmer.repayment_tenor_months or farmer.repayment_tenor,
              'paid_jbl': payload.get('paid_jbl') is True, 'rodi': payload.get('rodi') is True}
     terms.pop('customer_deposit', None)

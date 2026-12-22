@@ -1,6 +1,6 @@
 # Portal payment pricing
 
-Apply core migration 0220 with the normal release migrations. Deploy the Portal assets together. Existing visits and retained workbooks are left intact.
+Apply core migration 0220 and payments migration 0010 with the normal release migrations. Deploy the Portal assets together. Existing visits and retained workbooks are left intact.
 
 ## Officer workflow
 
@@ -25,7 +25,15 @@ Apply core migration 0220 with the normal release migrations. Deploy the Portal 
 
 ## Package administration
 
-Use Payment packages on a draft Product Version in Django Admin. Publish via the normal catalogue workflow. Active products with effective published or scheduled KES versions supply overrides by key. Use one owner per key. Later effective dates take priority. Empty configuration leaves the built-in schedules available. Confirmed cases retain the package and version until a different package is selected.
+Open **Portal → Settings → Payment packages**. Portal IT has the management capability by default. This catalogue covers all branches. A single unrestricted Portal grant must allow `portal.payment.packages.manage`. Branch, group or product-specific grants cannot change global prices.
+
+1. Choose an existing product or **+ New package**. Select Standard or RODI when creating one. The type stays fixed.
+2. Enter the supplier price, financing base, insurance percentage, discount and promotion already included. Enter whole KES amounts. Use zero for no promotion.
+3. Enter the monthly instalment for each confirmed period. **Other periods** exposes every month from 1 to 24. Leave missing amounts blank, including the unconfirmed 12-month 49K value.
+4. Select **Save package** and confirm. To retire or restore a package, change Availability and save. Inactive packages remain in Settings.
+5. If another editor saved first, reopen Settings and compare their changes before trying again.
+
+Each change records the editor, time and previous version. The latest Portal revision overrides the matching default or Product Version, including later Admin changes for that key. Untouched keys continue to use the existing catalogue. Saved changes apply to new confirmations. Reopen an older visit or review if the product changed while it was open. Already confirmed cases and retained workbooks keep their original terms.
 
 | Default key | Supplier KES | Financing base KES | Insurance | Promotion included in some invoice discounts |
 | --- | ---: | ---: | ---: | ---: |
@@ -34,13 +42,7 @@ Use Payment packages on a draft Product Version in Django Admin. Publish via the
 | new49 | 49,000 | 49,000 | 1% | 0 |
 | new54 | 54,000 | 54,000 | 1% | 0 |
 
-The standard discount is KES 4,500. Silver's supplier price already reflects the promotion. Do not deduct it twice. For an evidenced earlier KES 3,000 discount, use a review exception. Only configure RODI after confirming the supplier terms. Give it a key starting with rodi and confirm both the RODI checkbox and the customer deposit in review.
-
-Example override
-
-```json
-{"silver":{"name":"BIOGAS SILVER","supplier":49999,"base":50000,"insurance":2,"promo":4001,"discount":4500,"instalments":{"3":16450,"6":8750,"9":6200,"12":4900,"15":4200,"18":3600}}}
-```
+The standard discount is KES 4,500. Silver's supplier price already reflects the promotion. Do not deduct it twice. For an evidenced earlier KES 3,000 discount, use a review exception. Only configure RODI after confirming the supplier terms. Select RODI when adding the package and confirm the RODI customer deposit in review.
 
 ## Correct an unsigned payment
 

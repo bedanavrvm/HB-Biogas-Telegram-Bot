@@ -850,7 +850,7 @@
     const optionList = Object.entries(options).sort(([,a],[,b]) => {
       const distance = pkg => Math.abs((pkg.instalments[item.months] ?? Infinity) - Number(terms.instalment));
       return terms.instalment ? distance(a)-distance(b) : 0;
-    }).map(([key,pkg]) => `<option value="${escape(key)}" ${terms.package?.key === key ? 'selected' : ''}>${escape(pkg.name)}${pkg.instalments[item.months] ? ' · '+money(pkg.instalments[item.months]) : ''}</option>`).join('');
+    }).map(([key,pkg]) => `<option value="${escape(key)}" data-version="${escape(pkg.version || '')}" ${terms.package?.key === key ? 'selected' : ''}>${escape(pkg.name)}${pkg.instalments[item.months] ? ' · '+money(pkg.instalments[item.months]) : ''}</option>`).join('');
     const display = value => value == null ? '—' : money(value);
     return `<p>${escape(p.product || 'Product unconfirmed')} · Instalment ${display(terms.instalment)} · ${escape(item.months || '—')} months</p>
       <p>Expected ${display(p.expected_invoice_amount)} · Loan ${display(p.loan_amount)} · Variance ${display(p.variance)}</p>
@@ -866,7 +866,8 @@
 
   async function reviewCase(card, decision, button) {
     const fields = card.querySelector('.payment-pricing');
-    const pricing = fields ? {package: fields.querySelector('[data-package]').value,
+    const key = fields?.querySelector('[data-package]').value;
+    const pricing = fields ? {package: key, package_version: fields.querySelector('[data-package]').selectedOptions[0]?.dataset.version,
       discount: fields.querySelector('[data-discount]').value, paid_jbl: fields.querySelector('[data-paid-jbl]').checked,
       customer_deposit: fields.querySelector('[data-customer-deposit]').value,
       rodi: fields.querySelector('[data-rodi]').checked} : undefined;

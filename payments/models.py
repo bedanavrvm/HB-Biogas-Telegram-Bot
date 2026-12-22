@@ -4,6 +4,23 @@ from django.conf import settings
 from django.db import models
 
 
+class PackageRevision(models.Model):
+    """The latest revision of each key governs new Portal confirmations."""
+    id = models.BigAutoField(primary_key=True, db_comment='Increasing Portal pricing revision.')
+    key = models.CharField(max_length=64, db_comment='Stable package identifier used by visit and payment snapshots.')
+    previous = models.CharField(max_length=80, db_comment='Catalogue version the editor saw, empty for a new package.')
+    terms = models.JSONField(db_comment='Validated KES amounts, insurance percentage and instalments by tenor.')
+    active = models.BooleanField(db_comment='Whether the package is offered for new confirmations.')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='portal_package_revisions', db_comment='Portal staff member who published this revision.')
+    created_at = models.DateTimeField(auto_now_add=True, db_comment='Time of publication.')
+
+    class Meta:
+        db_table = 'payment_package_revision'
+        db_table_comment = 'Authoritative append-only Portal pricing overrides. Permanent finance audit history.'
+        constraints = [models.UniqueConstraint(fields=['key', 'previous'], name='payment_package_single_successor')]
+
+
 class InvoiceNameAgreement(models.Model):
     """Accepted identity exception; not approval of amounts or disbursement."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, db_comment='Immutable agreement identifier.')

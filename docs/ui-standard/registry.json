@@ -2608,6 +2608,48 @@
       "sha256": "157250a8d9e6849e74d0a5b88766859672005c17ab5250a2c6090cd65a1a7f2b",
       "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-payment-pricing.md",
       "reason": "Portal instalment, product confirmation, comparison and Excel revision controls reuse the repayment grid and payment review patterns."
+    },
+    {
+      "path": "core/static/miniapp/portal.css",
+      "sha256": "e6e259de6c99c42bf75dace08747c5a81eb70999ef7d0d7ca8a5c6c28e6d8a01",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-package-settings.md",
+      "reason": "Portal payment package settings reuse existing settings and pricing controls with version checks on confirmation."
+    },
+    {
+      "path": "core/static/miniapp/portal.js",
+      "sha256": "980385029ddcb95445ab3ab978939136dfe3b3252fa405475b854319c03b75a3",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-package-settings.md",
+      "reason": "Portal payment package settings reuse existing settings and pricing controls with version checks on confirmation."
+    },
+    {
+      "path": "core/static/miniapp/portal_packages.js",
+      "sha256": "22dcc4b731ca730262d583f97c8b3d465e63433110c0dddd2d27469e9bce8f28",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-package-settings.md",
+      "reason": "Portal payment package settings reuse existing settings and pricing controls with version checks on confirmation."
+    },
+    {
+      "path": "core/static/miniapp/portal_farmer_sheet.js",
+      "sha256": "41f08b74de61a418ec3316d3d9ab4d8987d68a7c378fd242182895ce3d24a434",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-package-settings.md",
+      "reason": "Portal payment package settings reuse existing settings and pricing controls with version checks on confirmation."
+    },
+    {
+      "path": "core/static/miniapp/portal_payments.js",
+      "sha256": "19a923301fd34dea1b515f217ccdd94403227b01b0591372bbed570867959198",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-package-settings.md",
+      "reason": "Portal payment package settings reuse existing settings and pricing controls with version checks on confirmation."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "146103f17aeba7648555718e4c5e0f5eb8e6d78b76c4eaceacff3bb344275990",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-package-settings.md",
+      "reason": "Portal payment package settings reuse existing settings and pricing controls with version checks on confirmation."
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "sha256": "a7e40963464f5a00b539bfd792524da19d87da09ae7adaedf9f2675f382ffa97",
+      "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-package-settings.md",
+      "reason": "Portal payment package settings reuse existing settings and pricing controls with version checks on confirmation."
     }
   ],
   "source_roots": [
