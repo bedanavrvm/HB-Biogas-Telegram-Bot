@@ -2764,6 +2764,24 @@
       "sha256": "317f6af3c99874aa78c781449491543bedc362146c7cafef58d55c87a9dc2831",
       "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-reminders.md",
       "reason": "Portal Settings reuses segmented navigation, settings cards and disclosures for routing and delivery."
+    },
+    {
+      "path": "core/static/miniapp/report_email_settings.js",
+      "sha256": "f2bbd5b86f2c24d406f3f6bc31fa8b83cb45e66f7b1bbf13a89ec2b331394c5b",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-reporting.md",
+      "reason": "Portal uses shared report window controls and existing chart layout."
+    },
+    {
+      "path": "core/static/miniapp/portal_curated_reports.js",
+      "sha256": "0bc117212cbaf1c2e791948dafab3fb3c22eeacffd8f80fcc06e8dc8be1ca680",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-reporting.md",
+      "reason": "Portal uses shared report window controls and existing chart layout."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "55ee97d41ac2efaf5a84040a5c698cedc684d7e1721987d2257d34c61269bb51",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-reporting.md",
+      "reason": "Portal uses shared report window controls and existing chart layout."
     }
   ],
   "source_roots": [

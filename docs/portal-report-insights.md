@@ -61,7 +61,41 @@ environment changes and no Telegram, Google Sheets or Drive publication are
 required. To roll back, restore the prior curated report service/UI and static
 asset versions together.
 
-## Verification
+## Comparing periods in email
+
+In Settings → Email reports, add or edit Outcomes or Finance. For a daily
+month-to-date report choose Daily, 09:00 Nairobi, Month, To date, then Same
+elapsed period or Full previous period. On 23/12/2026 the former compares
+through 23/11/2026 at 09:00 and the latter includes all of November.
+Day, Monday-based week, quarter and year use the same rules. Completed covers
+the last finished period. Send now uses the current instant. Pipeline always
+reports current positions. Existing schedules retain their cadence.
+
+Timestamp windows exclude the exact cutoff. Date-only milestones include a
+partially elapsed day. When the previous month is shorter, only the matched
+comparison is shortened. The headline retains the whole current period.
+Outcomes uses the latest recorded milestones, so a commissioning today counts
+even for an earlier intake. Subsequent corrections can affect a newly run report.
+
+## Reading the charts
+
+- Pipeline shows recorded milestone reach within the intake cohort. Missing
+  evidence can lower reach. The ageing and target charts group work by stage.
+- Outcomes shows credit trends, coded reasons, return destinations, revisit
+  results and installation-to-commissioning days. Revisit results use the
+  scheduled date. A replacement outcome supersedes an earlier plan. A case
+  may contribute multiple events. Select a duration point for the case with
+  that longest measured stage. The stage chart includes mean, median, P90
+  and sample sizes. Units scale across a chart.
+- Finance compares the payment workbook calculation against the supplier
+  balance due for invoices dated in scope. Unrated invoices lack comparable
+  figures and contribute to neither amount. This measures payable exposure,
+  not bank settlement. Package counts use recorded payment product data.
+- Excel includes full-scope Summary and Chart data alongside the filtered
+  Data sheet. The email highlights selected metrics. Inspect individual case
+  points in Reports or the attachment.
+
+## Earlier verification
 
 Focused verification covers 29 reporting/insight/existing case-timing tests in
 isolated SQLite with external connections blocked and 17 Playwright browser

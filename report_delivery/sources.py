@@ -5,6 +5,9 @@ from django.utils import timezone
 PRESETS = {'jawabu_portal': ['pipeline', 'outcomes', 'finance'], 'tat_tracker': ['tat'],
            'complaint_cases': ['complaints', 'cmp_tat', 'cmp_open']}
 PRESET_DETAILS = {
+    'pipeline': ('Pipeline', 'Current positions across the selected scope.'),
+    'outcomes': ('Outcomes', 'Activity by milestone date, including earlier intakes.'),
+    'finance': ('Finance', 'Orders and invoices in the period, using current recorded amounts.'),
     'tat': ('TAT outcomes', 'Completed-period turnaround and outcomes.'),
     'complaints': ('Summary', 'Reported complaints, current positions, action targets and trends.'),
     'cmp_tat': ('Turnaround performance', 'First response, action, verification and returns for complaints reported in the period.'),
@@ -13,13 +16,13 @@ PRESET_DETAILS = {
 
 
 PERIOD_FIELDS = ('reporting_period', 'coverage', 'comparison')
-PERIOD_PRESETS = ('complaints', 'cmp_tat')
+PERIOD_PRESETS = ('complaints', 'cmp_tat', 'outcomes', 'finance')
 
 
 def validate_source(schedule):
     options = [getattr(schedule, key, '') for key in PERIOD_FIELDS]
     if any(options) and (schedule.preset not in PERIOD_PRESETS or not all(options)):
-        raise ValidationError('Choose period, coverage and comparison together for a Complaints summary or turnaround report.')
+        raise ValidationError('Choose period, coverage and comparison together for a period-based report.')
     if schedule.preset not in PRESETS.get(schedule.workflow, []):
         raise ValidationError('Choose a report belonging to this app.')
     if schedule.workflow != 'jawabu_portal' and schedule.county:

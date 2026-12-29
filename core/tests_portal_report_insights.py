@@ -84,6 +84,44 @@ class PortalInsightTests(TestCase):
         selected = self.run_report(filters={'stage': 'jbl_visit', 'chart_key': 'age', 'bucket_key': 'unavailable', 'series_key': 'Cases'})
         self.assertEqual(selected['rows'][0]['record_id'], str(record.pk))
 
+    def test_commissioning_is_counted_independently_of_intake_and_installation(self):
+        from portal_legacy.models import LegacyBatch, LegacyRow
+        from hb_operations.models import HomeBiogasAction
+        group = GroupSheetConfiguration.objects.create(group_id='synthetic-hb-report')
+        case = self.case(group_configuration=group, source='portal_legacy', hbg_visit_date=self.day - timedelta(days=70))
+        batch = LegacyBatch.objects.create(group=group, namespace='report', source_hash='0'*64, created_by=self.user)
+        row = LegacyRow.objects.create(batch=batch, source_sheet='Master Data', source_row=2,
+            source_hash='0'*64, farmer=case, committed_at=self.now)
+        HomeBiogasAction.objects.create(farmer=case, legacy_origin=row, source_order_number='TEST',
+            source_requisition_version=0, installation_status='installed', installation_date=self.day - timedelta(days=3),
+            commissioning_status='commissioned', commissioning_date=self.day)
+        filters = {'date_mode': 'custom', 'from': self.day.isoformat(), 'to': self.day.isoformat()}
+        self.assertEqual(self.run_report('outcomes', filters)['total_rows'], 0)
+        report = self.run_report('outcomes', {**filters, 'historical_scope': 'include'})
+        self.assertEqual(report['summary']['Intakes'], 0)
+        self.assertEqual(report['summary']['Installations'], 0)
+        self.assertEqual(report['summary']['Commissionings'], 1)
+        self.assertEqual(self.chart(report, 'lag')['labels'], ['3 d'])
+
+    def test_revisit_activity_and_drill(self):
+        record = self.case()
+        self.event(record, 'jbl_outcome_recorded', self.now - timedelta(days=2),
+                   new_values={'next_visit_date': self.day.isoformat(), 'status': 'Rescheduled'})
+        self.event(record, 'jbl_visit_completed', self.now, new_values={'visit_date': self.day.isoformat()})
+        report = self.run_report('outcomes', {'chart_key': 'revisits', 'bucket_key': 'On time', 'series_key': 'Cases'})
+        self.assertEqual(report['total_rows'], 1)
+        self.assertEqual(self.chart(report, 'revisits')['labels'], ['On time'])
+
+    def test_priced_invoice_comparison_preserves_decimal_variance(self):
+        terms = {'package': {'key': 'silver', 'name': 'Silver', 'supplier': 49999, 'discount': 0, 'promo': 0}}
+        self.case(invoice_date=self.day, deposit_paid_hbg=0, payment_terms=terms, balance_due=Decimal('50000'))
+        self.case(invoice_date=self.day, balance_due=Decimal('200'))
+        report = self.run_report('finance')
+        self.assertEqual(report['summary']['Comparable invoices'], 1)
+        self.assertEqual(report['summary']['Invoice variances'], 1)
+        self.assertEqual(self.chart(report, 'variance')['labels'], ['Above expected', 'Unrated'])
+        self.assertEqual(Decimal(report['summary']['Expected payable (KES)']), Decimal('49999'))
+
     def test_duration_percentiles_targets_and_prefetched_calculator_parity(self):
         key = 'application_imported_to_jbl_visit_completed'
         for hours in (2, 4):
@@ -99,6 +137,8 @@ class PortalInsightTests(TestCase):
         self.assertEqual(Decimal(chart['datasets'][0]['values'][0]), Decimal('3'))
         self.assertEqual(Decimal(chart['datasets'][1]['values'][0]), Decimal('3.8'))
         self.assertEqual(chart['sample_counts'][key], 2)
+        self.assertEqual(Decimal(chart['datasets'][2]['values'][0]), Decimal('3'))
+        self.assertEqual(len(self.chart(report, 'dots')['labels']), 2)
         sla = self.chart(report, 'sla')
         self.assertEqual({d['key']: sum(map(Decimal, d['values'])) for d in sla['datasets']}, {'On time': 1, 'Late': 1})
 

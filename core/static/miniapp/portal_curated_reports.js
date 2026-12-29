@@ -21,6 +21,13 @@
   const picked=(value,keys)=>Object.fromEntries(keys.filter(key=>value[key]!==undefined).map(key=>[key,Array.isArray(value[key])?[...value[key]]:String(value[key])]));
   function saveFilters(){
     const next=picked(s.applied,sharedKeys);
+    if(sharedFilters.granularity && sharedFilters.granularity!==next.granularity){
+      for(const filters of Object.values(tabFilters)){
+        if(['received','activity','invoice_trend','decisions'].includes(filters.chart_key)){
+          for(const key of ['chart_key','bucket_key','series_key'])delete filters[key];
+        }
+      }
+    }
     sharedFilters=next;
     tabFilters[s.preset]=picked(s.applied,['stage','chart_key','bucket_key','series_key']);
     if(!sessionKey||!launchKey)return;
@@ -45,7 +52,7 @@
     }catch(_){try{sessionStorage.removeItem('portal-report-session');}catch(_){} }
     return sameContext;
   }
-  function fmt(v,type){if(v===null||v===undefined||v==='')return '—';if(type==='number')return esc(window.MiniAppUtils.formatMoney(v));if(type==='date'){const d=new Date(v);return isNaN(d)?esc(v):d.toLocaleDateString('en-GB',{timeZone:'Africa/Nairobi',day:'2-digit',month:'short',year:'numeric'});}return esc(type==='choice'?stages[v]||v:v);}
+  function fmt(v,type){if(v===null||v===undefined||v==='')return '—';if(type==='number')return esc(window.MiniAppUtils.formatMoney(v));if(type==='date'){const d=new Date(v);return isNaN(d)?esc(v):d.toLocaleDateString('en-GB',{timeZone:'Africa/Nairobi',day:'2-digit',month:'2-digit',year:'numeric'});}return esc(type==='choice'?stages[v]||v:v);}
   function destroy(includeGrid=true){s.charts.forEach(c=>c.destroy());s.charts=[];s.observer?.disconnect();s.observer=null;if(includeGrid){s.grid?.destroy();s.grid=null;}}
   function month(){const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit'}).formatToParts(new Date());return `${p.find(x=>x.type==='year').value}-${p.find(x=>x.type==='month').value}`;}
   function chartLabel(chart,index){const key=chart.bucket_keys[index];const date=window.MiniAppReportControls.formatChartDate(key);return chart.type==='line'&&date!==key?date:chart.labels[index];}
@@ -167,12 +174,25 @@
     r.charts.forEach(c=>{const card=target.querySelector(`[data-chart="${c.id}"]`),canvas=card.querySelector('canvas'),type=s.types[c.id];
       const labels=c.labels.map((_label,index)=>chartLabel(c,index));
       if(!c.labels.length){canvas.hidden=true;const p=card.querySelector('.portal-chart-state');p.hidden=false;p.textContent=c.unit==='hours'?'Timing unavailable for this period.':'No matching data.';return;}
-      const pie=type==='doughnut',stacked=type==='stacked_bar',datasets=c.datasets.map((d,i)=>({label:d.label,data:d.values.map(Number),backgroundColor:pie?c.labels.map((_,j)=>colors[j%colors.length]):colors[i%colors.length],borderColor:pie?c.labels.map((_,j)=>colors[j%colors.length]):colors[i%colors.length],borderWidth:type==='line'?2:0,pointRadius:2,tension:.2}));
+      const pie=type==='doughnut',stacked=type==='stacked_bar',dots=c.type==='dots';
+      const statusColor=(label,i)=>{
+        if(/^(approved|on time|within target|matched)\b/i.test(label))return colors[1];
+        if(/^(rejected|late|overdue|over target|above expected)\b/i.test(label))return colors[2];
+        if(/^(deferred|paused|rescheduled)\b/i.test(label))return colors[4];
+        return colors[i%colors.length];
+      };
+      const datasets=c.datasets.map((d,i)=>{
+        const color=pie||(['visits','credit','final','variance','revisits','stages'].includes(c.id)&&type==='bar')
+          ? c.labels.map(statusColor):statusColor(d.label,i);
+        return {label:d.label,data:d.values.map(Number),backgroundColor:color,borderColor:color,
+          borderWidth:type==='line'?2:0,showLine:!dots,pointRadius:dots?4:2,tension:.2};
+      });
       const horizontal=['bar','stacked_bar'].includes(type)&&c.type!=='line';
       const options={responsive:true,maintainAspectRatio:false,animation:false,indexAxis:horizontal?'y':'x',
         onClick:(_event,elements)=>{if(elements.length){const element=elements[0];drill(c,c.bucket_keys[element.index],c.datasets[element.datasetIndex].key);}},
         plugins:{legend:{display:pie||datasets.length>1,position:'bottom',labels:{color:text,boxWidth:10},onClick:(_event,item,legend)=>{const chart=legend.chart;if(pie)chart.toggleDataVisibility(item.index);else chart.setDatasetVisibility(item.datasetIndex,!chart.isDatasetVisible(item.datasetIndex));chart.update();view().hidden[c.id]={series:c.datasets.filter((_d,i)=>!chart.isDatasetVisible(i)).map(d=>d.key),buckets:pie?c.bucket_keys.filter((_b,i)=>!chart.getDataVisibility(i)):view().hidden[c.id]?.buckets||[]};saveFilters();}},
-          tooltip:{callbacks:{title:items=>items.length?labels[items[0].dataIndex]:''}}},
+          tooltip:{callbacks:{title:items=>items.length?labels[items[0].dataIndex]:'',
+            afterLabel:item=>c.sample_counts?'Sample size: '+c.sample_counts[c.bucket_keys[item.dataIndex]]:''}}},
         scales:pie?{}:{x:{stacked,beginAtZero:true,ticks:{color:text,maxRotation:0,maxTicksLimit:6},grid:{color:grid}},
           y:{stacked,beginAtZero:true,ticks:{color:text,precision:c.unit==='cases'?0:undefined},grid:{color:grid}}}};
       window.MiniAppReportControls.applyChartMeasurement(options,{unit:c.unit,horizontal,color:text});

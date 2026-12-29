@@ -15,8 +15,10 @@ from .sources import PERIOD_FIELDS, PERIOD_PRESETS, PRESETS, PRESET_DETAILS, val
 from .services import complaint_window
 
 
-def period_examples(now):
+def period_examples(now, workflow):
     from .management_email import window_headings
+    if workflow == "jawabu_portal":
+        from .services import portal_headings as window_headings
     return {unit: {coverage: window_headings(complaint_window(unit, coverage, 'matched', now))
                    for coverage in ('current', 'completed')}
             for unit, _ in ReportSchedule._meta.get_field('reporting_period').choices}
@@ -44,7 +46,7 @@ def configuration_payload(actor, workflow):
     return {'allowed': True, 'enabled': bool(settings.REPORT_EMAIL_DELIVERY_ENABLED and settings.RESEND_API_KEY and settings.REPORT_EMAIL_FROM),
             'pending_delivery_ids': [str(pk) for pk in pending_ids],
             'branches_by_group': branch_scopes,
-            **({'period_examples': period_examples(timezone.now())} if workflow == 'complaint_cases' else {}),
+            **({'period_examples': period_examples(timezone.now(), workflow)} if workflow in ('complaint_cases', 'jawabu_portal') else {}),
             'presets': PRESETS[workflow], 'groups': [{'id': g.pk, 'label': str(g)} for g in groups],
             'preset_options': [{'value': key, 'label': PRESET_DETAILS.get(key, (key.title(), ''))[0],
                                 'description': PRESET_DETAILS.get(key, ('', ''))[1]} for key in PRESETS[workflow]],

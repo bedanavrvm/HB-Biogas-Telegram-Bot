@@ -9,6 +9,7 @@ async function open(page,{chartsUnavailable=false,persistent=false}={}) {
   if(persistent){await page.route('https://portal.synthetic.invalid/',route=>route.fulfill({body:'<!doctype html><html></html>',contentType:'text/html'}));await page.goto('https://portal.synthetic.invalid/');}
   await mountPortalShell(page,'<div id="portal-screen" data-screen="reports"><section class="page active" id="page-reports"><div id="portal-reports-root"></div></section></div>');
   if(!chartsUnavailable)await page.addScriptTag({path:asset('vendor-chartjs-4.5.1.umd.min.js')});
+  await page.addScriptTag({path:asset('utils.js')});
   await page.addScriptTag({path:asset('components.js')});
   await page.addScriptTag({path:asset('report_email_export.js')});
   await page.addScriptTag({path:asset('portal_helpers.js')});
@@ -36,8 +37,8 @@ async function open(page,{chartsUnavailable=false,persistent=false}={}) {
 
 test('shared filters survive every report tab and full navigation without storing customer searches',async({page})=>{
   await open(page,{persistent:true});await page.locator('[data-action="filters"]').click();
-  await page.locator('[name="branch"]').selectOption('Training branch');await page.locator('[name="county"]').selectOption('Training county');
-  await page.locator('[name="stage"]').selectOption('credit');await page.locator('[name="date_mode"]').selectOption('custom');
+  await page.locator('[name="branch"][value="Training branch"]').check();await page.locator('[name="county"][value="Training county"]').check();
+  await page.locator('[name="stage"][value="credit"]').check();await page.locator('[name="date_mode"]').selectOption('custom');
   await page.locator('[name="from"]').fill('2025-02-01');await page.locator('[name="to"]').fill('2026-10-26');
   await page.getByRole('button',{name:'Apply filters',exact:true}).click();
   await page.locator('#portal-report-search').fill('PRIVATE CUSTOMER 999999');
@@ -45,13 +46,13 @@ test('shared filters survive every report tab and full navigation without storin
   for(const preset of ['outcomes','finance','pipeline']){
     await page.locator(`[data-preset="${preset}"]`).click();
     await expect.poll(()=>page.evaluate(()=>window.__calls.at(-1).body.preset)).toBe(preset);
-    expect(await page.evaluate(()=>window.__calls.at(-1).body.filters)).toMatchObject({branch:'Training branch',county:'Training county',date_mode:'custom',from:'2025-02-01',to:'2026-10-26'});
+    expect(await page.evaluate(()=>window.__calls.at(-1).body.filters)).toMatchObject({branch:['Training branch'],county:['Training county'],date_mode:'custom',from:'2025-02-01',to:'2026-10-26'});
   }
-  expect(await page.evaluate(()=>window.__calls.at(-1).body.filters.stage)).toBe('credit');
+  expect(await page.evaluate(()=>window.__calls.at(-1).body.filters.stage)).toEqual(['credit']);
   const saved=await page.evaluate(()=>sessionStorage.getItem('portal-report-session'));
   expect(saved).not.toContain('PRIVATE');expect(saved).not.toContain('search');expect(saved).not.toContain('synthetic-launch-A');
   await open(page,{persistent:true});
-  expect(await page.evaluate(()=>window.__calls.at(-1).body.filters)).toMatchObject({branch:'Training branch',stage:'credit',from:'2025-02-01',to:'2026-10-26'});
+  expect(await page.evaluate(()=>window.__calls.at(-1).body.filters)).toMatchObject({branch:['Training branch'],stage:['credit'],from:'2025-02-01',to:'2026-10-26'});
   await expect(page.locator('#portal-report-search')).toHaveValue('');
   await page.locator('[data-action="filters"]').click();await page.getByRole('button',{name:'Reset',exact:true}).click();
   await expect.poll(()=>page.evaluate(()=>window.__calls.at(-1).body.filters.branch||'')).toBe('');
@@ -60,10 +61,10 @@ test('shared filters survive every report tab and full navigation without storin
 });
 
 test('changing owner, policy or Telegram launch clears remembered report scope',async({page})=>{
-  await open(page,{persistent:true});await page.locator('[data-action="filters"]').click();await page.locator('[name="branch"]').selectOption('Training branch');await page.getByRole('button',{name:'Apply filters',exact:true}).click();
+  await open(page,{persistent:true});await page.locator('[data-action="filters"]').click();await page.locator('[name="branch"][value="Training branch"]').check();await page.getByRole('button',{name:'Apply filters',exact:true}).click();
   await page.evaluate(()=>PortalMiniAppReports.load({tg:window.__tg,sessionKey:'synthetic-owner-policy-B'}));
   expect(await page.evaluate(()=>window.__calls.at(-1).body.filters.branch)).toBeUndefined();
-  await page.locator('[data-action="filters"]').click();await page.locator('[name="branch"]').selectOption('Training branch');await page.getByRole('button',{name:'Apply filters',exact:true}).click();
+  await page.locator('[data-action="filters"]').click();await page.locator('[name="branch"][value="Training branch"]').check();await page.getByRole('button',{name:'Apply filters',exact:true}).click();
   await page.evaluate(()=>{window.__tg.initData='synthetic-launch-B';return PortalMiniAppReports.load({tg:window.__tg,sessionKey:'synthetic-owner-policy-B'});});
   expect(await page.evaluate(()=>window.__calls.at(-1).body.filters.branch)).toBeUndefined();
 });
@@ -79,7 +80,7 @@ test('chart help explains the axes of the selected chart type',async({page})=>{
 });
 
 test('changing shared time grouping clears stale drill buckets while retaining a tab stage',async({page})=>{
-  await open(page);await page.locator('[data-action="filters"]').click();await page.locator('[name="stage"]').selectOption('credit');await page.getByRole('button',{name:'Apply filters',exact:true}).click();
+  await open(page);await page.locator('[data-action="filters"]').click();await page.locator('[name="stage"][value="credit"]').check();await page.getByRole('button',{name:'Apply filters',exact:true}).click();
   await page.locator('[data-preset="outcomes"]').click();
   const activity=page.locator('[data-chart="activity"]');await activity.locator('.portal-chart-cases summary').click();await activity.locator('[data-bucket]').selectOption('training');await activity.getByRole('button',{name:'Show cases'}).click();
   await expect(page.locator('.portal-chart-selection')).toBeVisible();
@@ -89,7 +90,7 @@ test('changing shared time grouping clears stale drill buckets while retaining a
   expect(await page.evaluate(()=>window.__calls.at(-1).body.filters)).toMatchObject({granularity:'day'});
   expect(await page.evaluate(()=>window.__calls.at(-1).body.filters.chart_key)).toBeUndefined();
   await page.locator('[data-preset="pipeline"]').click();
-  expect(await page.evaluate(()=>window.__calls.at(-1).body.filters.stage)).toBe('credit');
+  expect(await page.evaluate(()=>window.__calls.at(-1).body.filters.stage)).toEqual(['credit']);
 });
 
 for(const width of [320,360,390,430,768,1280])for(const preset of ['pipeline','outcomes','finance']) {
@@ -126,17 +127,17 @@ test('temporal Portal labels and tooltips use the shared date format', async ({p
       trend.labels=['Sep 2026','Oct 2026'];trend.bucket_keys=['2026-09','2026-10'];return value;};
     return PortalMiniAppReports.load();
   });
-  await expect.poll(()=>page.evaluate(()=>Chart.getChart(document.querySelector('[data-chart="received"] canvas'))?.data.labels)).toEqual(['01-09-26','01-10-26']);
-  expect(await page.evaluate(()=>Chart.getChart(document.querySelector('[data-chart="received"] canvas')).options.plugins.tooltip.callbacks.title([{dataIndex:0}]))).toBe('01-09-26');
+  await expect.poll(()=>page.evaluate(()=>Chart.getChart(document.querySelector('[data-chart="received"] canvas'))?.data.labels)).toEqual(['01/09/2026','01/10/2026']);
+  expect(await page.evaluate(()=>Chart.getChart(document.querySelector('[data-chart="received"] canvas')).options.plugins.tooltip.callbacks.title([{dataIndex:0}]))).toBe('01/09/2026');
   await page.locator('[data-chart="received"] .portal-chart-cases summary').click();
-  await expect(page.locator('[data-chart="received"] [data-bucket] option').nth(1)).toHaveText('01-09-26');
+  await expect(page.locator('[data-chart="received"] [data-bucket] option').nth(1)).toHaveText('01/09/2026');
 });
 
 test('draft filters cancel cleanly; drill, paging and export share applied filters',async({page})=>{
   await open(page);await page.locator('[data-action="filters"]').click();
-  await page.locator('[name="branch"]').selectOption('Training branch');await page.keyboard.press('Escape');
-  await page.locator('[data-action="filters"]').click();await expect(page.locator('[name="branch"]')).toHaveValue('');
-  await page.locator('[name="branch"]').selectOption('Training branch');await page.locator('[name="date_mode"]').selectOption('custom');
+  await page.locator('[name="branch"][value="Training branch"]').check();await page.keyboard.press('Escape');
+  await page.locator('[data-action="filters"]').click();await expect(page.locator('[name="branch"]:checked')).toHaveCount(0);
+  await page.locator('[name="branch"][value="Training branch"]').check();await page.locator('[name="date_mode"]').selectOption('custom');
   await page.locator('[name="from"]').fill('2026-09-01');await page.locator('[name="to"]').fill('2026-09-30');await page.getByRole('button',{name:'Apply filters',exact:true}).click();
   await expect(page.locator('.portal-report-filter-bar')).toContainText('Training branch');
   const card=page.locator('[data-chart="stages"]');await card.locator('.portal-chart-cases summary').click();await card.locator('[data-bucket]').selectOption('training');await card.getByRole('button',{name:'Show cases'}).click();
@@ -144,7 +145,7 @@ test('draft filters cancel cleanly; drill, paging and export share applied filte
   await page.getByRole('button',{name:'Download filtered',exact:true}).click();
   await expect.poll(()=>page.evaluate(()=>window.__downloads.length)).toBe(1);
   const calls=await page.evaluate(()=>window.__calls);const exported=calls.find(c=>c.url.includes('export')).body.filters;
-  expect(exported).toMatchObject({branch:'Training branch',date_mode:'custom',from:'2026-09-01',to:'2026-09-30',chart_key:'stages',bucket_key:'training',series_key:'Cases'});
+  expect(exported).toMatchObject({branch:['Training branch'],date_mode:'custom',from:'2026-09-01',to:'2026-09-30',chart_key:'stages',bucket_key:'training',series_key:'Cases'});
   await page.locator('[data-page="2"]').click();await expect.poll(()=>page.evaluate(()=>window.__calls.at(-1).body.page)).toBe(2);
   await expect(page.locator('#portal-report-grid a[href="/portal/cases/00000000-0000-0000-0000-000000000001/"]')).toContainText('JBL-100');
   await page.locator('[data-action="clear"]').click();await expect(page.locator('.portal-chart-selection')).toHaveCount(0);
@@ -160,6 +161,27 @@ async function clickChartDatum(page, chartId, index=0, dataset=0) {
   },{index,dataset});
   await page.mouse.click(point.x,point.y);
 }
+
+test('TAT points use duration units and drill through to their supporting case',async({page})=>{
+  await open(page);
+  await page.evaluate(()=>{
+    const build=window.__result;
+    window.__result=body=>{
+      const report=build(body);
+      report.charts.unshift({id:'dots',title:'Longest completed stage per case',type:'dots',
+        default_type:'line',allowed_types:['line'],unit:'minutes',bucket_keys:['first','second'],
+        labels:['JBL-100','JBL-101'],datasets:[{key:'Longest stage',label:'Longest stage',values:['21','45']}]});
+      return report;
+    };
+    return PortalMiniAppReports.load({tg:window.__tg});
+  });
+  const canvas=page.locator('[data-chart="dots"] canvas');
+  await expect(canvas).toHaveAccessibleName(/Minutes/);
+  expect(await canvas.evaluate(node=>Chart.getChart(node).data.datasets[0].showLine)).toBe(false);
+  await clickChartDatum(page,'dots');
+  await expect.poll(()=>page.evaluate(()=>window.__calls.at(-1).body.filters)).toMatchObject({
+    chart_key:'dots',bucket_key:'first',series_key:'Longest stage'});
+});
 
 test('Portal charts label cases, hours and KES on the value axis and tooltip', async ({page}) => {
   await open(page);
@@ -341,10 +363,10 @@ test('stale response cannot replace a newly selected section',async({page})=>{
 });
 
 test('return from a retained Case History detour rechecks data and keeps filters and page',async({page})=>{
-  await open(page);await page.locator('[data-action="filters"]').click();await page.locator('[name="branch"]').selectOption('Training branch');await page.getByRole('button',{name:'Apply filters',exact:true}).click();
+  await open(page);await page.locator('[data-action="filters"]').click();await page.locator('[name="branch"][value="Training branch"]').check();await page.getByRole('button',{name:'Apply filters',exact:true}).click();
   await expect(page.locator('.portal-report-filter-bar')).toContainText('Training branch');await page.locator('[data-page="2"]').click();await expect.poll(()=>page.evaluate(()=>window.__calls.at(-1).body.page)).toBe(2);
   await page.evaluate(async()=>{const original=document.getElementById('portal-reports-root');PortalMiniAppReports.unmount();const history=document.createElement('div');history.textContent='Synthetic Case History';original.replaceWith(history);history.replaceWith(original);await PortalMiniAppReports.load({tg:window.__tg});});
-  await expect(page.locator('.portal-report-filter-bar')).toContainText('Training branch');expect(await page.evaluate(()=>window.__calls.at(-1).body)).toMatchObject({page:2,filters:{branch:'Training branch'}});
+  await expect(page.locator('.portal-report-filter-bar')).toContainText('Training branch');expect(await page.evaluate(()=>window.__calls.at(-1).body)).toMatchObject({page:2,filters:{branch:['Training branch']}});
 });
 
 test('failed chart asset leaves cases, drill selectors and exports usable',async({page})=>{

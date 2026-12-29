@@ -1,7 +1,7 @@
 """Local PDF and XLSX generation from one captured, JSON-safe dataset."""
 import base64
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from html import escape
 from xml.etree import ElementTree
 
@@ -258,6 +258,9 @@ def email_context(snapshot, configuration=None):
                    f'From {date_label(start)}' if start else f'Through {date_label(end)}' if end else 'Current snapshot')
     stamp = timezone.localtime(datetime.fromisoformat(snapshot['run_at']))
     generated = f'{stamp.day} {stamp:%b %Y · %H:%M} EAT'
+    if snapshot['preset'] == 'pipeline' and not snapshot.get('period'):
+        start = end = None
+        period_text = 'Current snapshot'
     if snapshot['preset'] == 'cmp_open':
         period_text = 'Current snapshot'
     titles = {'pipeline': 'Pipeline overview', 'finance': 'Finance overview', 'outcomes': 'Case outcomes',
@@ -272,6 +275,8 @@ def email_context(snapshot, configuration=None):
              for key, value in filters.items() if value not in (None, '') and key not in excluded]
     breakdowns = []
     for chart in snapshot.get('email_sections', snapshot.get('charts', [])):
+        if chart.get('id') == 'dots':
+            continue
         labels = chart.get('labels', [])
         datasets = chart.get('datasets', [])
         if not labels or not datasets:
@@ -346,6 +351,18 @@ def email_context(snapshot, configuration=None):
         context['filters'] = [item for item in scope if item['label'] not in ('Reporting team','Metric','Metric value','Historical scope','Branch','County')]
         context['generated'] = f'{complaint_date(stamp)} {stamp:%H:%M} EAT'
     present(snapshot, context)
+    if workflow == 'jawabu_portal':
+        context['generated'] = stamp.strftime('%d/%m/%Y %H:%M EAT')
+        context['period'] = snapshot.get('window_label') or (
+            ' – '.join(date.fromisoformat(day).strftime('%d/%m/%Y') for day in (start, end))
+            if start and end else period_text)
+        context['period_heading'] = context['period']
+        context['comparison_heading'] = comparisons.get('label', '').removeprefix('Compared with ')
+        context['comparison_label'] = ''
+        context['exceptions_available'] = False
+        if not comparisons:
+            for metric in context['metrics']:
+                metric['comparison_line'] = ''
     period_text = context['period']
     for key in ('branch', 'county', 'product'):
         value = filters.get(key)

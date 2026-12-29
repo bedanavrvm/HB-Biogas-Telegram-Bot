@@ -33,6 +33,15 @@ class SettingsTests(TestCase):
         self.assertEqual(ApprovedRecipient.objects.get().workflow,'tat_tracker')
         self.assertIsNotNone(second.next_run_at)
 
+    def test_portal_it_can_schedule_daily_month_to_date_but_pipeline_is_live(self):
+        AccessGrant.objects.create(user=self.user, workflow='jawabu_portal', role='IT', group_configuration=self.group)
+        payload = {**self.payload, 'frequency': 'daily', 'preset': 'finance', 'reporting_period': 'monthly',
+                   'coverage': 'current', 'comparison': 'full'}
+        saved = save_configuration(self.user, 'jawabu_portal', payload)
+        self.assertEqual((saved.frequency, saved.reporting_period, saved.comparison), ('daily', 'monthly', 'full'))
+        with self.assertRaises(ValidationError):
+            save_configuration(self.user, 'jawabu_portal', {**payload, 'preset': 'pipeline', 'revision': saved.revision})
+
     def test_yearly_saves_and_queues_whole_year_in_each_app(self):
         from .services import queue_schedule, reserve_due
         eat = ZoneInfo('Africa/Nairobi')

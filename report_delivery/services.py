@@ -6,7 +6,6 @@ from datetime import datetime, time, timedelta
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
-from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection, transaction
@@ -167,6 +166,19 @@ def complaint_window(unit, coverage, comparison, at):
                 prior=prior.isoformat(), prior_stop=(prior + elapsed if matched else start).isoformat())
 
 
+def portal_headings(window):
+    def span(start, end):
+        if end == start or end.time() != time.min:
+            return f'{start:%d/%m/%Y} – {end:%d/%m/%Y %H:%M} EAT'
+        last = end - timedelta(days=1)
+        return f'{start:%d/%m/%Y} – {last:%d/%m/%Y}' if last != start else f'{start:%d/%m/%Y}'
+
+    start, stop, prior, paired = (datetime.fromisoformat(window[k])
+        for k in ('start', 'stop', 'prior', 'paired_stop'))
+    return dict(period=span(start, stop), full=span(prior, start),
+                matched=span(prior, min(start, prior + (stop - start))), paired=span(start, paired))
+
+
 def _report_period(schedule, occurrence):
     if not schedule.reporting_period:
         return {'period': completed_period(schedule, occurrence)}
@@ -185,7 +197,7 @@ def _configuration(schedule, recipient, occurrence):
         filters['reporting_team'] = schedule.reporting_team or 'JBL'
     # Pipeline is a current backlog snapshot, not a historical pipeline.
     filters.update({'date_mode': 'all'} if schedule.preset == 'pipeline' else {'date_mode': 'custom', **period})
-    filters['granularity'] = 'month' if schedule.frequency in {'quarterly', 'yearly'} else 'day'
+    filters['granularity'] = 'month' if (schedule.reporting_period or schedule.frequency) in {'quarterly', 'yearly'} else 'day'
     return {
         'revision': schedule.revision, 'group': schedule.group_configuration_id, 'workflow': schedule.workflow,
         'approved_by': schedule.authorized_by_id, 'recipient_approved_by': recipient.authorized_by_id,
@@ -319,11 +331,42 @@ def capture_report(schedule, configuration, *, delivery=None):
             from .sources import capture_workflow_report
             snapshot = capture_workflow_report(schedule, configuration)
             return json.loads(json.dumps(snapshot, cls=DjangoJSONEncoder))
-        snapshot = capture_curated_report(
-            preset=configuration['preset'], filters=configuration['filters'],
-            user=schedule.authorized_by, access=user_access(schedule.authorized_by, 'jawabu_portal'),
-            group_configuration=schedule.group_configuration,
-        )
+        window = configuration.get('window')
+        access = user_access(schedule.authorized_by, 'jawabu_portal')
+
+        def capture(first='start', last='stop'):
+            bounds = None
+            if window:
+                start, stop = (datetime.fromisoformat(window[k]) for k in (first, last))
+                bounds = (start, stop)
+                filters = {k: getattr(schedule, k) for k in ('branch', 'county', 'product') if getattr(schedule, k)}
+                filters.update({'date_mode': 'custom', 'from': start.date().isoformat(),
+                                'to': max(start, stop - timedelta(microseconds=1)).date().isoformat(),
+                                'granularity': 'month' if window['reporting_period'] in ('quarterly', 'yearly') else 'day'})
+            else:
+                filters = configuration['filters']
+            return capture_curated_report(preset=configuration['preset'], filters=filters, bounds=bounds,
+                user=schedule.authorized_by, access=access, group_configuration=schedule.group_configuration)
+
+        snapshot = capture()
+        if window:
+            headings = portal_headings(window)
+            snapshot['window_label'] = headings['period']
+            snapshot['notices'] = ['Latest recorded values. Date-only milestones include the cutoff day when partially elapsed.']
+            if window['comparison'] != 'none':
+                previous = capture('prior', 'prior_stop')['summary']
+                current = snapshot['summary']
+                if window['paired_stop'] != window['stop']:
+                    current = capture(last='paired_stop')['summary']
+                if window['paired_stop'] != window['stop']:
+                    snapshot['notices'].append('Matched comparison covers ' + headings['paired'] + '. Totals cover the full report period.')
+                snapshot['management'] = {'window': window}
+                snapshot['comparison'] = {
+                    'label': 'Compared with ' + headings[window['comparison']],
+                    'paired': headings['paired'],
+                    'metrics': {key: {'paired_values': {'current': value, 'previous': previous[key]}}
+                                for key, value in current.items()},
+                }
         return json.loads(json.dumps(snapshot, cls=DjangoJSONEncoder))
 
 

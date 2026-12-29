@@ -235,17 +235,62 @@ class DeliveryTests(TransactionTestCase):
         delivery.refresh_from_db()
         self.assertEqual(delivery.status, 'failed')
 
+    def test_daily_portal_month_to_date_comparison(self):
+        from .rendering import email_context
+        from .services import preview_report
+        self.schedule.preset = 'outcomes'
+        self.schedule.frequency = 'daily'
+        self.schedule.reporting_period = 'monthly'
+        self.schedule.coverage = 'current'
+        self.schedule.comparison = 'matched'
+        self.schedule.save()
+        for month, hour in [(9, 8), (9, 9), (9, 10), (10, 8), (10, 9)]:
+            JawabuFarmerMaster.objects.create(group_configuration=self.group, credit_decision='Approved',
+                credit_decided_at=NOW.replace(month=month, hour=hour))
+        delivery = self.queue()
+        result = capture_report(self.schedule, delivery.configuration)
+        self.assertEqual(result['summary']['Credit decisions'], 1)
+        self.assertEqual(result['comparison']['metrics']['Credit decisions']['paired_values'], {'current': 1, 'previous': 1})
+        context = email_context(result, delivery.configuration)
+        self.assertIn('05/09/2026 09:00', context['comparison_heading'])
+        self.assertIn('05/10/2026 09:00', context['subject'])
+        self.schedule.comparison = 'full'
+        result = preview_report(self.schedule, self.actor)
+        self.assertEqual(result['comparison']['metrics']['Credit decisions']['paired_values']['previous'], 3)
+        from .rendering import build_payload
+        payload = build_payload(result, self.recipient.email, delivery.configuration)
+        self.assertIn('30/09/2026', payload['html'])
+        self.assertIn('30/09/2026', payload['text'])
+        book = load_workbook(BytesIO(base64.b64decode(payload['attachments'][0]['content'])))
+        self.assertIn('30/09/2026', book['Summary']['D1'].value)
+        self.assertGreater(book['Chart data'].max_row, 1)
+
+    def test_shorter_month_preserves_unpaired_cases_in_headline(self):
+        from .services import _report_period
+        self.schedule.preset = 'finance'
+        self.schedule.reporting_period = 'monthly'
+        self.schedule.coverage = 'current'
+        self.schedule.comparison = 'matched'
+        for day in (23, 31):
+            JawabuFarmerMaster.objects.create(group_configuration=self.group, invoice_number=str(day),
+                invoice_date=NOW.replace(day=day).date())
+        config = {'preset': 'finance', **_report_period(self.schedule, NOW.replace(day=31))}
+        with patch('django.utils.timezone.now', return_value=NOW.replace(day=31)):
+            snapshot = capture_report(self.schedule, config)
+        self.assertEqual(snapshot['summary']['Invoices'], 2)
+        self.assertEqual(snapshot['comparison']['metrics']['Invoices']['paired_values']['current'], 1)
+
     def test_group_capture_and_excel_are_frozen(self):
         case = JawabuFarmerMaster.objects.create(customer_name='Synthetic allowed', group_configuration=self.group)
         JawabuFarmerMaster.objects.create(customer_name='Synthetic excluded', group_configuration=self.other_group)
         snapshot = capture_report(self.schedule, self.queue().configuration)
         self.assertEqual(snapshot['total_rows'], 1)
-        self.assertEqual(snapshot['rows'][0]['customer_name'], 'Synthetic allowed')
+        self.assertEqual(snapshot['rows'][0]['customer_name'], 'SYNTHETIC ALLOWED')
         case.customer_name = 'Changed after capture'
         case.save()
         from core.services.portal_reporting import curated_snapshot_xlsx
         workbook = load_workbook(BytesIO(curated_snapshot_xlsx(snapshot)))
-        self.assertEqual(workbook['Data']['B2'].value, 'Synthetic allowed')
+        self.assertEqual(workbook['Data']['B2'].value, 'SYNTHETIC ALLOWED')
 
     def test_formula_like_names_are_strings_in_excel(self):
         JawabuFarmerMaster.objects.create(customer_name='=SYNTHETIC()', group_configuration=self.group)

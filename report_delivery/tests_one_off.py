@@ -39,7 +39,8 @@ class EmailPresentationTests(SimpleTestCase):
                     'branch': 'Training', 'search': 'private search', 'group_id': '-100-secret'})
                 payload = build_payload(snapshot, 'recipient@example.invalid', {'frequency': cadence})
                 self.assertTrue(payload['subject'].startswith(f'JBL BOT | {app} | '))
-                self.assertIn(f' - {label} | 1 Oct - 5 Oct 2026 / Training', payload['subject'])
+                period = '01/10/2026 – 05/10/2026' if preset == 'pipeline' else '1 Oct - 5 Oct 2026'
+                self.assertIn(f' - {label} | {period} / Training', payload['subject'])
                 for secret in ('private search', '-100-secret'):
                     self.assertNotIn(secret, payload['subject'])
                 self.assertIn(app, payload['html'])

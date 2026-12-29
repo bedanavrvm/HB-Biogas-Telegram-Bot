@@ -7,6 +7,33 @@ const root=path.resolve(__dirname,'../..');
 const script=fs.readFileSync(path.join(root,'core/static/miniapp/report_email_settings.js'),'utf8');
 const style=fs.readFileSync(path.join(root,'core/static/miniapp/report_email_settings.css'),'utf8');
 
+test('Portal daily delivery can compare this month with all of last month',async({page},info)=>{
+  await page.setViewportSize({width:360,height:800});
+  await mountPortalShell(page,'<section id="settings"></section>');
+  await page.addStyleTag({content:style});
+  await page.addScriptTag({content:script});
+  await page.evaluate(()=>{
+    window.confirm=()=>true;
+    const data={enabled:true,presets:['pipeline','outcomes','finance'],groups:[{id:1,label:'Training'}],schedules:[],
+      period_examples:{monthly:{current:{period:'01/12/2026 – 23/12/2026 09:00 EAT',full:'01/11/2026 – 30/11/2026'}}}};
+    MiniAppReportEmailSettings.mount(document.querySelector('#settings'),async payload=>{
+      if(payload.action==='save')window.saved=payload;
+      return {data};
+    },{autoLoad:true});
+  });
+  await page.getByRole('button',{name:'Add report'}).click();
+  await expect(page.getByLabel('Compare against')).toBeHidden();
+  await page.locator('[name=preset]').selectOption('outcomes');
+  await page.getByLabel('Compare against').selectOption('full');
+  await expect(page.locator('#reportPeriodHelp')).toContainText('30/11/2026');
+  await page.getByLabel('Report name',{exact:true}).fill('Monthly results');
+  await page.getByLabel('Recipients',{exact:true}).fill('synthetic@example.invalid');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:info.outputPath('portal-comparison.png'),fullPage:true});
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  expect(await page.evaluate(()=>window.saved)).toMatchObject({comparison:'full',frequency:'daily',coverage:'current',reporting_period:'monthly'});
+});
+
 test('Complaint report choices explain the cohort and save the selected preset',async({page},info)=>{
   await page.setViewportSize({width:320,height:800});
   await page.setContent('<section id="settings"></section>');await page.addStyleTag({content:style});await page.addScriptTag({content:script});
@@ -93,7 +120,7 @@ test('Portal Add report opens recipients and cadence in the real Settings shell 
   expect(await page.evaluate(()=>window.reportRequests)).toEqual(['/api/portal/settings/reports/']);
   await page.getByRole('button',{name:'Add report'}).click();
   await expect(page.getByLabel('Recipients',{exact:true})).toBeVisible();
-  await expect(page.getByRole('combobox',{name:'Frequency',exact:true})).toBeVisible();
+  await expect(page.getByRole('combobox',{name:'Delivery frequency',exact:true})).toBeVisible();
   await expect(page.getByLabel('Time (Nairobi)',{exact:true})).toBeVisible();
   await expect(page.getByRole('combobox',{name:'Group',exact:true})).toHaveCount(0);
   await expect(page.getByRole('combobox',{name:'Branch',exact:true})).toBeVisible();

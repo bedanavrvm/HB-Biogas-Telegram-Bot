@@ -782,7 +782,7 @@ def _curated_period(filters: dict[str, Any]) -> tuple[date, date]:
     return start, end
 
 
-def _curated_dataset(*, preset, filters, user, access, group_configuration=None):
+def _curated_dataset(*, preset, filters, user, access, group_configuration=None, bounds=None):
     from core.services.portal_report_insights import prepare, insights
     queryset = scoped_case_queryset(user=user, access=access,
         historical_scope=filters.get('historical_scope') if isinstance(filters, dict) else 'exclude')
@@ -800,7 +800,7 @@ def _curated_dataset(*, preset, filters, user, access, group_configuration=None)
             group_field='group_configuration__group_id',
         ) if current.get('authorized') else queryset.none()
     queryset, filters, period, choices = prepare(preset, filters, queryset)
-    queryset, charts, summary = insights(preset, queryset, filters, period)
+    queryset, charts, summary = insights(preset, queryset, filters, period, bounds=bounds)
     return queryset, filters, period, choices, charts, summary
 
 
@@ -841,10 +841,10 @@ def run_curated_report(*, preset: str, filters: Any, user, access: dict | None, 
     }
 
 
-def capture_curated_report(*, preset, filters, user, access, group_configuration=None):
+def capture_curated_report(*, preset, filters, user, access, group_configuration=None, bounds=None):
     """One bounded dataset for report delivery; callers own transaction isolation."""
     queryset, filters, period, choices, charts, summary = _curated_dataset(
-        preset=preset, filters=filters, user=user, access=access, group_configuration=group_configuration,
+        preset=preset, filters=filters, user=user, access=access, group_configuration=group_configuration, bounds=bounds,
     )
     selected = [_field(key) for key in CURATED_REPORT_FIELDS[preset]]
     rows = _curated_rows(queryset.order_by('-updated_at', 'id')[:MAX_TABLE_ROWS], selected)
@@ -868,32 +868,77 @@ def curated_snapshot_xlsx(snapshot) -> bytes:
     details = workbook.active
     details.title = 'Report details'
     details.append(['Report', preset.title()])
-    details.append(['Generated at', snapshot['run_at']])
-    details.append(['Period', f'{period["from"]} to {period["to"]}' if period else 'Live snapshot'])
+    from zoneinfo import ZoneInfo
+    nairobi = ZoneInfo('Africa/Nairobi')
+    stamp = datetime.fromisoformat(snapshot['run_at']).astimezone(nairobi)
+    details.append(['Generated at', stamp.strftime('%d/%m/%Y %H:%M')])
+    span = ' to '.join(date.fromisoformat(period[k]).strftime('%d/%m/%Y') for k in ('from', 'to')) if period else 'Live snapshot'
+    details.append(['Period', snapshot.get('window_label', span)])
     details.append(['Rows exported', len(rows)])
     details.append(['Matching cases', snapshot['total_rows']])
     details.append(['Export limit', MAX_TABLE_ROWS])
-    details.append(['Filters', json.dumps(filters, sort_keys=True)])
+    details.append(['Filters', json.dumps({k: v for k, v in filters.items() if k not in ('from', 'to')}, sort_keys=True)])
+    for notice in snapshot.get('notices', []):
+        details.append(['Basis', notice])
     if preset == 'finance':
         details.append(['Financial basis', 'Current recorded values; not historical cash flow'])
     data_sheet = workbook.create_sheet('Data')
     data_sheet.append([field['label'] for field in selected])
-    for row in rows:
+    for row_index, row in enumerate(rows, 2):
         values = [row[field['key']] for field in selected]
+        for index, field in enumerate(selected):
+            if preset in CURATED_REPORT_FIELDS and values[index] and field['type'] in ('date', 'datetime'):
+                when = datetime.fromisoformat(str(values[index]))
+                values[index] = (when.astimezone(nairobi).strftime('%d/%m/%Y %H:%M')
+                                 if when.tzinfo else when.strftime('%d/%m/%Y'))
         data_sheet.append([Decimal(str(value)) if field.get('type') == 'number' and value not in ('', None)
                            else value for field, value in zip(selected, values)])
-        for cell in data_sheet[data_sheet.max_row]:
+        for index, field in enumerate(selected, start=1):
+            cell = data_sheet.cell(row_index, index)
             if isinstance(cell.value, str):
                 cell.data_type = 's'
-        for index, field in enumerate(selected, start=1):
-            cell = data_sheet.cell(data_sheet.max_row, index)
             if field.get('type') == 'number' and cell.value is not None:
-                cell.number_format = money_number_format(cell.value)
+                cell.number_format = field.get('number_format') or money_number_format(cell.value)
     for cell in data_sheet[1]:
         cell.font = Font(bold=True)
+    if preset in CURATED_REPORT_FIELDS:
+        _add_insight_sheets(workbook, details, snapshot)
     output = BytesIO()
     workbook.save(output)
     return output.getvalue()
+
+
+def _add_insight_sheets(workbook, details, snapshot):
+    summary = workbook.create_sheet('Summary')
+    comparison = snapshot.get('comparison', {})
+    headers = ['Metric', 'Full scope']
+    if comparison:
+        headers.extend([comparison['paired'], comparison['label']])
+    summary.append(headers)
+    for key, value in snapshot.get('summary', {}).items():
+        pair = comparison.get('metrics', {}).get(key, {}).get('paired_values')
+        summary.append([key, Decimal(str(value))] + ([Decimal(str(pair[k])) for k in ('current', 'previous')] if pair else []))
+    chart_data = workbook.create_sheet('Chart data')
+    chart_data.append(['Chart', 'Bucket', 'Series', 'Value', 'Unit', 'Sample size', 'Basis'])
+    chart_row = 1
+    for chart in snapshot.get('charts', []):
+        for i, bucket in enumerate(chart['bucket_keys']):
+            for series in chart['datasets']:
+                chart_data.append([chart['title'], chart['labels'][i], series['label'],
+                                   Decimal(series['values'][i]), chart['unit'],
+                                   chart.get('sample_counts', {}).get(bucket), chart.get('context', '')])
+                chart_row += 1
+                for column in (1, 2, 3, 5, 7):
+                    cell = chart_data.cell(chart_row, column)
+                    if isinstance(cell.value, str):
+                        cell.data_type = 's'
+    for sheet in (summary, chart_data):
+        sheet.freeze_panes = 'A2'
+        for cell in sheet[1]:
+            cell.font = Font(bold=True)
+    for sheet, widths in ((details, [22, 65]), (summary, [32, 20, 38, 48]), (chart_data, [35, 45, 28, 16, 12, 15, 60])):
+        for cell, width in zip(sheet[1], widths):
+            sheet.column_dimensions[cell.column_letter].width = width
 
 
 def record_curated_run(*, preset: str, actor, request_id: str, exported: bool = False, result_count: int = 0) -> None:
