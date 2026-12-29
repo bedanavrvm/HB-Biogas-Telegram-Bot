@@ -106,6 +106,27 @@ class LegacyContinuationStageTests(LegacyHTTPMixin, TestCase):
     def test_confirmed_order_advances_to_assigned_order(self):
         self.assert_progression('order', 'ordered', 5)
 
+    def test_private_visit_draft_does_not_advance_or_confirm_inferred_case(self):
+        farmer, _ = self.case('jbl_visit')
+        farmer.workflow_state = 'jbl_visit'
+        farmer.save(update_fields=['workflow_state'])
+        url = reverse('portal_jbl_visit_draft', args=[farmer.pk])
+        revision = None
+        for note in ('First', 'Second'):
+            response = self.client.post(url, json.dumps({'revision': revision,
+                'payload': {'values': {'jbl-comment': note}}}), content_type='application/json',
+                HTTP_X_REQUEST_ID=str(uuid.uuid4()), **self.headers)
+            self.assertEqual(response.status_code, 200, response.content)
+            revision = response.json()['draft']['revision']
+        stale = self.client.post(url, json.dumps({'revision': revision - 1,
+            'payload': {'values': {'jbl-comment': 'Stale'}}}), content_type='application/json',
+            HTTP_X_REQUEST_ID=str(uuid.uuid4()), HTTP_X_MINIAPP_MESSAGE_CONTRACT='2', **self.headers)
+        self.assertEqual(stale.status_code, 409)
+        self.assertTrue(stale.json().get('conflict') or stale.json().get('details', {}).get('conflict'))
+        self.assertTrue(requires_confirmation(farmer))
+        self.assertFalse(farmer.pipeline_events.exists())
+        self.assertEqual(self.native_action(farmer, 'jbl_visit'), (False, CONFIRMATION_REQUIRED))
+
     def test_inferred_stages_require_confirmation_before_service_and_http_actions(self):
         routes = {'jbl_visit':'portal_complete_jbl_visit', 'credit':'portal_set_credit_decision',
                   'final_review':'portal_set_final_decision', 'order':'portal_assign_order'}

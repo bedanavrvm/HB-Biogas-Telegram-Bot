@@ -2794,6 +2794,24 @@
       "sha256": "bcdb0df63175e527f47c4db4797a13f98f19eddc377d24b6e9083cad2f3a35bf",
       "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-quality.md",
       "reason": "Portal reuses timeline disclosures and existing file progress and recovery controls."
+    },
+    {
+      "path": "core/static/miniapp/portal_farmer_sheet.js",
+      "sha256": "5ab79c19ca952c2dfad407adf0172237083e77289bdef0b5f5d912fb3075d487",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-visit-drafts.md",
+      "reason": "Reuse the existing legacy review and conflict panel, preserve input focus and protect unsaved edits."
+    },
+    {
+      "path": "core/static/miniapp/utils.js",
+      "sha256": "8b48194b9ef7d1d03acea823f6d3d84676c10be16a34dbe301aa7c79e20447c7",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-visit-drafts.md",
+      "reason": "Reuse the existing legacy review and conflict panel, preserve input focus and protect unsaved edits."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "c020ac998e7d08048fe12046b16b49652b5cdddfdc1d2c0d9b5f3b286cf4ba66",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-visit-drafts.md",
+      "reason": "Reuse the existing legacy review and conflict panel, preserve input focus and protect unsaved edits."
     }
   ],
   "source_roots": [

@@ -745,7 +745,7 @@
 
     async function load() {
       const data = await request('GET');
-      if (data.draft) revision = data.draft.revision;
+      revision = data.draft?.revision ?? null;
       return data.draft || null;
     }
 
@@ -769,6 +769,8 @@
         return savedDraft;
       })()
         .catch(function (error) {
+          // Never replay a queued edit over a revision loaded for conflict review.
+          if (error.conflict) window.clearTimeout(timer);
           settings.onError?.(error);
           throw error;
         })

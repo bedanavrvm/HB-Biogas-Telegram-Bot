@@ -1214,9 +1214,16 @@
 
     const writeCapability = MODE_WRITE_CAPABILITIES[mode];
     window.PortalLegacyCapabilities = ['portal.case.correct'].filter(hasCapability);
-    if (farmer.legacy && farmer.workflow_state === 'legacy_review') {
+    const needsConfirmation = farmer.legacy && (farmer.workflow_state === 'legacy_review'
+      || farmer.legacy.continuation_confirmed === false);
+    if (needsConfirmation) {
+      if (headerState) headerState.textContent = 'Legacy review';
       window.PortalLegacy?.confirmation(farmer, formEl, footerEl, () => {
+        const stage = el('legacy-next-state')?.value;
         closeSheet({saveDraft: false});
+        if (stage === 'jbl_visit' && canUpdateMode('jbl_visit', MODE_WRITE_CAPABILITIES.jbl_visit)) {
+          return deps.openCurrentFarmerSheet(farmer, 'jbl_visit');
+        }
         return window.PortalAppShell.navigateUrl('/portal/cases/' + encodeURIComponent(farmer.id) + '/?from=' + encodeURIComponent(state().activePage || 'deferred'));
       });
     } else if (writeCapability && !canUpdateMode(mode, writeCapability)) {
@@ -1288,7 +1295,7 @@
     } else if (mode === 'requisition') {
       formEl.innerHTML = buildRequisitionBatchNotice();
     }
-    if (!isNewLead) {
+    if (!isNewLead && !needsConfirmation) {
       formEl.insertAdjacentHTML('beforeend', withdrawalMarkup(farmer));
       wireWithdrawal(formEl, farmer);
       window.PortalLaf?.mount({farmer, mode, root: formEl, apiFetch: deps.apiFetch,
@@ -2438,48 +2445,50 @@
     };
     try { sessionStorage.setItem(jblDraftKey(farmer.id), JSON.stringify(draft)); } catch (_error) {}
     const serverDraft = ensureJblServerDraft(farmer);
-    if (!serverDraft || !navigator.onLine) return draft;
+    if (!serverDraft || !navigator.onLine || pendingJblDraftConflict) return draft;
     const save = immediate ? serverDraft.save(draft) : serverDraft.schedule(draft);
     if (immediate && save?.catch) save.catch(() => {});
     return draft;
   }
 
   async function handleJblDraftSaveError(farmer, error) {
-    if (!error?.conflict || !jblServerDraft) {
+    if (state().selectedFarmer?.id !== farmer.id || state().activeMode !== 'jbl_visit' || pendingJblDraftConflict) return;
+    if (!(error?.payload?.conflict || error?.details?.conflict) || !jblServerDraft) {
       setJblDraftState('Saved on this device', 'local-only');
       return;
     }
-    const localDraft = jblLocalDraft(farmer);
+    const conflict = pendingJblDraftConflict = { farmer };
     try {
       const remoteDraft = await jblServerDraft.load();
-      pendingJblDraftConflict = { farmer, localDraft, remoteDraft };
+      if (pendingJblDraftConflict !== conflict || state().selectedFarmer?.id !== farmer.id) return;
+      if (!remoteDraft?.payload?.values) {
+        pendingJblDraftConflict = null;
+        setJblDraftState('Saved on this device', 'local-only');
+        return;
+      }
+      conflict.remoteDraft = remoteDraft;
       const panel = el('jbl-draft-conflict');
-      if (panel) { panel.hidden = false; panel.focus(); }
+      if (panel) panel.hidden = false;
       setJblDraftState('Draft conflict', 'conflict');
     } catch (_loadError) {
+      if (pendingJblDraftConflict !== conflict) return;
+      pendingJblDraftConflict = null;
       setJblDraftState('Saved on this device', 'local-only');
     }
   }
 
-  async function resolveJblDraftConflict(choice) {
+  function resolveJblDraftConflict(choice) {
     const conflict = pendingJblDraftConflict;
-    if (!conflict) return;
+    if (!conflict?.remoteDraft) return;
     if (choice === 'server') {
       if (applyJblVisitDraft(conflict.remoteDraft?.payload)) {
         try { sessionStorage.setItem(jblDraftKey(conflict.farmer.id), JSON.stringify(conflict.remoteDraft.payload)); } catch (_error) {}
       }
       setJblDraftState('Draft restored · reselect files', 'restored');
-    } else if (conflict.localDraft && jblServerDraft) {
-      try {
-        await jblServerDraft.save(conflict.localDraft);
-        setJblDraftState('Saved', 'saved');
-      } catch (_error) {
-        setJblDraftState('Saved on this device', 'local-only');
-        return;
-      }
     }
     pendingJblDraftConflict = null;
     if (el('jbl-draft-conflict')) el('jbl-draft-conflict').hidden = true;
+    if (choice === 'local') saveJblVisitDraft(conflict.farmer, { immediate: true });
   }
 
   function restoreJblVisitDraft(farmer) {
@@ -2825,6 +2834,7 @@
   }
 
   function wireJblVisitDraft(farmer) {
+    pendingJblDraftConflict = null;
     jblDraftInputVersion = 0;
     const localDraft = restoreJblVisitDraft(farmer);
     restoreJblVisitServerDraft(farmer, localDraft, jblDraftInputVersion);

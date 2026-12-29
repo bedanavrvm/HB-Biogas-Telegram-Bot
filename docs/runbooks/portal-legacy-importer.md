@@ -191,7 +191,13 @@ Operations/IT must explicitly confirm an imported legacy case's current stage in
 first native workflow action. An automatically inferred stage is a suggestion,
 including older imports whose stored continuation flag was set automatically.
 The server returns `legacy_confirmation_required` for an unconfirmed case;
-opening reports or publishing saved facts remains available.
+opening reports or publishing saved facts remains available. Private visit,
+credit and final-review drafts do not confirm a stage or advance the case.
+
+Opening an unconfirmed case from the visit queue shows the review before the
+visit fields. Operations/IT can select **JBL visit** and confirm there. With
+visit permission the form then opens on the refreshed case. Other officers
+can reopen the case after Operations/IT confirms the stage.
 
 Once confirmed, use the owning visit, credit, final-review, order or HB action.
 Replaying the same confirmation is safe; a new confirmation cannot reroute

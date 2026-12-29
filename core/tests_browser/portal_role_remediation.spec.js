@@ -35,6 +35,7 @@ async function mountReview(page, mode = 'final_review') {
       final_decision_comment:'Customer prefers an afternoon installation.',product_terms:{}};
     window.requests = []; window.toasts = [];
     window.PortalMiniAppFarmerSheet.init({el,state:window.fixtureState,escapeHtml,fmt:value=>value || '-',fmtDate:value=>value || '-',
+      openCurrentFarmerSheet:(farmer,mode)=>window.PortalMiniAppFarmerSheet.openFarmerSheet(window.fixtureCase,mode),
       locationText:()=> 'Training county',setButtonLoading:()=>{},onClose:()=>{},
       getCookie:()=>'',portalApi:{postForm:async(url,body)=>{window.requests.push({url,body});return window.visitReply;},
         postJson:async(url,body)=>{window.requests.push({url,body});return window.publicationReply || {ok:true,data:{ok:true}};}},
@@ -45,6 +46,62 @@ async function mountReview(page, mode = 'final_review') {
   },mode);
   await page.evaluate(()=>window.lucide.createIcons());
 }
+
+test('inferred legacy visit prompts for confirmation before collecting fields', async ({page}, info) => {
+  await page.setViewportSize({width:390,height:840});
+  await mountReview(page);
+  await page.addScriptTag({path:asset('portal_legacy.js')});
+  await page.evaluate(()=>{
+    fixtureCase.legacy={continuation_confirmed:false,row_id:'example',revision:1};
+    fixtureCase.workflow_state='jbl_visit';
+    PortalMiniAppFarmerSheet.openFarmerSheet(fixtureCase,'jbl_visit');
+  });
+  await expect(page.locator('#sheet-form')).toContainText('Operations/IT');
+  await expect(page.locator('#jbl-date')).toHaveCount(0);
+  await page.evaluate(()=>{
+    fixtureState.capabilities.add('portal.case.correct');
+    window.PortalMiniAppApi={apiFetch:async(url,options)=>{
+      fixtureCase.legacy.continuation_confirmed=JSON.parse(options.body).state==='jbl_visit';
+      return {ok:true,data:{ok:true}};
+    }};
+    PortalMiniAppFarmerSheet.openFarmerSheet(fixtureCase,'jbl_visit');
+  });
+  await expect(page.locator('#legacy-next-state')).toBeVisible();
+  await expect(page.locator('#jbl-date')).toHaveCount(0);
+  await page.screenshot({path:info.outputPath('legacy-visit.png')});
+  await page.selectOption('#legacy-next-state','jbl_visit');
+  await page.locator('#sheet-footer button').click();
+  await expect(page.locator('#jbl-comment')).toBeVisible();
+});
+
+test('visit conflict pauses autosave and keeps subsequent typing', async ({page}) => {
+  await mountReview(page);
+  const posts=[];
+  await page.route('**/jbl-queue/*/draft/',route=>{
+    if(route.request().method()==='GET') return route.fulfill({json:{ok:true,draft:posts.length
+      ? {revision:3,payload:{values:{'jbl-comment':'Remote'}}} : null}});
+    posts.push(route.request().postDataJSON());
+    return posts.length===1 ? route.fulfill({status:409,json:{ok:false,details:{conflict:true}}})
+      : route.fulfill({json:{ok:true,draft:{revision:4}}});
+  });
+  await page.addScriptTag({path:asset('utils.js')});
+  await page.evaluate(()=>{
+    fixtureState.jblVisitDraftFields.push('jbl-comment');
+    PortalMiniAppFarmerSheet.openFarmerSheet(fixtureCase,'jbl_visit');
+  });
+  const note=page.locator('#jbl-comment');
+  await note.fill('Initial');
+  await expect(page.locator('#jbl-draft-conflict')).toBeVisible();
+  await expect(note).toBeFocused();
+  await note.fill('Latest');
+  await page.waitForTimeout(850);
+  expect(posts).toHaveLength(1);
+  await page.locator('#jbl-use-local-draft').click();
+  await expect.poll(()=>posts.length).toBe(2);
+  expect(posts[1].revision).toBe(3);
+  expect(posts[1].payload.values['jbl-comment']).toBe('Latest');
+  await expect(page.locator('#jbl-draft-conflict')).toBeHidden();
+});
 
 async function fillVisitFacts(page) {
   await page.selectOption('#jbl-status','Visited, Awaiting Credit Analysis');
@@ -120,13 +177,13 @@ test('Pending visit preview and Sheet progress update in place', async ({page}) 
   });
   await expect(page.getByText('Sheet pending')).toBeVisible();
   await page.locator('[data-case360-tab="documents"]').click();
-  await expect(page.getByText('Drive 45%')).toBeVisible();
+  await expect(page.getByText('45% · Drive pending')).toBeVisible();
   await expect(page.locator('.case360-document-preview')).toBeVisible();
   await expect(page.locator('.case360-document-open')).toHaveCount(0);
   await page.evaluate(() => Object.assign(window.testMedia[0], {upload_status:'synced',open_url:'/external'}));
   await expect(page.getByText('Sheet synced')).toBeVisible({timeout:8000});
   await expect(page.locator('.case360-document-open')).toBeVisible({timeout:8000});
-  await expect(page.getByText('Drive 45%')).toHaveCount(0);
+  await expect(page.getByText('45% · Drive pending')).toHaveCount(0);
 });
 
 test('Returned credit case keeps its current reason visible and previous comments folded',async({page},info)=>{

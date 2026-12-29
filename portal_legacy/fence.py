@@ -141,7 +141,10 @@ def case_write_guard(request, kwargs):
     """Serialize writes with replacement entry and first-stage confirmation."""
     from .continuation import CONFIRMATION_REQUIRED, unconfirmed_cases
     route = getattr(getattr(request, 'resolver_match', None), 'url_name', '') or ''
-    stage_action = not route.startswith(('portal_legacy_', 'portal_publication_'))
+    # Private field drafts never advance a case. Keep the replacement fence below.
+    stage_action = route not in {
+        'portal_jbl_visit_draft', 'portal_credit_decision_draft', 'portal_final_review_draft',
+    } and not route.startswith(('portal_legacy_', 'portal_publication_'))
     cutover = LegacyUpload.objects.filter(frozen=True).exists()
     cases = request_cases(request, kwargs)
     if not cutover and (not stage_action or not unconfirmed_cases(cases).exists()):
