@@ -2690,6 +2690,8 @@ def _project_master_changes(farmer, headers, header_lookup, row_values, changes,
     date_indexes = master_date_column_indexes(headers)
     datetime_indexes = master_datetime_column_indexes(headers)
     for field_name, (candidates, new_val) in pipeline_fields.items():
+        if new_val is None:
+            new_val = ''
         if field_name in MASTER_UPPERCASE_TEXT_FIELDS:
             new_val = _smart_sheet_label(new_val)
         header = first_existing_header(header_lookup, candidates)
@@ -3030,6 +3032,7 @@ def sync_farmer_to_master_sheet(
 
         if changes:
             set_header_value(row_values, header_lookup, 'Last Updated At', now_text)
+            from core.services.jawabu_master import evidence_links
             update_master_sheet_row(
                 sheet,
                 row_number,
@@ -3040,6 +3043,7 @@ def sync_farmer_to_master_sheet(
                 date_indexes=date_indexes,
                 datetime_indexes=datetime_indexes,
                 deposit_indexes=master_hbg_deposit_column_indexes(headers),
+                links=evidence_links([farmer]).get(farmer.pk),
             )
             # New rows already receive the next consecutive number. A full
             # sheet-wide repair here rereads the entire tab for every case in
@@ -3290,7 +3294,7 @@ def project_order_changes(farmer, row_values, header_lookup, record_id, now_text
         value = _sheet_cell_value(value)
         idx = header_lookup[normalize_header(header)] - 1
         current = row_values[idx] if 0 <= idx < len(row_values) else ''
-        if str(current or '').strip() != str(value or '').strip():
+        if str('' if current is None else current).strip() != str(value).strip():
             set_header_value(row_values, header_lookup, header, value)
             changes[header] = {'before': current, 'after': value}
 
@@ -3408,6 +3412,7 @@ def sync_farmer_to_internal_order_sheet(farmer: JawabuFarmerMaster) -> bool:
         now_text = timezone.localtime().strftime('%d-%m-%Y %H:%M')
         changes = project_order_changes(farmer, row_values, header_lookup, record_id, now_text)
         if changes:
+            from core.services.jawabu_master import evidence_links
             update_master_sheet_row(
                 sheet, row_number, row_values,
                 headers=headers, header_row=header_row,
@@ -3415,6 +3420,7 @@ def sync_farmer_to_internal_order_sheet(farmer: JawabuFarmerMaster) -> bool:
                 date_indexes=master_date_column_indexes(headers),
                 datetime_indexes=master_datetime_column_indexes(headers),
                 deposit_indexes=master_hbg_deposit_column_indexes(headers),
+                links=evidence_links([farmer]).get(farmer.pk),
             )
         else:
             write_master_typed_cells(

@@ -1725,7 +1725,7 @@ class PortalMiniAppAuthTestCase(TestCase):
                     'jbl-date': '2026-08-03',
                     'jbl-visit-occurred': 'true', 'jbl-next-visit-date': '',
                     'jbl-repayment-day': '12', 'jbl-repayment-tenor': '18',
-                    'jbl-no-instalment': 'false', 'jbl-instalment': '3600', 'jbl-package': 'silver',
+                    'jbl-no-instalment': 'false', 'jbl-instalment': '3600', 'jbl-package': 'silver', 'jbl-package-version': '7',
                     'jbl-status': 'JBL Visit Completed',
                     'jbl-reason-code': '',
                     'jbl-officer': 'Portal User',
@@ -3186,7 +3186,15 @@ class JblPipelineApiTestCase(TestCase):
             file_type='JBL_VISIT_PHOTO', original_filename='visit.jpg', mime_type='image/jpeg',
             storage_provider='django', upload_status='success', visit_session='private-token',
             visit_content=b'synthetic-photo', visit_progress=3, size=15)
+        from core.services.portal_visit_storage import Job, VISIT_UPLOAD
+        from datetime import datetime, timezone as utc_zone
+        Job.objects.create(operation_type=VISIT_UPLOAD, integration=Job.INTEGRATION_GOOGLE_DRIVE,
+            source_model='core.MediaAttachment', source_id=str(item.pk), deduplication_key='private-preview',
+            status=Job.STATUS_RETRYABLE, last_error_code='timeout',
+            next_retry_at=datetime(2026, 11, 23, 10, 5, tzinfo=utc_zone.utc))
         listing = self.client.get(reverse('portal_jbl_media', args=[self.farmer.id]))
+        self.assertIn('Drive timed out', listing.json()['media'][0]['upload_detail'])
+        self.assertIn('23/11/2026 13:05', listing.json()['media'][0]['upload_detail'])
         self.assertNotIn(b'private-token', listing.content)
         media = listing.json()['media'][0]
         self.assertFalse(media['open_url'])
@@ -3196,6 +3204,15 @@ class JblPipelineApiTestCase(TestCase):
         self.assertEqual(self.client.get(reverse('portal_preview_jbl_media',
             args=[other.pk, item.pk])).status_code, 404)
         download.assert_not_called()
+
+    def test_blank_id_does_not_match_unassigned_visit_files(self):
+        case = JawabuFarmerMaster.objects.create(customer_name='Unknown ID')
+        orphan = MediaAttachment.objects.create(group_id='portal-test', business_key_type='id_number',
+            business_key_value='', file_type='LAF', original_filename='unassigned.pdf',
+            drive_file_id='private', drive_url='https://drive.example/private', upload_status='success')
+        listing = self.client.get(reverse('portal_jbl_media', args=[case.pk]))
+        self.assertEqual(listing.json()['media'], [])
+        self.assertEqual(self.client.get(reverse('portal_preview_jbl_media', args=[case.pk, orphan.pk])).status_code, 404)
 
     def test_jbl_media_list_api_returns_all_three_successful_evidence_types(self):
         MediaAttachment.objects.create(

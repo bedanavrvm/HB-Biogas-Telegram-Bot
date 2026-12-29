@@ -115,7 +115,7 @@ def publication_deferral(operation, *, farmer=None):
             else:
                 reason, message = 'queued', 'The update remains queued for the publisher.'
     if due and due > now:
-        message += ' Next attempt after ' + timezone.localtime(due).strftime('%d-%b %H:%M:%S EAT') + '.'
+        message += ' Next attempt after ' + timezone.localtime(due).strftime('%d/%m/%Y %H:%M EAT') + '.'
     return {'deferred':True, 'deferred_reason':reason, 'waiting_reason':message,
             'retry_after_seconds':max(1, math.ceil((due-now).total_seconds())) if due else 5,
             'next_retry_at':due.isoformat() if due else None}
@@ -543,7 +543,7 @@ def _batch_existing(leader, limit):
 def _write_existing(group, dest, records, jobs, numbers):
     from core.models import LiveSheetRecordChange, GroupSheetConfiguration
     from core.services.external_resilience import _mark_attempt, _mark_success
-    from core.services.jawabu_master import (resolve_master_sheet_layout, master_cell_requests,
+    from core.services.jawabu_master import (resolve_master_sheet_layout, master_cell_requests, evidence_links,
         master_hbg_deposit_column_indexes, header_lookup_from_headers, set_header_value, MASTER_SYSTEM_HEADERS)
     from core.services.jawabu_pipeline import _project_master_changes
     from core.services.sheet_columns import NamedColumns, verify_values
@@ -573,6 +573,7 @@ def _write_existing(group, dest, records, jobs, numbers):
     pages = sheet.batch_get(ranges)
     lookup = header_lookup_from_headers(headers)
     plans, requests = [], []
+    links = evidence_links(records)
     for farmer, number, page in zip(records, numbers, pages, strict=True):
         key = farmer.duplicate_key if orders else str(farmer.pk)
         if not page or len(page[0]) <= owner or str(page[0][owner]) != key:
@@ -594,7 +595,7 @@ def _write_existing(group, dest, records, jobs, numbers):
             fields = [*changes, 'Last Updated At'] if changes else []
             set_header_value(row, lookup, 'Last Updated At', now_text)
         updates, expected = master_cell_requests(sheet.id, number, row, headers, fields,
-                                                dates, times, master_hbg_deposit_column_indexes(headers))
+                                                dates, times, master_hbg_deposit_column_indexes(headers), links.get(farmer.pk))
         expected[owner] = key
         requests.extend(updates)
         plans.append((farmer, number, changes, expected))

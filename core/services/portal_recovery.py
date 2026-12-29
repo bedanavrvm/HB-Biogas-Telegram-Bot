@@ -14,7 +14,30 @@ def storage_rows(actor, access):
     from core.services.workflow_access import scope_workflow_queryset
     from core.services.portal_imports import ARCHIVE_OPERATION, SOURCE_MODEL as IMPORT_SOURCE
     from core.services.invoice_cleanup import DELETE_OPERATION
+    from core.services.portal_visit_storage import JOBS, upload_diagnostic
+    from core.services.jawabu_case_reference import display_case_reference
+    from core.models import MediaAttachment
     rows = []
+    visible = _scoped_cases(actor, 'portal.jbl_media.view', access)
+    files = MediaAttachment.objects.filter(storage_provider='django', upload_status='success',
+        jawabu_farmer__in=visible, file_type__in=['CLIENT_ID', 'LAF', 'JBL_VISIT_PHOTO']
+    ).select_related('jawabu_farmer__product', 'jawabu_farmer__group_configuration').order_by('created_at')
+    jobs = {job.source_id: job for job in JOBS.filter(source_id__in=[str(item.pk) for item in files])}
+    for item in files:
+        job = jobs.get(str(item.pk))
+        case = item.jawabu_farmer
+        action = None
+        if job and job.status == 'dead_letter' and workflow_access_decision(
+                actor, 'jawabu_portal', 'portal.publication.retry', access=access, resource=case).allowed:
+            action = request_action('Retry upload', '/api/portal/publication/attempt/',
+                {'retry_visit_file': str(item.pk)}, 'Retry this saved file without repeating the visit?')
+        status = ('Needs review' if not job or job.status == 'dead_letter' else
+                  'Processing' if job.status == 'running' else 'Waiting')
+        row = issue(item.pk, display_case_reference(case) + ' · Drive',
+            detail=item.original_filename or item.file_type, status=status, action=action,
+            steps=['Check the saved file under Client media. Do not resubmit the visit.'])
+        row.update(waiting_reason=upload_diagnostic(job), attempts=job.attempts if job else 0)
+        rows.append(row)
     for capability, kind in [('portal.imports.view', 'system_export'), ('portal.farmup.view', 'farmers')]:
         batches = scope_workflow_queryset(JawabuFarmerUploadBatch.objects.filter(import_kind=kind),
             actor, 'jawabu_portal', capability, access=access, group_field='group_id')

@@ -16,6 +16,22 @@ JOBS = Job.objects.filter(operation_type=VISIT_UPLOAD, integration=Job.INTEGRATI
                           source_model='core.MediaAttachment')
 
 
+def upload_diagnostic(job):
+    if job is None:
+        return 'Upload record unavailable'
+    reason = {
+        'timeout': 'Drive timed out', 'network': 'Connection interrupted',
+        'http_403': 'Check Drive permissions', 'http_401': 'Check Drive credentials',
+        'http_429': 'Drive rate limit', 'rate_limited': 'Drive rate limit',
+    }.get(job.last_error_code, 'Drive did not confirm the upload' if job.last_error_code else '')
+    if job.status == 'running':
+        return 'Uploading to Drive'
+    if job.status == 'retryable_failure' and job.next_retry_at:
+        retry = timezone.localtime(job.next_retry_at).strftime('%d/%m/%Y %H:%M')
+        return f'{reason or "Drive pending"} · Retry after {retry}'
+    return reason or ('Upload stopped' if job.status == 'dead_letter' else 'Drive pending')
+
+
 def identity(farmer):
     return hashlib.sha256(str(farmer.national_id or '').strip().encode()).hexdigest()
 

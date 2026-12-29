@@ -13,6 +13,34 @@ const history = template.slice(template.indexOf('  <section id="page-history"'),
 const renderer = portal.slice(portal.indexOf('  function physicalSignoffMarkup('),portal.indexOf('  async function loadHistory('));
 const summary = sheet.match(/  function revisitSummary\([^]*?\n  \}/)[0];
 
+test('visit recovery shows file progress and rechecks restored product terms', async ({page}, info) => {
+  await page.setViewportSize({width: 360, height: 780});
+  await setup(page, `<section class="page active"><div id="files" class="case360-documents"></div>
+    <input id="jbl-instalment" value="5000"><input id="jbl-no-instalment" type="checkbox">
+    <input id="jbl-repayment-tenor" value="12"><select id="jbl-package"></select><small id="jbl-match"></small></section>`);
+  const functions = ['caseDocumentKind','renderCaseDocumentList','trackDrive','applyJblVisitDraft',
+    'jblVisitDraftValues','updatePackageOptions'].map(name => sheet.match(new RegExp('  function '+name+'\\([^]*?\\n  }'))[0]);
+  await page.addScriptTag({content:`
+    const el=id=>document.getElementById(id), deps={escapeHtml:MiniAppUtils.escapeHtml};
+    const watchProgress=()=>{}, updateJblOutcomeRequirements=()=>{}, setGpsUnavailableReasonVisible=()=>{}, jblLocationRefresh=null;
+    const product={name:'Silver',version:'1',instalments:{12:5000}};
+    const state=()=>({paymentPackages:{silver:product},jblVisitDraftFields:['jbl-instalment','jbl-package','jbl-package-version']});
+    ${functions.join('\n')}
+    renderCaseDocumentList([{name:'Visit.pdf', mime_type:'application/pdf',upload_status:'retryable_failure',
+      published_bytes:1,size:4,upload_detail:'Drive timed out · Retry after 01/12/2026 09:00'}],el('files'));
+    updatePackageOptions(false);
+    const draft={values:jblVisitDraftValues()};
+    applyJblVisitDraft(draft);
+    window.changePrice=()=>{product.version='2';applyJblVisitDraft(draft)};
+  `});
+  await expect(page.locator('#files')).toContainText('25% · Drive timed out · Retry after 01/12/2026 09:00');
+  await expect(page.locator('#jbl-package')).toHaveValue('silver');
+  await page.evaluate(()=>window.changePrice());
+  await expect(page.locator('#jbl-package')).toHaveValue('');
+  await expect(page.locator('#jbl-match')).toContainText('Confirm it again');
+  await page.locator('#files').screenshot({path:info.outputPath('portal-recovery.png')});
+});
+
 async function setup(page,content) {
   await mountPortalShell(page,content);
   await page.addScriptTag({path:asset('utils.js')});
@@ -87,9 +115,9 @@ for (const width of [320,390,768]) test(`revisit summary preserves dates and wra
         comment:'Synthetic note with <img src=x onerror=alert(1)> and a long follow-up commitment that must remain fully readable.'}});
     lucide.createIcons();
   },summary);
-  await expect(page.locator('.revisit-summary')).toContainText('Deferred · JBL visit');
+  await expect(page.locator('.revisit-summary')).toContainText('Deferred — JBL visit');
   await expect(page.locator('.revisit-review-due')).toHaveText('Due 30/01/2027');
-  await expect(page.locator('.revisit-summary-meta time')).toHaveText('01/12/2026 01:30');
+  await expect(page.locator('.revisit-summary-meta time:first-of-type')).toHaveText('01/12/2026 01:30');
   await expect(page.locator('.revisit-summary')).toHaveCSS('border-left-width','1px');
   await expect(page.locator('.revisit-reason img')).toHaveCount(0);
   await expect(page.locator('.revisit-reason')).toContainText('<img src=x');

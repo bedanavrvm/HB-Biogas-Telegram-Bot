@@ -229,7 +229,36 @@ def _group_same_moment_activity(entries: list[dict[str, Any]]) -> list[dict[str,
     return remaining
 
 
-def jawabu_case_timeline(farmer: JawabuFarmerMaster) -> dict[str, Any]:
+def _related_applications(farmer, scope):
+    from django.db.models import Q
+    from core.services.identifiers import normalize_kenyan_phone
+    from core.services.jawabu_case_reference import display_case_reference
+    from core.services.jawabu_master import is_valid_national_id
+    from core.services.presentation import display_name
+
+    match = Q(customer_id=farmer.customer_id) if farmer.customer_id else Q()
+    national_id = (farmer.national_id or '').strip()
+    phone = normalize_kenyan_phone(farmer.primary_phone)
+    if scope is not None:
+        if is_valid_national_id(national_id):
+            match |= Q(national_id=national_id)
+        if phone:
+            match |= Q(primary_phone__in=[phone, '+' + phone, '0' + phone[3:], phone[3:]])
+    if not match:
+        return []
+    cases = scope if scope is not None else farmer.customer.applications.all()
+    result = []
+    for case in cases.filter(match).exclude(pk=farmer.pk).order_by('-updated_at', 'pk')[:20]:
+        confirmed = bool(farmer.customer_id and farmer.customer_id == case.customer_id)
+        label = 'Same customer' if confirmed else (
+            'Matching ID' if national_id and national_id == case.national_id else 'Matching phone')
+        result.append({'id': str(case.pk), 'reference': display_case_reference(case),
+                       'unit_number': case.unit_number if confirmed else None, 'match': label,
+                       'status': case.status, 'customer_name': display_name(case.customer_name)})
+    return result
+
+
+def jawabu_case_timeline(farmer: JawabuFarmerMaster, *, related_scope=None) -> dict[str, Any]:
     """Return the unified internal history for a Jawabu application."""
     redactions, annotations = _annotations('jawabu_pipeline', str(farmer.pk))
     entries: list[dict[str, Any]] = []
@@ -383,17 +412,7 @@ def jawabu_case_timeline(farmer: JawabuFarmerMaster) -> dict[str, Any]:
 
     entries.extend(_annotation_entries(annotations))
     entries.sort(key=lambda item: item['occurred_at'], reverse=True)
-    related_cases = []
-    if farmer.customer_id:
-        related_cases = [
-            {
-                'id': str(application.pk),
-                'unit_number': application.unit_number,
-                'status': application.status,
-                'customer_name': application.customer_name,
-            }
-            for application in farmer.customer.applications.exclude(pk=farmer.pk).order_by('-updated_at')[:20]
-        ]
+    related_cases = _related_applications(farmer, related_scope)
     # A single staff action can generate multiple field/document events.  The
     # UI consumes this grouping to keep the default timeline scannable while
     # retaining every child record on demand.

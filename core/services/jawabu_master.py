@@ -1362,6 +1362,36 @@ def set_header_value(row_values: list, header_lookup: dict[str, int], header: st
     row_values[index] = '' if value is None else value
 
 
+def evidence_links(farmers):
+    from core.models import MediaAttachment
+
+    links = {}
+    files = MediaAttachment.objects.filter(
+        jawabu_farmer__in=farmers, upload_status='success', drive_url__startswith='https://drive.google.com/',
+    ).values_list('jawabu_farmer_id', 'original_filename', 'drive_url')
+    for case_id, name, url in files:
+        mapping = links.setdefault(case_id, {})
+        mapping[url] = url
+        if name and mapping.setdefault(name, url) != url:
+            mapping[name] = None
+    return links
+
+
+def _evidence_runs(text, links):
+    names = [name for name, url in links.items() if url and name in text]
+    if not names:
+        return []
+    runs = []
+    pattern = r'(?<![\w.-])(?:' + '|'.join(map(re.escape, sorted(names, key=len, reverse=True))) + r')(?![\w.-])'
+    for match in re.finditer(pattern, text):
+        # Sheets counts UTF-16 units, including text preceding a link.
+        start = len(text[:match.start()].encode('utf-16-le')) // 2
+        runs.append({'startIndex': start, 'format': {'link': {'uri': links[match.group()]}}})
+        if match.end() < len(text):
+            runs.append({'startIndex': start + len(match.group().encode('utf-16-le')) // 2, 'format': {}})
+    return runs
+
+
 def update_master_sheet_row(
     sheet,
     row_number: int,
@@ -1370,13 +1400,14 @@ def update_master_sheet_row(
     headers: list[str],
     header_row: int,
     changed_headers: Iterable[str],
+    links=None,
     date_indexes: list[int] | None = None,
     datetime_indexes: list[int] | None = None,
     deposit_indexes: list[int] | None = None,
 ) -> None:
     from core.services.sheet_columns import NamedColumns, assert_columns_unchanged, verify_cells
     requests, expected = master_cell_requests(sheet.id, row_number, row_values, headers, changed_headers,
-                                              date_indexes, datetime_indexes, deposit_indexes)
+                                              date_indexes, datetime_indexes, deposit_indexes, links)
     assert_columns_unchanged(sheet, NamedColumns(headers), header_row=header_row)
     if requests:
         sheet.spreadsheet.batch_update({'requests': requests})
@@ -1384,13 +1415,15 @@ def update_master_sheet_row(
 
 
 def master_cell_requests(sheet_id, row_number, row_values, headers, changed_headers,
-                         date_indexes, datetime_indexes, deposit_indexes):
+                         date_indexes, datetime_indexes, deposit_indexes, links=None):
     from core.services.sheet_columns import NamedColumns
     columns = NamedColumns(headers)
     normalized_columns = columns.lookup(normalize_header)
     columns.validate_row(row_values)
     expected, requests = {}, []
-    for name in dict.fromkeys(changed_headers):
+    changed = dict.fromkeys(changed_headers)
+    media_headers = {'media urls', 'drive links', 'laf visit media'}
+    for name in changed:
         column = normalized_columns.get(normalize_header(name)) or columns.column(name)
         index = column - 1
         value = row_values[index]
@@ -1417,6 +1450,10 @@ def master_cell_requests(sheet_id, row_number, row_values, headers, changed_head
         entered = {'numberValue': value} if isinstance(value, (int, float)) else {'stringValue': str(value if value is not None else '')}
         cell = {'userEnteredValue': entered}
         fields = 'userEnteredValue'
+        header = normalize_header(headers[index])
+        if 'stringValue' in entered and ('comment' in header or header in media_headers):
+            cell['textFormatRuns'] = _evidence_runs(entered['stringValue'], links or {})
+            fields += ',textFormatRuns'
         if number_format:
             cell['userEnteredFormat'] = {'numberFormat': number_format}
             fields += ',userEnteredFormat.numberFormat'
@@ -1424,6 +1461,19 @@ def master_cell_requests(sheet_id, row_number, row_values, headers, changed_head
             'start': {'sheetId': sheet_id, 'rowIndex': row_number - 1, 'columnIndex': index},
             'rows': [{'values': [cell]}], 'fields': fields,
         }})
+    # Drive can finish after the comment was published. Refresh just the links.
+    changed_keys = {normalize_header(name) for name in changed}
+    if links and changed_keys & media_headers:
+        for index, header in enumerate(headers):
+            key = normalize_header(header)
+            if key in changed_keys or key not in {'additional comments', 'jbl visit comment', 'jawabu visit comment', 'bro comment'}:
+                continue
+            runs = _evidence_runs(str(row_values[index]), links)
+            if runs:
+                requests.append({'updateCells': {
+                    'start': {'sheetId': sheet_id, 'rowIndex': row_number - 1, 'columnIndex': index},
+                    'rows': [{'values': [{'textFormatRuns': runs}]}], 'fields': 'textFormatRuns',
+                }})
     return requests, expected
 
 

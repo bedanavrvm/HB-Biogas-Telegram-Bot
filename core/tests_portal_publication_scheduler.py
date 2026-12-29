@@ -88,6 +88,30 @@ class DrainPortalPublicationsTests(TestCase):
         job.attempts = 1
         self.assertEqual(publication_batch_limit(job), 1)
 
+    def test_backlog_keeps_updates_moving_during_append_backoff(self):
+        from core.services.portal_publication import queued_publication_operations
+        Job = IntegrationOperation
+        self.operation.status = Job.STATUS_RETRYABLE
+        self.operation.next_retry_at = timezone.now() + timedelta(minutes=2)
+        self.operation.save()
+
+        def jobs(prefix, status, count):
+            return [Job(integration=Job.INTEGRATION_GOOGLE_SHEETS, source_model=SOURCE_MODEL,
+                        operation_type=MASTER_OPERATION, deduplication_key=f'{prefix}-{i}',
+                        source_id=f'new-{i}' if prefix == 'append' else f'existing-{i}', status=status,
+                        metadata={'result': {'action': MASTER_OPERATION}} if status == Job.STATUS_SUCCEEDED else {})
+                    for i in range(count)]
+
+        Job.objects.bulk_create(jobs('append', Job.STATUS_PENDING, 100) +
+                                jobs('published', Job.STATUS_SUCCEEDED, 100) +
+                                jobs('update', Job.STATUS_PENDING, 100) +
+                                jobs('followup', Job.STATUS_PENDING, 100))
+        ready = queued_publication_operations().values_list('deduplication_key', flat=True)
+        self.assertCountEqual(list(ready), [f'update-{i}' for i in range(100)])
+        Job.objects.filter(deduplication_key__startswith='update-').update(status=Job.STATUS_SUCCEEDED)
+        Job.objects.filter(pk=self.operation.pk).update(next_retry_at=timezone.now())
+        self.assertCountEqual(list(queued_publication_operations().values_list('deduplication_key', flat=True)), ['scheduler-case', *[f'followup-{i}' for i in range(100)]])
+
     def test_existing_row_update_passes_unrelated_append_but_keeps_case_order(self):
         from core.services.portal_publication import queued_publication_operations, _master_claim_in_order
         self.operation.status = IntegrationOperation.STATUS_SUCCEEDED
@@ -282,6 +306,37 @@ class DrainPortalPublicationsTests(TestCase):
 
 
 class MasterSheetLayoutTests(TestCase):
+    def test_order_clearing_zero_and_recording_zero_are_distinct(self):
+        from core.services.jawabu_pipeline import project_order_changes
+        row = [0, '']
+        fields = {'first': (['First'], None), 'second': (['Second'], 0)}
+        with patch('core.services.jawabu_pipeline.internal_order_projection_fields', return_value=fields):
+            changes = project_order_changes(None, row, {'first': 1, 'second': 2}, '', '')
+        self.assertEqual(row, ['', 0])
+        self.assertEqual(changes['First'], {'before': 0, 'after': ''})
+
+    def test_links_are_case_bound_and_clear_with_comments(self):
+        from core.models import MediaAttachment
+        from core.services.jawabu_master import master_cell_requests, evidence_links
+        farmer = JawabuFarmerMaster.objects.create(customer_name='Test')
+        url = 'https://drive.google.com/file/d/example/view'
+        for name, target in [('visit.pdf', url), ('other.pdf', url), ('other.pdf', url + '2')]:
+            MediaAttachment.objects.create(group_id='test', jawabu_farmer=farmer, file_type='LAF',
+                original_filename=name, drive_url=target, upload_status='success')
+        headers = ['Additional Comments', 'Media URLs', 'JBL Comments']
+        values = ['📎 visit.pdf and other.pdf', url, '']
+        requests, expected = master_cell_requests(1, 2, values, headers, headers, [], [], [],
+                                                   evidence_links([farmer])[farmer.pk])
+        runs = [req['updateCells']['rows'][0]['values'][0]['textFormatRuns'] for req in requests]
+        self.assertEqual([run['startIndex'] for run in runs[0]], [3, 12])
+        self.assertEqual(runs[1][0]['format']['link']['uri'], url)
+        self.assertEqual(runs[2], [])
+        self.assertEqual(expected[2], '')
+        delayed, _ = master_cell_requests(1, 2, values, headers, ['Media URLs'], [], [], [],
+                                           evidence_links([farmer])[farmer.pk])
+        self.assertEqual(delayed[1]['updateCells']['fields'], 'textFormatRuns')
+        self.assertEqual(delayed[1]['updateCells']['start']['columnIndex'], 0)
+
     def test_batch_publication_keeps_an_unrelated_formula(self):
         from core.test_named_sheet import NamedSheet
         from core.services.jawabu_master import batch_update_master_sheet_rows

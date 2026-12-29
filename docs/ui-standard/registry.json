@@ -2782,6 +2782,18 @@
       "sha256": "55ee97d41ac2efaf5a84040a5c698cedc684d7e1721987d2257d34c61269bb51",
       "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-reporting.md",
       "reason": "Portal uses shared report window controls and existing chart layout."
+    },
+    {
+      "path": "core/static/miniapp/portal_farmer_sheet.js",
+      "sha256": "c82d97137ab83d404203548978c177489cbd803782e1c7d1d496b89736bf7dde",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-quality.md",
+      "reason": "Portal reuses timeline disclosures and existing file progress and recovery controls."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "bcdb0df63175e527f47c4db4797a13f98f19eddc377d24b6e9083cad2f3a35bf",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-quality.md",
+      "reason": "Portal reuses timeline disclosures and existing file progress and recovery controls."
     }
   ],
   "source_roots": [

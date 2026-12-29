@@ -215,3 +215,26 @@ legacy page visible, or resume it after closing.
 A global `portal_read_only_maintenance` 503 after a failed Admin reset is a
 separate operator maintenance lock. Fix/retry the reset and review maintenance
 state before attempting writes. Do not clear it automatically to force sync.
+
+## Checking a saved visit
+
+Open Client media or Settings → Recovery. The file name identifies the upload.
+Waiting files retry automatically when the worker runs after the displayed Nairobi
+time. Processing means an attempt is running. For a stopped upload, resolve any
+Drive permission issue first, then use Retry upload if available. This retries
+the retained file without submitting the visit again. A missing upload record
+requires investigation. A successful Sheet write alone does not confirm a file upload.
+
+Master Data and internal order writes link known Drive URLs and unambiguous
+attachment names in comment cells for that case. A later media update can add
+links to existing visit comments without replacing their text. Access remains
+restricted by Drive. There is no historical backfill.
+
+## Reproducing the queue test
+
+Run `python manage.py test core.tests_portal_publication_scheduler` against a
+local test database. The backlog test creates 100 new rows, 100 prior successes
+and two edits per existing row behind a delayed append. It checks that independent
+edits remain eligible, same-case edits stay ordered and the first append resumes
+when due. Separate tests simulate quota errors and provider failures. These
+checks do not measure Google latency or production throughput.

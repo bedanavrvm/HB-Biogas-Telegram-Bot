@@ -96,8 +96,13 @@ class UnifiedTimelineTests(TestCase):
         self.assertEqual(event_entry['id'], str(event.pk))
         self.assertTrue(event_entry['redacted'])
         self.assertEqual(event_entry['detail'], 'Sensitive event content has been redacted.')
-        self.assertTrue(any(entry['kind'] == 'provenance' for entry in payload['timeline']))
+        self.assertTrue(any(child['kind'] == 'provenance' for entry in payload['timeline']
+                            for child in [entry, *entry.get('children', [])]))
         self.assertEqual(payload['related_cases'][0]['unit_number'], 2)
+        possible = JawabuFarmerMaster.objects.create(customer_name='Possible match', primary_phone='0712345678')
+        scoped = serialize_case360(farmer, related_scope=JawabuFarmerMaster.objects.filter(pk=possible.pk))
+        self.assertEqual([item['match'] for item in scoped['related_cases']], ['Matching phone'])
+        self.assertIsNone(scoped['related_cases'][0]['unit_number'])
 
     def test_case_history_exposes_canonical_workflow_state_for_progress_strip(self):
         farmer = JawabuFarmerMaster.objects.create(

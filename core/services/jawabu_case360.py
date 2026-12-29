@@ -579,11 +579,11 @@ def calculate_case_tat(farmer: JawabuFarmerMaster, *, now=None, events=None, hb_
         completed_stage_count=sum(row['stage_state'] == 'completed' for row in stages), stages=stages)
 
 
-def serialize_case360(farmer: JawabuFarmerMaster) -> dict[str, Any]:
+def serialize_case360(farmer: JawabuFarmerMaster, *, related_scope=None) -> dict[str, Any]:
     from core.services.jawabu_pipeline import credit_decision_label, current_pipeline_state_label, current_workflow_state
     from core.services.jawabu_case_reference import display_case_reference
     validation = validation_warnings(farmer)
-    timeline_projection = jawabu_case_timeline(farmer)
+    timeline_projection = jawabu_case_timeline(farmer, related_scope=related_scope)
     invoice = ParsedInvoice.objects.filter(matched_farmer=farmer, status='matched').order_by('-updated_at').first()
     from requisitions.services import order_for_farmer
     requisition = order_for_farmer(farmer) if farmer.order_number else None

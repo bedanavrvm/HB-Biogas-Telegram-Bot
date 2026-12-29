@@ -130,6 +130,20 @@ class RecoveryTests(TestCase):
         rows = status_payload(self.actor, self.group, access=self.access(grant(branch='Nakuru')))['items']
         self.assertIsNone(rows[0]['action'])
 
+    def test_visit_upload_recovery_is_scoped(self):
+        from core.services.portal_recovery import storage_rows
+        from core.services.portal_visit_storage import Job, MediaAttachment, VISIT_UPLOAD
+        case = JawabuFarmerMaster.objects.create(customer_name='Example', branch='Nakuru', status='active')
+        item = MediaAttachment.objects.create(group_id='test', jawabu_farmer=case, file_type='LAF',
+            storage_provider='django', original_filename='example.pdf', upload_status='success')
+        Job.objects.create(integration=Job.INTEGRATION_GOOGLE_DRIVE, source_model='core.MediaAttachment',
+            operation_type=VISIT_UPLOAD, source_id=str(item.pk), deduplication_key='example-upload',
+            status='dead_letter', last_error_code='http_403')
+        self.assertFalse(storage_rows(self.actor, self.access(grant(branch='Embu'))))
+        row, = storage_rows(self.actor, self.access(grant(branch='Nakuru')))
+        self.assertEqual(row['waiting_reason'], 'Check Drive permissions')
+        self.assertIn('retry_visit_file', str(row['action']))
+
     def test_portal_does_not_leak_tat_or_origination_operations_and_success_clears_failure(self):
         from core.services.portal_recovery import status_payload as portal_status
         farmer = JawabuFarmerMaster.objects.create(customer_name='Training Portal case', branch='Nakuru', status='active', workflow_revision=2)

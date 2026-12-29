@@ -629,6 +629,16 @@ def _portal_farmers_scope_error(request, farmers, allowed_roles=None, capability
     return None
 
 
+def _related_case_scope(request):
+    from core.models import JawabuFarmerMaster
+    from core.services.portal_permissions import scope_portal_case_queryset
+    cases = JawabuFarmerMaster.objects.all()
+    access = getattr(request, 'portal_access', None)
+    if access is None:
+        return cases.none()
+    return scope_portal_case_queryset(cases, request.portal_user, 'portal.case.read', access=access)
+
+
 def _portal_scoped_farmers(farmers, request, capability='portal.batches.view'):
     """Filter loaded cases with the same complete-grant decision as the API."""
     access = getattr(request, 'portal_access', None)
@@ -899,6 +909,14 @@ def _jbl_media_open_url(request, farmer_id: str, *, attachment_id: str = '', leg
     return request.build_absolute_uri(
         f'/api/portal/jbl-media-open/{quote(token, safe="")}/'
     )
+
+
+def _visit_attachment_scope(farmer):
+    scope = Q(jawabu_farmer=farmer)
+    national_id = str(farmer.national_id or '').strip()
+    if national_id:
+        scope |= Q(jawabu_farmer__isnull=True, business_key_type='id_number', business_key_value=national_id)
+    return scope
 
 
 def _jbl_media_is_pdf(attachment) -> bool:
@@ -2474,7 +2492,7 @@ PORTAL_JBL_VISIT_DRAFT_FIELDS = (
     'jbl-visit-occurred',
     'jbl-next-visit-date',
     'jbl-repayment-day',
-    'jbl-repayment-tenor', 'jbl-instalment', 'jbl-no-instalment', 'jbl-package',
+    'jbl-repayment-tenor', 'jbl-instalment', 'jbl-no-instalment', 'jbl-package', 'jbl-package-version',
     'jbl-reason-code',
     'jbl-officer',
     'jbl-county',
@@ -3968,7 +3986,7 @@ _PORTAL_JBL_VISIT_DRAFT_FIELD_LIMITS = {
     'jbl-visit-occurred': 5,
     'jbl-next-visit-date': 10,
     'jbl-repayment-day': 16,
-    'jbl-repayment-tenor': 16, 'jbl-instalment': 16, 'jbl-no-instalment': 5, 'jbl-package': 64,
+    'jbl-repayment-tenor': 16, 'jbl-instalment': 16, 'jbl-no-instalment': 5, 'jbl-package': 64, 'jbl-package-version': 64,
     'jbl-reason-code': 8,
     'jbl-officer': 255,
     'jbl-county': 255,
@@ -4683,20 +4701,20 @@ def portal_jbl_media(request, farmer_id: str):
     if access_error:
         return access_error
 
-    business_key = str(farmer.national_id or '').strip()
     attachments = MediaAttachment.objects.filter(
         upload_status='success', file_type__in=['CLIENT_ID', 'LAF', 'JBL_VISIT_PHOTO'],
     ).filter(
-        Q(jawabu_farmer=farmer) |
-        Q(jawabu_farmer__isnull=True, business_key_type='id_number', business_key_value=business_key)
+        _visit_attachment_scope(farmer)
     ).filter(~Q(drive_url='') | Q(storage_provider='django', visit_content__isnull=False)).order_by('-created_at')
-    from core.services.portal_visit_storage import JOBS
+    from core.services.portal_visit_storage import JOBS, upload_diagnostic
     staged = [str(item.pk) for item in attachments if item.storage_provider == 'django']
-    states = dict(JOBS.filter(source_id__in=staged).values_list('source_id', 'status'))
+    jobs = {job.source_id: job for job in JOBS.filter(source_id__in=staged)}
     media = [
         {
             'id': str(item.id),
-            'upload_status': states.get(str(item.pk), 'unavailable' if item.storage_provider == 'django' else 'synced'),
+            'upload_status': (jobs[str(item.pk)].status if str(item.pk) in jobs else
+                              'unavailable' if item.storage_provider == 'django' else 'synced'),
+            'upload_detail': upload_diagnostic(jobs.get(str(item.pk))) if item.storage_provider == 'django' else '',
             'published_bytes': item.visit_progress,
             'size': item.size,
             'view_url': f'/api/portal/jbl-queue/{farmer.id}/media/{item.id}/open/' if item.drive_url else '',
@@ -4785,8 +4803,7 @@ def portal_preview_jbl_media(request, farmer_id: str, attachment_id: str):
         pk=attachment_id,
         upload_status='success',
     ).filter(
-        Q(jawabu_farmer=farmer) |
-        Q(jawabu_farmer__isnull=True, business_key_type='id_number', business_key_value=str(farmer.national_id or '').strip())
+        _visit_attachment_scope(farmer)
     ).filter(~Q(drive_file_id='') | Q(storage_provider='django', visit_content__isnull=False)).only(
         'id', 'drive_file_id', 'visit_content', 'mime_type', 'original_filename', 'file_type',
         'jawabu_farmer', 'business_key_type', 'business_key_value', 'upload_status').first()
@@ -4865,12 +4882,10 @@ def portal_open_jbl_media(request, farmer_id: str, attachment_id: str):
     farmer = JawabuFarmerMaster.objects.filter(pk=farmer_id).first()
     if not farmer:
         return JsonResponse({'ok': False, 'error': 'Farmer not found.'}, status=404)
-    from django.db.models import Q
     attachment = MediaAttachment.objects.filter(
         pk=attachment_id, upload_status='success',
     ).filter(
-        Q(jawabu_farmer=farmer) |
-        Q(jawabu_farmer__isnull=True, business_key_type='id_number', business_key_value=str(farmer.national_id or '').strip())
+        _visit_attachment_scope(farmer)
     ).exclude(drive_url='').first()
     if not attachment:
         return JsonResponse({'ok': False, 'error': 'Visit evidence was not found.'}, status=404)
@@ -4937,14 +4952,12 @@ def portal_open_jbl_media_signed(request, token: str):
 
     attachment_id = str(payload.get('attachment_id') or '').strip()
     if attachment_id:
-        from django.db.models import Q
         from core.models import MediaAttachment
 
         attachment = MediaAttachment.objects.filter(
             pk=attachment_id, upload_status='success',
         ).filter(
-            Q(jawabu_farmer=farmer) |
-            Q(jawabu_farmer__isnull=True, business_key_type='id_number', business_key_value=str(farmer.national_id or '').strip())
+            _visit_attachment_scope(farmer)
         ).exclude(drive_url='').first()
         if not attachment:
             return JsonResponse({'ok': False, 'error': 'Visit evidence was not found.'}, status=404)
@@ -5772,7 +5785,7 @@ def portal_farmer_detail(request, farmer_id: str):
                 'attachment_names': record.attachment_names or [],
             })
     card['spin_references'] = spin_references
-    case360 = serialize_case360(farmer)
+    case360 = serialize_case360(farmer, related_scope=_related_case_scope(request))
     case360['sheet_status'] = _portal_publication_payload(farmer)['status']
     from core.services.portal_decisions import current_return_reason, decision_context
     case360['return_reason'] = card['return_reason'] = current_return_reason(farmer)
@@ -5830,7 +5843,7 @@ def portal_farmer_case_correction(request, farmer_id: str):
     from core.services.jawabu_case360 import serialize_case360
     from core.services.portal_case_corrections import correction_payload
 
-    case360 = serialize_case360(farmer)
+    case360 = serialize_case360(farmer, related_scope=_related_case_scope(request))
     case360['sheet_status'] = _portal_publication_payload(farmer)['status']
     from core.services.portal_decisions import current_return_reason, decision_context
     case360['return_reason'] = current_return_reason(farmer)
