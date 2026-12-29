@@ -70,7 +70,21 @@ def destination(teams, county, constituency):
     return None
 
 
+def eco_county(group, salesperson):
+    import re
+    from core.services.requisition_partners import is_eco_conserve_sales_person
+
+    name = re.sub(r'^HB[\s._/-]*', '', str(salesperson or '').strip(), flags=re.I)
+    if not is_eco_conserve_sales_person(name):
+        return ''
+    return configuration(group).get('eco_county', 'Nakuru')
+
+
 def route_intake(group, values):
+    if not values.get("county_ref") and not str(values.get("county") or "").strip():
+        county = eco_county(group, values.get('hb_sales_person'))
+        if county:
+            values.update(county=county, county_ref=resolve_location(county, location_type='county'))
     policy = configuration(group)
     if not policy["enabled"]:
         return
@@ -226,7 +240,14 @@ def settings(actor, data):
     result = dict(groups={k: g.display_name or g.group_id for k, g in allowed.items()}, group=key, edit=edit)
     if action != "teams_load" and data.get("version") != policy["version"]:
         raise ValueError("Branch settings changed. Reload before continuing.")
-    if action in ("teams_preview", "teams_activate", "teams_draft"):
+    if action == "teams_county":
+        if not edit:
+            raise PermissionError
+        county = data.get("county")
+        if county != "" and county not in catalogue(group)["counties"].values():
+            raise ValueError("Choose an active county or switch the default off.")
+        updated = dict(policy, version=policy["version"] + 1, eco_county=county)
+    elif action in ("teams_preview", "teams_activate", "teams_draft"):
         if not edit:
             raise PermissionError
         teams, choices = data.get("teams"), catalogue(group)
@@ -254,7 +275,8 @@ def settings(actor, data):
                 raise ValueError("Preview changes before updating active routing.")
         elif token != data.get("token"):
             raise ValueError("Preview the current settings before activation.")
-        updated = dict(version=policy["version"] + 1, enabled=action == "teams_activate", teams=teams)
+        updated = dict(policy, version=policy["version"] + 1, enabled=action == "teams_activate", teams=teams)
+    if action in ("teams_county", "teams_activate", "teams_draft"):
         group.workflow = {**group.workflow, "portal_teams": updated}
         group.save(update_fields=["workflow", "updated_at"])
         record_event(

@@ -92,6 +92,11 @@ def report_context(report, reference='Preview'):
             values = []
             for key, _ in columns:
                 value = source.get(key, '')
+                if key == 'status' and source.get('pipeline'):
+                    if source.get('other_visit'):
+                        value = 'Visited on ' + source['other_visit']
+                    if source['pipeline'] != source.get('status'):
+                        value += '\nCurrent: ' + source['pipeline']
                 if report.get('include_outcomes') is False and key in {'actual_date', 'actual_officer', 'status', 'comments', 'collected'}:
                     value = ''
                 if key == 'actual_date' and value:
@@ -100,7 +105,7 @@ def report_context(report, reference='Preview'):
                     totals[key] += Decimal(str(value))
                     present.add(key)
                     value = display_money(value)
-                if key in {'name', 'hb_staff', 'actual_officer'}:
+                if key in {'name', 'hb_staff', 'actual_officer', 'location'}:
                     value = display_name(value)
                 values.append(value or '')
             parts = _comment_parts(values[-1]) if kind == 'appraisal' else ['']
@@ -198,6 +203,8 @@ def excel(report, reference):
         _text(sheet.cell(officer_row, 5), names)
         sheet.cell(officer_row, 5).alignment = Alignment(horizontal='left', vertical='center', wrap_text=True)
         sheet.row_dimensions[officer_row].height = max(26, math.ceil(len(names) / 110) * 15)
+        if report.get('approval'):
+            _text(sheet.cell(officer_row + 2, 5), report['approval']['name'])
         generated_row = (25 if section['kind'] == 'appraisal' else 26) + extra
         _text(sheet.cell(generated_row, 13 if section['kind'] == 'appraisal' else 10), context['generated_at'])
         sheet.print_area = f'B1:{"N" if section["kind"] == "appraisal" else "K"}{generated_row}'

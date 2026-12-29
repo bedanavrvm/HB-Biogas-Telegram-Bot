@@ -2848,6 +2848,60 @@
       "sha256": "8f8669036815a0c50325a0f002fa88fbcaedd0bb7ef6597fd346bfa55451fd62",
       "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-teams.md",
       "reason": "Portal Teams reuses settings disclosures, field grids and buttons for reviewed branch routing."
+    },
+    {
+      "path": "core/static/miniapp/portal.js",
+      "sha256": "1e86583467a874efee354a37597f2307aa3028162a02a5b1b41a6df6baee27a9",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-fca.md",
+      "reason": "Portal FCA reuses scoped queue, settings and field controls for officer and manager actions."
+    },
+    {
+      "path": "core/static/miniapp/portal_branch_teams.js",
+      "sha256": "0f1688ba7ee14669c8116f14c193fb42028ff05dd84fd46a79d36c03c332bd50",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-fca.md",
+      "reason": "Portal FCA reuses scoped queue, settings and field controls for officer and manager actions."
+    },
+    {
+      "path": "core/static/miniapp/portal_farmer_sheet.js",
+      "sha256": "39ab472c549ce0eaa8b0b18393aec48b0df29253e93790ea35354506dea891f2",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-fca.md",
+      "reason": "Portal FCA reuses scoped queue, settings and field controls for officer and manager actions."
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.css",
+      "sha256": "b0114adb9255e78ba0fe148e3e92ae8692acd905fd718fa1d08dc4a4dcf8243b",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-fca.md",
+      "reason": "Portal FCA reuses scoped queue, settings and field controls for officer and manager actions."
+    },
+    {
+      "path": "core/static/miniapp/portal_fca.js",
+      "sha256": "fee819246cce934549f7db86ba2d48e98c578987232cd92b63165fdef5d17e4f",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-fca.md",
+      "reason": "Portal FCA reuses scoped queue, settings and field controls for officer and manager actions."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "d29a839dc23ce0f8cafe5f53af2160eba69084c2982aab7e7ff3e744238ac781",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-fca.md",
+      "reason": "Portal FCA reuses scoped queue, settings and field controls for officer and manager actions."
+    },
+    {
+      "path": "core/templates/portal/partials/queue_tools.html",
+      "sha256": "3d484de759072ad55459e830535c347675e12941ece9a41f8863ffa53d510eb8",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-fca.md",
+      "reason": "Portal FCA reuses scoped queue, settings and field controls for officer and manager actions."
+    },
+    {
+      "path": "portal_fca/templates/portal_fca/editor.html",
+      "sha256": "5bd0eee71aaad71bde4c51737473a7f61ed618a22a63ab9a4a0476615fc429d0",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-fca.md",
+      "reason": "Portal FCA reuses scoped queue, settings and field controls for officer and manager actions."
+    },
+    {
+      "path": "portal_fca/templates/portal_fca/report.html",
+      "sha256": "dfdfb4f6f82d86b4cc0be5ffae9765674ad2281073e843c7e2def3b8cdf4acec",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-fca.md",
+      "reason": "Portal FCA reuses scoped queue, settings and field controls for officer and manager actions."
     }
   ],
   "source_roots": [

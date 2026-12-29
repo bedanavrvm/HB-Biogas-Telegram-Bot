@@ -9,7 +9,7 @@
       <tbody>{% for row in section.rows %}<tr><td>{{ row.number }}</td>{% for value in row.values %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody>
       <tfoot><tr><th colspan="{% if section.kind == 'appraisal' %}6{% else %}5{% endif %}">TOTAL</th>{% for total in section.totals %}<td>{{ total }}</td>{% endfor %}{% if section.kind == 'appraisal' %}<td colspan="4"></td>{% endif %}</tr></tfoot>
     </table></div>
-    <table class="fca-signoff"><tbody><tr><th>To be visited by:</th><td><span>{{ report.officers|join:", " }}</span></td></tr><tr><th>Approved by:</th><td><span class="fca-approval-blank"></span></td></tr></tbody></table>
+    <table class="fca-signoff"><tbody><tr><th>To be visited by:</th><td><span>{{ report.officers|join:", " }}</span></td></tr><tr><th>Approved by:</th><td><span{% if not report.approval %} class="fca-approval-blank"{% endif %}>{{ report.approval.name|default:"" }}</span></td></tr></tbody></table>
     <footer class="fca-generated"><table><tbody><tr><th>Generated on:</th><td>{{ generated_at }}</td></tr></tbody></table></footer>
   </article>
 {% endfor %}

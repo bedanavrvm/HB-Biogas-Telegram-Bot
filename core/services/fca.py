@@ -1008,7 +1008,8 @@ def sync_fcaup_records_to_master_data(group_config, records: list[FcaImportRecor
             else:
                 from core.models import GroupSheetConfiguration
                 owner_group = GroupSheetConfiguration.objects.filter(group_id=record.group_id).first()
-                location = dict(county=fields.get('county', '') or fields.get('branch', ''),
+                from portal_reminders.teams import eco_county
+                location = dict(county=fields.get('county') or eco_county(owner_group, fields.get('hb_staff')) or fields.get('branch', ''),
                                 sub_county=fields.get('sub_county') or '', branch=fields.get('branch', ''))
                 route_intake(owner_group, location)
                 farmer = JawabuFarmerMaster.objects.create(

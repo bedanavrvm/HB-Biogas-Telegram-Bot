@@ -28,7 +28,7 @@ class Fca(models.Model):
 
     @property
     def reference(self):
-        return f'FCA-{self.number_record.number:06d}'
+        return f'FCA-{self.number_record.number}'
 
     @property
     def status(self):

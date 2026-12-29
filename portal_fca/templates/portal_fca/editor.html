@@ -31,6 +31,7 @@
           <label class="portal-queue-search fca-search-control"><i data-lucide="search" aria-hidden="true"></i><input type="search" id="fca-collection-search" placeholder="Name, ID or phone" aria-label="Find collection case" autocomplete="off"><button type="button" id="fca-collection-clear" class="fca-search-clear" aria-label="Clear collection search" hidden><i data-lucide="x" aria-hidden="true"></i></button></label>
           <div id="fca-collection-matches" class="fca-matches" aria-live="polite" hidden></div>
           <div class="fca-added-heading"><h3>Added customers</h3><span id="fca-collection-selected-count">0 selected</span><button type="button" class="btn btn-secondary" id="fca-add-manual"><i data-lucide="plus" aria-hidden="true"></i> Add customer</button></div>
+          <p id="fca-added" role="status" hidden></p>
           <div id="fca-collection-rows" class="fca-selected-rows"></div>
           <fieldset id="fca-collection-editor" class="form-section fca-setup-section" hidden>
             <legend id="fca-collection-editor-title">Add collection customer</legend>
@@ -53,7 +54,7 @@
       <section id="fca-review" aria-label="FCA preview" hidden>
         <section id="fca-lifecycle" class="form-section fca-lifecycle" aria-label="FCA status and actions" hidden>
           <div class="fca-lifecycle-meta"><span id="fca-status" class="status"></span><span id="fca-lifecycle-reference"></span></div>
-          <div id="fca-lifecycle-actions" class="fca-lifecycle-actions"><a id="fca-log-visits" class="btn btn-secondary" href="/portal/s/jbl/"><i data-lucide="notebook-pen" aria-hidden="true"></i> Log visits</a><button type="button" id="fca-complete" class="btn btn-primary" hidden><i data-lucide="circle-check" aria-hidden="true"></i> Mark FCA complete</button></div>
+          <div id="fca-lifecycle-actions" class="fca-lifecycle-actions"><a id="fca-log-visits" class="btn btn-secondary" href="/portal/s/jbl/"><i data-lucide="notebook-pen" aria-hidden="true"></i> Log visits</a><button type="button" id="fca-approve" class="btn btn-primary" hidden>Approve FCA</button><button type="button" id="fca-complete" class="btn btn-primary" hidden><i data-lucide="circle-check" aria-hidden="true"></i> Mark FCA complete</button></div>
           <p id="fca-lifecycle-detail" class="meta"></p>
         </section>
         <div id="fca-warnings" role="status"></div><div id="fca-preview"></div>

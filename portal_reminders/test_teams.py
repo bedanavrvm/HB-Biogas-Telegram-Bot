@@ -68,6 +68,20 @@ class BranchTests(TestCase):
         settings(self.it, dict(self.payload, action="teams_activate", token=preview["token"]))
         self.group.refresh_from_db()
 
+    def test_eco_default(self):
+        from .teams import eco_county
+        self.assertEqual(eco_county(self.group, "HB-ECOCONSERVE"), "Nakuru")
+        self.assertEqual(eco_county(self.group, "Other"), "")
+        data = dict(self.payload, action="teams_county", county="Central")
+        with self.assertRaises(PermissionError):
+            settings(self.east, data)
+        settings(self.it, data)
+        self.group.refresh_from_db()
+        self.assertEqual(eco_county(self.group, "Eco Conserve"), "Central")
+        settings(self.it, dict(data, version=1, county=""))
+        self.group.refresh_from_db()
+        self.assertEqual(eco_county(self.group, "Eco Conserve"), "")
+
     def test_routing_and_review(self):
         values = dict(county="Central")
         route_intake(self.group, values)

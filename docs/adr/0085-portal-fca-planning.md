@@ -45,13 +45,23 @@ column on plans and is populated only on explicit after-visit copies. This
 supersedes omission of that column, not the rule against leaking saved outcomes.
 Collection comments remain stored but have no column in the supplied form.
 
-FCA references become stable `FCA-000001` numbers through a Portal-owned
+FCA references become stable `FCA-1` numbers through a Portal-owned
 one-to-one number claim with a native auto-incrementing primary key. The existing
 UUID remains canonical for URLs, authorization and audit. Allocate a claim only
 inside the successful create transaction; retries reuse it and regeneration never
 allocates again. Backfill existing plans in creation/UUID order. Numbers are
 independent of finance, never manually reset or automatically recycled, and
-remain for the plan lifetime. No new permission or approval follows.
+remain for the plan lifetime. Numbers display without leading zeroes.
+
+### Optional approval, 29/12/2026
+
+A scoped Portal Head of Rural may approve a saved plan in one action before
+completion. The server records manager identity, time and revision and fills
+the existing Approved by field. Approval neither grants editing nor gates
+preview, generation, downloads or completion. A date, participant or customer
+change invalidates the sign-off. Live outcomes and pipeline changes do not.
+An exact canonical visit date can supply a missing event's visit facts.
+Other dates remain distinct and no visit event or credit is created.
 
 FCA cards lead with FCA - selected officers - Hub. Visible FCA dates use the
 user's explicit `25-May-2026` convention, with Nairobi time on timestamps; other

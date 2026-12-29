@@ -1421,7 +1421,7 @@ class JblPipelineServiceTestCase(TestCase):
         self.assertEqual(mock_reserve_publication.call_count, 1)
 
     @patch('core.services.sheets.GoogleSheetsService.get_instance')
-    def test_master_sheet_projects_post_jbl_comments_in_chronological_order(self, mock_get_sheets):
+    def test_master_sheet_projects_post_jbl_comments_newest_first(self, mock_get_sheets):
         from core.tests import FakeJawabuService, FakeMasterDataSheet
 
         earlier = timezone.now() - timedelta(minutes=5)
@@ -1454,7 +1454,7 @@ class JblPipelineServiceTestCase(TestCase):
 
         self.assertTrue(sync_farmer_to_master_sheet(self.farmer_stage1))
         self.assertEqual(fake_sheet.values[4][4], expected)
-        self.assertLess(expected.index('First comment.'), expected.index('Second comment.'))
+        self.assertLess(expected.index('Second comment.'), expected.index('First comment.'))
 
     def test_rework_route_cannot_skip_credit_back_to_jbl_visit(self):
         ok, error = return_for_rework(

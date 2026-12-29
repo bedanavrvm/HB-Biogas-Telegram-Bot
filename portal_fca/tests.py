@@ -73,6 +73,31 @@ class Fixtures:
 
 
 class FcaServiceTests(Fixtures, TestCase):
+    def test_optional_manager_approval(self):
+        fca = self.save()
+        self.assertFalse(svc.can_approve(fca, self.officer, self.access()))
+        with self.assertRaises(PermissionDenied):
+            self.save(dict(action='approve', revision=fca.revision), 'officer-approval', fca)
+        AccessGrant.objects.create(user=self.operations, workflow='jawabu_portal', role='BUSINESS_ADMIN',
+                                   group_configuration=self.group, branch='Synthetic Branch')
+        for key in ('portal.fca.view', 'portal.fca.approve'):
+            WorkflowRoleCapability.objects.get_or_create(workflow='jawabu_portal', role='BUSINESS_ADMIN',
+                capability_key=key, defaults={'enabled': True, 'effect': 'allow'})
+        body = dict(action='approve', revision=fca.revision)
+        approved = self.save(body, 'manager-approve', fca, self.operations)
+        self.assertIn('FCA-OPERATIONS', documents.html(svc.current_report(approved), approved.reference))
+        workbook = load_workbook(BytesIO(documents.excel(svc.current_report(approved), approved.reference)))
+        self.assertEqual(workbook['Appraisal visits']['E23'].value, 'FCA-OPERATIONS')
+        self.assertEqual(self.save(body, 'manager-approve', fca, self.operations).revision, approved.revision)
+        changed = self.save(dict(self.body(revision=approved.revision), participant_ids=[self.officer.pk]),
+                            'change-officers', approved)
+        self.assertNotIn('approval', changed.report)
+
+    def test_canonical_visit_without_event(self):
+        self.farmer.jbl_visit_date = self.day
+        self.farmer.jbl_visit_status = 'Rescheduled'
+        self.assertEqual(svc.visit_result(self.farmer, self.day)['actual_date'], self.day.isoformat())
+
     def test_deployment_grants_are_idempotent_and_refresh_open_clients(self):
         migration = importlib.import_module('portal_fca.migrations.0002_fca_capabilities')
         policies = WorkflowRoleCapability.objects.filter(workflow='jawabu_portal', capability_key__in=['portal.fca.view', 'portal.fca.write'])
@@ -327,7 +352,7 @@ class FcaServiceTests(Fixtures, TestCase):
     def test_short_number_is_unique_stable_and_reused_by_retries_and_regeneration(self):
         first = self.save()
         other = self.save(key='number-other', user=self.colleague)
-        self.assertRegex(first.reference, r'^FCA-\d{6}$')
+        self.assertRegex(first.reference, r'^FCA-[1-9]\d*$')
         self.assertEqual(other.number_record.number, first.number_record.number + 1)
         self.assertEqual(self.save().reference, first.reference)
         body = self.body(revision=1, include_outcomes=True)
@@ -574,6 +599,35 @@ class FcaApiTests(Fixtures, TestCase):
     def post(self, path, body, key='api-fca-key', telegram_id=900001):
         return self.client.post(path, json.dumps(body), content_type='application/json',
             HTTP_X_TELEGRAM_INIT_DATA=self.signed(telegram_id), HTTP_X_REQUEST_ID=key)
+
+    def test_manager_approval_api(self):
+        plan = self.save()
+        AccessGrant.objects.create(user=self.operations, workflow='jawabu_portal', role='BUSINESS_ADMIN',
+                                   group_configuration=self.group, branch='Synthetic Branch')
+        for key in ('portal.fca.view', 'portal.fca.approve'):
+            WorkflowRoleCapability.objects.get_or_create(workflow='jawabu_portal', role='BUSINESS_ADMIN',
+                capability_key=key, defaults={'enabled': True, 'effect': 'allow'})
+        url = f'/api/portal/fca/{plan.pk}/'
+        data = self.client.get(url, HTTP_X_TELEGRAM_INIT_DATA=self.signed(900003)).json()
+        self.assertTrue(data['fca']['can_approve'])
+        self.assertFalse(data['fca']['can_edit'])
+        response = self.post(url+'save/', dict(action='approve', revision=plan.revision), telegram_id=900003)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('FCA-OPERATIONS', response.json()['html'])
+
+    def test_fca_filter_and_direct_visit(self):
+        plan = self.save()
+        for key in ('portal.jbl_queue.view', 'portal.case.read', 'portal.jbl_visit.write'):
+            WorkflowRoleCapability.objects.get_or_create(workflow='jawabu_portal', role='JBL_OFFICER',
+                capability_key=key, defaults={'enabled': True, 'effect': 'allow'})
+        headers = dict(HTTP_X_TELEGRAM_INIT_DATA=self.signed())
+        choices = self.client.get('/api/portal/fca/?choices=1', **headers).json()
+        self.assertEqual([r['id'] for r in choices['items']], [str(plan.pk)])
+        url = '/api/portal/queues/jbl/fragment/'
+        self.assertContains(self.client.get(url, {'fca':plan.pk}, **headers), str(self.farmer.pk))
+        self.assertContains(self.client.get(url, {'visit':self.farmer.pk}, **headers), str(self.farmer.pk))
+        self.assertNotContains(self.client.get(url, {'visit':plan.pk}, **headers), str(self.farmer.pk))
+        self.assertEqual(self.client.get(url, {'fca':self.farmer.pk}, **headers).status_code, 404)
 
     def test_auth_preview_save_download_and_revocation(self):
         self.assertEqual(self.client.get('/api/portal/fca/').status_code, 403)

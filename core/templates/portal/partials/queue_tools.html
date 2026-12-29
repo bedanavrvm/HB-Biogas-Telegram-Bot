@@ -1,4 +1,10 @@
 <section class="portal-queue-tools" data-portal-queue-tools="{{ queue_key }}" aria-label="{{ queue_label|default:'Queue' }} search and filters">
+  {% if queue_key == 'jbl' %}
+    <label id="jbl-fca-filter" class="form-row" hidden>FCA
+      <select id="jbl-fca"><option value="">All FCAs</option></select>
+    </label>
+    <details id="jbl-fca-members" hidden><summary>All FCA customers</summary><div></div></details>
+  {% endif %}
   <div class="portal-queue-tools-primary">
     <label class="portal-queue-search" aria-label="Search {{ queue_label|default:'queue' }}">
       <i data-lucide="search" aria-hidden="true"></i>

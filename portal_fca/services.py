@@ -81,11 +81,43 @@ def can_open(fca, user, access, *, write=False, case_lookup=None):
                     resources.append(cases[row['case_id']])
                 for resource in resources:
                     scoped = portal_access_decision(user, capability, access=access, resource=resource)
-                    if not scoped.technical_override and (write or 'OPERATIONS_ADMIN' not in scoped.roles):
+                    if not scoped.technical_override and (write or not {'OPERATIONS_ADMIN', 'BUSINESS_ADMIN'}.intersection(scoped.roles)):
                         return False
     except PermissionDenied:
         return False
     return True
+
+
+def can_approve(fca, user, access):
+    if not access or not fca or fca.completed_at or fca.report.get('approval'):
+        return False
+    # The same manager must cover every original and current row.
+    from core.services.workflow_access import matching_capability_grants
+    manager = {'grants': [g for g in access.get('grants', []) if g.role == 'BUSINESS_ADMIN']}
+    if not manager['grants']:
+        return False
+    try:
+        rows = fca.rows + fca.report.get('rows', [])
+        cases = require_rows(user, manager, rows, 'portal.fca.approve')
+        # Technical overrides alone cannot supply a manager's sign-off.
+        for resource in [scope_resource(row) for row in rows] + list(cases.values()):
+            if not matching_capability_grants('jawabu_portal', 'portal.fca.approve', access=manager, resource=resource):
+                return False
+    except PermissionDenied:
+        return False
+    return True
+
+
+def retain_approval(fca, report, officers):
+    if not fca or not fca.report.get('approval'):
+        return
+    def customers(rows):
+        return sorted(tuple(str(r.get(k) or '') for k in
+            ('kind', 'case_id', 'name', 'national_id', 'phone', 'group_id', 'branch', 'product')) for r in rows)
+    if (report['visit_date'] == fca.visit_date.isoformat()
+            and {o.pk for o in officers} == set(fca.participants.values_list('pk', flat=True))
+            and customers(report['rows']) == customers(fca.rows)):
+        report['approval'] = fca.report['approval']
 
 
 def visit_result(farmer, day):
@@ -93,6 +125,7 @@ def visit_result(farmer, day):
     events = getattr(farmer, 'fca_visit_events', None)
     if events is None:
         events = farmer.pipeline_events.filter(action__in=['jbl_visit_completed', 'jbl_outcome_recorded']).order_by('-occurred_at', '-created_at')
+    outcome = None
     for event in events:
         facts = event.new_values or {}
         physical = event.action == 'jbl_visit_completed' and facts.get('visit_occurred', True)
@@ -106,10 +139,19 @@ def visit_result(farmer, day):
                     pass  # Historical invalid dates must not prevent the report from opening.
                 else:
                     comment = '\n'.join(filter(None, [comment, f'Rescheduled: {display_date(next_day)}']))
-            return dict(status=facts.get('status', ''), comments=comment,
+            result = dict(status=facts.get('status', ''), comments=comment,
                         actual_date=facts.get('visit_date', '') if physical else '',
                         actual_officer=facts.get('officer') or event.actor or '', event_id=str(event.pk),
                         recorded_at=event.occurred_at.isoformat())
+            if physical:
+                return result
+            if outcome is None:
+                outcome = result
+    if farmer.jbl_visit_date == day:
+        return dict(status=farmer.jbl_visit_status, comments=farmer.jbl_visit_comment,
+                    actual_date=day.isoformat(), actual_officer=farmer.jbl_officer, event_id='')
+    if outcome:
+        return outcome
     return dict(status='No visit logged' if day < timezone.localdate() else '', comments='', actual_date='', actual_officer='', event_id='')
 
 
@@ -176,7 +218,7 @@ def clean_plan(user, access, body, previous=None):
             seen.add((kind, case_id))
             if kind == 'appraisal' and (kind, case_id) not in old:
                 result = visit_result(farmer, day)
-                logged = bool(result['event_id'])
+                logged = bool(result['event_id'] or result['actual_date'])
                 if not logged and (not jbl_visit_queue().filter(pk=farmer.pk).exists() or deposit_state(farmer)['deposit_hold']):
                     raise FcaError('Select an eligible visit-queue case or a case with an outcome on this FCA date.')
         elif kind == 'collection':
@@ -240,8 +282,14 @@ def project(day, officers, rows, *, include_outcomes=True, prepared_by=''):
             if include_outcomes and row['case_id'] not in cases:
                 raise PermissionDenied
             row.update(visit_result(cases[row['case_id']], day) if include_outcomes else dict(status='', comments='', actual_date='', actual_officer='', event_id=''))
-            if include_outcomes and not row['event_id'] and day <= timezone.localdate():
-                row['status'] = 'No visit logged'
+            if include_outcomes:
+                from core.services.jawabu_pipeline import current_pipeline_state_label
+                farmer = cases[row['case_id']]
+                row['pipeline'] = current_pipeline_state_label(farmer)
+                if not row['event_id'] and not row['actual_date'] and day <= timezone.localdate():
+                    row['status'] = 'No visit logged'
+                    if farmer.jbl_visit_date:
+                        row['other_visit'] = display_date(farmer.jbl_visit_date)
         elif not include_outcomes:
             row.update(collected='', comments='')
         result.append(row)
@@ -261,6 +309,8 @@ def current_report(fca):
     report = project(fca.visit_date, fca.participants.all(), fca.rows,
                      include_outcomes=fca.visit_date <= timezone.localdate(),
                      prepared_by=fca.report.get('prepared_by') or fca.creator.get_full_name() or fca.creator.username)
+    if fca.report.get('approval'):
+        report['approval'] = fca.report['approval']
     report['officers'] = fca.report.get('officers', report['officers'])
     report['lifecycle_status'] = fca.status
     updated = max([fca.updated_at] + [datetime.fromisoformat(row['recorded_at']) for row in report['rows'] if row.get('recorded_at')])
@@ -285,7 +335,7 @@ def serialize(fca, user, access, report=None):
     writable = can_open(fca, user, access, write=True) and not fca.completed_at
     return dict(id=str(fca.pk), reference=fca.reference, visit_date=fca.visit_date.isoformat(), revision=fca.revision,
                 participant_ids=list(fca.officer_memberships.values_list('officer_id', flat=True)),
-                rows=fca.rows, report=report if report is not None else current_report(fca), can_edit=bool(writable),
+                rows=fca.rows, report=report if report is not None else current_report(fca), can_edit=bool(writable), can_approve=can_approve(fca, user, access),
                 status=fca.status, can_complete=bool(writable and fca.visit_date <= timezone.localdate()),
                 completed_at=fca.completed_at.isoformat() if fca.completed_at else '',
                 completed_by=(fca.completed_by.get_full_name() or fca.completed_by.username) if fca.completed_by_id else '')
@@ -301,16 +351,33 @@ def save_plan(user, access, body, key, fca_id=None):
     receipt_key = f'portal-fca:{operation_id}'
     digest = hashlib.sha256(json.dumps({'body': body, 'fca_id': str(fca_id or '')}, sort_keys=True).encode()).hexdigest()
     receipt = ComplianceAuditEvent.objects.filter(deduplication_key=receipt_key).first()
+    approve = body.get("action") == "approve"
     if receipt:
         if receipt.metadata.get('payload_hash') != digest:
             raise FcaError('This retry key was used for different FCA data.')
         fca = Fca.objects.get(pk=receipt.subject_id)
-        if not can_open(fca, user, access, write=True):
+        if not can_open(fca, user, access, write=not approve):
             raise PermissionDenied
         return fca
     fca = Fca.objects.select_for_update().get(pk=fca_id) if fca_id else None
-    if fca and not can_open(fca, user, access, write=True):
+    if fca and not can_open(fca, user, access, write=not approve):
         raise PermissionDenied
+    if approve:
+        if not can_approve(fca, user, access):
+            raise PermissionDenied
+        if body.get('revision') != fca.revision:
+            raise FcaError('The plan changed. Reopen the FCA before approving.')
+        from core.services.presentation import display_name
+        approval = dict(name=display_name(user.get_full_name() or user.username), actor_id=user.pk,
+                        at=timezone.now().isoformat(), plan_revision=fca.revision)
+        fca.report = {**fca.report, 'approval': approval}
+        fca.revision += 1
+        fca.save()
+        record_event(workflow='jawabu_portal', action='fca_approved', subject_type='portal_fca',
+                     subject_id=str(fca.pk), actor=user, deduplication_key=receipt_key,
+                     request_id=key, sensitive=True, after_values=approval,
+                     metadata={'payload_hash': digest, 'revision': fca.revision})
+        return fca
     if fca and body.get('revision') != fca.revision:
         raise FcaError('This FCA changed. Reopen it before saving again.')
     if fca and fca.completed_at:
@@ -340,6 +407,7 @@ def save_plan(user, access, body, key, fca_id=None):
     day, officers, rows = clean_plan(user, access, body, fca)
     report = project(day, officers, rows, include_outcomes=day <= timezone.localdate(),
                      prepared_by=user.get_full_name() or user.username)
+    retain_approval(fca, report, officers)
     before = dict(rows=fca.rows, visit_date=fca.visit_date.isoformat()) if fca else {}
     if fca:
         fca.visit_date, fca.rows, fca.report = day, rows, report

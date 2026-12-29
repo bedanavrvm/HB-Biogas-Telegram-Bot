@@ -436,7 +436,9 @@ def dashboard_payload(user, *, access=None, notification_page=1, notifications_o
             farmer, queue_key=queue_key, action=action, severity=severity,
         ))
 
-    notification_fields = ('id', 'customer_name', 'branch', 'system_branch', 'updated_at', 'jbl_visit_status', 'jbl_next_visit_date')
+    from hb_operations.deposits import deposit_state
+    notification_fields = ('deposit_paid_hbg', 'actual_receipts', 'hb_deposit_date', 'jbl_visit_date',
+                           'status', 'order_number', 'invoice_number', 'workflow_state', 'deferred_stage', 'id', 'customer_name', 'branch', 'system_branch', 'updated_at', 'jbl_visit_status', 'jbl_next_visit_date')
     for farmer in reappraisal_cases.only(*notification_fields).order_by('updated_at', 'pk').iterator():
         add_case_notification(farmer, queue_key='deferred', action='60-day deferral ended · reappraisal required', severity='urgent')
     queue_actions = {
@@ -455,6 +457,8 @@ def dashboard_payload(user, *, access=None, notification_page=1, notifications_o
             continue
         actionable = _branch_scope(queue_querysets[key], access, user=user, capability=action_capability)
         for farmer in actionable.only(*notification_fields).order_by('updated_at', 'pk').iterator():
+            if key == 'jbl' and deposit_state(farmer)['deposit_hold']:
+                continue
             if key == 'jbl' and farmer.jbl_visit_status == 'Rescheduled' and farmer.jbl_next_visit_date:
                 planned = farmer.jbl_next_visit_date
                 today = timezone.localdate()

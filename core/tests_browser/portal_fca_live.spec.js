@@ -192,7 +192,7 @@ test('FCA selection, collection entry, native preview, latest copy and scoped Op
       await expect.poll(()=>page.evaluate(()=>window.__fcaDownloads.at(-1).file_name)).toBe(saved.filenames[kind]);
     }
   }
-  expect(saved.filenames.xlsx).toMatch(/^JBL_FCA_Form_\d{6}_04-Dec-2026_After_Visit\.xlsx$/);
+  expect(saved.filenames.xlsx).toMatch(/^JBL_FCA_Form_\d+_04-Dec-2026_After_Visit\.xlsx$/);
   await expect(page.locator('#fca-preview')).toContainText('To be visited by:');
   await expect(page.locator('#fca-preview')).toContainText('SYNTHETIC COLLECTION COUNTY');
   for(const [kind,url] of Object.entries(saved.downloads)){

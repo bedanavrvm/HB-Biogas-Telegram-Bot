@@ -31,12 +31,28 @@
       };
       if (edit) {
         const editor = find('#team-editor');
-        editor.innerHTML = `<p class="field-help">Officers share branch cases. Constituencies override county defaults.</p>
+        editor.innerHTML = `<div class="portal-settings-grid">
+          <label>EcoConserve default county<select id="team-eco"></select></label>
+          ${button('county','Save county')}</div>
+          <p class="field-help">Applies to new cases with no county.</p>
+          <p class="field-help">Officers share branch cases. Constituencies override county defaults.</p>
           <div id="team-list"></div>
           <div class="portal-settings-grid"><label>Branch<select id="team-branch"></select></label>
           ${button('add','Add branch')}</div>
           <div class="portal-settings-grid">${policy.enabled?'':button('draft','Save draft')}
           ${button('preview','Preview routing',true)}</div><div id="team-impact" aria-live="polite"></div>`;
+        const eco=find('#team-eco'), county=policy.eco_county??'Nakuru';
+        eco.add(new Option('Off',''));
+        for(const name of Object.values(data.counties)){
+          eco.add(new Option(name,name,false,name.toLowerCase()===county.toLowerCase()));
+        }
+        if(county&&!eco.value)eco.add(new Option(county,county,false,true));
+        on('county',async()=>{
+          const saved=await send('county',{county:eco.value});
+          version=saved.policy.version;
+          find('#team-impact').replaceChildren();
+          showToast('Default county saved.','success');
+        });
         const impact = find('#team-impact');
         const changed = () => { dirty=true; impact.replaceChildren(); };
         const available = () => {

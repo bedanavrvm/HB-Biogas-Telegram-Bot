@@ -39,6 +39,11 @@ async function mountQueue(page,theme='light'){
         if(window.holdSearch&&(query.has('search')||query.has('officer_search')))return new Promise(resolve=>(window.pendingSearch||=[]).push(()=>resolve(window.failHeldSearch?{ok:false,data:{error:'Old search failed'}}:response)));
         return response;
       }
+      if(parsed.pathname==='/fca/ongoing/save/'){
+        window.approvalBody=JSON.parse(options.body);
+        window.detailOverrides={can_approve:false,report:{rows:[],approval:{name:'TEST MANAGER'}}};
+        parsed.pathname='/fca/ongoing/';
+      }
       const plan=plans.find(plan=>parsed.pathname===`/fca/${plan.id}/`);
       if(plan){window.openedPlan=plan.id;
         if(window.failDetail)return {ok:false,data:{error:'Synthetic load error'}};
@@ -102,7 +107,7 @@ for(const width of [320,390,1280])for(const theme of ['light','dark'])test(`FCA 
   await expect(page.locator('#fca-status')).toHaveText('Ongoing');
   await expect(page.locator('#fca-status svg')).toBeVisible();
   const log=page.locator('#fca-log-visits'),complete=page.locator('#fca-complete');
-  await expect(log).toHaveAttribute('href','/portal/s/jbl/');
+  await expect(log).toHaveAttribute('href','/portal/s/jbl/?fca=ongoing');
   await expect(log).toBeInViewport({ratio:1});await expect(complete).toBeInViewport({ratio:1});
   const left=await log.boundingBox(),right=await complete.boundingBox(),card=await panel.boundingBox();
   expect(card.height).toBeLessThan(180);
@@ -215,15 +220,18 @@ test('FCA additions clear and refocus searches while collection failures and can
   await expect(page.locator('#fca-officer-count')).toHaveText('3 / 10');
   await page.locator('#fca-collection-tab').click();await page.locator('#fca-collection-search').fill('Alice');
   await page.locator('#fca-collection-matches').getByRole('button',{name:'Add',exact:true}).click();
+  await expect(page.locator('#fca-collection-editor-title')).toContainText('TRAINING ALICE');
+  await expect(page.locator('#fca-collection-matches')).toBeHidden();
   await page.locator('#fca-collection-cancel').click();
-  await expect(page.locator('#fca-collection-search')).toHaveValue('Alice');
+  await expect(page.locator('#fca-collection-search')).toHaveValue('');
+  await page.locator('#fca-collection-search').fill('Alice');
   await page.locator('#fca-collection-matches').getByRole('button',{name:'Add',exact:true}).click();
   await page.evaluate(()=>window.failPreview=true);await page.locator('#fca-collection-save').click();
   await expect(page.locator('#fca-collection-editor-message')).toHaveText('Synthetic validation error');
-  await expect(page.locator('#fca-collection-search')).toHaveValue('Alice');
+  await expect(page.locator('#fca-collection-search')).toHaveValue('');
   await page.evaluate(()=>window.failPreview=false);await page.locator('#fca-collection-save').click();
   await expect(page.locator('#fca-collection-search')).toHaveValue('');
-  await expect(page.locator('#fca-collection-search')).toBeFocused();
+  await expect(page.locator('#fca-added')).toContainText('TRAINING ALICE');
   await page.locator('#fca-collection-search').fill('Ben');
   await page.getByRole('button',{name:'Edit TRAINING ALICE',exact:true}).click();await page.locator('#fca-collection-save').click();
   await expect(page.locator('#fca-collection-search')).toHaveValue('Ben');
@@ -297,4 +305,17 @@ test('FCA queue date filters, empty/error recovery and late requests preserve th
   await expect(page.locator('#fca-list')).toContainText('Synthetic queue unavailable');await expect(page.locator('#fca-pages')).toBeHidden();
   await page.evaluate(()=>window.failList=false);await page.locator('#fca-list-retry').click();await expect(page.locator('.fca-list-card')).toHaveCount(2);
   await expect(page.locator('#fca-status-closed')).toHaveAttribute('aria-selected','true');
+});
+
+test('Manager can approve directly without editing or blocking downloads',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await mountQueue(page,'light');
+  await page.evaluate(()=>window.detailOverrides={can_approve:true});
+  await page.locator('[data-fca-open]').first().click();
+  await expect(page.locator('#fca-downloads')).toBeVisible();
+  await expect(page.locator('#fca-edit')).toBeHidden();
+  await page.getByRole('button',{name:'Approve FCA'}).click();
+  await expect(page.locator('#fca-lifecycle-detail')).toContainText('Approved by TEST MANAGER');
+  await expect(page.locator('#fca-approve')).toBeHidden();
+  expect(await page.evaluate(()=>window.approvalBody)).toEqual({action:'approve',revision:1});
 });

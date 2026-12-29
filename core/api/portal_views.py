@@ -789,6 +789,16 @@ def _portal_queue_queryset(queue_key: str, request, *, params=None):
             service = getattr(jawabu_pipeline, config['service'])
             qs = service(params.get('search', '').strip(), status=_portal_filter_values(params, 'status')) if queue_key == 'jbl' else service()
         qs = _apply_county_branch_filters(qs, request, params=params, capability=queue_capability)
+    if queue_key == 'jbl' and params.get('fca'):
+        from .portal_fca_views import get_fca
+        plan, _, _ = get_fca(request, params['fca'])
+        qs = qs.filter(pk__in=[r['case_id'] for r in plan.rows if r['kind'] == 'appraisal'])
+    if queue_key == 'jbl' and params.get('visit'):
+        from uuid import UUID
+        try:
+            qs = qs.filter(pk=UUID(params['visit']))
+        except ValueError:
+            qs = qs.none()
     if queue_key == 'credit':
         from core.services.portal_permissions import scope_credit_ownership
         qs = scope_credit_ownership(qs, getattr(request, 'portal_user', None), getattr(request, 'portal_access', None), params)
@@ -2631,6 +2641,9 @@ def portal_location_options(request):
         )
     except LocationCatalogError as exc:
         return JsonResponse({'ok': False, 'error': str(exc)}, status=400)
+    if request.GET.get('lead'):
+        from portal_reminders.teams import eco_county
+        payload['eco_county'] = eco_county(_portal_payment_group(request), 'EcoConserve')
     return JsonResponse({'ok': True, **payload})
 
 
@@ -8410,8 +8423,10 @@ def portal_create_and_complete_jbl_lead(request):
     name = normalize_person_name_case(body.get('customer_name'))
     national_id = validate_kenyan_national_id(body.get('national_id'))
     phone = normalize_kenyan_phone(body.get('primary_phone'))
-    county_value = str(body.get('county') or '').strip()
+    from portal_reminders.teams import eco_county
+    owner_group = _portal_payment_group(request)
     hb_sales_person = normalize_person_name_case(body.get('hb_sales_person'))
+    county_value = str(body.get('county') or '').strip() or eco_county(owner_group, hb_sales_person)
     deposit_raw = str(body.get('deposit_paid_hbg') or '').strip().replace(',', '')
     deposit_paid_hbg = None
     errors = {}
@@ -8470,7 +8485,6 @@ def portal_create_and_complete_jbl_lead(request):
         if (media_error := _portal_capability_error(request, 'portal.jbl_media.write')):
             return media_error
     actor = getattr(request, 'portal_user', None)
-    owner_group = _portal_payment_group(request)
     if owner_group is None:
         return JsonResponse({'ok': False, 'error': 'No scoped Portal group is available for this case.'}, status=403)
     external_id = f'jbl-office-lead:{actor.pk if actor else "telegram"}:{request_id}'

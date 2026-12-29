@@ -59,15 +59,15 @@ def record_case_comment(
 
 
 def master_comment_history(farmer: JawabuFarmerMaster) -> str:
-    """Render the chronological Sheet projection without exposing event noise."""
-    entries = farmer.case_comments.order_by('occurred_at', 'created_at', 'pk')
+    """Render the newest-first Sheet projection without exposing event noise."""
+    entries = farmer.case_comments.order_by('-occurred_at', '-created_at', '-pk')
     lines: list[str] = []
     from portal_legacy.models import LegacyRow
     legacy = LegacyRow.objects.filter(farmer=farmer, committed_at__isnull=False).first()
+    historical = None
     if legacy:
         from portal_legacy.services import effective_values
         historical=effective_values(legacy).get('case_comment_history')
-        if historical:lines.append(str(historical))
     for entry in entries:
         occurred_at = entry.occurred_at
         local_time = timezone.localtime(occurred_at) if timezone.is_aware(occurred_at) else occurred_at
@@ -75,4 +75,6 @@ def master_comment_history(farmer: JawabuFarmerMaster) -> str:
         actor = str(entry.actor or '').strip() or 'Unknown staff member'
         role = str(entry.role_label or entry.role_code or 'Portal staff').strip()
         lines.append(f'{entry.comment}\n{timestamp} · {actor} · {role}')
+    if historical:
+        lines.append(str(historical))
     return '\n\n'.join(lines)

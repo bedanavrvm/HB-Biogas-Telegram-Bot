@@ -28,6 +28,19 @@ cases. Row X removes a case. Duplicate cases on another FCA for the date produce
 a warning without disclosing private teams or references. Preview, review and
 Save FCA. There is no copy-mode selector or second after-visit form to prepare.
 
+## Find a visit
+
+Choose a visit under Needs your action to open its visit form. A deposit hold
+or a case that left the queue cannot be opened this way. In JBL Visit Queue
+choose an FCA, or choose Log visits on its preview. The queue shows matching
+appraisal cases still awaiting visits. Expand All FCA customers for the full
+list, including collections and cases that have left the queue. Select All FCAs
+to clear the filter.
+
+In Settings > Teams, IT can change the EcoConserve default county or choose
+Off and select Save county. The starting default is Nakuru. This only fills
+missing counties at intake and does not reassign existing cases.
+
 ## Planned, Ongoing and Closed
 
 Status is derived at read time in Africa/Nairobi, without a scheduler or state
@@ -48,7 +61,12 @@ dated native events when opened or downloaded; no regeneration or copy switch
 is needed. Its UUID, short number and selected cases remain the same.
 A physical visit belongs to its actual date, including late entry. Outcome-only
 records such as Rescheduled belong to the Nairobi action date. Missing logs say
-No visit logged. Comments never become approval, credit decisions or visits.
+No visit logged. If an event is missing, an exact match on the JBL visit
+date supplies the recorded outcome without inventing a log timestamp.
+Visits on another date are identified separately. The current case position
+appears alongside the day-specific outcome. Open saved previews refresh on
+return and every 30 seconds while visible until completion.
+Comments never become approval, credit decisions or visits.
 The Actual visit date cell also shows `Logged: HH:mm` from the captured visit
 event, in Africa/Nairobi. If entry occurred on another day, it shows the full
 log date, for example `31-May-2026` followed by `Logged: 01-Jun-2026 00:10`.
@@ -94,7 +112,19 @@ The server checks officer authority, complete case scope, plan revision and the
 reviewed report hash, then locks the FCA/cases, captures the report and records
 completing actor/time. A changed visit result requires reopening and review.
 Retries cannot complete twice. The final Excel/PDF downloads use this retained
-report and the same FCA number. No Portal FCA approval or new workflow grant.
+report and the same FCA number.
+
+## Optional manager approval
+
+A Portal Head of Rural opens a saved FCA and selects Approve FCA once.
+The authenticated manager's name appears in Approved by on the preview,
+Excel and PDF. The manager needs approval authority for every row, including
+its original and current scope. No submission or separate approval queue is
+required. Officers can preview, save, download and complete without approval.
+
+Approval covers the plan. Changing the day, team or customer list clears it.
+Routine visit updates preserve it. Completion freezes the report, so obtain
+any desired approval before marking complete.
 
 The creator and selected officers may edit/complete within their independent
 Portal authority. Scoped Operations reads/downloads. Existing scoped Portal IT
@@ -102,6 +132,9 @@ and active Superuser technical overrides remain. Membership never grants case
 access. Both captured and current scope are checked, including final downloads.
 
 ## Collections
+
+When you select Add, search clears and the customer appears above the fields.
+Add customer confirms the entry in the draft. Save FCA to keep it.
 
 Choose an existing Portal case, or Add customer for someone absent from Portal.
 Manual entries capture name, optional ID/phone/location/County and FCA-only
@@ -121,15 +154,15 @@ Collection comments remain internal; the supplied form has no comments column.
 The [sanitized supplied workbook](../../portal_fca/assets/README.md) governs
 Excel, PDF and preview. Prepared by captures the preparing actor; To be visited
 by contains selected officers; Hub lists case counties. Manual County is explicit,
-never guessed from an address. Approved by stays blank for external use.
+never guessed from an address. Approved by stays blank until a manager approves.
 Five entry slots expand for larger selections; grouped table headings repeat on
 printed pages. Long appraisal comments continue without repeating amounts.
 Future plans leave outcomes/Collected blank. Outcomes then fill automatically.
 
-References such as FCA-000123 are permanent native database number claims,
+References such as FCA-123 are permanent native database number claims,
 independent of finance. UUIDs remain canonical for access, links and audit.
 Filename suffix follows lifecycle automatically: Planned, Ongoing or After_Visit,
-for example `JBL_FCA_Form_000123_25-May-2026_After_Visit.pdf`. Names contain no
+for example `JBL_FCA_Form_123_25-May-2026_After_Visit.pdf`. Names contain no
 customer/officer identity. API and Telegram native downloads use identical names.
 
 The preview has compact Excel/PDF download buttons without a filename listing.
@@ -147,8 +180,8 @@ Status colours reuse Portal informational, warning and success colours;
 Closed by date remains distinct from explicit completion.
 
 Links expire after ten minutes and bind actor, plan revision and current report
-hash. New native outcomes invalidate older live links; downloads fetch fresh
-links before handing off to Telegram. Access revocation is rechecked on every
+hash. New native outcomes invalidate older live links; the preview renews links in the background
+so a tap can open the native download dialog immediately. Access revocation is rechecked on every
 request. Completed reports stay frozen. Offline copies cannot be recalled.
 Application and ingress logs must mask `/api/portal/fca-download/<proof>/` paths.
 
@@ -171,7 +204,7 @@ Physical Telegram keyboard/camera/download and PostgreSQL acceptance remain open
 full-suite/Ruff evidence is not claimed. The existing legacy shared policy test
 failure remains documented in KNOWN_GAPS.
 
-Apply Portal FCA migrations 0001-0005 during a separately approved release.
+Apply Portal FCA migrations 0001-0006 during a separately approved release.
 Pause FCA writes through migration and worker cutover: old code neither creates
 short-number claims nor enforces completion locks. No mixed-version write window.
 No new configuration, dependency, scheduler or external provider is required.

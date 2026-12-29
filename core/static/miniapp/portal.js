@@ -1014,6 +1014,17 @@
       // authoritative fragment instead; a failed/timed-out request now lands
       // on the normal retry state.
       if (qKey === 'jbl' && cfg.fragmentEndpoint && window.htmx) {
+        const query=new URLSearchParams(location.search);
+        if(query.get('attention')==='1'&&query.get('focus')&&hasCapability('portal.jbl_visit.write')){
+          const id=query.get('focus');
+          const html=await portalApi.fetchHtml(cfg.fragmentEndpoint+'?visit='+encodeURIComponent(id),{signal:controller.signal},tg);
+          if(!isCurrentQueueLoad(qKey,loadVersion))return;
+          const card=new DOMParser().parseFromString(html,'text/html').querySelector('.htmx-farmer-card[data-farmer-id]');
+          removeNotificationFocusParams();
+          if(card?.dataset.farmerId===id&&card.dataset.depositHold!=='true')openQueueCase({id},'jbl');
+          else showToast('This visit is no longer available.','info');
+        }
+        window.PortalFca?.queueFilter();
         const rendered = await renderQueueFragment(qKey, page, loadVersion, controller.signal);
         if (!isCurrentQueueLoad(qKey, loadVersion)) return;
         if (!rendered) {
@@ -1146,6 +1157,10 @@
     const list = cfg ? el(cfg.listId) : null;
     if (!cfg?.fragmentEndpoint || !window.htmx || !list) return false;
     const params = new URLSearchParams({ page: String(page) });
+    if(qKey==='jbl'){
+      const fca=new URLSearchParams(location.search).get('fca');
+      if(fca)params.set('fca',fca);
+    }
     const queueSearch = String(state.searches?.[qKey] || '').trim();
     if (queueSearch) params.set('search', queueSearch);
     const queueFilters = state.filtersByQueue?.[qKey] || {};

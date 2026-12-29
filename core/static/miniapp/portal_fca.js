@@ -44,6 +44,7 @@
   }
   function showLifecycle(generated) {
     el('fca-lifecycle').hidden = !generated;
+    el('fca-approve').hidden = !generated || !current?.can_approve;
     el('fca-complete').hidden = !generated || !current?.can_complete;
     if (!generated) return;
     const status = current.completed_at ? 'Completed' : current.status[0].toUpperCase()+current.status.slice(1);
@@ -51,18 +52,45 @@
     el('fca-status').innerHTML = `<i data-lucide="${icon}" aria-hidden="true"></i><span>${esc(status)}</span>`;
     el('fca-lifecycle-reference').textContent = [current.reference,window.MiniAppUtils.displayName(current.report.prepared_by)].filter(Boolean).join(' \u00b7 ');
     el('fca-status').dataset.fcaStatus = current.status;
-    const missing=current.report.rows.filter(row=>row.kind==='appraisal'&&!row.event_id).length;
+    const pending=current.report.rows.filter(row=>row.kind==='appraisal'&&!row.event_id&&!row.actual_date);
+    const missing=pending.filter(row=>!row.other_visit).length;
+    const other=pending.length-missing;
     el('fca-log-visits').hidden = Boolean(current.completed_at) || current.can_edit===false;
-    el('fca-lifecycle-actions').hidden = el('fca-log-visits').hidden && el('fca-complete').hidden;
+    el('fca-log-visits').href = '/portal/s/jbl/?fca='+encodeURIComponent(current.id);
+    el('fca-lifecycle-actions').hidden = el('fca-approve').hidden && el('fca-log-visits').hidden && el('fca-complete').hidden;
     el('fca-status').dataset.fcaComplete=String(Boolean(current.completed_at));
     const details=current.completed_at
       ? [`Completed by ${window.MiniAppUtils.displayName(current.completed_by)}`]
       : [current.status==='closed'?'Day ended. Late updates allowed.':'', current.status!=='planned'&&missing?`${missing} visit${missing===1?'':'s'} not logged`:''];
+    if(other)details.push(other+' visited on another date.');
+    if(current.report.approval)details.push('Approved by '+current.report.approval.name);
     el('fca-lifecycle-detail').textContent=details.filter(Boolean).join(' ');
     el('fca-lifecycle-detail').hidden=!el('fca-lifecycle-detail').textContent;
     icons();
   }
+  let linksAt=0, refreshing=false;
+  async function refreshReport(){
+    const previous=current, sequence=openSequence;
+    if(refreshing||!previous||document.hidden||!el('fca-editor')?.classList.contains('open')||el('fca-downloads').hidden)return;
+    refreshing=true;
+    try{
+      const data=await request('/'+previous.id+'/');
+      if(sequence!==openSequence||current!==previous||el('fca-downloads').hidden)return;
+      if(previous.revision!==data.fca.revision)return await open(previous.id);
+      current=data.fca;rows=current.rows;downloads=data.downloads;filenames=data.filenames;linksAt=Date.now();
+      if(reportHash!==data.report_hash||previous.can_approve!==current.can_approve||previous.can_edit!==current.can_edit){
+        reportHash=data.report_hash;showReport(data.html);showLifecycle(true);
+        el('fca-edit').hidden=current.can_edit===false;
+      }
+    }finally{refreshing=false;}
+  }
+  const run=fn=>Promise.resolve().then(fn).catch(e=>{message(e.message);deps.showToast(e.message,'error');});
+  const checkReport=()=>{if(current&&(!current.completed_at||Date.now()-linksAt>480000))run(refreshReport);};
+  window.addEventListener('focus',checkReport);
+  document.addEventListener('visibilitychange',checkReport);
+  window.setInterval(checkReport,30000);
   function showReview(generated) {
+    if(generated)linksAt=Date.now();
     el('fca-loading').hidden=true;
     el('fca-editor').querySelector('.sheet-footer').hidden=false;
     el('fca-fields').hidden = true;
@@ -179,7 +207,7 @@
   }
   function editCollection(row={}, index=-1) {
     collectionDraft={...row,kind:'collection',case_id:row.case_id||''};editingIndex=index;
-    el('fca-collection-editor-title').textContent=index<0?'Add collection customer':`Edit ${window.MiniAppUtils.displayName(row.name)}`;
+    el('fca-collection-editor-title').textContent=index<0?(row.case_id?'Collection \u00b7 '+window.MiniAppUtils.displayName(row.name)+' \u00b7 '+(row.national_id||row.phone||''):'Add collection customer'):`Edit ${window.MiniAppUtils.displayName(row.name)}`;
     el('fca-collection-save').textContent=index<0?'Add customer':'Save changes';
     el('fca-collection-editor-message').textContent='';
     el('fca-collection-identity').hidden=Boolean(row.case_id);
@@ -187,6 +215,8 @@
     el('fca-collection-editor').querySelectorAll('[data-fca-collection-field]').forEach(input=>{input.value=row[input.dataset.fcaCollectionField]||'';});
     el('fca-collection-editor').hidden=false;
     renderRows();
+    el('fca-added').hidden=true;
+    requestAnimationFrame(()=>el('fca-collection-editor').scrollIntoView({block:'start'}));
     el('fca-collection-editor').querySelector(row.case_id?'[data-fca-collection-field="balance"]':'[data-fca-collection-field="name"]').focus();
   }
   function closeCollection() {
@@ -211,11 +241,19 @@
       const data=await request('/preview/',body(candidate));
       const added=editingIndex<0;
       rows=data.rows;dirty();closeCollection();
-      if(added)clearSearch('collection');
+      if(added){
+        clearSearch('collection',false);
+        const notice=el('fca-added');
+        notice.textContent=window.MiniAppUtils.displayName(rows.at(-1).name)+' added to this FCA.';
+        notice.hidden=false;
+        el('fca-collection-rows').lastElementChild?.scrollIntoView({block:'nearest'});
+        message(notice.textContent);
+      }
     }catch(error){el('fca-collection-editor-message').textContent=error.message;}
     finally{button.disabled=false;el('fca-collection-cancel').disabled=false;}
   }
   async function open(id=null, queueRows=[]) {
+    el('fca-added').hidden=true;
     const sequence=++openSequence, editor=el('fca-editor');
     const active=()=>sequence===openSequence&&editor.classList.contains('open');
     opening={id,queueRows};
@@ -315,7 +353,6 @@
   function init(value) {
     deps=value;
     if (!el('fca-editor'))return;
-    const run=fn=>Promise.resolve().then(fn).catch(e=>{message(e.message);deps.showToast(e.message,'error');});
     for (const kind of ['appraisal','collection','officer']) {
       el(`fca-${kind}-search`).addEventListener('input',()=>{++searchSequence[kind];el(`fca-${kind}-matches`).hidden=true;});
       window.MiniAppComponents.bindSearch({input:el(`fca-${kind}-search`),clearButton:el(`fca-${kind}-clear`),delay:250,onSearch:()=>run(()=>search(kind))});
@@ -372,7 +409,7 @@
       if(node.dataset.fcaAdd!==undefined){
         const kind=node.dataset.kind,row=matches[kind][Number(node.dataset.fcaAdd)];
         if(rows.some(r=>r.case_id===row.id&&r.kind===kind)){message('This case is already in this section.');return;}
-        if(kind==='collection')editCollection({...row,kind,case_id:row.id});
+        if(kind==='collection'){clearSearch(kind,false);editCollection({...row,kind,case_id:row.id});}
         else {rows.push({...row,kind,case_id:row.id});dirty();clearSearch(kind);renderRows();}
       }
       if(node.dataset.fcaOfficerAdd!==undefined) {
@@ -384,7 +421,7 @@
       if(node.dataset.fcaEdit!==undefined)editCollection(rows[Number(node.dataset.fcaEdit)],Number(node.dataset.fcaEdit));
       if(id==='fca-collection-cancel')closeCollection();
       if(id==='fca-collection-save')run(()=>saveCollection());
-      if(node.dataset.fcaRemove!==undefined){const kind=rows[Number(node.dataset.fcaRemove)].kind;rows.splice(Number(node.dataset.fcaRemove),1);dirty();renderRows();if(!el(`fca-${kind}-matches`).hidden)renderMatches(kind);el(`fca-${kind}-search`).focus();}
+      if(node.dataset.fcaRemove!==undefined){el('fca-added').hidden=true;const kind=rows[Number(node.dataset.fcaRemove)].kind;rows.splice(Number(node.dataset.fcaRemove),1);dirty();renderRows();if(!el(`fca-${kind}-matches`).hidden)renderMatches(kind);el(`fca-${kind}-search`).focus();}
       if(id==='fca-prev')run(()=>load(listPage-1));
       if(id==='fca-next')run(()=>load(listPage+1));
       if(id==='fca-list-retry')run(()=>load(listPage));
@@ -404,6 +441,16 @@
           selected.clear();syncSelection();previewBody='';message('');showReview(true);
         }catch(error){node.disabled=false;throw error;}
       });
+      if(id==='fca-approve'&&current)run(async()=>{
+        const sequence=openSequence;
+        node.disabled=true;
+        try {
+          const data=await request('/'+current.id+'/save/',{action:'approve',revision:current.revision});
+          if(sequence!==openSequence)return;
+          current=data.fca;downloads=data.downloads;reportHash=data.report_hash;filenames=data.filenames;
+          showReport(data.html);showReview(true);message('FCA approved.');
+        }finally{node.disabled=false;}
+      });
       if(id==='fca-complete'&&current)run(async()=>{
         if(!await window.PortalDialogs.confirmAction('Mark FCA complete?', 'Further changes will be locked.', 'Complete FCA'))return;
         node.disabled=true;
@@ -413,16 +460,14 @@
         }finally{node.disabled=false;}
       });
       if(node.dataset.fcaDownload&&current)run(async()=>{
-        node.disabled=true;
-        try {
-          const latest=await request(`/${current.id}/`);
-          if(latest.fca.revision!==current.revision)throw new Error('This FCA changed. Reopen it before downloading.');
-          current=latest.fca;reportHash=latest.report_hash;filenames=latest.filenames;showReport(latest.html);showReview(true);
-          downloads=latest.downloads;
-          const kind=node.dataset.fcaDownload;
-          deps.downloadPortalFile({url:downloads[kind],filename:filenames[kind]});
+        const kind=node.dataset.fcaDownload;
+        if(Date.now()-linksAt>540000){
+          await refreshReport();
+          message('Downloads refreshed. Choose the file again.');
+          return;
         }
-        finally {node.disabled=false;}
+        // Keep Telegram's native dialog in the original tap. The endpoint rechecks the report hash.
+        deps.downloadPortalFile({url:downloads[kind],filename:filenames[kind]});
       });
     });
     el('fca-status-tabs')?.addEventListener('keydown',event=>{
@@ -443,5 +488,32 @@
     el('fca-filter-native-date')?.addEventListener('change',()=>{el('fca-filter-date').value=displayDate(el('fca-filter-native-date').value);el('fca-filter-date').setCustomValidity('');});
     syncSelection();
   }
-  window.PortalFca={init,load};
+  async function queueFilter(){
+    const select=el('jbl-fca');
+    if(!select||select.dataset.bound||!deps.hasCapability('portal.fca.view'))return;
+    select.dataset.bound='1';
+    const url=new URL(location.href), id=url.searchParams.get('fca');
+    try{
+      const data=await request('/?choices=1');
+      if(!data.items.length&&!id)return;
+      for(const plan of data.items)select.add(new Option(plan.reference+' \u00b7 '+displayDate(plan.visit_date),plan.id));
+      select.value=id||'';
+      el('jbl-fca-filter').hidden=false;
+      select.onchange=()=>{
+        if(select.value)url.searchParams.set('fca',select.value);else url.searchParams.delete('fca');
+        location.assign(url.href);
+      };
+      if(id&&select.value){
+        const {fca}=await request('/'+encodeURIComponent(id)+'/');
+        const members=el('jbl-fca-members');
+        members.querySelector('div').replaceChildren(...fca.report.rows.map(row=>{
+          const p=document.createElement('p');
+          p.textContent=[window.MiniAppUtils.displayName(row.name),row.kind==='collection'?'Collection':row.status,row.pipeline].filter(Boolean).join(' \u00b7 ');
+          return p;
+        }));
+        members.hidden=false;
+      }
+    }catch(e){delete select.dataset.bound;deps.showToast(e.message,'error');}
+  }
+  window.PortalFca={init,load,queueFilter};
 })();

@@ -1689,10 +1689,19 @@
     const subCountySelect = el('jbl-sub-county');
     if (!countySelect || !subCountySelect) return;
     let requestVersion = 0;
+    const sales=el('jbl-new-lead-hb-sales-person');
+    let ecoCounty='';
+    const applyDefault=()=>{
+      if(!sales||!ecoCounty||countySelect.value||!/^(?:HB[\s._/-]*)?ECO[\s._/-]*CONSERVE(?:[\s._/-]*JAWABU)?$/i.test(sales.value.trim()))return;
+      const match=Array.from(countySelect.options).find(o=>o.text.toUpperCase()===ecoCounty.toUpperCase());
+      if(match){countySelect.value=match.value;countySelect.dispatchEvent(new Event('change',{bubbles:true}));}
+    };
+    sales?.addEventListener('input',applyDefault);
     const loadOptions = async (selectedCounty = countySelect.value, selectedSubCounty = subCountySelect.value) => {
       const version = ++requestVersion;
       const branch = farmer.branch_ref_code || farmer.branch || '';
       const query = new URLSearchParams({ branch, county: selectedCounty });
+      if(sales)query.set('lead','1');
       const { ok, data } = await deps.apiFetch(`/location-options/?${query.toString()}`);
       if (version !== requestVersion || countySelect !== el('jbl-county')) return;
       if (!ok || !data?.ok) {
@@ -1701,6 +1710,8 @@
       }
       replaceLocationOptions(countySelect, data.counties, selectedCounty, '- Select county -');
       replaceLocationOptions(subCountySelect, data.sub_counties, selectedSubCounty, '- Select -');
+      ecoCounty=data.eco_county||'';
+      if(!selectedCounty)applyDefault();
       if (selectedCounty && !countySelect.value) deps.showToast('The saved county is no longer available. Choose it again.', 'error');
       if (selectedSubCounty && !subCountySelect.value) deps.showToast('The saved constituency is no longer available. Choose it again.', 'error');
     };

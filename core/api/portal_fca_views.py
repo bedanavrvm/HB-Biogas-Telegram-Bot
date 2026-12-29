@@ -79,12 +79,12 @@ def portal_fca_options(request):
         events = JawabuPipelineEvent.objects.filter(
             Q(action='jbl_visit_completed', new_values__visit_date=day.isoformat()) |
             Q(action='jbl_outcome_recorded', occurred_at__gte=start, occurred_at__lt=start + timedelta(days=1)))
-        qs = qs.filter(Q(pk__in=jbl_visit_queue().values('pk')) | Q(pk__in=events.values('farmer_id')))
+        qs = qs.filter(Q(pk__in=jbl_visit_queue().values('pk')) | Q(jbl_visit_date=day) | Q(pk__in=events.values('farmer_id')))
     if search:
         qs = qs.filter(case_search(search) | Q(national_id__icontains=search) | Q(primary_phone__icontains=search))
     from hb_operations.deposits import deposit_state
     cases = [dict(id=str(f.pk), **svc.identity(f), **svc.scope_for(f), deposit_hold=deposit_state(f)['deposit_hold'],
-                  logged=bool(svc.visit_result(f, day)['event_id'])) for f in qs.order_by('customer_name', 'pk')[:30]]
+                  logged=f.jbl_visit_date == day or bool(svc.visit_result(f, day)['event_id'])) for f in qs.order_by('customer_name', 'pk')[:30]]
     officer_search = request.GET.get('officer_search', '').strip()[:255]
     people = get_user_model().objects.filter(is_active=True).filter(
         Q(pk__in=AccessGrant.objects.filter(workflow='jawabu_portal', active=True).values('user_id')) | Q(pk=user.pk))
@@ -126,12 +126,15 @@ def portal_fca_list(request):
         except ValueError:
             return JsonResponse({'ok': False, 'error': 'Choose a valid date.'}, status=400)
     decision = svc.portal_access_decision(user, 'portal.fca.view', access=access)
-    if not decision.technical_override and 'OPERATIONS_ADMIN' not in decision.roles:
+    if not decision.technical_override and not {'OPERATIONS_ADMIN','BUSINESS_ADMIN'}.intersection(decision.roles):
         qs = qs.filter(Q(creator=user) | Q(officer_memberships__officer=user)).distinct()
     candidates = list(qs)
     ids = {row['case_id'] for f in candidates for row in f.rows + (f.report.get('rows', []) if f.report else []) if row.get('case_id')}
     cases = {str(f.pk): f for f in svc.JawabuFarmerMaster.objects.filter(pk__in=ids).select_related('product')}
     visible = [f for f in candidates if svc.can_open(f, user, access, case_lookup=cases)]
+    if request.GET.get('choices') == '1':
+        return JsonResponse(dict(ok=True, items=[dict(id=str(f.pk), reference=f.reference,
+            visit_date=f.visit_date.isoformat()) for f in visible]))
     total = len(visible)
     if status != 'all':
         visible = [f for f in visible if f.status == status]
@@ -170,6 +173,7 @@ def portal_fca_preview(request):
         day, officers, rows = svc.clean_plan(user, access, body, previous)
         report = svc.project(day, officers, rows, include_outcomes=day <= timezone.localdate(),
                              prepared_by=user.get_full_name() or user.username)
+        svc.retain_approval(previous, report, officers)
         warnings = svc.duplicate_warnings(day, rows, user, access, previous.pk if previous else None)
         return JsonResponse(dict(ok=True, rows=rows, html=documents.html(report, previous.reference if previous else 'Preview'), warnings=warnings))
     except svc.FcaError as exc:
