@@ -669,6 +669,7 @@
         "portal_fca/tests.py",
         "portal_lafs/tests.py",
         "portal_legacy/tests.py",
+        "portal_reminders/tests.py",
         "report_delivery/tests.py",
         "report_delivery/tests_complaint_reports.py",
         "report_delivery/tests_one_off.py",
@@ -752,6 +753,7 @@
         "portal_legacy/importer.py",
         "portal_legacy/services.py",
         "portal_legacy/tests.py",
+        "portal_reminders/tests.py",
         "report_delivery/one_off.py",
         "report_delivery/services.py",
         "report_delivery/tests.py",
@@ -1269,6 +1271,7 @@
         "portal_fca/tests.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/tests.py",
+        "portal_reminders/tests.py",
         "report_delivery/tests_complaint_reports.py",
         "report_delivery/tests_one_off.py",
         "staff_auth/tests_complaints_transport.py",
@@ -1308,6 +1311,7 @@
         "portal_fca/tests.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/tests.py",
+        "portal_reminders/tests.py",
         "report_delivery/tests_complaint_reports.py",
         "report_delivery/tests_one_off.py",
         "staff_auth/tests_complaints_transport.py",
@@ -1461,6 +1465,7 @@
       "direct_orm_writers": [
         "core/services/portal_full_reset.py",
         "hb_operations/tests.py",
+        "portal_reminders/tests.py",
         "requisitions/tests.py",
         "requisitions/tests_archive.py",
         "requisitions/tests_operations_api.py"
@@ -1496,6 +1501,7 @@
         "payments/tests_signed_scan_upload.py",
         "portal_legacy/fence.py",
         "portal_legacy/tests_order_handover.py",
+        "portal_reminders/tests.py",
         "requisitions/services.py",
         "requisitions/tests.py",
         "requisitions/tests_archive.py",
@@ -1705,6 +1711,7 @@
         "payments.PaymentReceiptBatch",
         "payments.PaymentSequenceState",
         "portal_legacy.LegacyBatch",
+        "portal_reminders.Delivery",
         "report_delivery.ApprovedRecipient",
         "report_delivery.ReportSchedule",
         "requisitions.OrderSequenceState"
@@ -1734,6 +1741,7 @@
         "portal_lafs/tests_deletion.py",
         "portal_legacy/tests.py",
         "portal_legacy/tests_reconciliation.py",
+        "portal_reminders/tests.py",
         "report_delivery/tests.py",
         "report_delivery/tests_complaint_reports.py",
         "report_delivery/tests_one_off.py",
@@ -1847,6 +1855,9 @@
         "portal_legacy/tests.py",
         "portal_legacy/tests_reconciliation.py",
         "portal_legacy/views.py",
+        "portal_reminders/models.py",
+        "portal_reminders/policy.py",
+        "portal_reminders/tests.py",
         "report_delivery/models.py",
         "report_delivery/settings.py",
         "report_delivery/tests.py",
@@ -2360,6 +2371,7 @@
         "core/services/payment_documents.py",
         "core/services/portal_full_reset.py",
         "core/services/portal_report_insights.py",
+        "portal_reminders/worklist.py",
         "requisitions/tests.py"
       ]
     },
@@ -2615,6 +2627,7 @@
         "portal_legacy/tests_review.py",
         "portal_legacy/tests_row_sync.py",
         "portal_legacy/tests_updates.py",
+        "portal_reminders/tests.py",
         "report_delivery/tests.py",
         "report_delivery/tests_one_off.py",
         "requisitions/tests.py",
@@ -2734,6 +2747,8 @@
         "portal_legacy/tests_row_sync.py",
         "portal_legacy/tests_updates.py",
         "portal_legacy/updates.py",
+        "portal_reminders/tests.py",
+        "portal_reminders/worklist.py",
         "report_delivery/tests.py",
         "report_delivery/tests_one_off.py",
         "requisitions/management/commands/audit_finance_order_links.py",
@@ -5740,6 +5755,7 @@
         "portal_legacy/tests_live_cases.py",
         "portal_legacy/tests_order_handover.py",
         "portal_legacy/tests_reconciliation.py",
+        "portal_reminders/tests.py",
         "requisitions/services.py",
         "requisitions/tests.py",
         "requisitions/tests_archive.py",
@@ -5785,6 +5801,8 @@
         "portal_legacy/tests_order_handover.py",
         "portal_legacy/tests_reconciliation.py",
         "portal_legacy/updates.py",
+        "portal_reminders/tests.py",
+        "portal_reminders/worklist.py",
         "requisitions/migrations/0004_bind_order_workspaces.py",
         "requisitions/models.py",
         "requisitions/services.py",
@@ -6943,6 +6961,7 @@
         "portal_fca/tests.py",
         "portal_lafs/tests.py",
         "portal_legacy/tests.py",
+        "portal_reminders/tests.py",
         "requisitions/tests_operations_api.py",
         "staff_auth/tests_initial_setup.py"
       ],
@@ -6969,6 +6988,7 @@
         "portal_fca/tests.py",
         "portal_lafs/tests.py",
         "portal_legacy/tests.py",
+        "portal_reminders/tests.py",
         "requisitions/tests_operations_api.py",
         "staff_auth/tests_initial_setup.py"
       ]
@@ -7801,7 +7821,8 @@
         "portal_legacy/services.py",
         "portal_legacy/tests_continuation_stages.py",
         "portal_legacy/tests_order_handover.py",
-        "portal_legacy/tests_updates.py"
+        "portal_legacy/tests_updates.py",
+        "portal_reminders/tests.py"
       ],
       "django_model": "hb_operations.HomeBiogasAction",
       "domain": "homebiogas_operations",
@@ -7844,7 +7865,8 @@
         "portal_legacy/tests_continuation_stages.py",
         "portal_legacy/tests_order_handover.py",
         "portal_legacy/tests_updates.py",
-        "portal_legacy/updates.py"
+        "portal_legacy/updates.py",
+        "portal_reminders/tests.py"
       ]
     },
     {
@@ -8024,6 +8046,7 @@
         "payments/tests_delivery_allocation_postgres.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/fence.py",
+        "portal_reminders/tests.py",
         "requisitions/tests.py"
       ],
       "django_model": "payments.PaymentBatch",
@@ -8067,6 +8090,7 @@
         "payments/tests_signed_scan_upload.py",
         "portal_lafs/tests_deletion.py",
         "portal_legacy/fence.py",
+        "portal_reminders/tests.py",
         "requisitions/tests.py"
       ]
     },
@@ -8085,7 +8109,8 @@
         "core/services/portal_full_reset.py",
         "payments/services.py",
         "payments/tests_delivery_allocation.py",
-        "portal_lafs/tests_deletion.py"
+        "portal_lafs/tests_deletion.py",
+        "portal_reminders/tests.py"
       ],
       "django_model": "payments.PaymentBatchCase",
       "domain": "payments",
@@ -8121,6 +8146,8 @@
         "portal_lafs/tests_deletion.py",
         "portal_legacy/reconciliation.py",
         "portal_legacy/updates.py",
+        "portal_reminders/tests.py",
+        "portal_reminders/worklist.py",
         "requisitions/services.py"
       ]
     },
@@ -9067,6 +9094,79 @@
         "core/services/portal_recognition.py",
         "portal_recognition/migrations/0001_initial.py",
         "portal_recognition/models.py"
+      ]
+    },
+    {
+      "application_area": "Portal",
+      "children": [],
+      "classification": "authoritative_record",
+      "column_count": 11,
+      "cross_domain_parents": [
+        "core.GroupSheetConfiguration"
+      ],
+      "direct_orm_writers": [
+        "portal_reminders/delivery.py"
+      ],
+      "django_model": "portal_reminders.Delivery",
+      "domain": "portal",
+      "explicit_indexes": [],
+      "lifecycle": "active",
+      "parents": [
+        "core.GroupSheetConfiguration"
+      ],
+      "purpose": "Portal escalation reservations and provider receipts.",
+      "retention": "Retain for audit. No automatic purge.",
+      "source_of_truth": true,
+      "table": "portal_reminder_delivery",
+      "used_by": [
+        "complaint_workflow/migrations/0001_initial.py",
+        "complaint_workflow/models.py",
+        "core/api/portal_views.py",
+        "core/api/views.py",
+        "core/services/staff_telegram_onboarding.py",
+        "core/services/tat_notifications.py",
+        "core/services/workflow_sla.py",
+        "origination/migrations/0001_domain_ownership.py",
+        "origination/models.py",
+        "origination/services/origination_production.py",
+        "portal_reminders/catalogue.py",
+        "portal_reminders/delivery.py",
+        "portal_reminders/migrations/0001_initial.py",
+        "portal_reminders/models.py",
+        "portal_reminders/tests.py",
+        "portal_reminders/views.py",
+        "report_delivery/admin.py",
+        "report_delivery/recovery.py",
+        "report_delivery/services.py"
+      ]
+    },
+    {
+      "application_area": "Portal",
+      "children": [],
+      "classification": "authoritative_record",
+      "column_count": 4,
+      "cross_domain_parents": [
+        "auth.User"
+      ],
+      "direct_orm_writers": [
+        "portal_reminders/policy.py"
+      ],
+      "django_model": "portal_reminders.Preference",
+      "domain": "portal",
+      "explicit_indexes": [],
+      "lifecycle": "active",
+      "parents": [
+        "auth.User"
+      ],
+      "purpose": "Personal Portal reminder channels and consent.",
+      "retention": "Delete with staff account.",
+      "source_of_truth": true,
+      "table": "portal_reminder_preference",
+      "used_by": [
+        "portal_reminders/catalogue.py",
+        "portal_reminders/migrations/0001_initial.py",
+        "portal_reminders/models.py",
+        "portal_reminders/policy.py"
       ]
     },
     {

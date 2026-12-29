@@ -604,6 +604,11 @@ _add(
     domain_replay='One immutable successor per package and prior revision',
 )
 _add(
+    'portal_reminder_settings', authentication=_PORTAL_AUTH,
+    capability='Portal user preferences or group-wide Portal IT', scope='Own account or configured Portal group',
+    request_key_binding=_PORTAL_KEY, domain_replay='Versioned policy and per-command destination receipts',
+)
+_add(
     'portal_tat_target_settings',
     authentication=_PORTAL_AUTH, capability='portal.tat.targets.manage',
     scope='Enabled Portal-owned workflow configuration; never TAT Tracker or Origination authority',

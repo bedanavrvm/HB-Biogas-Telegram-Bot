@@ -2202,6 +2202,8 @@
     if (loadOperations && data.data?.operations?.payment_packages) {
       window.PortalPackages?.init({apiFetch, setButtonLoading, showToast, state});
     }
+    if (loadOperations) window.PortalAlerts?.mount({apiFetch, escapeHtml, showToast,
+      post: payload => portalApi.postJson('/settings/reminders/', payload, tg)});
     if (loadOperations && hasCapability('portal.approval.delegation.authorize')) {
       await loadApprovalDelegations();
     }
@@ -2444,6 +2446,11 @@
         screen.innerHTML = '<section class="shell-error" role="alert"><h2>Portal could not load</h2><p>We could not check your access or load this screen. Check your connection and try again.</p><button type="button" class="btn btn-secondary" id="portal-startup-retry">Retry</button></section>';
         el('portal-startup-retry')?.addEventListener('click', () => window.location.reload());
       }
+      return;
+    }
+    const launch = /^case_([a-f0-9]{8})([a-f0-9]{4})([a-f0-9]{4})([a-f0-9]{4})([a-f0-9]{12})$/i.exec(tg?.initDataUnsafe?.start_param || '');
+    if (launch && location.pathname === '/portal/') {
+      location.replace(caseHistoryUrl(launch.slice(1).join('-'), 'all'));
       return;
     }
     portalApi.startPublicationPump?.(tg);

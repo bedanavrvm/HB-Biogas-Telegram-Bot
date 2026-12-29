@@ -12,6 +12,7 @@ flowchart LR
   origination["Origination"]
   payments["Payments"]
   platform["Platform"]
+  portal["Portal"]
   portal_fca["Portal Fca"]
   portal_lafs["Portal Lafs"]
   portal_legacy["Portal Legacy"]
@@ -50,6 +51,7 @@ flowchart LR
   payments --> platform
   platform --> complaints
   platform --> jawabu
+  portal --> platform
   portal_lafs --> jawabu
   portal_lafs --> origination
   portal_legacy --> jawabu

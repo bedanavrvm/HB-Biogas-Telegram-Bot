@@ -17,14 +17,14 @@ from django.db import connection
 
 
 ROOT = Path(__file__).resolve().parents[2]
-CATALOGUE_APP_LABELS = ('complaint_legacy', 'portal_legacy', 'origination', 'core', 'requisitions', 'payments', 'credit_assessments', 'hb_operations', 'tat_recognition', 'portal_recognition', 'report_delivery', 'ui_review', 'staff_auth', 'complaint_workflow', 'complaint_conversations', 'complaint_publications', 'portal_lafs')
+CATALOGUE_APP_LABELS = ('complaint_legacy', 'portal_legacy', 'origination', 'core', 'requisitions', 'payments', 'credit_assessments', 'hb_operations', 'tat_recognition', 'portal_recognition', 'report_delivery', 'ui_review', 'staff_auth', 'portal_reminders', 'complaint_workflow', 'complaint_conversations', 'complaint_publications', 'portal_lafs')
 CATALOGUE_APP_LABELS += ('portal_fca', 'sheet_publications')
 USAGE_ROOTS = (
     ROOT / 'sheet_publications',
     ROOT / 'portal_fca',
     ROOT / 'complaint_legacy',
     ROOT / 'portal_legacy',
-    ROOT / 'complaint_workflow', ROOT / 'complaint_conversations', ROOT / 'complaint_publications',
+    ROOT / 'portal_reminders', ROOT / 'complaint_workflow', ROOT / 'complaint_conversations', ROOT / 'complaint_publications',
     ROOT / 'report_delivery',
     ROOT / 'ui_review',
     ROOT / 'staff_auth',
@@ -563,7 +563,9 @@ from ui_review.catalogue import MODEL_METADATA as UI_REVIEW_METADATA
 MODEL_OVERRIDES.update(UI_REVIEW_METADATA)
 from staff_auth.catalogue import MODEL_METADATA as STAFF_AUTH_METADATA
 MODEL_OVERRIDES.update(STAFF_AUTH_METADATA)
+from portal_reminders.catalogue import MODEL_METADATA as PORTAL_REMINDER_METADATA
 from complaint_workflow.catalogue import MODEL_METADATA as COMPLAINT_WORKFLOW_METADATA
+MODEL_OVERRIDES.update(PORTAL_REMINDER_METADATA)
 MODEL_OVERRIDES.update(COMPLAINT_WORKFLOW_METADATA)
 from complaint_conversations.catalogue import MODEL_METADATA as CONVERSATION_METADATA
 MODEL_OVERRIDES.update(CONVERSATION_METADATA)

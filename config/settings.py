@@ -76,6 +76,7 @@ INSTALLED_APPS = [
     'report_delivery',
     'ui_review',
     'staff_auth',
+    'portal_reminders',
     'complaint_workflow',
     'complaint_conversations',
     'complaint_publications',
@@ -135,6 +136,8 @@ COMPLAINT_REMINDER_EMAIL_FROM = config('COMPLAINT_REMINDER_EMAIL_FROM', default=
 COMPLAINT_WA_TOKEN = config('COMPLAINT_WA_TOKEN', default='')
 COMPLAINT_WA_PHONE_ID = config('COMPLAINT_WA_PHONE_ID', default='')
 COMPLAINT_WA_VERSION = config('COMPLAINT_WA_VERSION', default='')
+PORTAL_WA_TEMPLATE = config('PORTAL_WA_TEMPLATE', default='')
+PORTAL_REMINDER_EMAIL_FROM = config('PORTAL_REMINDER_EMAIL_FROM', default=COMPLAINT_REMINDER_EMAIL_FROM)
 COMPLAINT_WA_TEMPLATE = config('COMPLAINT_WA_TEMPLATE', default='')
 COMPLAINT_WA_LANGUAGE = config('COMPLAINT_WA_LANGUAGE', default='en_US')
 RESEND_API_KEY = config('RESEND_API_KEY', default='')

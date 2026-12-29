@@ -8528,6 +8528,14 @@ def portal_create_and_complete_jbl_lead(request):
     return JsonResponse({'ok': True, 'farmer': farmer_to_card(farmer), 'publication': _portal_publication_payload(farmer), 'created_lead': created_lead, **result})
 
 
+@portal_auth_required
+@csrf_exempt
+@require_http_methods(['GET', 'POST'])
+def portal_reminder_settings(request):
+    from portal_reminders.views import settings_response
+    return settings_response(request)
+
+
 def _portal_tat_configuration():
     """Return the enabled Jawabu/HomeBiogas configuration owning Portal TAT."""
     from core.models import GroupSheetConfiguration

@@ -2734,6 +2734,36 @@
       "sha256": "d8066ae5ce4f71aa011d1fedf008ae37056179634c2c270f45e3d91586714a3a",
       "review_reference": "docs/ui-standard/reviews/2026-12-22-portal-officer-phase2.md",
       "reason": "Portal officer views reuse case summaries, disclosure panels, primary actions and compact table layouts."
+    },
+    {
+      "path": "core/static/miniapp/portal.js",
+      "sha256": "0632cc0548c4d92c24b8c81aac701b97c1798e383b1f9b90d95361977e1ae894",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-reminders.md",
+      "reason": "Portal Settings reuses segmented navigation, settings cards and disclosures for routing and delivery."
+    },
+    {
+      "path": "core/static/miniapp/portal.css",
+      "sha256": "e6d4f2f5c584c539b97dbb63970893046d975c0e9168b93f440d7d29fc80f218",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-reminders.md",
+      "reason": "Portal Settings reuses segmented navigation, settings cards and disclosures for routing and delivery."
+    },
+    {
+      "path": "core/static/miniapp/portal_alerts.js",
+      "sha256": "99cad0feba9aa9fb1915a17e40b934a073535f3cd0f05b2f4a22a504cd309316",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-reminders.md",
+      "reason": "Portal Settings reuses segmented navigation, settings cards and disclosures for routing and delivery."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "cff5373b6df7449dfbfd637eabfd5ccf3d6016e09eb6d3806b2049b2e2428334",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-reminders.md",
+      "reason": "Portal Settings reuses segmented navigation, settings cards and disclosures for routing and delivery."
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "sha256": "317f6af3c99874aa78c781449491543bedc362146c7cafef58d55c87a9dc2831",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-reminders.md",
+      "reason": "Portal Settings reuses segmented navigation, settings cards and disclosures for routing and delivery."
     }
   ],
   "source_roots": [

@@ -5607,3 +5607,33 @@ body.portal-app .payment-search-results-heading.miniapp-panel-heading{margin:0;p
 #sheet-form .case360-notice { margin:0 0 8px; }
 #sheet-form .case360-notice-body, .portal-return p { white-space:pre-wrap; overflow-wrap:anywhere; }
 .portal-return { margin-bottom:8px; }
+
+#page-settings .portal-tab-inactive { display:none !important; }
+#portal-settings-tabs:not(:empty) {
+  display:grid; grid-template-columns:repeat(var(--portal-tab-count,4),minmax(0,1fr)); padding:4px; gap:3px;
+  margin:8px 0 12px; border-radius:12px; background:var(--bg-muted);
+}
+#portal-settings-tabs button {
+  display:grid; justify-items:center; align-content:center; gap:4px; padding:6px 0; min-height:46px;
+  background:transparent; color:var(--text-muted); font:inherit; font-size:11px; font-weight:600;
+  border:1px solid transparent; border-radius:8px;
+}
+#portal-settings-tabs svg { width:17px; height:17px; }
+#portal-settings-tabs button[aria-pressed=true] {
+  background:var(--bg-color); color:var(--brand-primary); border-color:var(--border-color);
+}
+#page-settings :is(#portal-alerts,#portal-private-alerts,#portal-alert-targets,#portal-teams) h2 {
+  margin:0; font-size:15px; color:var(--text-color);
+}
+#page-settings :is(#portal-alerts,#portal-private-alerts) .portal-settings-grid,
+#page-settings .portal-route .portal-settings-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+#page-settings .portal-settings-grid :is(label,select,input) { min-width:0; }
+#page-settings label.portal-settings-check { display:flex; gap:6px; align-items:center; }
+.portal-route { border:1px solid var(--border-color); border-radius:10px; padding:10px; margin-bottom:6px; }
+.portal-route summary { cursor:pointer; font-size:13px; font-weight:600; }
+.portal-route[open] summary,.portal-route .portal-settings-grid { margin-bottom:10px; }
+.portal-route small,#portal-alerts small { display:block; margin-top:4px; font-size:12px; color:var(--text-muted); overflow-wrap:anywhere; }
+#portal-alerts p { border-top:1px solid var(--border-color); padding-top:8px; font-size:13px; }
+@media(min-width:760px) {
+  #portal-settings-tabs:not(:empty) { grid-template-columns:repeat(var(--portal-wide-count,8),minmax(0,1fr)); }
+}

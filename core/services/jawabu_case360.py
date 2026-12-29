@@ -322,7 +322,7 @@ def save_portal_tat_target_settings(config, payload: object, *, actor=None) -> d
         workflow['jawabu_tat_targets_minutes'] = updated
         locked.workflow = workflow
         locked.save(update_fields=['workflow', 'updated_at'])
-        record_event(workflow='portal', action='portal.tat_targets.updated', category='configuration', origin='human', subject_type='group_sheet_configuration', subject_id=str(locked.pk), actor=actor, actor_label=(actor.get_full_name() or actor.get_username()) if actor else '', before_values=before, after_values=updated, sensitive=False)
+        record_event(deduplication_key=f'portal.tat_targets:{locked.pk}:{locked.updated_at.isoformat()}', workflow='portal', action='portal.tat_targets.updated', category='configuration', origin='human', subject_type='group_sheet_configuration', subject_id=str(locked.pk), actor=actor, actor_label=(actor.get_full_name() or actor.get_username()) if actor else '', before_values=before, after_values=updated, sensitive=False)
     return portal_tat_target_settings_payload(locked)
 
 
