@@ -3,7 +3,7 @@
   const sections = [
     ['Personal','user','#portal-settings-account,#portal-personal-settings-form,#portal-private-alerts,.portal-settings-about'],
     ['Tables','columns-3','#portal-table-layouts'],
-    ['Teams','users','#portal-teams,#portal-approval-delegation'],
+    ['Teams','users','#portal-branch-teams,#portal-teams,#portal-approval-delegation'],
     ['Targets','timer','#portal-tat-target-settings,#portal-alert-targets'],
     ['Finance','wallet','#portal-packages,#requisition-sequence-panel,#portal-payment-sequence-settings'],
     ['Reminders','bell','#portal-alerts'],
@@ -176,6 +176,8 @@
       });
       if (data.policy) configure(data);
       else tabs();
+      await window.PortalBranchTeams?.mount({post,esc,bind,request,options,showToast});
+      tabs();
     } catch(e) { showToast(e.message,'error'); }
   }
   window.PortalAlerts = {mount};

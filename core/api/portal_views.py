@@ -8477,12 +8477,31 @@ def portal_create_and_complete_jbl_lead(request):
     created_lead = False
     with transaction.atomic():
         farmer = JawabuFarmerMaster.objects.select_for_update().filter(external_id=external_id).first()
+        from portal_reminders.teams import configuration, route_intake
+        routing = {}
+        if configuration(owner_group)['enabled']:
+            if farmer is None:
+                routing = dict(county=county_record or county_value, sub_county=sub_county_record or body.get('sub_county'))
+                route_intake(owner_group, routing)
+                routing.pop('county')
+                routing.pop('sub_county')
+            candidate = farmer or JawabuFarmerMaster(group_configuration=owner_group, **routing)
+            if candidate.branch:
+                required = ['portal.jbl_lead.create']
+                if not held_intake:
+                    required.append('portal.jbl_visit.write')
+                    if any(categorized_files.values()) or visit_status in JBL_FORWARD_STATUSES:
+                        required.append('portal.jbl_media.write')
+                for capability in required:
+                    if (denied := _portal_capability_error(request, capability, candidate)):
+                        return denied
         if farmer is None:
             if JawabuFarmerMaster.objects.filter(national_id=national_id, status='active').exists():
                 return JsonResponse({'ok': False, 'error': 'A case already exists for this National ID. Open that case to log the visit.', 'code': 'existing_national_id', 'field_errors': {'national_id': 'This customer already has a case.'}}, status=409)
             try:
                 from core.services.jawabu_pipeline import create_portal_visit_lead
                 farmer = create_portal_visit_lead(
+                    **routing,
                     group_configuration=owner_group, source='jawabu_office_lead', source_name='JBL office visit intake', external_id=external_id,
                     customer_name=name, national_id=national_id, primary_phone=phone, lead_name=name, lead_national_id=national_id,
                     lead_primary_phone=phone, lead_source_reference='JBL office', lead_source='JAWABU',
@@ -8496,6 +8515,13 @@ def portal_create_and_complete_jbl_lead(request):
                 created_lead = True
             except IntegrityError:
                 return JsonResponse({'ok': False, 'error': 'A customer with this National ID or phone already exists. Search before creating a new lead.', 'code': 'existing_identity'}, status=409)
+        if configuration(owner_group)['enabled'] and not farmer.branch:
+            if created_lead:
+                from core.services.portal_publication import reserve_farmer_publication
+                reserve_farmer_publication(farmer, request_id=request_id, requested_by=actor,
+                    requested_by_label=_portal_sender_from_request(request))
+            return JsonResponse({'ok': False, 'intake_saved': True, 'code': 'branch_review',
+                'error': 'Lead saved for branch review. Visit and attachments were not submitted. Contact Operations.'}, status=409)
         intake_payload = {
             'name': name, 'national_id': national_id, 'phone': phone,
             'deposit': format(deposit_paid_hbg, '.2f') if deposit_paid_hbg is not None else None,

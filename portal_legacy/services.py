@@ -306,9 +306,15 @@ def commit_row(row_id, *, expected_revision, request_key, actor, access, existin
         model_values['customer'] = customer
         model_values['unit_number'] = (customer.applications.aggregate(n=Max('unit_number'))['n'] or 0)+1
     _retain_numbers(row, actor)
+    from portal_reminders.teams import route_intake
+    model_values['raw_data'] = {'legacy_row_id': str(row.pk)}
+    route_intake(row.batch.group, model_values)
+    if 'portal_route' in model_values['raw_data']:
+        authorize(actor, access, row.batch.group, branch=model_values['branch'],
+                  product=model_values.get('payment_product', ''))
     farmer = JawabuFarmerMaster.objects.create(**model_values, group_configuration=row.batch.group,
         source='portal_legacy', source_name=row.source_sheet, source_row_number=row.source_row,
-        workflow_state=proposal['state'], raw_data={'legacy_row_id': str(row.pk)})
+        workflow_state=proposal['state'])
     row.farmer = farmer; row.proposal = proposal; row.committed_at = timezone.now()
     row.continuation_confirmed = proposal['state'] != 'legacy_review'; row.revision += 1; row.save()
     _hb_baseline(row, farmer, actor)

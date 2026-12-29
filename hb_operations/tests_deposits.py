@@ -299,7 +299,7 @@ class DepositWorkflowTests(TestCase):
         self.assertIn('aria-disabled="true"', fragment)
         self.assertNotIn('Open to record an outcome', fragment)
         self.assertIn('deposit-held-card', fragment)
-        self.assertIn('3000.00', fragment)
+        self.assertIn('Outstanding: KES 3,000', fragment)
         self.assertNotIn('href="tel:', fragment)
 
     def test_legacy_reconciliation_is_dry_run_by_default_and_auditable_reversible(self):

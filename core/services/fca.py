@@ -988,6 +988,7 @@ def sync_fcaup_records_to_master_data(group_config, records: list[FcaImportRecor
                 farmer = JawabuFarmerMaster.objects.filter(queries).order_by('-updated_at').first()
 
             visit_date = record.fca_visit_date
+            from portal_reminders.teams import configuration, route_intake
 
             if farmer:
                 if farmer.group_configuration_id is None:
@@ -1000,21 +1001,23 @@ def sync_fcaup_records_to_master_data(group_config, records: list[FcaImportRecor
                     farmer.jbl_officer = fields['jbl_officer']
                 if not farmer.county and (fields.get('county') or fields.get('branch')):
                     farmer.county = fields.get('county') or fields.get('branch')
-                if not farmer.branch and fields.get('branch'):
+                if not farmer.branch and fields.get('branch') and not configuration(farmer.group_configuration)['enabled']:
                     farmer.branch = fields.get('branch')
                 farmer.save()
                 logger.info("FCA sync: Updated existing database record for farmer %s", farmer.id)
             else:
                 from core.models import GroupSheetConfiguration
                 owner_group = GroupSheetConfiguration.objects.filter(group_id=record.group_id).first()
+                location = dict(county=fields.get('county', '') or fields.get('branch', ''),
+                                sub_county=fields.get('sub_county') or '', branch=fields.get('branch', ''))
+                route_intake(owner_group, location)
                 farmer = JawabuFarmerMaster.objects.create(
                     group_configuration=owner_group,
                     customer_name=record.customer_name,
                     national_id=fields.get('id_number', ''),
                     primary_phone=record.primary_phone,
                     secondary_phone=fields.get('secondary_phone', ''),
-                    county=fields.get('county', '') or fields.get('branch', ''),
-                    branch=fields.get('branch', ''),
+                    **location,
                     jbl_visit_date=visit_date,
                     jbl_visit_status=record.fca_decision,
                     jbl_visit_comment=record.fca_comment,

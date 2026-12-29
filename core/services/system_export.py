@@ -575,7 +575,9 @@ def commit_system_export_review_batch(batch: JawabuFarmerUploadBatch, rows: list
         branch = str(values['branch'])
         if branch:
             farmer.system_branch = branch
-            farmer.branch = branch
+            from portal_reminders.teams import configuration
+            if not configuration(farmer.group_configuration)['enabled']:
+                farmer.branch = branch
         loan_officer = str(values['loan_officer'])
         if loan_officer:
             farmer.system_loan_officer = loan_officer

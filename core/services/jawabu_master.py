@@ -2150,6 +2150,7 @@ def _set_pending_jbl_visit_status(farmer: JawabuFarmerMaster) -> bool:
 
 @transaction.atomic
 def upsert_farmer(cleaned: dict, *, return_instance: bool = False):
+    from portal_reminders.teams import configuration, route_intake
     from core.services.jawabu_identity import (
         APPLICATION_ACTION_CREATE_ADDITIONAL_UNIT,
         normalize_application_action,
@@ -2230,6 +2231,8 @@ def upsert_farmer(cleaned: dict, *, return_instance: bool = False):
             'installation_status', 'comments',
         }
         for field, value in defaults.items():
+            if field == 'raw_data' and 'portal_route' in (existing.raw_data or {}):
+                value = {**(value or {}), 'portal_route': existing.raw_data['portal_route']}
             if preserve_hb_deposit and field in {'actual_receipts', 'actual_receipts_currency', 'deposit_paid_hbg'}:
                 continue
             # County collected by JBL at office/visit intake is the canonical
@@ -2240,7 +2243,9 @@ def upsert_farmer(cleaned: dict, *, return_instance: bool = False):
             # FarmUp files often contain county but no operational branch.
             # Do not erase a previously assigned branch merely because this
             # upload omitted that separate field.
-            if field == 'branch' and not str(value or '').strip():
+            if field in ('branch', 'branch_ref') and (
+                not str(value or '').strip() or configuration(existing.group_configuration)['enabled']
+            ):
                 continue
             if cleaned.get('source') == 'jawabu_farmup_review':
                 if field not in farmup_owned:
@@ -2323,6 +2328,7 @@ def upsert_farmer(cleaned: dict, *, return_instance: bool = False):
         'lead_source_reference',
         defaults.get('source_name') or defaults.get('external_id') or defaults.get('source') or '',
     )
+    route_intake(defaults.get('group_configuration'), defaults)
     farmer = JawabuFarmerMaster.objects.create(**defaults)
     from core.services.jawabu_validation import canonicalize_farmer
     canonicalize_farmer(farmer, strict=True)

@@ -2824,6 +2824,30 @@
       "sha256": "f46d4b6a9198207bf1e3ce9c6be72353c1d40736b2dfda197e2040f4219842f3",
       "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-direct-visit.md",
       "reason": "Use the existing visit form for eligible legacy visits and refresh the script version."
+    },
+    {
+      "path": "core/static/miniapp/portal_alerts.js",
+      "sha256": "1dcd4220a78ea82235bc3104443a4c4bfb87382b085e176e2cf60adffed26af2",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-teams.md",
+      "reason": "Portal Teams reuses settings disclosures, field grids and buttons for reviewed branch routing."
+    },
+    {
+      "path": "core/static/miniapp/portal_branch_teams.js",
+      "sha256": "1a011b112287cdc178aa62476dd81518374f1240a0f29420ce69812af8e89a1a",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-teams.md",
+      "reason": "Portal Teams reuses settings disclosures, field grids and buttons for reviewed branch routing."
+    },
+    {
+      "path": "core/templates/portal/portal.html",
+      "sha256": "bfbfb5bfb8c7228ae736081de619e7e91fe98a5f3a6bc788cb15194207058575",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-teams.md",
+      "reason": "Portal Teams reuses settings disclosures, field grids and buttons for reviewed branch routing."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "8f8669036815a0c50325a0f002fa88fbcaedd0bb7ef6597fd346bfa55451fd62",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-teams.md",
+      "reason": "Portal Teams reuses settings disclosures, field grids and buttons for reviewed branch routing."
     }
   ],
   "source_roots": [

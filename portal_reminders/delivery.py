@@ -83,6 +83,11 @@ def run(group, *, apply=False, command='', actor=None, now=None, budget=None):
         return {'scheduled': False}
     routes = {(r['stage'], r['branch'].casefold()): r for r in config['routes']}
     ids = {r[k] for r in routes.values() for k in ('primary','manager') if r[k]}
+    from .teams import configuration
+    routing = configuration(group)
+    teams = {t['branch'].casefold(): t for t in routing['teams']} if routing['enabled'] else {}
+    for team in teams.values():
+        ids.update([*team['officers'], team['manager']])
     staff = people(group, ids)
     choices = {pk: preferences(user) for pk, (user, _) in staff.items()}
     batches = defaultdict(list)
@@ -95,6 +100,8 @@ def run(group, *, apply=False, command='', actor=None, now=None, budget=None):
             continue
         issues = info['issues'] = []
         route = routes.get((stage, farmer.branch.strip().casefold())) or routes.get((stage, ''))
+        if not route and stage in ('jbl_visit', 'revisit'):
+            route = teams.get(farmer.branch.strip().casefold())
         if not route:
             issues.append('Assign a team')
             continue
@@ -105,8 +112,10 @@ def run(group, *, apply=False, command='', actor=None, now=None, budget=None):
             issues.append('Configure Portal launcher')
             continue
         recipients = {}
-        for role in (['primary', 'manager'] if info['escalate'] else ['primary']):
-            pk = route[role]
+        targets = [('primary', pk) for pk in route.get('officers', [route.get('primary')])]
+        if info['escalate']:
+            targets.append(('manager', route['manager']))
+        for role, pk in targets:
             if pk not in staff:
                 issues.append('Check ' + role + ' assignment')
                 continue

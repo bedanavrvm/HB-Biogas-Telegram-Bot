@@ -17,6 +17,12 @@ def settings_response(request):
         if not isinstance(data, dict):
             raise ValueError('Invalid settings.')
         action = data.get('action', 'load')
+        if isinstance(action, str) and action.startswith('teams_'):
+            from .teams import settings
+            try:
+                return JsonResponse({'ok': True, 'data': settings(actor, data)})
+            except PermissionError:
+                return JsonResponse({'ok': False, 'error': 'Portal team access required.'}, status=403)
         if action == 'preferences':
             save_preferences(actor, data.get('channels'))
             return JsonResponse({'ok': True})

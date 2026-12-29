@@ -36,3 +36,14 @@ Configure `TELEGRAM_BOT_USERNAME` and `PORTAL_MINI_APP_SHORT_NAME` for Portal li
 - Email uses `RESEND_API_KEY` and `PORTAL_REMINDER_EMAIL_FROM` (defaults to the configured Complaints sender). Suppressed addresses are skipped.
 - WhatsApp uses the existing transport settings `COMPLAINT_WA_TOKEN`, `COMPLAINT_WA_PHONE_ID`, `COMPLAINT_WA_VERSION` and `COMPLAINT_WA_LANGUAGE`. Configure a separate approved `PORTAL_WA_TEMPLATE` with two text body parameters in order, the item count and Portal URL. No customer names go into this template.
 - Staff can change private delivery under **Personal → My Portal reminders**. DM and email default on, subject to IT channel selection. WhatsApp requires explicit Portal consent and a valid staff phone. Changing the number requires renewed consent. Private preferences do not change group delivery.
+## Branch routing
+
+In Portal → Settings → Teams, group-wide IT can choose a group and add active catalogue branches. Select a Head of Rural and one or more JBL officers with existing Portal grants for each branch. Officers may serve several branches. Choose county defaults and add any constituency exceptions to the branch that should receive them. Each county and each constituency can appear only once.
+
+Save a draft or select **Preview routing**. Check the coverage list, omitted officers and cases outside the selected branches. Select **Activate routing** only after reviewing the impact. Routing starts off. To revise an active map, preview and apply the changes.
+
+Activation immediately restricts JBL officer grants to assigned branches. An omitted officer can lose Portal access. Other roles and product restrictions remain in effect. Every eligible branch officer shares the queue. Logging a visit still determines visit credit. County changes to the map affect future intake only.
+
+For an unassigned or conflicting case, group-wide IT or authorised Operations can open Teams, review the source and suggested branch, choose a destination and enter a reason. Search by JBL reference to move an existing case. Assignment records a case event and queues Sheet publication. An office lead awaiting branch review has no submitted visit or attachments. Open the case after assignment to log the visit.
+
+For JBL visits and revisits, explicit reminder routes take precedence, first by branch and then by group. Otherwise the branch officers receive reminders and the manager joins escalations, subject to existing access, scheduling and delivery preferences.

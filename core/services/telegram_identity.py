@@ -213,6 +213,10 @@ def user_access(user, workflow: str, *, group_configuration=None) -> dict:
                 | Q(group_configuration=database_group)
             )
     emergency_grants = list(emergency_grants.select_related('group_configuration'))
+    if workflow == 'jawabu_portal':
+        from portal_reminders.teams import officer_scopes
+        grants = officer_scopes(grants, database_group)
+        emergency_grants = officer_scopes(emergency_grants, database_group)
     grant_roles = {
         canonical_access_role(workflow, grant.role)
         for grant in [*grants, *emergency_grants]
