@@ -335,9 +335,9 @@ def _is_actionable_at_stage(
     the fields being submitted. This prevents a direct API request from
     skipping a team merely by supplying a plausible downstream decision.
     """
-    from portal_legacy.continuation import requires_confirmation
+    from portal_legacy.continuation import direct_visit_allowed, requires_confirmation
     if requires_confirmation(farmer):
-        return False
+        return state == JawabuWorkflowState.JBL_VISIT and direct_visit_allowed(farmer)
     current_state = current_workflow_state(farmer)
     return current_state == state or (
         current_state == JawabuWorkflowState.DEFERRED

@@ -186,18 +186,17 @@ evidence; no data values change. See the
 
 ## Confirm before the first native action
 
-Operations/IT must explicitly confirm an imported legacy case's current stage in
-**Complete Case History → Legacy Continuation · Review Required** before its
-first native workflow action. An automatically inferred stage is a suggestion,
-including older imports whose stored continuation flag was set automatically.
-The server returns `legacy_confirmation_required` for an unconfirmed case;
-opening reports or publishing saved facts remains available. Private visit,
-credit and final-review drafts do not confirm a stage or advance the case.
+JBL officers can log an awaiting or rescheduled visit directly when an active
+imported case is at JBL visit, has a valid intake date and has no conflicting
+decision or later financial or installation evidence. Normal visit permissions,
+deposit rules and evidence requirements apply. The first saved visit or outcome
+establishes native progress. A draft alone never advances the case.
 
-Opening an unconfirmed case from the visit queue shows the review before the
-visit fields. Operations/IT can select **JBL visit** and confirm there. With
-visit permission the form then opens on the refreshed case. Other officers
-can reopen the case after Operations/IT confirms the stage.
+For ambiguous cases and other first workflow actions, Operations/IT must confirm
+the stage in **Complete Case History → Legacy Continuation · Review Required**.
+An automatically inferred stage alone cannot authorise those actions. The server
+returns `legacy_confirmation_required` until confirmation. Reports, publication
+and private field drafts remain available.
 
 Once confirmed, use the owning visit, credit, final-review, order or HB action.
 Replaying the same confirmation is safe; a new confirmation cannot reroute

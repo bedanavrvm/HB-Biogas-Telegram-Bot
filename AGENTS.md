@@ -34,8 +34,9 @@ the exact current invoice; preserve zero, later deposits and signed payments.
 
 For Portal legacy stage confirmation or signed-order handover, read
 `docs/runbooks/portal-legacy-importer.md#confirm-before-the-first-native-action`.
-Require explicit stage confirmation before a legacy case's first native action;
-preserve existing native progress and the official order's signed-copy gate.
+Allow scoped JBL officers to log clear awaiting or rescheduled legacy visits directly.
+Require explicit stage confirmation for ambiguous imports and other first native actions.
+Preserve existing native progress and the official order's signed-copy gate.
 
 For Portal FCA planning, collections or daily exports, read ADR 0085 and
 `docs/runbooks/portal-fca.md`. FCA generation never records visits or infers

@@ -1215,7 +1215,8 @@
     const writeCapability = MODE_WRITE_CAPABILITIES[mode];
     window.PortalLegacyCapabilities = ['portal.case.correct'].filter(hasCapability);
     const needsConfirmation = farmer.legacy && (farmer.workflow_state === 'legacy_review'
-      || farmer.legacy.continuation_confirmed === false);
+      || (farmer.legacy.continuation_confirmed === false
+        && !(mode === 'jbl_visit' && farmer.legacy.direct_visit_allowed)));
     if (needsConfirmation) {
       if (headerState) headerState.textContent = 'Legacy review';
       window.PortalLegacy?.confirmation(farmer, formEl, footerEl, () => {

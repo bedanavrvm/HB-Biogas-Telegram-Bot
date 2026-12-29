@@ -132,7 +132,8 @@ def case_payload(farmer):
     receipt = legacy_jbl_receipt(farmer)
     reference = legacy_order_reference(farmer)
     from core.services.identifiers import normalize_kenyan_phone
-    from .continuation import has_native_progress, requires_confirmation
+    from .continuation import direct_visit_allowed, has_native_progress, requires_confirmation
+    needs_review = requires_confirmation(farmer)
     return {'reported_receipts': {'Legacy deposit received by JBL': receipt['amount']} if receipt['amount'] is not None else {},
             'receipt_issue': receipt['issue'],
             'row_id': str(row.pk), 'source_sheet': row.source_sheet, 'source_row': row.source_row,
@@ -144,7 +145,8 @@ def case_payload(farmer):
             'source_notes': {key.replace('_', ' '): values[key] for key in ('pending_installation_comment', 'pending_commissioning_comment', 'cs_remarks') if values.get(key)},
             'reported_references': {key.replace('_', ' '): values[key] for key in ('order_number', 'invoice_number', 'payment_number') if values.get(key)},
             'missing_fields': [key.replace('_', ' ') for key in ('national_id', 'primary_phone', 'hbg_visit_date', 'invoice_number', 'invoice_date', 'installation_date', 'commissioning_date') if not values.get(key) or values.get(key) == '-'],
-            'continuation_confirmed': not requires_confirmation(farmer),
+            'continuation_confirmed': not needs_review,
+            'direct_visit_allowed': needs_review and direct_visit_allowed(farmer),
             'needs_hb_handover': bool(farmer.legacy_fulfillment_partner) and farmer.workflow_state == 'ordered' and not has_native_progress(farmer) and not hasattr(farmer, 'homebiogas_action'),
             'evidence': row.proposal.get('evidence', []), 'publication_ready': row.publication_ready}
 

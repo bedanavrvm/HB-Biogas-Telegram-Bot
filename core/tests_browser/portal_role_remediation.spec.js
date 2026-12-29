@@ -47,7 +47,21 @@ async function mountReview(page, mode = 'final_review') {
   await page.evaluate(()=>window.lucide.createIcons());
 }
 
-test('inferred legacy visit prompts for confirmation before collecting fields', async ({page}, info) => {
+test('officer logs an eligible legacy visit directly', async ({page}, info) => {
+  await page.setViewportSize({width:390,height:840});
+  await mountReview(page);
+  await page.evaluate(()=>{
+    fixtureCase.legacy={continuation_confirmed:false,direct_visit_allowed:true};
+    fixtureCase.workflow_state='jbl_visit';
+    PortalMiniAppFarmerSheet.openFarmerSheet(fixtureCase,'jbl_visit');
+  });
+  await expect(page.locator('#jbl-comment')).toBeVisible();
+  await expect(page.locator('#sheet-form')).not.toContainText('Operations/IT');
+  await expect(page.locator('#btn-submit-jbl')).toBeVisible();
+  await page.screenshot({path:info.outputPath('direct-visit.png')});
+});
+
+test('ambiguous legacy visit prompts for confirmation before collecting fields', async ({page}, info) => {
   await page.setViewportSize({width:390,height:840});
   await mountReview(page);
   await page.addScriptTag({path:asset('portal_legacy.js')});

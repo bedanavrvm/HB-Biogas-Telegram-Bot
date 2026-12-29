@@ -139,7 +139,7 @@ def request_blocked(request, kwargs):
 @contextmanager
 def case_write_guard(request, kwargs):
     """Serialize writes with replacement entry and first-stage confirmation."""
-    from .continuation import CONFIRMATION_REQUIRED, unconfirmed_cases
+    from .continuation import CONFIRMATION_REQUIRED, direct_visit_allowed, unconfirmed_cases
     route = getattr(getattr(request, 'resolver_match', None), 'url_name', '') or ''
     # Private field drafts never advance a case. Keep the replacement fence below.
     stage_action = route not in {
@@ -157,6 +157,10 @@ def case_write_guard(request, kwargs):
             lock_sheet_mutations()
         list(cases.order_by('pk').select_for_update().values_list('pk', flat=True))
         pending = unconfirmed_cases(cases) if stage_action else cases.none()
+        if route == 'portal_complete_jbl_visit':
+            target = pending.filter(pk=kwargs['farmer_id']).first()
+            if target and direct_visit_allowed(target):
+                pending = pending.exclude(pk=target.pk)
         if pending.exists():
             from core.services.workflow_access import scope_workflow_queryset
             visible = scope_workflow_queryset(cases, getattr(request, 'portal_user', request.user),

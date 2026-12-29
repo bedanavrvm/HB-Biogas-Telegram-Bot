@@ -125,7 +125,61 @@ class LegacyContinuationStageTests(LegacyHTTPMixin, TestCase):
         self.assertTrue(stale.json().get('conflict') or stale.json().get('details', {}).get('conflict'))
         self.assertTrue(requires_confirmation(farmer))
         self.assertFalse(farmer.pipeline_events.exists())
+        self.assertTrue(case_payload(farmer)['direct_visit_allowed'])
+
+    def test_ambiguous_or_progressed_visit_is_still_protected(self):
+        farmer, row = self.case('jbl_visit')
+        self.assertFalse(case_payload(farmer)['direct_visit_allowed'])
+        farmer.workflow_state = 'jbl_visit'
+        farmer.credit_decision = 'Approved'
+        farmer.save(update_fields=['workflow_state', 'credit_decision'])
+        self.assertFalse(case_payload(farmer)['direct_visit_allowed'])
+        farmer.credit_decision = ''
+        farmer.save(update_fields=['credit_decision'])
+        row.values = {'payment_number': 'SYNTHETIC'}
+        row.save(update_fields=['values'])
+        self.assertFalse(case_payload(farmer)['direct_visit_allowed'])
         self.assertEqual(self.native_action(farmer, 'jbl_visit'), (False, CONFIRMATION_REQUIRED))
+
+    def test_officer_can_record_first_visit_without_confirming_or_rewriting_import(self):
+        for previous in ('JBL to Schedule Visit', 'Rescheduled'):
+            farmer, row = self.case('jbl_visit', outcome=previous)
+            farmer.workflow_state = 'jbl_visit'
+            farmer.jbl_visit_status = previous
+            farmer.save(update_fields=['workflow_state', 'jbl_visit_status'])
+            self.assertTrue(case_payload(farmer)['direct_visit_allowed'])
+            ok, error = self.native_action(farmer, 'jbl_visit')
+            self.assertTrue(ok, error)
+            farmer.refresh_from_db()
+            self.assertEqual(farmer.workflow_state, 'credit')
+            self.assertFalse(requires_confirmation(farmer))
+            self.assertEqual(farmer.pipeline_events.filter(action='jbl_visit_completed').count(), 1)
+            self.assertFalse(row.events.filter(action='stage_confirmed').exists())
+
+    @patch('core.services.portal_publication.reserve_farmer_publication', return_value=[])
+    def test_direct_visit_endpoint_accepts_scoped_officer_and_replay(self, publication):
+        from core.models import WorkflowRoleCapability
+        from core.services.workflow_capabilities import default_enabled_capability_keys
+        for capability in default_enabled_capability_keys('jawabu_portal', 'JBL_OFFICER'):
+            WorkflowRoleCapability.objects.get_or_create(workflow='jawabu_portal', role='JBL_OFFICER',
+                capability_key=capability, defaults={'effect': 'allow'})
+        farmer, _ = self.case('jbl_visit', outcome='Awaiting JBL Visit')
+        farmer.workflow_state = 'jbl_visit'
+        farmer.save(update_fields=['workflow_state'])
+        self.staff(role='JBL_OFFICER', branch='Nakuru')
+        denied = self.client.post(reverse('portal_complete_jbl_visit', args=[farmer.pk]),
+            {}, HTTP_X_REQUEST_ID=str(uuid.uuid4()), **self.headers)
+        self.assertIn(denied.status_code, (403, 404))
+        self.staff(role='JBL_OFFICER', branch='Ruiru')
+        key = str(uuid.uuid4())
+        for _ in range(2):
+            response = self.client.post(reverse('portal_complete_jbl_visit', args=[farmer.pk]),
+                {'workflow_revision': 1, 'visit_status': 'Rescheduled', 'visit_occurred': 'false',
+                 'next_visit_date': (timezone.localdate()+timedelta(days=1)).isoformat()},
+                HTTP_X_REQUEST_ID=key, HTTP_IDEMPOTENCY_KEY=key, **self.headers)
+            self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(farmer.pipeline_events.filter(action='jbl_outcome_recorded').count(), 1)
+        self.assertFalse(requires_confirmation(farmer))
 
     def test_inferred_stages_require_confirmation_before_service_and_http_actions(self):
         routes = {'jbl_visit':'portal_complete_jbl_visit', 'credit':'portal_set_credit_decision',
@@ -134,6 +188,9 @@ class LegacyContinuationStageTests(LegacyHTTPMixin, TestCase):
             with self.subTest(stage=stage):
                 farmer, row = self.case(stage)
                 farmer.workflow_state = stage
+                if stage == 'jbl_visit':
+                    farmer.invoice_number = 'LATER-INVOICE'
+                    farmer.save(update_fields=['invoice_number'])
                 if stage=='order':
                     farmer.final_decision = 'Approved'
                 farmer.save(update_fields=['workflow_state', 'final_decision'])

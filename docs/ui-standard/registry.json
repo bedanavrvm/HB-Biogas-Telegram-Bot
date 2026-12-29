@@ -2812,6 +2812,18 @@
       "sha256": "c020ac998e7d08048fe12046b16b49652b5cdddfdc1d2c0d9b5f3b286cf4ba66",
       "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-visit-drafts.md",
       "reason": "Reuse the existing legacy review and conflict panel, preserve input focus and protect unsaved edits."
+    },
+    {
+      "path": "core/static/miniapp/portal_farmer_sheet.js",
+      "sha256": "bc4084b01f08313b1ae16a9287ecc70a42a1ac2ffcdf312b137515a305a1500c",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-direct-visit.md",
+      "reason": "Use the existing visit form for eligible legacy visits and refresh the script version."
+    },
+    {
+      "path": "core/templates/base_shell.html",
+      "sha256": "f46d4b6a9198207bf1e3ce9c6be72353c1d40736b2dfda197e2040f4219842f3",
+      "review_reference": "docs/ui-standard/reviews/2026-12-29-portal-direct-visit.md",
+      "reason": "Use the existing visit form for eligible legacy visits and refresh the script version."
     }
   ],
   "source_roots": [
